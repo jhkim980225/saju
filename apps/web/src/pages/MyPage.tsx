@@ -242,6 +242,9 @@ export function MyPage() {
             <Link to="/legal/privacy" className="block px-5 py-4">
               {t('my.privacy')}
             </Link>
+            <Link to="/legal/refund" className="block px-5 py-4">
+              {t('my.refund')}
+            </Link>
             <Link to="/legal/disclaimer" className="block px-5 py-4">
               {t('my.disclaimer')}
             </Link>

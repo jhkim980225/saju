@@ -9,6 +9,7 @@ import { isNativeApp } from '@/lib/platform';
 import { BottomSheet } from './BottomSheet';
 import { TermsConsent } from './TermsConsent';
 import { Badge, Button, cx } from './ui';
+import { friendlyMessage } from '@/lib/api';
 
 /**
  * 결제 바텀시트 — 후보 상품 중 구매 가능한 것을 보여 주고, 선택한 상품으로 onPurchase 를 호출한다.
@@ -58,7 +59,7 @@ export function PaywallSheet({
     try {
       await onPurchase(product);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('payment.failBody'));
+      setError(friendlyMessage(e, t('payment.failBody')));
     } finally {
       setBusy(false);
     }

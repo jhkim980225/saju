@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileText } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { qk } from '@/hooks/queries';
-import { api } from '@/lib/api';
+import { api, friendlyMessage } from '@/lib/api';
 import { t } from '@/lib/copy';
 import { toast } from './Toast';
 import { Button, Card } from './ui';
@@ -23,7 +23,7 @@ export function useOpenReport() {
       qc.setQueryData(['report', r.id], r);
       navigate(`/reports/${r.id}`);
     },
-    onError: (e) => toast(e instanceof Error ? e.message : t('error.server.title')),
+    onError: (e) => toast(friendlyMessage(e, t('error.server.title'))),
   });
 }
 

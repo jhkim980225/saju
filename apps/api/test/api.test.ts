@@ -342,8 +342,8 @@ describe('웹훅 paid 복구 — 금액 검증', () => {
 
 describe('웹훅 위조 방지', () => {
   it('다른 결제사 주문은 웹훅으로 상태가 바뀌지 않는다', async () => {
-    // 이 앱은 mock 결제사로 주문을 만든다 → portone 웹훅(서명 키 없음)은 검증 실패로 거부
+    // 이 앱은 mock 결제사로 주문을 만든다 → 설정하지 않은 portone 경로는 검증·집계 전에 404 로 거부(가짜 요청이 D1 쓰기·운영 알림을 만들지 않게)
     const res = await app.inject({ method: 'POST', url: '/api/v1/payments/webhooks/portone', headers: { 'content-type': 'application/json' }, payload: '{"type":"Transaction.Paid","data":{"paymentId":"x"}}' });
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(404);
   });
 });

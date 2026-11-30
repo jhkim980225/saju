@@ -14,6 +14,7 @@ import { createDb, runMigrations, type Db } from '../src/db/local.js';
 import { entitlements, profiles, reports } from '../src/db/schema.js';
 import { seedProducts } from '../src/db/seed.js';
 import { newId } from '../src/lib/ids.js';
+import { RENAME_REBUILD_INTERVAL_MS } from '../src/modules/reports/service.js';
 
 let app: App;
 let db: Db;
@@ -191,13 +192,18 @@ describe('신년운세 리포트 — 상품이 없는 연도', () => {
 });
 
 describe('저장본 갱신', () => {
-  it('프로필 이름을 바꾸면 다음 열람 때 제목과 본문을 새 이름으로 다시 만든다', async () => {
+  it('프로필 이름을 바꾸면, 만든 지 하루가 지난 뒤 열람할 때 제목과 본문을 새 이름으로 다시 만든다(이름을 계속 바꿔 AI 다듬기를 반복시키지 못하게)', async () => {
     const token = await member();
     const me = await profile(token, '민수');
     await buy(token, 'report_saju_lifetime', { profileId: me });
     const [saved] = (await api('GET', '/reports', { token })).body;
     expect(saved.title).toBe('민수님의 사주분석서');
     await api('PATCH', `/profiles/${me}`, { token, body: { name: '민준' } });
+    // 만든 지 하루가 안 됐으면 그대로 둔다
+    const soon = await api('GET', `/reports/${saved.id}`, { token });
+    expect(soon.body.title).toBe('민수님의 사주분석서');
+    // 하루가 지나면 새 이름으로 다시 만든다(같은 날짜 기준 안에서 25시간 전으로 옮긴다)
+    await db.update(reports).set({ createdAt: Date.now() - RENAME_REBUILD_INTERVAL_MS - 60 * 60_000 }).where(eq(reports.id, saved.id));
     const opened = await api('GET', `/reports/${saved.id}`, { token });
     expect(opened.body).toMatchObject({ id: saved.id, title: '민준님의 사주분석서', status: 'ready' });
     expect(JSON.stringify(opened.body.sections)).not.toContain('민수');

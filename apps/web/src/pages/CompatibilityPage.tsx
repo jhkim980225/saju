@@ -14,7 +14,7 @@ import { Button, Card, EmptyState, ErrorState, PageHeader, ScoreBar, Spinner, cx
 import { qk, useProducts, useProfiles } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { usePurchase } from '@/hooks/usePurchase';
-import { ApiError, api } from '@/lib/api';
+import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/copy';
 import { targetFortuneYear, won } from '@/lib/format';
@@ -56,7 +56,7 @@ export function CompatibilityPage() {
     onError: (e) => {
       setTicketAsk(null);
       if (e instanceof ApiError && (e.status === 402 || e.status === 403)) setPaywall(true);
-      else toast(e instanceof Error ? e.message : t('error.server.title'));
+      else toast(friendlyMessage(e, t('error.server.title')));
     },
   });
 

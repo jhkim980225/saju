@@ -51,3 +51,34 @@ export function createLoginThrottle(db: Db, now: () => number = Date.now, onLock
 }
 
 export type LoginThrottle = ReturnType<typeof createLoginThrottle>;
+
+/** 비밀번호 재설정 메일 — 같은 이메일로 RESET_MAIL_WINDOW_MS 안에 RESET_MAIL_MAX 통까지만 보낸다 */
+export const RESET_MAIL_MAX = 3;
+export const RESET_MAIL_WINDOW_MS = 60 * 60_000;
+
+/**
+ * 재설정 메일 폭탄 방지 — IP 를 바꿔 가며 한 주소로 메일을 계속 보내게 하는 것(받는 사람 괴롭힘·메일 발송 할당량 소진)을 막는다(보안 점검 2026-11-30).
+ * 로그인 실패와 같은 표(login_failures)를 쓰되 키를 'reset:' 으로 구분한다. 매일 정리 작업이 하루 지난 행을 지운다
+ */
+export function createResetMailThrottle(db: Db, now: () => number = Date.now) {
+  const key = (email: string) => createHash('sha256').update(`reset:${email.trim().toLowerCase()}`).digest('hex');
+  return {
+    /** 이번 메일을 보내도 되면 true — 세는 것과 확인을 한 문장으로 해서 동시 요청에도 한도를 넘지 않는다 */
+    async take(email: string): Promise<boolean> {
+      const t = now();
+      const windowFrom = t - RESET_MAIL_WINDOW_MS;
+      const [row] = await db
+        .insert(loginFailures)
+        .values({ emailHash: key(email), count: 1, windowStart: t })
+        .onConflictDoUpdate({
+          target: loginFailures.emailHash,
+          set: {
+            count: sql`case when ${loginFailures.windowStart} < ${windowFrom} then 1 else ${loginFailures.count} + 1 end`,
+            windowStart: sql`case when ${loginFailures.windowStart} < ${windowFrom} then ${t} else ${loginFailures.windowStart} end`,
+          },
+        })
+        .returning({ count: loginFailures.count });
+      return (row?.count ?? 1) <= RESET_MAIL_MAX;
+    },
+  };
+}

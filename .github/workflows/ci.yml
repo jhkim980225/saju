@@ -8,6 +8,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# 저장소를 읽기만 한다(GITHUB_TOKEN 쓰기 권한을 주지 않는다)
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

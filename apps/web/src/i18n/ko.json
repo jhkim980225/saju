@@ -429,6 +429,9 @@
     "terms": "이용약관",
     "privacy": "개인정보 처리방침",
     "disclaimer": "면책 고지",
+    "refund": "청약 철회·환불 규정",
+    "productInfo": "상품 정보",
+    "bizCheck": "사업자정보 확인",
     "logout": "로그아웃",
     "deleteAccount": "탈퇴하기",
     "deleteConfirmTitle": "탈퇴할까요?",
@@ -480,6 +483,13 @@
     "timeout": {
       "title": "응답이 늦어지고 있어요",
       "body": "조금 뒤에 다시 시도해 주세요."
+    },
+    "tooMany": "요청이 많아 잠시 쉬고 있어요. 1분쯤 뒤에 다시 시도해 주세요.",
+    "page": {
+      "title": "화면을 불러오지 못했어요",
+      "body": "일시적인 문제일 수 있어요. 새로 고침하면 대부분 해결돼요.",
+      "reload": "새로 고침",
+      "home": "처음으로"
     },
     "notFound": {
       "title": "페이지를 찾을 수 없어요",

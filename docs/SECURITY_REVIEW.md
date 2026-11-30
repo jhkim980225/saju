@@ -119,6 +119,36 @@ QA팀(보안·로직 리뷰어)이 인메모리 API 재현으로 확인한 15개
 
 남는 경우: 결제를 마친 뒤 브라우저 뒤로 가기로 그로블 결제창에 돌아가 다시 결제하는 것은 막을 수 없다(그로블 화면). 질문권 팩은 지급, 그 밖의 상품은 운영 알림으로 환불한다.
 
+## 서버·웹·외부 노출 재점검 (2026-11-30)
+
+보안 점검 에이전트 두 개(서버 코드 / 웹·배포·운영 외부 노출)가 따로 점검했다. 돈을 빼 가거나 남의 데이터를 읽는 경로는 나오지 않았다. 운영에는 데이터를 만들지 않는 요청만 보냈다(게스트 시작 1회와 가짜 이메일 로그인 실패 1회는 기록이 남았다).
+
+| 심각도 | 문제 | 조치 |
+|---|---|---|
+| High | ID·토큰 칸에 길이 제한이 없어, 1MB 짜리 `readingId`·`profileId`·푸시 토큰을 넣은 주문·토큰 행을 반복해 만들면 D1(10GB)이 차서 모든 쓰기가 멈출 수 있음 | 공용 스키마 `idString`(64자)과 토큰·코드·영수증 길이 상한, 주문 metadata 에는 상품에 필요한 대상만 저장, 24시간 미결제 주문 30건 상한(실패·취소 포함, 429), 푸시 토큰 사용자당 최근 10개 |
+| Medium | 프로필 이름을 바꿀 때마다 리포트 전체를 다시 만들고 AI 로 다시 다듬어, 이름을 반복해 바꾸면 AI 비용이 끝없이 늘어남 | 이름만 바뀐 경우 마지막으로 만든 지 24시간이 지나야 다시 만든다(`RENAME_REBUILD_INTERVAL_MS`) |
+| Medium | 결제 실패 화면이 주소의 `message` 를 그대로 보여 주고, 주소에 주문 ID 가 없으면 저장된 진행 중 주문을 실패로 닫음 → 공식 주소에 가짜 안내, 남의 링크로 결제 중 주문 닫기 | 화면은 고정 문구, 주소의 주문 ID 로만 실패 처리, 서버 `message` 200자 |
+| Medium | Meta·카카오 픽셀 PageView 가 주소 전체를 보내 재설정 token·로그인 code 가 제3자로 갈 수 있음(픽셀 ID 를 넣으면) | `/password/reset`·`/auth/callback/*`·`/payments/*` 에서는 픽셀 PageView 를 보내지 않는다 |
+| Medium | 평문 HTTP 가 HTTPS 로 넘어가지 않음(API 도 http 로 처리) | Worker 가 운영 도메인 http 요청을 308 로 돌린다. 정적 화면은 Worker 를 거치지 않아 대시보드 'Always Use HTTPS' 를 켜야 한다(운영자) |
+| Low | 꺼진 결제사(toss·portone) 웹훅도 서명 검증·실패 집계·운영 알림을 거침 → 가짜 요청으로 D1 쓰기·거짓 알림 | 설정하지 않은 결제사는 404, 서명 실패 집계는 같은 isolate 에서 10초에 한 번 |
+| Low | 재설정 메일을 같은 주소로 무제한 보낼 수 있음(메일 폭탄) | 이메일당 1시간 3통(`createResetMailThrottle`) |
+| Low | AdMob SSV 가 서명 뒤에 덧붙인 `user_id` 도 읽을 수 있음 | 서명된 부분에서만 값을 읽는다 |
+| Low | 카카오 SDK 에 SRI 가 없음 | `integrity`(sha384)와 `crossorigin` |
+| Low | 운영 CORS 에 `http://localhost`, `workers_dev: true` 로 존 설정을 우회하는 두 번째 주소 | 둘 다 제거 |
+| Low | `.gitignore` 가 `.env.production`·`.dev.vars.*` 같은 변형을 막지 못함, CI 권한 미지정 | `.env.*`·`.dev.vars.*`(공개 예시 예외), CI `permissions: contents: read` |
+| Low | 운영 오류 응답에 영어 zod 문구·내부 결제사 목록·요청 경로 | 한국어 안내로 교체(같은 날 오류 문구 정리) |
+
+테스트: `test/security-hardening.test.ts`, `rewards.test.ts`(덧붙인 user_id), 웹 `errors.test.tsx`(결제 실패 화면)·`marketing.test.ts`(픽셀).
+
+남김(결정·외부 작업):
+- refresh 토큰을 localStorage 대신 HttpOnly 쿠키로 옮기고 CSP 에 `script-src` 허용 목록을 두는 것. 광고·분석 스크립트를 켜기 전에 한다.
+- 인앱결제: 서버 acknowledge, RTDN 필수화, Apple 소비 정보 회신, 샌드박스 거래 지급 범위. 앱 출시 전에 한다.
+- `/.well-known/assetlinks.json`·`apple-app-site-association`. 앱 소셜 로그인을 켜기 전에 둔다.
+- 남의 이메일로 로그인 잠금, 세션 폐기 뒤 access 토큰 최대 1시간 유효, 게스트 기기 ID 재발급, 게스트 병합으로 광고 보상 한도 우회. 영향이 작아 남긴다.
+- 없는 `/assets/*` 주소가 index.html 을 1년 캐시하는 것. 새 화면은 새 이름의 파일을 부르므로 실제 영향이 없고, 고치려면 정적 파일 요청마다 Worker 를 거쳐야 해 남긴다.
+- 공개 저장소의 커밋 작성자 이메일. 바꾸려면 이력 재작성이 필요해 사용자 결정으로 남긴다.
+- 대시보드 WAF 요청 수 제한 규칙, 최소 TLS 1.2, Always Use HTTPS(운영자).
+
 ## 남은 권장 사항 (출시 후 개선)
 - Apple 인증서 OCSP 폐기 확인, Google Voided Purchases API 정기 대조(Pub/Sub 보관 기간을 넘는 장애 대비)
 - Google Play 구매의 서버 측 acknowledge

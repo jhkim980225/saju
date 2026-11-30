@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import type { PaymentProvider, PaymentResultDto } from '@saju/shared';
 import { Page } from '@/components/AppShell';
 import { Button, Spinner } from '@/components/ui';
-import { ApiError, api } from '@/lib/api';
+import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/copy';
 import { clearPendingCheckout, pendingCheckout } from '@/lib/payments';
@@ -124,7 +124,7 @@ export function PaymentSuccessPage() {
       const reason = e instanceof ApiError ? (e.details as { reason?: string } | undefined)?.reason : undefined;
       // 그사이 결제가 확인됐다 — 확인 화면이 곧 완료로 바뀐다
       if (reason === 'ALREADY_PAID') void waitForWebhook(pending.orderId);
-      else setReopenError(e instanceof Error ? e.message : t('payment.failBody'));
+      else setReopenError(friendlyMessage(e, t('payment.failBody')));
     } finally {
       setReopening(false);
     }
@@ -209,15 +209,18 @@ export function PaymentFailPage() {
   const code = params.get('code') ?? '';
   const cancelled = /CANCEL/i.test(code);
   useEffect(() => {
-    const orderId = params.get('orderId') ?? pending?.orderId;
-    if (orderId) void api.failPayment(orderId, code, params.get('message') ?? undefined).catch(() => undefined);
-    clearPendingCheckout();
-  }, [code, params, pending?.orderId]);
+    // 결제사가 돌려보낸 주소의 주문 ID 로만 실패 처리한다. 저장해 둔 진행 중 주문으로 대신하면, 남이 보낸 /payments/fail 링크만 열어도
+    // 결제 중이던 내 주문이 실패로 닫힌다(보안 점검 2026-11-30)
+    const orderId = params.get('orderId');
+    if (orderId) void api.failPayment(orderId, code.slice(0, 100), params.get('message')?.slice(0, 200) || undefined).catch(() => undefined);
+    if (!pending || pending.orderId === orderId) clearPendingCheckout();
+  }, [code, params, pending]);
   return (
     <Page className="flex min-h-page flex-col items-center justify-center space-y-4 text-center">
       <XCircle className="mx-auto size-12 text-ink-3" aria-hidden />
       <h1 className="font-serif text-2xl font-semibold">{cancelled ? t('payment.cancelTitle') : t('payment.failTitle')}</h1>
-      <p className="text-ink-2">{cancelled ? t('payment.cancelBody') : (params.get('message') ?? t('payment.failBody'))}</p>
+      {/* 주소의 message 는 누구나 바꿀 수 있어 화면에 그대로 보여 주지 않는다 — 공식 주소에 가짜 안내(입금·연락처)를 띄우는 데 쓰일 수 있다 */}
+      <p className="text-ink-2">{cancelled ? t('payment.cancelBody') : t('payment.failBody')}</p>
       <Button block size="lg" onClick={() => navigate(pending?.returnTo ?? '/today', { replace: true })}>
         {cancelled ? '돌아가기' : t('payment.failRetry')}
       </Button>

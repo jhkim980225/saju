@@ -197,6 +197,10 @@ describe('analytics', () => {
     const loc = `${window.location.origin}/auth/callback/kakao?utm_source=kakao&utm_campaign=newyear`;
     expect(gtag).toHaveBeenCalledWith('set', { page_location: loc });
     expect(gtag).toHaveBeenCalledWith('event', 'page_view', { page_location: loc });
+    // 픽셀은 SDK 가 현재 주소 전체(code 포함)를 보내므로, 주소에 일회용 비밀 값이 있는 화면에서는 PageView 를 보내지 않는다
+    expect(fbq).not.toHaveBeenCalled();
+    window.history.replaceState({}, '', '/today?utm_source=kakao');
+    a.track('page_view', { path: '/today' });
     expect(fbq).toHaveBeenCalledWith('track', 'PageView', {});
   });
 

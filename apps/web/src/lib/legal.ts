@@ -108,7 +108,25 @@ export function webPrivacy(b: BusinessInfo = BUSINESS, supportEmail?: string | n
   };
 }
 
+/** 청약 철회·환불 규정 — 이용약관 제5조·제6조를 그대로 따로 보여 준다(문구를 두 곳에서 따로 고치지 않게) */
+export function webRefund(b: BusinessInfo = BUSINESS, supportEmail?: string | null): LegalDoc {
+  const terms = webTerms(b, supportEmail).body;
+  return {
+    title: '청약 철회·환불 규정',
+    body: ['이 규정은 이용약관 제5조(청약 철회와 환불)와 제6조(환불 절차)의 내용과 같습니다.', ...terms.filter((p) => p.startsWith('제5조') || p.startsWith('제6조')), `시행일: ${b.EFFECTIVE_DATE}`],
+  };
+}
+
+/**
+ * 공정거래위원회 사업자정보 공개 페이지 주소 — 사업자등록번호(숫자 10자리)가 있을 때만.
+ * 통신판매업자가 화면에 함께 표시하는 "사업자정보 확인" 링크다.
+ */
+export function bizInfoCheckUrl(b: BusinessInfo = BUSINESS): string | null {
+  const digits = b.REG_NO.replace(/\D/g, '');
+  return digits.length === 10 ? `https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${digits}` : null;
+}
+
 /** supportEmail: 서버 GET /config 의 문의 이메일(있으면 사업자 이메일보다 먼저) */
-export function webLegalDocs(supportEmail?: string | null): Record<'terms' | 'privacy', LegalDoc> {
-  return { terms: webTerms(BUSINESS, supportEmail), privacy: webPrivacy(BUSINESS, supportEmail) };
+export function webLegalDocs(supportEmail?: string | null): Record<'terms' | 'privacy' | 'refund', LegalDoc> {
+  return { terms: webTerms(BUSINESS, supportEmail), privacy: webPrivacy(BUSINESS, supportEmail), refund: webRefund(BUSINESS, supportEmail) };
 }

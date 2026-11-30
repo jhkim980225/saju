@@ -2,9 +2,12 @@ node_modules/
 dist/
 coverage/
 *.log
+# 환경 변수 파일 — 이름 변형(.env.production, .env.toss 등)까지 막고, 공개 예시와 공개 값만 담은 앱 설정만 커밋한다
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.*.example
+!apps/web/.env.app
 apps/api/.wrangler/
 playwright-report/
 test-results/
@@ -26,3 +29,4 @@ apps/web/ios/App/App/GoogleService-Info.plist
 
 # 운영 서버 env (서버에만 둔다)
 .dev.vars
+.dev.vars.*

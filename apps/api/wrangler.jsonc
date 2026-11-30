@@ -16,7 +16,7 @@
     { "pattern": "daldalsaju.com", "custom_domain": true },
     { "pattern": "www.daldalsaju.com", "custom_domain": true }
   ],
-  "workers_dev": true,
+  "workers_dev": false,
 
   // 웹 빌드 결과(npm run build -w @saju/web). /api/* 와 /health 만 Worker 코드가 먼저 받는다
   "assets": {
@@ -63,7 +63,7 @@
     "NODE_ENV": "production",
     "APP_NAME": "달달사주",
     "PUBLIC_WEB_URL": "https://daldalsaju.com",
-    "CORS_ORIGINS": "https://daldalsaju.com,capacitor://localhost,https://localhost,http://localhost",
+    "CORS_ORIGINS": "https://daldalsaju.com,capacitor://localhost,https://localhost",
     "PAYMENT_PROVIDER": "groble",
     // 그로블 계정을 다른 서비스와 같이 쓴다 → ref 가 saju-<주문 ID>, 다른 접두어의 결제 알림은 건너뜀
     "GROBLE_REF_PREFIX": "saju",

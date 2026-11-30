@@ -60,7 +60,8 @@ type Params = Record<string, unknown>;
 
 const scriptCache = new Map<string, Promise<void>>();
 
-export function loadScript(src: string, attrs: { crossOrigin?: 'anonymous' } = {}): Promise<void> {
+/** integrity: 버전이 고정된 외부 스크립트의 해시(SRI) — CDN 의 파일이 바뀌면 브라우저가 실행하지 않는다. 넣으면 crossOrigin 도 anonymous 로 둔다 */
+export function loadScript(src: string, attrs: { crossOrigin?: 'anonymous'; integrity?: string } = {}): Promise<void> {
   const cached = scriptCache.get(src);
   if (cached) return cached;
   const p = new Promise<void>((resolve, reject) => {
@@ -70,6 +71,10 @@ export function loadScript(src: string, attrs: { crossOrigin?: 'anonymous' } = {
     s.src = src;
     s.async = true;
     if (attrs.crossOrigin) s.crossOrigin = attrs.crossOrigin;
+    if (attrs.integrity) {
+      s.integrity = attrs.integrity;
+      s.crossOrigin = 'anonymous';
+    }
     s.onload = () => resolve();
     s.onerror = () => {
       s.remove();
@@ -266,6 +271,12 @@ function omit(p: Params, keys: string[]): Params {
 
 const CAMPAIGN_PARAMS = /^(utm_[a-z]+|gclid|gbraid|wbraid|fbclid)$/i;
 
+/**
+ * 주소에 일회용 비밀 값이 들어가는 화면 — 비밀번호 재설정(token), 소셜 로그인 콜백(code·state), 결제 결과(paymentKey 등).
+ * Meta·카카오 픽셀은 PageView 를 보낼 때 SDK 가 document.location.href 를 통째로 보내므로 이 화면에서는 PageView 를 보내지 않는다(보안 점검 2026-11-30)
+ */
+const SECRET_URL_PATHS = /^\/(password\/reset|auth\/callback|payments)(\/|$)/;
+
 /** 현재 URL(또는 path)에서 캠페인 파라미터만 남긴 page_location */
 function safeLocation(path?: string): string {
   const loc = window.location;
@@ -306,6 +317,8 @@ function toDispatch(event: AnalyticsEvent, raw: Props): Dispatch {
   switch (event) {
     case 'page_view': {
       const page_location = safeLocation(typeof props.path === 'string' ? props.path : undefined);
+      // GA 는 쿼리를 지운 주소(page_location)를 보내지만, 픽셀은 현재 주소 전체를 보낸다
+      if (SECRET_URL_PATHS.test(window.location.pathname)) return { ga4: { name: 'page_view', params: { page_location } } };
       return {
         ga4: { name: 'page_view', params: { page_location } },
         meta: { method: 'track', name: 'PageView', params: {} },

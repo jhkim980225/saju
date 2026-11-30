@@ -7,7 +7,7 @@ import { Page } from '@/components/AppShell';
 import { Wordmark } from '@/components/Seal';
 import { Button, ErrorState, Field, IconButton, PageHeader, Spinner, TextInput } from '@/components/ui';
 import { useConfig } from '@/hooks/queries';
-import { ApiError, api } from '@/lib/api';
+import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/copy';
 import { appWebOrigin } from '@/native';
@@ -42,7 +42,7 @@ function SocialButtons({ next }: { next: string }) {
       if (isNativeApp() && native.openExternal) await native.openExternal(url);
       else window.location.assign(url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '로그인을 시작하지 못했어요');
+      setError(friendlyMessage(e, '로그인을 시작하지 못했어요'));
     }
   };
   return (
@@ -220,7 +220,7 @@ export function OAuthCallbackPage() {
         await qc.invalidateQueries();
         navigate(saved.next || '/today', { replace: true });
       })
-      .catch((e) => setError(e instanceof Error ? e.message : '로그인에 실패했어요.'));
+      .catch((e) => setError(friendlyMessage(e, '로그인에 실패했어요.')));
   }, [navigate, params, provider, qc, setTokens]);
   return <Page>{error ? <ErrorState title={error} onRetry={() => navigate('/login', { replace: true })} /> : <Spinner label="로그인하고 있어요" />}</Page>;
 }

@@ -64,7 +64,7 @@ export function zodiacRoutes(_kit: RouteKit) {
   });
 
   app.get('/zodiac/:animal', (c) => {
-    const { animal: slug } = parse(z.object({ animal: z.string() }), c.req.param());
+    const { animal: slug } = parse(z.object({ animal: z.string().max(64) }), c.req.param());
     const animal = zodiacAnimalBySlug(slug);
     if (!animal) throw notFound('없는 띠예요. rat, ox, tiger … pig 중에서 골라 주세요.');
     const { period, base, dated } = read(c);
@@ -77,7 +77,7 @@ export function zodiacRoutes(_kit: RouteKit) {
   });
 
   app.get('/horoscope/:sign', (c) => {
-    const { sign: slug } = parse(z.object({ sign: z.string() }), c.req.param());
+    const { sign: slug } = parse(z.object({ sign: z.string().max(64) }), c.req.param());
     const sign = starSignBySlug(slug);
     if (!sign) throw notFound('없는 별자리예요. aries, taurus … pisces 중에서 골라 주세요.');
     const { period, base, dated } = read(c, horoscopeQuerySchema);

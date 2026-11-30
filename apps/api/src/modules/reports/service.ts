@@ -41,6 +41,8 @@ export type StartJob = (job: BackgroundJob) => Promise<void>;
 export const POLISH_LEASE_MS = 5 * 60_000;
 /** 다듬는 동안 담당 기한을 늘리는 간격 — 기한(5분)보다 충분히 짧게 */
 export const POLISH_HEARTBEAT_MS = 60_000;
+/** 프로필 이름만 바뀐 리포트를 새 이름으로 다시 만드는 최소 간격 — 다시 만들면 AI 다듬기도 다시 돌기 때문에 비용 상한을 둔다 */
+export const RENAME_REBUILD_INTERVAL_MS = 24 * 60 * 60_000;
 
 /**
  * 프로필 하나에 대한 주제별 리포트 — 권한 키 report:<type>:<profileId> (카탈로그 grant report:<type>)
@@ -245,7 +247,10 @@ export function createReportService(db: Db, profiles: ProfileService, commerce: 
     if (!profile || (r.type === 'compatibility' && !partner)) return r;
     const now = new Date();
     const plan = planOf(r.type, profile, partner, r.year, now);
-    if (plan.title === r.title && (!dependsOnDate(r.type) || sameBasis(new Date(r.createdAt), now))) return r;
+    const basisSame = !dependsOnDate(r.type) || sameBasis(new Date(r.createdAt), now);
+    if (plan.title === r.title && basisSame) return r;
+    // 이름만 바뀐 경우는 마지막으로 만든 지 하루가 지나야 다시 만든다 — 이름을 계속 바꿔 AI 다듬기를 끝없이 돌리는 것을 막는다(보안 점검 2026-11-30)
+    if (basisSame && now.getTime() - r.createdAt < RENAME_REBUILD_INTERVAL_MS) return r;
     const [row] = await db
       .update(reports)
       .set({ title: plan.title, content: plan.build(), generator: ai.enabled ? 'polishing' : 'rule', model: null, polishDone: 0, polishTotal: 0, polishLeaseUntil: null, createdAt: now.getTime() })

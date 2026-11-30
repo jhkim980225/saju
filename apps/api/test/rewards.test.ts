@@ -44,6 +44,11 @@ describe('AdMob 보상형 광고 SSV', () => {
     const q = signedQuery({ ...base, transaction_id: 'tx-2' }).replace('user_id=u1', 'user_id=u2');
     await expect(rewards.handleAdmobSsv(q)).rejects.toThrow('서명 검증');
   });
+  it('서명 뒤에 덧붙인 값은 쓰지 않는다(서명된 부분에 user_id 가 없으면 지급하지 않음)', async () => {
+    const { user_id: _omit, ...unsigned } = base;
+    const q = `${signedQuery({ ...unsigned, transaction_id: 'tx-append' })}&user_id=u1`;
+    expect(await rewards.handleAdmobSsv(q)).toEqual({ granted: false, reason: 'MISSING_PARAMS' });
+  });
   it('하루 3회 한도', async () => {
     await rewards.handleAdmobSsv(signedQuery({ ...base, transaction_id: 'tx-3' }));
     await rewards.handleAdmobSsv(signedQuery({ ...base, transaction_id: 'tx-4' }));

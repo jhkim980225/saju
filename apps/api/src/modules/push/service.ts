@@ -7,7 +7,7 @@
  * - users.pushEnabled=false(수신 거부) 사용자에게는 보내지 않는다
  * - "오늘의 운세" 아침 발송은 sendDailyFortuneDigest() 를 스케줄러에서 호출
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { SignJWT, importPKCS8, type CryptoKey } from 'jose';
 import type { AppConfig } from '../../config/env.js';
 import type { Db } from '../../db/client.js';
@@ -50,6 +50,8 @@ export interface PushDeps {
 const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const TIMEOUT_MS = 10_000;
+/** 사용자 한 명이 등록해 둘 수 있는 기기 토큰 수 — 넘으면 오래된 것부터 지운다 */
+export const MAX_TOKENS_PER_USER = 10;
 const SEND_CONCURRENCY = 20;
 const TOKEN_REFRESH_MARGIN_MS = 60_000;
 
@@ -202,6 +204,10 @@ export function createPushService(config: AppConfig, db: Db, deps: PushDeps = {}
         .insert(pushTokens)
         .values({ id: newId(), userId, token, platform })
         .onConflictDoUpdate({ target: pushTokens.token, set: { userId, platform } });
+      // 사용자당 최근 MAX_TOKENS_PER_USER 개만 남긴다 — 가짜 토큰을 대량 등록해 저장 공간과 매일 발송량을 부풀리는 것을 막는다(보안 점검 2026-11-30)
+      const rows = await db.select({ id: pushTokens.id }).from(pushTokens).where(eq(pushTokens.userId, userId)).orderBy(desc(pushTokens.createdAt), desc(pushTokens.id));
+      const extra = rows.slice(MAX_TOKENS_PER_USER).map((r) => r.id);
+      if (extra.length > 0) await db.delete(pushTokens).where(inArray(pushTokens.id, extra));
     },
     /** 자기 계정에 묶인 토큰만 지운다 — 남의 기기 토큰을 알아도 지울 수 없다 */
     async unregister(userId: string, token: string) {

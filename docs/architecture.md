@@ -186,4 +186,8 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 - 비밀번호는 scrypt, JWT 는 HS256(운영 시크릿 32자 이상 강제)이다. 보안 헤더는 Hono secureHeaders 와 정적 파일용 `apps/web/public/_headers` 가 맡는다. 입력은 zod 로 검증한다.
 - 로그인 실패가 쌓이면 계정을 잠근다(`modules/auth/loginThrottle.ts`).
 - 웹훅은 결제사별로 서명이나 재조회로 검증하고, 이벤트 ID 로 멱등 처리한다. 같은 요청의 재전송은 요청 ID(`lib/requestClaim.ts`)로 한 번만 처리한다.
+- 오류는 화면에 그대로 보일 수 있으므로 한국어 안내만 내보낸다.
+  - API: 처리하지 못한 예외는 500 "일시적인 오류가 발생했어요…"이고 원인은 서버 로그와 운영 알림에만 남긴다. zod·Hono 의 영어 기본 문구는 한국어 안내로 바꾸고(`lib/validate.ts` 의 `GENERIC_INPUT_MESSAGE`), 404 문구에 요청 경로를 넣지 않는다. 회귀 테스트: `apps/api/test/error-messages.test.ts`.
+  - 웹: 루트 라우트의 `errorElement`(`pages/RouteErrorPage.tsx`)가 React Router 기본 오류 화면(오류 내용과 스택이 보임) 대신 안내와 새로 고침 버튼을 보여 준다. 배포 뒤 지워진 코드 조각을 불러오다 난 오류면 30초에 한 번까지 자동으로 새로 고침한다. API 클라이언트는 JSON 이 아닌 응답(Cloudflare 오류 페이지 등)과 영어 문구를 상태 코드별 안내로 바꾸고, 화면은 `friendlyMessage()` 로 한국어 오류만 보여 준다. 회귀 테스트: `apps/web/src/lib/__tests__/errors.test.tsx`.
+  - 정적 파일: 소스맵을 만들지 않고(`vite.config.ts`), 없는 경로(`/.env`, `/.git/config` 등)는 모두 앱 첫 화면 HTML 로 응답한다.
 - 점검 이력은 [SECURITY_REVIEW.md](./SECURITY_REVIEW.md).

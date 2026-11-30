@@ -104,7 +104,7 @@ export function authRoutes({ ctx, authenticate, optionalAuth, authLimit: strict,
    */
   app.post('/oauth/apple/form-post', strict, async (c) => {
     const form = Object.fromEntries(new URLSearchParams(await c.req.text()));
-    const body = parse(z.object({ code: z.string().optional(), state: z.string().optional(), user: z.string().optional(), id_token: z.string().optional(), error: z.string().optional() }), form);
+    const body = parse(z.object({ code: z.string().max(4096).optional(), state: z.string().max(512).optional(), user: z.string().max(2048).optional(), id_token: z.string().max(8192).optional(), error: z.string().max(200).optional() }), form);
     const target = new URL(`${ctx.config.PUBLIC_WEB_URL.replace(/\/$/, '')}/auth/callback/apple`);
     if (body.error) target.searchParams.set('error', body.error);
     if (body.code) target.searchParams.set('code', body.code);
@@ -123,7 +123,7 @@ export function authRoutes({ ctx, authenticate, optionalAuth, authLimit: strict,
 
   app.get('/oauth/:provider/authorize', async (c) => {
     const { provider } = parse(providerParam, c.req.param());
-    const q = parse(z.object({ redirectUri: z.string().url(), state: z.string().min(8) }), c.req.query());
+    const q = parse(z.object({ redirectUri: z.string().url().max(2048), state: z.string().min(8).max(512) }), c.req.query());
     return c.json({ url: oauth.getAuthorizeUrl(provider, q.redirectUri, q.state) });
   });
 

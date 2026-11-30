@@ -16,6 +16,9 @@ import type {
 
 export const API_VERSION = 'v1';
 
+/** 서버가 만든 ID(UUIDv7·상품 ID 등)를 받는 칸 — 길이 제한이 없으면 큰 값이 주문 metadata 등에 그대로 저장돼 저장 공간을 고갈시킬 수 있다(보안 점검 2026-11-30) */
+export const idString = z.string().max(64);
+
 // ---------------------------------------------------------------------------
 // 공통
 // ---------------------------------------------------------------------------
@@ -113,13 +116,13 @@ export const signupSchema = z.object({
 export type SignupDto = z.input<typeof signupSchema>;
 
 export const loginSchema = z.object({
-  email: z.email('올바른 이메일 주소를 입력해 주세요.'),
-  password: z.string().min(1, '비밀번호를 입력해 주세요.'),
+  email: z.email('올바른 이메일 주소를 입력해 주세요.').max(254),
+  password: z.string().min(1, '비밀번호를 입력해 주세요.').max(200),
 });
 export type LoginDto = z.input<typeof loginSchema>;
 
 export const guestSchema = z.object({ deviceId: z.string().min(8).max(128).optional() });
-export const refreshSchema = z.object({ refreshToken: z.string().min(10) });
+export const refreshSchema = z.object({ refreshToken: z.string().min(10).max(1024) });
 
 /** 비밀번호 재설정 메일 요청 — 가입 여부와 관계없이 200 */
 export const forgotPasswordSchema = z.object({ email: z.email('올바른 이메일 주소를 입력해 주세요.').max(120) });
@@ -134,7 +137,7 @@ export type ResetPasswordDto = z.input<typeof resetPasswordSchema>;
 
 /** 로그인 상태에서 비밀번호 변경 (이메일 계정만) */
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, '현재 비밀번호를 입력해 주세요.'),
+  currentPassword: z.string().min(1, '현재 비밀번호를 입력해 주세요.').max(200),
   newPassword: z.string().min(8, '비밀번호는 8자 이상이어야 해요.').max(72),
 });
 export type ChangePasswordDto = z.input<typeof changePasswordSchema>;
@@ -142,12 +145,12 @@ export type ChangePasswordDto = z.input<typeof changePasswordSchema>;
 export const SOCIAL_PROVIDERS = ['kakao', 'naver', 'google', 'apple'] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 export const oauthCallbackSchema = z.object({
-  code: z.string().min(1),
-  state: z.string().optional(),
-  redirectUri: z.string().url().optional(),
+  code: z.string().min(1).max(4096),
+  state: z.string().max(512).optional(),
+  redirectUri: z.string().url().max(2048).optional(),
   /** Apple 은 최초 로그인 시에만 이름을 전달 */
-  name: z.string().optional(),
-  idToken: z.string().optional(),
+  name: z.string().max(100).optional(),
+  idToken: z.string().max(8192).optional(),
 });
 
 export interface UserDto {
@@ -189,7 +192,7 @@ export type { SajuChart, FortuneEvaluation, FortuneScores, CompatibilityResult, 
 
 export const chartRequestSchema = z.object({
   birth: birthInputSchema.optional(),
-  profileId: z.string().optional(),
+  profileId: idString.optional(),
   /** 풀이에서 부를 이름(비회원 입력용). profileId 로 볼 때는 프로필 이름을 쓴다 */
   name: z.string().max(20).optional(),
 }).refine((v) => v.birth || v.profileId, { message: 'birth 또는 profileId 가 필요합니다.' });
@@ -281,7 +284,7 @@ export interface DailyFortuneDto {
 }
 
 export const yearlyRequestSchema = z.object({
-  profileId: z.string(),
+  profileId: idString,
   year: z.number().int().min(1900).max(2100),
 });
 
@@ -302,10 +305,10 @@ export interface YearlyFortuneDto {
 }
 
 export const compatibilityRequestSchema = z.object({
-  profileIdA: z.string().optional(),
+  profileIdA: idString.optional(),
   birthA: birthInputSchema.optional(),
   nameA: z.string().max(20).optional(),
-  profileIdB: z.string().optional(),
+  profileIdB: idString.optional(),
   birthB: birthInputSchema.optional(),
   nameB: z.string().max(20).optional(),
 }).refine((v) => (v.profileIdA || v.birthA) && (v.profileIdB || v.birthB), { message: '두 사람의 정보가 모두 필요합니다.' });
@@ -340,8 +343,8 @@ export type ReportType = (typeof REPORT_TYPES)[number];
 
 export const reportCreateSchema = z.object({
   type: z.enum(REPORT_TYPES),
-  profileId: z.string(),
-  partnerProfileId: z.string().optional(),
+  profileId: idString,
+  partnerProfileId: idString.optional(),
   year: z.number().int().min(1900).max(2100).optional(),
 });
 export type ReportCreateDto = z.input<typeof reportCreateSchema>;
@@ -391,7 +394,7 @@ export const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 export const requestIdSchema = z.string().regex(REQUEST_ID_PATTERN, '요청 ID 형식이 올바르지 않아요.');
 
 export const chatSendSchema = z.object({
-  profileId: z.string(),
+  profileId: idString,
   message: z.string().trim().min(1).max(500),
   requestId: requestIdSchema.optional(),
 });
@@ -448,12 +451,12 @@ export const PAYMENT_PROVIDERS = ['mock', 'toss', 'portone', 'groble', 'iap_appl
 export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
 
 export const orderCreateSchema = z.object({
-  productId: z.string(),
+  productId: idString,
   /** 단건 상품이 적용될 프로필(리포트 대상) */
-  profileId: z.string().optional(),
-  partnerProfileId: z.string().optional(),
+  profileId: idString.optional(),
+  partnerProfileId: idString.optional(),
   /** 타로 상세 리딩 대상 리딩 ID */
-  readingId: z.string().optional(),
+  readingId: idString.optional(),
   /**
    * 진행 중인 결제를 이어서 할 때 그 주문 ID — 서버가 같은 상품의 결제가 진행 중이라고 알려 주면(409 PAYMENT_IN_PROGRESS)
    * 사용자가 "결제하지 않았다"고 확인한 뒤 같은 주문으로 결제창을 다시 연다(새 주문을 만들지 않는다)
@@ -500,20 +503,20 @@ export interface CheckoutDto {
 
 export const paymentConfirmSchema = z.object({
   provider: z.enum(PAYMENT_PROVIDERS),
-  orderId: z.string(),
+  orderId: idString,
   amount: z.number().int().nonnegative(),
   /** 토스: paymentKey / 포트원: paymentId */
-  paymentKey: z.string().optional(),
+  paymentKey: z.string().max(200).optional(),
 });
 export type PaymentConfirmDto = z.input<typeof paymentConfirmSchema>;
 
 export const iapVerifySchema = z.object({
   platform: z.enum(['ios', 'android']),
-  productId: z.string(),
+  productId: idString,
   /** iOS: transactionId / signedTransaction, Android: purchaseToken */
-  receipt: z.string().min(1),
-  profileId: z.string().optional(),
-  readingId: z.string().optional(),
+  receipt: z.string().min(1).max(32768),
+  profileId: idString.optional(),
+  readingId: idString.optional(),
 });
 
 /**
@@ -700,7 +703,7 @@ export const tarotShuffleSchema = z.object({
   optionA: tarotOption,
   optionB: tarotOption,
   /** 궁합 타로에서 함께 볼 상대 프로필 (compat 에서 필수) */
-  partnerProfileId: z.string().optional(),
+  partnerProfileId: idString.optional(),
 });
 export type TarotShuffleDto = z.input<typeof tarotShuffleSchema>;
 
@@ -709,7 +712,7 @@ export const tarotDrawSchema = tarotShuffleSchema.extend({
   /** 뒤집힌 78장 중 고른 자리(0~77), 펼침 순서대로 */
   picks: z.array(z.number().int().min(0).max(TAROT_DECK_SIZE - 1)).min(1).max(10),
   /** 사주 결합 해석에 쓸 프로필 */
-  profileId: z.string().optional(),
+  profileId: idString.optional(),
 });
 export type TarotDrawDto = z.input<typeof tarotDrawSchema>;
 
@@ -813,7 +816,7 @@ export interface PublicConfigDto {
 }
 
 export const pushRegisterSchema = z.object({
-  token: z.string().min(10),
+  token: z.string().min(10).max(4096),
   platform: z.enum(['web', 'ios', 'android']),
 });
 
@@ -844,7 +847,7 @@ export type TojeongBirthDto = z.input<typeof tojeongBirthSchema>;
 export const tojeongRequestSchema = z
   .object({
     birth: tojeongBirthSchema.optional(),
-    profileId: z.string().optional(),
+    profileId: idString.optional(),
     /** 신수를 보는 해 (기본 tojeongDefaultYear(): KST 10월부터 다음 해) */
     year: z.number().int().min(1900).max(2049).optional(),
   })
@@ -924,9 +927,9 @@ const ymdString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '날짜는 YYYY-MM-DD 
 
 export const taekilCreateSchema = z
   .object({
-    profileId: z.string().min(1),
+    profileId: idString.min(1),
     /** 결혼 택일에서 함께 볼 상대 프로필(선택) */
-    partnerProfileId: z.string().min(1).optional(),
+    partnerProfileId: idString.min(1).optional(),
     purpose: z.enum(TAEKIL_PURPOSE_IDS),
     /** 기간으로 찾기 */
     from: ymdString.optional(),

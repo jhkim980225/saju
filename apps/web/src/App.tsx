@@ -14,6 +14,7 @@ import { recoverInAppPurchases } from './lib/payments';
 import { isMember, useSession } from './lib/session';
 import { LandingPage } from './pages/LandingPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { RouteErrorPage } from './pages/RouteErrorPage';
 
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
 const AskPage = lazyPage(() => import('./pages/AskPage'), 'AskPage');
@@ -110,6 +111,8 @@ function RootLayout() {
 export const routes = [
   {
     element: <RootLayout />,
+    // 화면을 그리다 난 오류·배포 뒤 지워진 코드 조각 — 기본 오류 화면(오류 내용과 코드 위치가 보임) 대신 안내 화면
+    errorElement: <RouteErrorPage />,
     children: [
       // 앱(Capacitor)은 랜딩 대신 오늘 탭으로 시작
       { path: '/', element: isNativeApp() ? <Navigate to="/today" replace /> : <LandingPage /> },

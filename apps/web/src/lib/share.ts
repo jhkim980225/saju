@@ -23,6 +23,8 @@ export interface SharePayload {
 }
 
 const KAKAO_SDK_SRC = 'https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js';
+/** 위 버전 파일의 SRI 해시(카카오 공식 안내 값과 같다) — 버전을 바꾸면 이 값도 카카오 문서에서 새로 가져와야 한다 */
+const KAKAO_SDK_INTEGRITY = 'sha384-DKYJZ8NLiK8MN4/C5P2dtSmLQ4KwPaoqAfyA/DfmEc1VDxu4yyC7wy6K1Hs90nka';
 
 interface KakaoSdk {
   init: (key: string) => void;
@@ -120,7 +122,7 @@ function readyKakao(): KakaoSdk | null {
 }
 
 function loadKakao(): Promise<KakaoSdk | null> {
-  kakaoLoading ??= loadScript(KAKAO_SDK_SRC).then(readyKakao, () => null);
+  kakaoLoading ??= loadScript(KAKAO_SDK_SRC, { integrity: KAKAO_SDK_INTEGRITY }).then(readyKakao, () => null);
   return kakaoLoading;
 }
 

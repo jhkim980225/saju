@@ -13,7 +13,7 @@ import { Button, Chip, EmptyState, PageHeader, Spinner, cx } from '@/components/
 import { qk, useConfig, useProfiles, useWallet } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { usePurchase } from '@/hooks/usePurchase';
-import { ApiError, api } from '@/lib/api';
+import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { uuid } from '@/lib/uuid';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/copy';
@@ -152,7 +152,7 @@ export function AskPage() {
             </ol>
             {aiEnabled && wallet.data && wallet.data.credits < creditCost && <RewardedAdCard />}
             {lastUser && CRISIS_PATTERN.test(lastUser.content) && <p className="mt-4 rounded-xl bg-subtle p-3 text-sm text-info">{t('ask.crisisNote')}</p>}
-            {send.error && !(send.error instanceof ApiError && send.error.code === 'INSUFFICIENT_CREDITS') && <p className="mt-3 text-sm text-danger">{send.error.message}</p>}
+            {send.error && !(send.error instanceof ApiError && send.error.code === 'INSUFFICIENT_CREDITS') && <p className="mt-3 text-sm text-danger">{friendlyMessage(send.error)}</p>}
             {(history.data?.length ?? 0) > 0 && (
               <div className="mt-6 text-center">
                 <button type="button" onClick={() => setConfirmClear(true)} disabled={send.isPending} className="inline-flex items-center gap-1.5 text-sm text-ink-3 underline disabled:opacity-40">
@@ -210,7 +210,7 @@ export function AskPage() {
         }
       >
         <p className="text-[15px] leading-relaxed text-ink-2">{t('ask.clear.body', { name: profile?.name ?? '' })}</p>
-        {clear.error && <p className="mt-2 text-sm text-danger">{clear.error.message}</p>}
+        {clear.error && <p className="mt-2 text-sm text-danger">{friendlyMessage(clear.error)}</p>}
       </BottomSheet>
       <PaywallSheet open={paywall} onClose={() => setPaywall(false)} productIds={['chat_pack_30', 'chat_pack_10']} subtitle="저장한 사주의 계산 결과를 바탕으로 AI가 답변합니다. 질문권은 유효기간이 없어요." onPurchase={onPurchase} />
     </div>

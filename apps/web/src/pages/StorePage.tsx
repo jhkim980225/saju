@@ -13,6 +13,7 @@ import { usePurchase } from '@/hooks/usePurchase';
 import { t } from '@/lib/copy';
 import { IS_TOSS } from '@/lib/platform';
 import { formatDateKo, won } from '@/lib/format';
+import { friendlyMessage } from '@/lib/api';
 
 const GROUPS: { title: string; match: (p: ProductDto) => boolean }[] = [
   { title: '사주 리포트', match: (p) => p.type === 'one_time' && !isTopicReportProduct(p) },
@@ -42,7 +43,7 @@ export function StorePage() {
       const back = profileId ? `/saju/${profileId}${isTopicReportProduct(p) ? `#${TOPIC_REPORTS_ANCHOR}` : ''}` : '/my/payments';
       await purchase({ product: p, profileId, returnTo: back });
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('payment.failBody'));
+      setError(friendlyMessage(e, t('payment.failBody')));
     } finally {
       setBusy(null);
       setTarget(null);

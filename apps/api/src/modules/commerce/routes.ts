@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { iapCheckSchema, iapVerifySchema, orderCreateSchema, paymentConfirmSchema, tossIapIntentSchema, tossIapVerifySchema } from '@saju/shared';
+import { iapCheckSchema, iapVerifySchema, idString, orderCreateSchema, paymentConfirmSchema, tossIapIntentSchema, tossIapVerifySchema } from '@saju/shared';
 import { AppError, forbidden } from '../../lib/errors.js';
 import { headersOf, readJson, requireUser, type AppEnv, type Ctx, type RouteKit } from '../../lib/http.js';
 import { parse } from '../../lib/validate.js';
@@ -9,7 +9,7 @@ import { parse } from '../../lib/validate.js';
 export function commerceRoutes({ ctx, authenticate, optionalAuth, adminLimit }: RouteKit) {
   const { commerce, tossIap } = ctx.services;
   const app = new Hono<AppEnv>();
-  const idParam = z.object({ id: z.string() });
+  const idParam = z.object({ id: idString });
 
   const requireAdmin = (c: Ctx) => {
     const token = c.req.header('x-admin-token');
@@ -44,7 +44,7 @@ export function commerceRoutes({ ctx, authenticate, optionalAuth, adminLimit }: 
 
   /** 결제창 실패/취소 리다이렉트 */
   app.post('/payments/fail', authenticate, async (c) => {
-    const body = parse(z.object({ orderId: z.string(), code: z.string().optional(), message: z.string().optional() }), await readJson(c));
+    const body = parse(z.object({ orderId: idString, code: z.string().max(100).optional(), message: z.string().max(200).optional() }), await readJson(c));
     return c.json(await commerce.markFailed(requireUser(c).id, body.orderId, `${body.code ?? 'USER_CANCEL'}: ${body.message ?? ''}`));
   });
 

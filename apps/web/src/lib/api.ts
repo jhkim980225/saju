@@ -50,6 +50,7 @@ import type {
 } from '@saju/shared';
 import type { DreamInterpretDto, DreamInterpretationDto } from '@saju/shared/dream';
 import { API_BASE } from './config';
+import { t } from './copy';
 import { IS_TOSS } from './platform';
 import { ensureSession, reloadSessionFromStorage, useSession } from './session';
 
@@ -64,6 +65,24 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+const HANGUL = /[가-힣]/;
+
+/** 응답에 쓸 만한 오류 문구가 없을 때 상태 코드로 고르는 안내 */
+function statusMessage(status: number): string {
+  if (status === 429) return t('error.tooMany');
+  if (status === 408 || status === 504 || status === 524) return t('error.timeout.title');
+  return t('error.server.title');
+}
+
+/**
+ * 화면에 보여 줄 오류 문구 — 서버가 준 한국어 안내(ApiError)와 우리 코드가 일부러 던진 한국어 오류만 그대로 쓰고,
+ * 그 밖의 예외(TypeError·SyntaxError·외부 SDK 의 영어 메시지 등)는 기술적인 내용이 보이지 않게 fallback 으로 바꾼다.
+ */
+export function friendlyMessage(e: unknown, fallback: string = t('error.server.title')): string {
+  if (e instanceof Error && e.message && HANGUL.test(e.message)) return e.message;
+  return fallback;
 }
 
 type Auth = 'none' | 'optional' | 'required';
@@ -120,11 +139,18 @@ export async function request<T>(method: string, path: string, opts: { body?: un
     }
   }
   if (res.status === 204) return undefined as T;
-  const text = await res.text();
-  const data = text ? (JSON.parse(text) as unknown) : null;
+  const text = await res.text().catch(() => '');
+  // Cloudflare 오류 페이지(502·503·1101 등)처럼 JSON 이 아닌 응답도 온다 — 파싱 오류 문구가 화면에 보이지 않게 한다
+  let data: unknown = null;
+  try {
+    data = text ? (JSON.parse(text) as unknown) : null;
+  } catch {
+    if (res.ok) throw new ApiError(res.status, 'BAD_RESPONSE', t('error.server.title'));
+  }
   if (!res.ok) {
     const err = (data as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error;
-    throw new ApiError(res.status, err?.code ?? 'UNKNOWN', err?.message ?? '잠시 문제가 생겼어요', err?.details);
+    const message = err?.message && HANGUL.test(err.message) ? err.message : statusMessage(res.status);
+    throw new ApiError(res.status, err?.code ?? 'UNKNOWN', message, err?.details);
   }
   return data as T;
 }

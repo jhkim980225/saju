@@ -58,6 +58,7 @@ export function routes(): Route[] {
     { path: '/store', title: `이용권·리포트 — 사주분석서·신년운세·궁합 리포트 | ${SITE}`, description: '평생 사주분석서, 신년운세, 궁합, 연애·결혼운, 재물·직업운 리포트와 AI 상담 질문권의 가격과 구성을 확인할 수 있어요.', changefreq: 'monthly', priority: 0.4 },
     { path: '/legal/terms', title: `이용약관 | ${SITE}`, description: '달달사주 이용약관입니다.', changefreq: 'monthly', priority: 0.1 },
     { path: '/legal/privacy', title: `개인정보 처리방침 | ${SITE}`, description: '달달사주 개인정보 처리방침입니다.', changefreq: 'monthly', priority: 0.1 },
+    { path: '/legal/refund', title: `청약 철회·환불 규정 | ${SITE}`, description: '달달사주 유료 콘텐츠의 청약 철회와 환불 기준, 환불 절차입니다.', changefreq: 'monthly', priority: 0.1 },
     { path: '/legal/disclaimer', title: `면책 고지 | ${SITE}`, description: '달달사주의 사주·운세·타로 콘텐츠가 참고 정보라는 점과 AI 풀이에 관한 안내입니다.', changefreq: 'monthly', priority: 0.1 },
     { path: '/basics', title: `사주 기초 — 사주를 처음 접하는 분을 위한 안내 | ${SITE}`, description: '사주팔자, 천간과 지지, 일간, 오행, 십성, 용신, 대운까지 사주 풀이를 읽는 데 필요한 기본 개념을 순서대로 정리했습니다.', changefreq: 'monthly', priority: 0.7 },
     { path: '/tojeong', title: `토정비결 — 생년월일로 보는 한 해의 흐름 | ${SITE}`, description: '토정비결 144괘로 보는 한 해 운세와 열두 달 흐름. 생년월일만 넣으면 무료로 볼 수 있어요.', changefreq: 'weekly', priority: 0.8 },

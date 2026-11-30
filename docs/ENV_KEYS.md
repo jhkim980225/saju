@@ -18,7 +18,7 @@
 | `JWT_REFRESH_SECRET` | api·secret | 리프레시 토큰 | 위와 동일(다른 값) | 위와 동일 |
 | `PUBLIC_WEB_URL` | api·vars | 결제·소셜로그인 리다이렉트, 비밀번호 재설정 메일 링크의 기준 주소 | 운영 웹 도메인 (https) | `http://localhost:5173` |
 | `PUBLIC_WEB_URL` | web 빌드 | 사전 렌더링(`apps/web/scripts/prerender.mts`)의 canonical·og·`sitemap.xml` 주소 기준. 배포 때 셸 환경 변수로 넘긴다(`PUBLIC_WEB_URL=https://도메인 npm run deploy`) | 운영 웹 도메인 (https) | `https://daldalsaju.com` |
-| `CORS_ORIGINS` | api·vars | 허용 오리진. 웹은 Worker 와 같은 출처라 필요 없고 Capacitor 앱 때문에 둔다 | 웹 도메인 + `capacitor://localhost,https://localhost,http://localhost` | 로컬 기본값 |
+| `CORS_ORIGINS` | api·vars | 허용 오리진. 웹은 Worker 와 같은 출처라 필요 없고 Capacitor 앱 때문에 둔다 | 웹 도메인 + `capacitor://localhost,https://localhost`(운영에는 `http://localhost` 를 넣지 않는다) | 로컬 기본값 |
 | `PAYMENT_PROVIDER` | api·vars | 결제사 선택 | **`groble`**(2026-10-15 결정). 대안 `toss`·`portone` | `mock` — **운영에서는 기동 실패** |
 | `VITE_API_BASE_URL` | web | API 주소. 웹은 같은 Worker 가 API 를 내므로 비워 둔다 | 앱 빌드는 운영 절대 주소 필수(`https://도메인/api/v1`) | 같은 출처 `/api/v1` |
 

@@ -9,6 +9,7 @@ import { newId, randomToken } from '../../lib/ids.js';
 import { hashPassword, verifyPassword } from '../../lib/password.js';
 import { hashToken, signAccessToken } from '../../lib/tokens.js';
 import { MAIL_ENV_KEYS, type MailService } from '../mail/service.js';
+import { createResetMailThrottle } from './loginThrottle.js';
 import type { UserService } from '../users/service.js';
 
 const DAY = 86_400_000;
@@ -52,6 +53,7 @@ export function buildPasswordResetMail(link: string, appName: string): { subject
 }
 
 export function createAuthService(config: AppConfig, db: Db, users: UserService, mail: MailService) {
+  const resetMailThrottle = createResetMailThrottle(db);
   const issue = async (user: User, userAgent?: string, rowId = newId()): Promise<AuthTokensDto> => {
     const accessToken = await signAccessToken({ sub: user.id, role: user.role === 'admin' ? 'admin' : 'user', provider: user.provider }, config.JWT_ACCESS_SECRET, config.ACCESS_TOKEN_TTL_SEC);
     const refreshToken = randomToken(48);
@@ -112,6 +114,8 @@ export function createAuthService(config: AppConfig, db: Db, users: UserService,
     mailEnabled: () => mail.enabled,
     async requestPasswordReset(email: string): Promise<void> {
       if (!mail.enabled) throw notConfigured('비밀번호 재설정 메일(Resend)', MAIL_ENV_KEYS);
+      // 가입 여부와 관계없이 센다(응답은 항상 같다) — 한도를 넘으면 조용히 보내지 않는다
+      if (!(await resetMailThrottle.take(email))) return;
       const user = await users.findByEmail(email);
       if (!user || user.provider !== 'email' || !user.passwordHash) return;
       const token = randomToken(32);

@@ -2,7 +2,7 @@
  * 웹 약관·처리방침 본문 — 문의처 우선순위(서버 SUPPORT_EMAIL → 사업자 이메일), 위탁·국외 이전 목록, 공지 통로 문구.
  */
 import { describe, expect, it } from 'vitest';
-import { BUSINESS, webPrivacy, webTerms, type BusinessInfo } from '../legal';
+import { BUSINESS, bizInfoCheckUrl, webPrivacy, webRefund, webTerms, type BusinessInfo } from '../legal';
 
 const EMPTY: BusinessInfo = { ...BUSINESS, NAME: '', REPRESENTATIVE: '', REG_NO: '', MAIL_ORDER_NO: '', ADDRESS: '', EMAIL: '', PHONE: '', PRIVACY_OFFICER: '' };
 const text = (body: string[]) => body.join('\n');
@@ -32,5 +32,24 @@ describe('처리방침', () => {
   it('약관·처리방침 변경은 화면 위쪽 공지로 알린다고 적는다', () => {
     expect(text(webTerms(EMPTY).body)).toContain('서비스 화면 위쪽의 공지로 알립니다');
     expect(text(webPrivacy(EMPTY).body)).toContain('서비스 화면 위쪽의 공지로 알립니다');
+  });
+});
+
+describe('청약 철회·환불 규정', () => {
+  it('이용약관 제5조·제6조를 그대로 담고 다른 조항은 넣지 않는다', () => {
+    const terms = webTerms(EMPTY, 'help@example.com').body;
+    const refund = webRefund(EMPTY, 'help@example.com').body;
+    expect(refund).toContain(terms.find((p) => p.startsWith('제5조')));
+    expect(refund).toContain(terms.find((p) => p.startsWith('제6조')));
+    expect(refund.some((p) => p.startsWith('제4조') || p.startsWith('제7조'))).toBe(false);
+    expect(text(refund)).toContain('이메일(help@example.com)');
+  });
+});
+
+describe('사업자정보 확인 링크', () => {
+  it('사업자등록번호가 10자리일 때만 공정위 공개 페이지 주소를 만든다', () => {
+    expect(bizInfoCheckUrl({ ...EMPTY, REG_NO: '123-45-67890' })).toBe('https://www.ftc.go.kr/bizCommPop.do?wrkr_no=1234567890');
+    expect(bizInfoCheckUrl(EMPTY)).toBeNull();
+    expect(bizInfoCheckUrl({ ...EMPTY, REG_NO: '123-45' })).toBeNull();
   });
 });

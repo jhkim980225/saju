@@ -16,7 +16,7 @@ export function pushRoutes({ ctx, authenticate }: RouteKit) {
   });
 
   app.delete('/tokens', async (c) => {
-    const body = parse(z.object({ token: z.string() }), await readJson(c));
+    const body = parse(z.object({ token: z.string().max(4096) }), await readJson(c));
     await push.unregister(requireUser(c).id, body.token);
     return noContent(c);
   });

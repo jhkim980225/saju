@@ -18,7 +18,7 @@ export function taekilRoutes({ ctx, authenticate }: RouteKit) {
   app.get('/', async (c) => c.json(await taekil.list(requireUser(c).id)));
 
   app.get('/:id', async (c) => {
-    const { id } = parse(z.object({ id: z.string() }), c.req.param());
+    const { id } = parse(z.object({ id: z.string().max(64) }), c.req.param());
     return c.json(await taekil.get(requireUser(c).id, id));
   });
 

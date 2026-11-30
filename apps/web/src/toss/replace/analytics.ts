@@ -82,7 +82,7 @@ export function toTossEvent(event: AnalyticsEvent, props: Props = {}): { log_nam
 }
 
 /** 외부 스크립트는 불러오지 않는다 */
-export function loadScript(_src: string, _attrs: { crossOrigin?: 'anonymous' } = {}): Promise<void> {
+export function loadScript(_src: string, _attrs: { crossOrigin?: 'anonymous'; integrity?: string } = {}): Promise<void> {
   return Promise.reject(new Error('토스 빌드에서는 외부 스크립트를 불러오지 않아요.'));
 }
 

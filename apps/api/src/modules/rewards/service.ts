@@ -83,21 +83,23 @@ export function createRewardsService(config: AppConfig, db: Db, commerce: Commer
       if (!pem) throw badRequest('알 수 없는 서명 키예요.');
       const ok = verify('sha256', Buffer.from(message, 'utf8'), { key: createPublicKey(pem), dsaEncoding: 'der' }, Buffer.from(signature, 'base64url'));
       if (!ok) throw badRequest('서명 검증에 실패했어요.');
+      // 서명 뒤에 덧붙인 값(예: 서명 안 된 user_id)은 쓰지 않는다 — 아래 값은 모두 서명된 부분에서 읽는다
+      const signed = new URLSearchParams(message);
 
       // 다른 앱의 광고 단위가 콜백 URL 을 우리 서버로 지정해 보상을 받아 가는 것 방지
-      const adUnit = params.get('ad_unit') ?? '';
+      const adUnit = signed.get('ad_unit') ?? '';
       if (allowedUnits.length > 0 ? !allowedUnits.some((u) => adUnit === u || u.endsWith(`/${adUnit}`)) : config.isProd) {
         return { granted: false, reason: 'AD_UNIT_NOT_ALLOWED' };
       }
-      const transactionId = params.get('transaction_id');
-      const userId = params.get('user_id');
+      const transactionId = signed.get('transaction_id');
+      const userId = signed.get('user_id');
       if (!transactionId || !userId) return { granted: false, reason: 'MISSING_PARAMS' };
       const eventId = `admob:${transactionId}`;
       // 같은 거래가 동시에 두 번 와도 먼저 기록한 쪽만 지급한다.
       // 기록에는 사용자 ID·SSV 쿼리 전체를 두지 않는다 — 누구에게 줬는지는 질문권 원장에 있고, 이 행은 거래 ID 중복 차단에만 쓴다(30일 뒤 정리)
       const recorded = await db
         .insert(webhookEvents)
-        .values({ id: eventId, provider: 'admob', eventType: 'reward', payload: { adUnit, rewardAmount: params.get('reward_amount'), timestamp: params.get('timestamp') }, processedAt: now() })
+        .values({ id: eventId, provider: 'admob', eventType: 'reward', payload: { adUnit, rewardAmount: signed.get('reward_amount'), timestamp: signed.get('timestamp') }, processedAt: now() })
         .onConflictDoNothing()
         .returning({ id: webhookEvents.id });
       if (recorded.length === 0) return { granted: false, reason: 'DUPLICATE' };

@@ -10,7 +10,7 @@ export function chatRoutes({ ctx, authenticate }: RouteKit) {
   app.use('*', authenticate);
 
   app.get('/', async (c) => {
-    const q = parse(z.object({ profileId: z.string() }), c.req.query());
+    const q = parse(z.object({ profileId: z.string().max(64) }), c.req.query());
     return c.json(await chat.history(requireUser(c).id, q.profileId));
   });
 
@@ -20,7 +20,7 @@ export function chatRoutes({ ctx, authenticate }: RouteKit) {
   });
 
   app.delete('/', async (c) => {
-    const q = parse(z.object({ profileId: z.string() }), c.req.query());
+    const q = parse(z.object({ profileId: z.string().max(64) }), c.req.query());
     await chat.clear(requireUser(c).id, q.profileId);
     return noContent(c);
   });

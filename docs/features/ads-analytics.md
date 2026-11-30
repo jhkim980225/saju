@@ -115,6 +115,8 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 
 **토스 빌드**: `AdSlot`·`RewardedAdCard`·`ShareSheet`·`lib/share.ts`·`lib/analytics.ts` 는 토스 빌드에서 `apps/web/src/toss/replace/*` 로 바뀐다([toss-miniapp.md](toss-miniapp.md)).
 
+**비밀 값이 든 주소**: `/password/reset`, `/auth/callback/*`, `/payments/*` 에서는 Meta·카카오 픽셀 PageView 를 보내지 않는다. 픽셀 SDK 는 주소 전체(재설정 token, 로그인 code)를 보내기 때문이다. GA4 는 쿼리를 지운 주소를 보내므로 그대로 보낸다. 카카오 SDK 는 버전 고정 주소에 SRI(`integrity`)를 붙여 불러온다(2026-11-30 보안 점검).
+
 ## 주의사항 / 알려진 이슈
 
 1. **모두 꺼져 있다**: 웹 광고·분석 3종·카카오톡 공유는 키가 없다. 분석이 꺼져 있어 `purchase` 같은 전환이 기록되지 않는다. 남김(외부 작업): 매체 키 발급과 웹 빌드 설정은 운영자가 한다([ADS_ANALYTICS.md](../ADS_ANALYTICS.md)).

@@ -14,7 +14,7 @@ export function fortuneRoutes({ ctx, authenticate }: RouteKit) {
 
   /** 오늘의 운세 — 저장된 프로필 기준 (프로필 미지정 시 대표 프로필) */
   app.get('/daily', authenticate, async (c) => {
-    const q = parse(z.object({ profileId: z.string().optional(), date: dateQuery.optional() }), c.req.query());
+    const q = parse(z.object({ profileId: z.string().max(64).optional(), date: dateQuery.optional() }), c.req.query());
     const user = requireUser(c);
     const profile = q.profileId ? await profiles.getOwned(user.id, q.profileId) : await profiles.primary(user.id);
     if (!profile) return c.json({ needsProfile: true });
@@ -29,7 +29,7 @@ export function fortuneRoutes({ ctx, authenticate }: RouteKit) {
 
   /** 신년운세 — 미구매 시 총운·첫 두 달만 공개 */
   app.get('/yearly', authenticate, async (c) => {
-    const q = parse(z.object({ profileId: z.string(), year: z.coerce.number().int().min(1900).max(2100).optional() }), c.req.query());
+    const q = parse(z.object({ profileId: z.string().max(64), year: z.coerce.number().int().min(1900).max(2100).optional() }), c.req.query());
     const user = requireUser(c);
     const profile = await profiles.getOwned(user.id, q.profileId);
     const year = q.year ?? targetFortuneYear();

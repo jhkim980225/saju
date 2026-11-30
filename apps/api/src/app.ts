@@ -140,13 +140,15 @@ export function buildApp(opts: { config: AppConfig; db: Db; deps?: ServiceDeps; 
       return c.json({ error: { code: ERROR_CODES.VALIDATION, message: err.message } }, 400);
     }
     if (err instanceof HTTPException && err.status < 500) {
-      return c.json({ error: { code: ERROR_CODES.VALIDATION, message: err.message || '잘못된 요청이에요.' } }, err.status);
+      // Hono 기본 문구는 영어라 한국어 문구일 때만 그대로 쓴다
+      return c.json({ error: { code: ERROR_CODES.VALIDATION, message: /[가-힣]/.test(err.message) ? err.message : '잘못된 요청이에요.' } }, err.status);
     }
     console.error(`[api] ${c.req.method} ${c.req.path}`, safeErrorText(err));
     services.ops.serverError(c.req.method, c.req.path, err);
     return c.json({ error: { code: ERROR_CODES.INTERNAL, message: '일시적인 오류가 발생했어요. 잠시 후 다시 시도해 주세요.' } }, 500);
   });
-  app.notFound((c) => c.json({ error: { code: ERROR_CODES.NOT_FOUND, message: `경로를 찾을 수 없어요: ${c.req.method} ${c.req.path}` } }, 404));
+  // 요청 경로를 문구에 되풀이하지 않는다 — 화면에 그대로 보일 수 있는 문구라 사용자용 안내만 둔다
+  app.notFound((c) => c.json({ error: { code: ERROR_CODES.NOT_FOUND, message: '요청한 기능을 찾을 수 없어요.' } }, 404));
 
   app.get('/health', (c) => c.json({ ok: true, time: new Date().toISOString() }));
 

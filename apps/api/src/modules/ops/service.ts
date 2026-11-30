@@ -39,6 +39,9 @@ export const EVENT_RETENTION_MS = { request: 2 * DAY, reward: 30 * DAY, payment:
 const REWARD_PROVIDERS = ['admob', 'toss_ad'];
 /** 로그인 실패 집계 보관 기간 — 집계 창(15분)이 지난 행은 없는 것과 같다 */
 const LOGIN_FAILURE_RETENTION_MS = DAY;
+/** 웹훅 서명 실패를 기록하는 최소 간격(같은 isolate 기준) */
+const WEBHOOK_REJECT_RECORD_GAP_MS = 10_000;
+const lastWebhookReject = new Map<string, number>();
 
 /** AI 단가(달러 / 100만 토큰: 입력, 출력). 캐시 쓰기는 입력의 1.25배, 캐시 읽기는 0.1배로 어림한다 */
 const AI_PRICES: [prefix: string, input: number, output: number][] = [
@@ -300,6 +303,10 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
     },
     /** 서명·형식 검증에 실패한 결제 웹훅 — 웹훅 비밀값이 바뀌었으면 결제가 확인되지 않으니 바로 알린다 */
     async webhookRejected(providerId: string) {
+      // 서명이 틀린 요청을 쏟아부어도 D1 쓰기가 요청마다 생기지 않게 같은 isolate 에서는 짧게 묶는다(알림 자체는 once 로 이미 묶인다)
+      const t = Date.now();
+      if (t - (lastWebhookReject.get(providerId) ?? 0) < WEBHOOK_REJECT_RECORD_GAP_MS) return;
+      lastWebhookReject.set(providerId, t);
       await Promise.all([
         bump({ 'webhook.rejected': 1 }),
         once(`webhook:${providerId}`, INCIDENT_ALERT_WINDOW_MS, `🚫 결제 웹훅 검증 실패 · ${paymentLabel(providerId)} · 서명이 틀린 알림을 거절했어요. 웹훅 비밀값(시크릿)이 결제사 설정과 같은지 확인해 주세요. 계속되면 결제가 확인되지 않아요`),

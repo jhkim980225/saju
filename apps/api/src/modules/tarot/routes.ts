@@ -11,7 +11,7 @@ export function tarotRoutes({ ctx, authenticate }: RouteKit) {
 
   /** 오늘의 카드 — 같은 사람·같은 날은 같은 카드 */
   app.get('/daily', async (c) => {
-    const q = parse(z.object({ profileId: z.string().optional() }), c.req.query());
+    const q = parse(z.object({ profileId: z.string().max(64).optional() }), c.req.query());
     return c.json(await tarot.daily(requireUser(c).id, q.profileId));
   });
 
@@ -24,12 +24,12 @@ export function tarotRoutes({ ctx, authenticate }: RouteKit) {
   app.get('/readings', async (c) => c.json(await tarot.history(requireUser(c).id)));
 
   app.get('/readings/:id', async (c) => {
-    const { id } = parse(z.object({ id: z.string() }), c.req.param());
+    const { id } = parse(z.object({ id: z.string().max(64) }), c.req.param());
     return c.json(await tarot.get(requireUser(c).id, id));
   });
 
   app.delete('/readings/:id', async (c) => {
-    const { id } = parse(z.object({ id: z.string() }), c.req.param());
+    const { id } = parse(z.object({ id: z.string().max(64) }), c.req.param());
     await tarot.remove(requireUser(c).id, id);
     return noContent(c);
   });

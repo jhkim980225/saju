@@ -66,6 +66,13 @@ function boot(env: Env) {
 
 export default {
   async fetch(request, env, ctx) {
+    // 운영 도메인의 평문 HTTP 요청은 HTTPS 로 돌려보낸다(308: 메서드·본문 유지). 정적 화면은 이 코드를 거치지 않으므로
+    // Cloudflare 대시보드의 'Always Use HTTPS' 도 켜 둔다(docs/DEPLOY.md). 로컬(wrangler dev)은 http 그대로 둔다
+    const url = new URL(request.url);
+    if (url.protocol === 'http:' && /(^|\.)daldalsaju\.com$/.test(url.hostname)) {
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 308);
+    }
     const { app, ready } = boot(env);
     await ready;
     return app.fetch(request, env, ctx);

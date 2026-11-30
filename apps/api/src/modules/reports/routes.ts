@@ -21,13 +21,13 @@ export function reportRoutes({ ctx, authenticate }: RouteKit) {
   });
 
   app.get('/:id', async (c) => {
-    const { id } = parse(z.object({ id: z.string() }), c.req.param());
+    const { id } = parse(z.object({ id: z.string().max(64) }), c.req.param());
     return c.json(await reports.get(requireUser(c).id, id));
   });
 
   /** 다듬기 진행(본문 없이 가볍게) — 화면이 2초마다 폴링한다 */
   app.get('/:id/progress', async (c) => {
-    const { id } = parse(z.object({ id: z.string() }), c.req.param());
+    const { id } = parse(z.object({ id: z.string().max(64) }), c.req.param());
     return c.json(await reports.progress(requireUser(c).id, id));
   });
 

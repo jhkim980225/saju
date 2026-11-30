@@ -42,7 +42,7 @@ npx wrangler secret put GROBLE_PRODUCT_LINKS
 | 값 | 내용 |
 |---|---|
 | `PUBLIC_WEB_URL` | 운영 웹 주소(https). 결제·소셜 로그인 리다이렉트, 비밀번호 재설정 메일 링크의 기준 |
-| `CORS_ORIGINS` | 운영 도메인 + Capacitor 앱 오리진(`capacitor://localhost,https://localhost,http://localhost`). 웹은 같은 출처라 CORS 가 필요 없고, 앱 때문에 둔다 |
+| `CORS_ORIGINS` | 운영 도메인 + Capacitor 앱 오리진(`capacitor://localhost,https://localhost`). 웹은 같은 출처라 CORS 가 필요 없고, 앱 때문에 둔다. `http://localhost`(라이브 리로드용)는 운영에 넣지 않는다 |
 | `PAYMENT_PROVIDER` | `groble` |
 
 운영 모드(`NODE_ENV=production`)는 JWT 시크릿이 없거나 짧으면, 또는 `PAYMENT_PROVIDER=mock` 이면 요청을 처리하지 않고 실패한다.
@@ -78,6 +78,8 @@ Custom Domain 은 `wrangler.jsonc` 의 `routes`(`custom_domain: true`)에 적혀
 - [ ] (AI 키 있으면) 유료 리포트 열기 → 'AI가 문장을 다듬고 있어요 n/전체' → 최종본. Queue 가 도는지 확인하는 항목이다
 - [ ] `https://도메인/sitemap.xml`, `/robots.txt` 열림 → 네이버 서치어드바이저·구글 서치콘솔에 등록
 - [ ] 약관·개인정보처리방침에 사업자 정보가 들어갔는지
+- [ ] Cloudflare 대시보드 SSL/TLS: 'Always Use HTTPS' 켜기(정적 화면은 Worker 를 거치지 않아 Worker 의 리다이렉트가 닿지 않는다), 최소 TLS 1.2
+- [ ] Cloudflare 대시보드 Security → WAF: `/api/v1/auth/` IP 기준 요청 수 제한 규칙(Rate Limiting 바인딩은 느슨하다, [ops.md](./features/ops.md))
 - [ ] `npx wrangler d1 time-travel info dalbit-saju` 로 복구 지점이 나오는지 (아래)
 
 ## 4. 운영

@@ -38,6 +38,11 @@ export const startOfSeoulDay = (now = Date.now()) => Math.floor((now + KST_OFFSE
  * 그래서 같은 상품·같은 대상의 결제를 이 시간 안에 다시 시작하면 새 주문을 만들지 않고 진행 중인 주문으로 안내한다(409 PAYMENT_IN_PROGRESS)
  */
 export const CHECKOUT_RESUME_WINDOW_MS = 30 * 60_000;
+/**
+ * 한 사용자가 24시간 안에 만들 수 있는 미결제 주문(결제 대기·실패·취소) 수 — 결제하지 않은 주문을 끝없이 만들어
+ * D1 저장 공간을 채우는 것을 막는다(보안 점검 2026-11-30). 실패·취소도 세야 '만들고 바로 실패 처리'로 우회하지 못한다
+ */
+export const MAX_UNPAID_ORDERS_PER_DAY = 30;
 
 /**
  * 결제 확인 화면에 이 시간 넘게 머문 그로블 대기 주문만 '결제를 기다리는 주문'(awaitingAt)으로 표시한다.
@@ -632,7 +637,13 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       // 링크형 결제사(그로블)는 상품마다 결제창이 따로 있어야 한다 — 연결 안 된 상품은 주문을 만들기 전에 막는다
       if (gateway.checkoutUrl && !gateway.productRef?.(product.id)) throw notConfigured(`${product.name} 결제창`, gateway.envKeys);
 
-      const metadata = { profileId: dto.profileId, partnerProfileId: dto.partnerProfileId, readingId: dto.readingId };
+      // 상품에 필요한 대상만 저장한다 — 쓰지 않는 값까지 받아 두면 주문 행이 임의 값의 저장소가 된다(보안 점검 2026-11-30)
+      const metadata = {
+        profileId: requiresProfile(product) ? dto.profileId : undefined,
+        partnerProfileId: requiresProfile(product) ? dto.partnerProfileId : undefined,
+        readingId: requiresReading(product) ? dto.readingId : undefined,
+      };
+      dto = { ...dto, ...metadata };
       // 이미 가진 리포트·풀이를 다시 사는 것은 결제 전에 막는다(다시 결제해도 새로 받는 것이 없다)
       if (await ownsAllGrants(userId, product, metadata)) throw conflict('이미 구매한 콘텐츠예요. 보관함에서 바로 볼 수 있어요.', { reason: 'ALREADY_OWNED' });
 
@@ -663,6 +674,13 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
         const [prev] = await db.select({ status: orders.status }).from(orders).where(and(eq(orders.id, dto.resumeOrderId), eq(orders.userId, userId)));
         if (prev?.status === 'paid') throw conflict('이미 결제가 확인된 주문이에요.', { reason: 'ALREADY_PAID', orderId: dto.resumeOrderId });
       }
+
+      // 결제하지 않은 주문을 끝없이 만들어 저장 공간을 채우는 것을 막는다 — 정상 사용자는 하루에 몇 건이면 충분하다
+      const [{ n: unpaidToday } = { n: 0 }] = await db
+        .select({ n: count() })
+        .from(orders)
+        .where(and(eq(orders.userId, userId), ne(orders.status, 'paid'), ne(orders.status, 'refunded'), gte(orders.createdAt, Date.now() - DAY)));
+      if (unpaidToday >= MAX_UNPAID_ORDERS_PER_DAY) throw new AppError(429, ERROR_CODES.RATE_LIMITED, '결제를 시작한 주문이 너무 많아요. 잠시 뒤에 다시 시도해 주세요.');
 
       const order: typeof orders.$inferInsert = { id: newOrderId(), userId, productId: product.id, orderName: product.name, amount, status: 'pending', provider: gateway.id, metadata };
       await db.insert(orders).values(order);
@@ -858,7 +876,8 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     /** 결제사 웹훅 처리 (가상계좌 입금, 결제 취소 등 비동기 상태 변경) */
     async handleWebhook(providerId: string, headers: Record<string, string | string[] | undefined>, rawBody: string) {
       const gateway = gateways.byId[providerId as keyof Gateways['byId']];
-      if (!gateway || (providerId === 'mock' && config.isProd)) throw notFound('알 수 없는 결제사예요.');
+      // 설정하지 않은 결제사 경로는 검증·집계 전에 막는다 — 가짜 요청이 D1 쓰기와 운영 알림을 만들지 않게
+      if (!gateway || (providerId === 'mock' && config.isProd) || !gateway.isConfigured()) throw notFound('알 수 없는 결제사예요.');
       const event = await gateway.parseWebhook({ headers, rawBody });
       if (!event) {
         await ops?.webhookRejected(providerId);

@@ -195,7 +195,7 @@ VITE_ADMOB_UNIT_BANNER_RESULT_ANDROID=ca-app-pub-XXXXXXXXXXXXXXXX/NNNNNNNNNN
 
 **서버 쪽(apps/api `.env`)**
 
-- `CORS_ORIGINS` 기본값에 `capacitor://localhost`, `https://localhost` 가 이미 들어 있습니다. 운영에서 값을 덮어쓴다면 **두 origin 을 반드시 포함**하세요(`http://localhost` 는 라이브 리로드용).
+- `CORS_ORIGINS` 기본값에 `capacitor://localhost`, `https://localhost` 가 이미 들어 있습니다. 운영에서 값을 덮어쓴다면 **두 origin 을 반드시 포함**하세요(`http://localhost` 는 라이브 리로드용이라 로컬에서만 쓰고 운영 값에는 넣지 않습니다).
 - `APPLE_BUNDLE_ID=com.daldalsaju.app`(IAP 검증·Apple id_token `aud`), `GOOGLE_PLAY_PACKAGE_NAME=com.daldalsaju.app`, `APPLE_IAP_*`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `FCM_*` — §7, §8.
 
 ---

@@ -41,7 +41,7 @@ import { qk, useConfig, useProfiles, useWallet } from '@/hooks/queries';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { usePurchase } from '@/hooks/usePurchase';
-import { ApiError, api } from '@/lib/api';
+import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { uuid } from '@/lib/uuid';
 import { honorOf, t } from '@/lib/copy';
 
@@ -610,7 +610,7 @@ export function DreamAskPage() {
           {trimmed.length > 0 && trimmed.length < DREAM_TEXT_MIN && <p className="mt-2 text-sm text-ink-3">꿈 내용을 {DREAM_TEXT_MIN}자 이상 적어 주세요.</p>}
           {interpret.error && !(interpret.error instanceof ApiError && interpret.error.code === 'INSUFFICIENT_CREDITS') && (
             <p role="alert" className="mt-3 text-sm text-danger">
-              {interpret.error.message}
+              {friendlyMessage(interpret.error)}
             </p>
           )}
           <p className="mt-3 text-xs leading-relaxed text-ink-3">꿈 이야기는 풀이를 만드는 데에만 쓰고 서버에 저장하지 않아요.</p>

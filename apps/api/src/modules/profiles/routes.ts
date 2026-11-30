@@ -4,7 +4,7 @@ import { profileCreateSchema, profileUpdateSchema } from '@saju/shared';
 import { noContent, readJson, requireUser, type AppEnv, type RouteKit } from '../../lib/http.js';
 import { parse } from '../../lib/validate.js';
 
-const idParam = z.object({ id: z.string().min(1) });
+const idParam = z.object({ id: z.string().min(1).max(64) });
 
 export function profileRoutes({ ctx, authenticate }: RouteKit) {
   const { profiles } = ctx.services;
