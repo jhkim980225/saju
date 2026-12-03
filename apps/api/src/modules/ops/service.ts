@@ -11,7 +11,7 @@
 import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import type { AppConfig } from '../../config/env.js';
 import type { Db } from '../../db/client.js';
-import { chatMessages, loginFailures, opsCounters, orders, reports, tarotReadings, users, webhookEvents } from '../../db/schema.js';
+import { chatMessages, emailVerifications, loginFailures, opsCounters, orders, reports, tarotReadings, users, webhookEvents } from '../../db/schema.js';
 import { background, createOpsAlert } from '../../lib/alert.js';
 import { safeErrorText } from '../../lib/log.js';
 import { REQUEST_CLAIM_PROVIDER } from '../../lib/requestClaim.js';
@@ -387,7 +387,8 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
     },
     /**
      * 오래된 기록 지우기(매일 08:00 KST) — 하루 집계 40일, 요청 ID 선점 2일, 광고 보상 기록 30일, 결제 웹훅·스토어 알림 기록 180일,
-     * 지난 로그인 실패 집계(1일). 개인정보가 담길 수 있는 기록이 끝없이 쌓이지 않게 한다
+     * 지난 로그인 실패 집계(1일), 가입 이메일 인증(인증번호·가입용 토큰이 모두 만료되고 하루 지난 행).
+     * 개인정보가 담길 수 있는 기록이 끝없이 쌓이지 않게 한다
      */
     async cleanup() {
       const t = now();
@@ -400,6 +401,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
           and(sql`${webhookEvents.provider} not in (${sql.join([REQUEST_CLAIM_PROVIDER, ...REWARD_PROVIDERS].map((p) => sql`${p}`), sql`, `)})`, old(EVENT_RETENTION_MS.payment)),
         ),
         db.delete(loginFailures).where(lt(loginFailures.windowStart, t - LOGIN_FAILURE_RETENTION_MS)),
+        db.delete(emailVerifications).where(sql`max(${emailVerifications.expiresAt}, coalesce(${emailVerifications.tokenExpiresAt}, 0)) < ${t - DAY}`),
       ]);
     },
   };

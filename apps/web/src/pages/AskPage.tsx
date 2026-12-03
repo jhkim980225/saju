@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CRISIS_PATTERN, type ChatMessageDto, type ProductDto } from '@saju/shared';
 import { SendHorizontal, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useDesktop } from '@/lib/useDesktop';
 import { useNavigate } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { AskSegment } from '@/components/AskSegment';
@@ -21,10 +22,12 @@ import { STORAGE_KEYS, storage } from '@/lib/storage';
 
 const SUGGESTIONS = ['career', 'money', 'workStyle', 'relationship'] as const;
 
+
 export function AskPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const gate = useSessionGate();
+  const desktop = useDesktop();
   const profiles = useProfiles();
   const config = useConfig();
   const wallet = useWallet();
@@ -84,11 +87,46 @@ export function AskPage() {
     await purchase({ product, returnTo: '/ask' });
   };
 
+  // 사주 고르기 + 상담 기준 안내 — 모바일은 대화 위, 데스크톱은 오른쪽 열
+  const context = profile && (
+    <>
+      {list.length > 1 && (
+        <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pt-1 lg:mx-0 lg:mb-3 lg:flex-wrap lg:overflow-visible lg:px-0 lg:pt-0">
+          {list.map((p) => (
+            <Chip key={p.id} active={p.id === profile.id} onClick={() => setProfileId(p.id)}>
+              {p.name}
+            </Chip>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 rounded-2xl border border-line bg-surface p-4 text-sm lg:mt-0 lg:rounded-3xl lg:p-6">
+        <p className="font-semibold lg:text-[15px]">{t('ask.contextCard', { name: profile.name })}</p>
+        <p className="mt-1 text-ink-2">
+          {profile.birth.calendar === 'lunar' ? '음력' : '양력'} {profile.birth.year}.{profile.birth.month}.{profile.birth.day}생 · {profile.zodiac}띠
+        </p>
+        <p className="mt-2 text-xs text-ink-3 lg:mt-3 lg:leading-relaxed">{aiEnabled ? t('ask.aiNotice') : t('ask.ruleNotice')}</p>
+      </div>
+    </>
+  );
+  // 추천 질문 — 모바일은 대화가 없을 때만, 데스크톱은 오른쪽 열에 늘 (대화가 있으면 '이어서 물어보기')
+  const suggestions = (
+    <div className="mt-6 lg:mt-0 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6">
+      <p className="text-sm font-semibold text-ink-2">{messages.length === 0 ? t('ask.suggestionsTitle') : t('ask.followUpTitle')}</p>
+      <div className="mt-3 flex flex-col items-start gap-2">
+        {SUGGESTIONS.map((k) => (
+          <Chip key={k} onClick={() => submit(t(`ask.suggestions.${k}`))} className="lg:h-auto lg:min-h-10 lg:whitespace-normal lg:py-2 lg:text-left">
+            {t(`ask.suggestions.${k}`)}
+          </Chip>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex min-h-page flex-col">
       <PageHeader
         title={t('ask.title')}
-        width="medium"
+        width="wide"
         right={
           wallet.data && aiEnabled ? (
             <button type="button" onClick={() => setPaywall(true)} className="tabular rounded-full border border-line-strong px-3 py-1.5 text-sm">
@@ -97,103 +135,100 @@ export function AskPage() {
           ) : undefined
         }
       />
-      <Page width="medium" className="flex-1 pb-40">
+      <Page width="wide" className="flex-1 pb-40 lg:pb-12">
         <div className="mb-3 lg:hidden">
           <AskSegment />
         </div>
         {gate.failed && <SessionGateError onRetry={gate.retry} />}
         {profiles.isLoading && <Spinner />}
         {profiles.isFetched && list.length === 0 && (
-          <EmptyState title={t('today.noProfileTitle')} body="내 사주를 저장하면 사주 풀이를 바탕으로 고민에 답변해 드려요." action={<Button onClick={() => navigate('/profiles/new?save=1&relation=self&next=/ask')}>{t('today.noProfileCta')}</Button>} />
+          <div className="lg:mt-4 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8">
+            <EmptyState title={t('today.noProfileTitle')} body="내 사주를 저장하면 사주 풀이를 바탕으로 고민에 답변해 드려요." action={<Button onClick={() => navigate('/profiles/new?save=1&relation=self&next=/ask')}>{t('today.noProfileCta')}</Button>} />
+          </div>
         )}
         {profile && (
-          <>
-            {list.length > 1 && (
-              <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pt-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
-                {list.map((p) => (
-                  <Chip key={p.id} active={p.id === profile.id} onClick={() => setProfileId(p.id)}>
-                    {p.name}
-                  </Chip>
-                ))}
-              </div>
-            )}
-            <div className="mt-3 rounded-2xl border border-line bg-surface p-4 text-sm">
-              <p className="font-semibold">{t('ask.contextCard', { name: profile.name })}</p>
-              <p className="mt-1 text-ink-2">
-                {profile.birth.calendar === 'lunar' ? '음력' : '양력'} {profile.birth.year}.{profile.birth.month}.{profile.birth.day}생 · {profile.zodiac}띠
-              </p>
-              <p className="mt-2 text-xs text-ink-3">{aiEnabled ? t('ask.aiNotice') : t('ask.ruleNotice')}</p>
-            </div>
+          // 데스크톱: 대화 8칸(입력창은 카드 아래쪽에 붙음) + 사주·질문권·추천 질문 4칸
+          <div className="lg:mt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+            <div className="lg:col-span-8 lg:flex lg:min-h-[calc(100dvh-10rem)] lg:flex-col lg:rounded-3xl lg:border lg:border-line lg:bg-surface">
+              <div className="lg:flex-1 lg:px-8 lg:pb-6 lg:pt-8">
+                {!desktop && context}
+                {!desktop && messages.length === 0 && !history.isLoading && suggestions}
 
-            {messages.length === 0 && !history.isLoading && (
-              <div className="mt-6">
-                <p className="text-sm font-semibold text-ink-2">{t('ask.suggestionsTitle')}</p>
-                <div className="mt-3 flex flex-col items-start gap-2">
-                  {SUGGESTIONS.map((k) => (
-                    <Chip key={k} onClick={() => submit(t(`ask.suggestions.${k}`))}>
-                      {t(`ask.suggestions.${k}`)}
-                    </Chip>
+                <ol className="mt-6 space-y-4 lg:mt-0" aria-live="polite">
+                  {messages.map((m) => (
+                    <li key={m.id} className={cx('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
+                      <div className={cx('max-w-[85%] whitespace-pre-line rounded-2xl px-4 py-3 text-[15px] leading-relaxed lg:max-w-[80%] lg:px-5 lg:py-4 lg:text-base lg:leading-[1.8]', m.role === 'user' ? 'bg-action text-on-action' : 'border border-line bg-surface lg:bg-page')}>{m.content}</div>
+                    </li>
                   ))}
-                </div>
+                  {send.isPending && (
+                    <li className="flex justify-start">
+                      <div className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-ink-3">{t('ask.typing')}…</div>
+                    </li>
+                  )}
+                </ol>
+                {desktop && messages.length === 0 && !history.isLoading && <EmptyState title={t('empty.ask.title')} />}
+                {aiEnabled && wallet.data && wallet.data.credits < creditCost && <RewardedAdCard />}
+                {lastUser && CRISIS_PATTERN.test(lastUser.content) && <p className="mt-4 rounded-xl bg-subtle p-3 text-sm text-info">{t('ask.crisisNote')}</p>}
+                {send.error && !(send.error instanceof ApiError && send.error.code === 'INSUFFICIENT_CREDITS') && <p className="mt-3 text-sm text-danger">{friendlyMessage(send.error)}</p>}
+                {(history.data?.length ?? 0) > 0 && (
+                  <div className="mt-6 text-center">
+                    <button type="button" onClick={() => setConfirmClear(true)} disabled={send.isPending} className="inline-flex items-center gap-1.5 text-sm text-ink-3 underline disabled:opacity-40">
+                      <Trash2 className="size-4" aria-hidden />
+                      {t('ask.clear.button')}
+                    </button>
+                  </div>
+                )}
+                <div ref={bottom} className="lg:scroll-mb-28" />
               </div>
-            )}
-
-            <ol className="mt-6 space-y-4" aria-live="polite">
-              {messages.map((m) => (
-                <li key={m.id} className={cx('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
-                  <div className={cx('max-w-[85%] whitespace-pre-line rounded-2xl px-4 py-3 text-[15px] leading-relaxed', m.role === 'user' ? 'bg-action text-on-action' : 'border border-line bg-surface')}>{m.content}</div>
-                </li>
-              ))}
-              {send.isPending && (
-                <li className="flex justify-start">
-                  <div className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-ink-3">{t('ask.typing')}…</div>
-                </li>
-              )}
-            </ol>
-            {aiEnabled && wallet.data && wallet.data.credits < creditCost && <RewardedAdCard />}
-            {lastUser && CRISIS_PATTERN.test(lastUser.content) && <p className="mt-4 rounded-xl bg-subtle p-3 text-sm text-info">{t('ask.crisisNote')}</p>}
-            {send.error && !(send.error instanceof ApiError && send.error.code === 'INSUFFICIENT_CREDITS') && <p className="mt-3 text-sm text-danger">{friendlyMessage(send.error)}</p>}
-            {(history.data?.length ?? 0) > 0 && (
-              <div className="mt-6 text-center">
-                <button type="button" onClick={() => setConfirmClear(true)} disabled={send.isPending} className="inline-flex items-center gap-1.5 text-sm text-ink-3 underline disabled:opacity-40">
-                  <Trash2 className="size-4" aria-hidden />
-                  {t('ask.clear.button')}
-                </button>
-              </div>
-            )}
-            <div ref={bottom} />
-          </>
-        )}
-      </Page>
-      {profile && (
-        <form
-          className="safe-bottom fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-canvas lg:bottom-0 lg:left-[var(--side-w)]"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit(text);
-          }}
-        >
-          <div className="mx-auto flex max-w-xl items-end gap-2 px-4 py-2 lg:max-w-3xl lg:px-8 lg:py-4">
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value.slice(0, 500))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              {/* 입력창 — 모바일은 하단 탭 위에 고정, 데스크톱은 대화 카드 아래쪽에 붙어 사이드바를 가리지 않는다 */}
+              <form
+                className="safe-bottom fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-canvas lg:sticky lg:bottom-0 lg:rounded-b-3xl lg:bg-surface"
+                onSubmit={(e) => {
                   e.preventDefault();
                   submit(text);
-                }
-              }}
-              rows={1}
-              placeholder={t('ask.placeholder')}
-              aria-label={t('ask.placeholder')}
-              className="max-h-32 min-h-12 flex-1 resize-none rounded-2xl border border-line-strong bg-surface px-4 py-3 text-base outline-none focus:border-focus"
-            />
-            <button type="submit" aria-label={t('ask.send')} disabled={!text.trim() || send.isPending} className="grid size-12 shrink-0 place-items-center rounded-full bg-action text-on-action disabled:opacity-40">
-              <SendHorizontal className="size-5" />
-            </button>
+                }}
+              >
+                <div className="mx-auto flex max-w-xl items-end gap-2 px-4 py-2 lg:max-w-none lg:gap-3 lg:px-8 lg:py-5">
+                  <textarea
+                    value={text}
+                    onChange={(e) => setText(e.target.value.slice(0, 500))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        submit(text);
+                      }
+                    }}
+                    rows={1}
+                    placeholder={t('ask.placeholder')}
+                    aria-label={t('ask.placeholder')}
+                    className="max-h-32 min-h-12 flex-1 resize-none rounded-2xl border border-line-strong bg-surface px-4 py-3 text-base outline-none focus:border-focus lg:min-h-14 lg:py-4"
+                  />
+                  <button type="submit" aria-label={t('ask.send')} disabled={!text.trim() || send.isPending} className="grid size-12 shrink-0 place-items-center rounded-full bg-action text-on-action disabled:opacity-40 lg:size-14">
+                    <SendHorizontal className="size-5" />
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {desktop && (
+              <aside className="lg:col-span-4 lg:space-y-4">
+                {context}
+                {aiEnabled && wallet.data && (
+                  <div className="rounded-3xl border border-line bg-surface p-6">
+                    <p className="text-sm font-semibold text-ink-3">{t('ask.side.creditsTitle')}</p>
+                    <p className="tabular mt-1 font-serif text-[32px] font-bold">{t('ask.side.creditsCount', { count: wallet.data.credits })}</p>
+                    <p className="mt-1 text-sm text-ink-3">{t('ask.side.costNote', { count: creditCost })}</p>
+                    <Button variant="secondary" block className="mt-4" onClick={() => setPaywall(true)}>
+                      {t('ask.side.buy')}
+                    </Button>
+                  </div>
+                )}
+                {!history.isLoading && suggestions}
+              </aside>
+            )}
           </div>
-        </form>
-      )}
+        )}
+      </Page>
       <BottomSheet
         open={confirmClear}
         onClose={() => setConfirmClear(false)}

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { SOCIAL_PROVIDERS, tossAuthSchema, changePasswordSchema, forgotPasswordSchema, guestSchema, loginSchema, oauthCallbackSchema, refreshSchema, resetPasswordSchema, signupSchema, updateMeSchema } from '@saju/shared';
+import { SOCIAL_PROVIDERS, tossAuthSchema, changePasswordSchema, forgotPasswordSchema, guestSchema, loginSchema, oauthCallbackSchema, refreshSchema, resetPasswordSchema, sendEmailCodeSchema, signupSchema, updateMeSchema, verifyEmailCodeSchema } from '@saju/shared';
 import { unauthorized } from '../../lib/errors.js';
 import { noContent, readJson, requireUser, type AppEnv, type RouteKit } from '../../lib/http.js';
 import { hashPassword, verifyPassword } from '../../lib/password.js';
@@ -15,7 +15,7 @@ let dummy: Promise<string> | undefined;
 const dummyHash = () => (dummy ??= hashPassword('not-a-real-password-for-timing'));
 
 export function authRoutes({ ctx, authenticate, optionalAuth, authLimit: strict, sessionLimit }: RouteKit) {
-  const { users, auth, oauth } = ctx.services;
+  const { users, auth, oauth, emailVerification } = ctx.services;
   const loginThrottle = createLoginThrottle(ctx.db, Date.now, () => ctx.services.ops.loginLocked());
   const app = new Hono<AppEnv>();
 
@@ -27,14 +27,30 @@ export function authRoutes({ ctx, authenticate, optionalAuth, authLimit: strict,
     return c.json(await auth.issue(user, c.req.header('user-agent')));
   });
 
+  // ── 가입 이메일 인증(인증번호 6자리) — 메일이 켜져 있을 때만 쓰인다. 꺼져 있으면 501 이고 가입은 인증 없이 된다 ──
+  /** 인증번호 메일 보내기 — 이미 가입된 이메일은 409, 같은 이메일은 60초 간격·1시간 5번까지(429) */
+  app.post('/email/send-code', strict, async (c) => {
+    const body = parse(sendEmailCodeSchema, await readJson(c));
+    return c.json(await emailVerification.sendCode(body.email));
+  });
+
+  /** 인증번호 확인 — 맞으면 가입 요청에 넣을 일회용 토큰(30분)을 준다 */
+  app.post('/email/verify-code', strict, async (c) => {
+    const body = parse(verifyEmailCodeSchema, await readJson(c));
+    return c.json(await emailVerification.verifyCode(body.email, body.code));
+  });
+
   app.post('/signup', strict, optionalAuth, async (c) => {
     const body = parse(signupSchema, await readJson(c));
+    // 메일이 켜져 있으면 이메일 인증 토큰이 필수다 — 토큰 소비는 사용자 생성과 같은 묶음에서 한 번만 일어난다
+    const verificationId = emailVerification.required() ? await emailVerification.checkToken(body.email, body.emailVerificationToken) : undefined;
     const user = await users.createEmailUser({
       email: body.email,
       passwordHash: await hashPassword(body.password),
       nickname: body.nickname,
       marketingConsent: body.marketingConsent,
       guestUserId: c.get('user')?.id,
+      claimVerification: verificationId ? (u) => emailVerification.claim(u, verificationId) : undefined,
     });
     return c.json(await auth.issue(user, c.req.header('user-agent')), 201);
   });

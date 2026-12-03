@@ -28,6 +28,9 @@ import {
 
 type Source = { kind: 'profile'; profile: ProfileDto } | { kind: 'birth'; birth: TojeongBirthDto; name?: string };
 
+/** 데스크톱에서만 흰 카드로 감싼다(모바일은 지금처럼 바탕 위에 그대로) */
+const PC_CARD = 'lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8';
+
 const PAGE_TITLE = (year: number) => `${year} 토정비결 무료 — 생년월일로 보는 한 해 운세 | 달달사주`;
 const PAGE_DESCRIPTION = (year: number) => `생년월일만 넣으면 ${year}년 토정비결 총평과 음력 열두 달 흐름을 무료로 볼 수 있어요. 풀이 번호(괘)를 뽑은 계산 과정도 함께 보여 드려요.`;
 
@@ -186,14 +189,15 @@ function TojeongForm({ year, initial, onSubmit, onCancel }: { year: number; init
     if (r.dto) onSubmit(r.dto);
   };
   return (
-    <section className="animate-fade pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12">
-      <div>
+    <section className="animate-fade pt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:pt-6">
+      {/* 데스크톱: 소개·입력(8칸, 흰 카드) + 풀이 방법 설명(4칸) */}
+      <div className={`lg:col-span-8 ${PC_CARD} lg:px-10 lg:py-9`}>
         <p className="text-sm font-semibold text-ink-3">무료 · 생년월일만으로 볼 수 있어요</p>
-        <h2 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[34px]">{year}년 토정비결로 보는 한 해의 흐름</h2>
-        <p className="prose-reading mt-3 text-[16px] leading-relaxed text-ink-2">
+        <h2 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[30px]">{year}년 토정비결로 보는 한 해의 흐름</h2>
+        <p className="prose-reading mt-3 text-[16px] leading-relaxed text-ink-2 lg:text-[17px] lg:leading-[1.8]">
           토정비결은 조선 시대부터 새해에 한 해의 운을 살펴보던 풍속으로, 토정 이지함이 지었다고 전해져요. 음력 생년월일로 144가지 괘 가운데 하나를 정해 한 해의 흐름과 열두 달을 풀이해요. 태어난 시간은 필요하지 않아요.
         </p>
-        <form onSubmit={submit} noValidate className="mt-6 space-y-6 lg:max-w-md">
+        <form onSubmit={submit} noValidate className="mt-6 space-y-6 lg:mt-8 lg:max-w-lg">
           <Field label={t('form.calendar.label')} required error={error} helper="양력으로 입력해도 음력으로 변환해 계산해요." htmlFor="tojeong-date">
             <Segmented
               name={t('form.calendar.label')}
@@ -223,19 +227,19 @@ function TojeongForm({ year, initial, onSubmit, onCancel }: { year: number; init
             )}
           </Field>
           <div className="flex gap-2">
-            <Button type="submit" size="lg" className="flex-1">
+            <Button type="submit" size="lg" className="flex-1 lg:h-15 lg:text-lg">
               토정비결 보기
             </Button>
             {onCancel && (
-              <Button type="button" size="lg" variant="secondary" onClick={onCancel}>
+              <Button type="button" size="lg" variant="secondary" className="lg:h-15" onClick={onCancel}>
                 {t('common.cancel')}
               </Button>
             )}
           </div>
         </form>
       </div>
-      <Card className="mt-8 lg:mt-0">
-        <h3 className="font-semibold">풀이는 어떻게 정해지나요?</h3>
+      <Card className="mt-8 lg:col-span-4 lg:mt-0 lg:p-7">
+        <h3 className="font-semibold lg:text-lg">풀이는 어떻게 정해지나요?</h3>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
           음력 생년월일과 그해의 간지에 붙은 수를 더하고 나눠 세 자리 번호를 만들어요. 이 번호를 &lsquo;괘&rsquo;라고 하며, 괘마다 정해진 풀이가 있어 생년월일이 같으면 같은 풀이가 나와요.
         </p>
@@ -269,9 +273,10 @@ export function TojeongResult({ data: d, name, onEdit }: { data: TojeongDto; nam
   const [shareOpen, setShareOpen] = useState(false);
   const shareUrl = `${window.location.origin}/tojeong`;
   return (
-    <div className="animate-fade lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_400px]">
-      <div>
-        <section className="pt-4">
+    <div className="animate-fade lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+      {/* 데스크톱: 괘·총평·열두 달(8칸) + 신년운세 안내·괘 계산·공유(4칸) */}
+      <div className="lg:col-span-8">
+        <section className={`pt-4 ${PC_CARD} lg:mt-6`}>
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-ink-3">
               {name ? `${honorOf(name)} ` : ''}
@@ -284,14 +289,14 @@ export function TojeongResult({ data: d, name, onEdit }: { data: TojeongDto; nam
             )}
           </div>
           {/* 뜻을 먼저 — 제목·한 줄 요약, 옛 글귀(한문)와 번호는 그 아래 참고로 */}
-          <h2 className="mt-3 font-serif text-[26px] font-semibold leading-snug lg:text-[32px]">{d.gwae.title}</h2>
-          <p className="mt-2 text-[17px] leading-relaxed text-ink-2">{d.gwae.summary}</p>
+          <h2 className="mt-3 font-serif text-[26px] font-semibold leading-snug lg:mt-4 lg:text-[32px]">{d.gwae.title}</h2>
+          <p className="mt-2 text-[17px] leading-relaxed text-ink-2 lg:text-lg">{d.gwae.summary}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {d.gwae.keywords.map((k) => (
               <Badge key={k}>{k}</Badge>
             ))}
           </div>
-          <div className="mt-5 rounded-2xl bg-subtle px-4 py-3">
+          <div className="mt-5 rounded-2xl bg-subtle px-4 py-3 lg:mt-6 lg:px-6 lg:py-5">
             <p className="text-xs font-semibold text-ink-3">이 풀이의 바탕이 된 옛 글귀</p>
             <p className="mt-1.5 font-serif text-lg tracking-wide">{d.gwae.verse}</p>
             <p className="mt-0.5 text-sm text-ink-3">{d.gwae.reading}</p>
@@ -301,23 +306,23 @@ export function TojeongResult({ data: d, name, onEdit }: { data: TojeongDto; nam
           </div>
         </section>
 
-        <Card className="mt-6">
-          <h3 className="font-semibold">총평</h3>
-          <div className="prose-reading mt-3 space-y-3 text-[16px] leading-relaxed">
+        <Card className="mt-6 lg:p-8">
+          <h3 className="font-semibold lg:text-[22px] lg:font-bold">총평</h3>
+          <div className="prose-reading mt-3 space-y-3 text-[16px] leading-relaxed lg:mt-4 lg:space-y-4 lg:text-[17px] lg:leading-[1.8]">
             {d.overview.map((p) => (
               <p key={p}>{p}</p>
             ))}
           </div>
         </Card>
 
-        <section className="mt-8" aria-labelledby="tojeong-months">
+        <section className={`mt-8 ${PC_CARD} lg:mt-6`} aria-labelledby="tojeong-months">
           <div className="flex items-end justify-between gap-3">
-            <h3 id="tojeong-months" className="text-lg font-semibold">
+            <h3 id="tojeong-months" className="text-lg font-semibold lg:text-[22px] lg:font-bold">
               열두 달의 흐름
             </h3>
             <p className="text-xs text-ink-3">음력 기준 · 괄호는 양력</p>
           </div>
-          <ol className="mt-3 grid grid-cols-12 gap-1" aria-hidden>
+          <ol className="mt-3 grid grid-cols-12 gap-1 lg:mt-5" aria-hidden>
             {d.months.map((m) => (
               <li key={m.month} className="flex flex-col items-center gap-1">
                 <span className={cx('size-3 rounded-full border', FLOW_DOT[m.flow])} />
@@ -333,7 +338,7 @@ export function TojeongResult({ data: d, name, onEdit }: { data: TojeongDto; nam
               </li>
             ))}
           </ul>
-          <ol className="mt-4 grid gap-2 lg:grid-cols-2 lg:gap-3">
+          <ol className="mt-4 grid gap-2 lg:mt-6 lg:grid-cols-2 lg:gap-3">
             {d.months.map((m) => (
               <li key={m.month} className="rounded-2xl border border-line bg-surface px-5 py-4" data-flow={m.flow}>
                 <div className="flex items-center justify-between gap-2">
@@ -353,8 +358,8 @@ export function TojeongResult({ data: d, name, onEdit }: { data: TojeongDto; nam
         </section>
       </div>
 
-      <div className="lg:sticky lg:top-8 lg:pt-4">
-        <details className="group mt-6 rounded-2xl border border-line bg-surface p-5 lg:mt-0">
+      <div className="lg:col-span-4 lg:mt-6 lg:flex lg:flex-col">
+        <details className="group mt-6 rounded-2xl border border-line bg-surface p-5 lg:mt-4 lg:rounded-3xl lg:p-6">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold">
             <span>
               괘를 뽑은 방법 <span className="text-sm font-normal text-ink-3">· 펼쳐 보기</span>
@@ -403,7 +408,7 @@ export function TojeongResult({ data: d, name, onEdit }: { data: TojeongDto; nam
           ))}
         </details>
 
-        <Card className="mt-4 border-line-strong">
+        <Card className="mt-4 border-line-strong lg:order-first lg:mt-0 lg:p-6">
           <div className="flex items-start gap-3">
             <CalendarRange className="mt-0.5 size-6 shrink-0 text-ink-2" strokeWidth={1.5} aria-hidden />
             <div>
@@ -425,7 +430,7 @@ export function TojeongResult({ data: d, name, onEdit }: { data: TojeongDto; nam
           <AdSlot placement="result_bottom" />
         </div>
 
-        <Button variant="secondary" block className="mt-6 lg:w-auto lg:px-8" onClick={() => setShareOpen(true)}>
+        <Button variant="secondary" block className="mt-6 lg:w-auto lg:self-start lg:px-8" onClick={() => setShareOpen(true)}>
           <Share2 className="size-4" aria-hidden />
           {t('common.share')}
         </Button>

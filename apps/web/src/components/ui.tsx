@@ -10,7 +10,7 @@ export type PageWidth = 'narrow' | 'medium' | 'wide';
 export const PAGE_WIDTH: Record<PageWidth, string> = {
   narrow: 'max-w-xl',
   medium: 'max-w-xl lg:max-w-3xl lg:px-8',
-  wide: 'max-w-xl lg:max-w-6xl lg:px-8',
+  wide: 'max-w-xl lg:max-w-[75rem] lg:px-12',
 };
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'gold';
@@ -45,7 +45,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
 export function Card({ className, children, as: As = 'div' }: { className?: string; children: ReactNode; as?: 'div' | 'section' | 'article' }) {
   // className 에 패딩(p-*)을 직접 주면 기본 p-5 를 빼서 두 값이 겹치지 않게 한다 (lg:p-* 같은 반응형 값은 기본값에 더해진다)
   const ownPadding = /(^|\s)p-\S+/.test(className ?? '');
-  return <As className={cx('rounded-2xl border border-line bg-surface', !ownPadding && 'p-5', className)}>{children}</As>;
+  return <As className={cx('rounded-2xl border border-line bg-surface lg:rounded-3xl', !ownPadding && 'p-5', className)}>{children}</As>;
 }
 
 export function Segmented<T extends string>({ value, onChange, options, name }: { value: T | ''; onChange: (v: T) => void; options: { value: T; label: string }[]; name: string }) {
@@ -179,6 +179,19 @@ export function Badge({ children, tone = 'default' }: { children: ReactNode; ton
   );
 }
 
+/**
+ * '사주로 보면' — 본문(쉬운 말) 아래에 붙는 명리 용어 근거. 접어 두지 않고 본문 바로 아래에 옅은 상자로 늘 보여 준다
+ * (근거를 찾으려고 한 번 더 누르지 않게, 2026-12-03 결정)
+ */
+export function BasisNote({ label = '사주로 보면', children }: { label?: string; children: ReactNode }) {
+  return (
+    <div className="mt-5 rounded-xl bg-subtle px-4 py-3.5 lg:px-5 lg:py-4">
+      <p className="text-xs font-semibold text-gold">{label}</p>
+      <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{children}</p>
+    </div>
+  );
+}
+
 export function ScoreBar({ score, label }: { score: number; label?: string }) {
   return (
     <div className="flex items-center gap-3" aria-label={label ? `${label} ${score}점` : `${score}점`}>
@@ -197,7 +210,7 @@ export function PageHeader({ title, left, right, width = 'narrow' }: { title?: R
       <div className={cx('mx-auto flex h-14 items-center gap-2 px-4 lg:h-auto lg:pb-2 lg:pt-10', PAGE_WIDTH[width])}>
         {/* 토스 미니앱은 토스 내비게이션 바가 뒤로가기를 맡는다 — 자체 뒤로가기(왼쪽 칸)를 그리지 않는다 */}
         <div className={cx('flex min-w-10 items-center lg:min-w-0', !left && 'lg:hidden')}>{IS_TOSS ? null : left}</div>
-        <h1 className="flex-1 truncate text-center text-[17px] font-semibold lg:text-left lg:text-2xl">{title}</h1>
+        <h1 className="flex-1 truncate text-center text-[17px] font-semibold lg:text-left lg:font-serif lg:text-[2rem] lg:font-bold lg:tracking-tight">{title}</h1>
         <div className="flex min-w-10 items-center justify-end gap-1">{right}</div>
       </div>
     </header>

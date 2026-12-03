@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { Navigate, useNavigate } from 'react-router';
 import { Page } from '@/components/AppShell';
+import { BasicsLink } from '@/components/MoreMenu';
 import { Button, Card, ErrorState, IconButton, PageHeader, Spinner } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { cityById, type BirthDraft } from '@/lib/birth';
@@ -60,6 +61,25 @@ function plainWarning(w: string): string {
   return w;
 }
 
+/** PC 확인 화면 오른쪽 — 계산 기준(보정·정확도)과 사주 기초 바로가기 */
+function ConfirmGuide() {
+  return (
+    <aside className="hidden lg:col-span-5 lg:block lg:space-y-4">
+      <section className="rounded-3xl border border-line bg-surface p-7" aria-labelledby="confirm-guide-title">
+        <h2 id="confirm-guide-title" className="text-lg font-bold">
+          {t('landing.valueProps.transparent.title')}
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-ink-2">{t('landing.valueProps.transparent.body')}</p>
+        <h3 className="mt-5 text-[15px] font-semibold">{t('landing.faq.accuracy.q')}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-ink-2">{t('landing.faq.accuracy.a')}</p>
+        <h3 className="mt-5 text-[15px] font-semibold">{t('landing.valueProps.timeUnknown.title')}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-ink-2">{t('landing.valueProps.timeUnknown.body')}</p>
+      </section>
+      <BasicsLink />
+    </aside>
+  );
+}
+
 export function ConfirmPage() {
   const navigate = useNavigate();
   const draft = storage.getJSON<BirthDraft>(STORAGE_KEYS.birthDraft);
@@ -80,59 +100,66 @@ export function ConfirmPage() {
           </IconButton>
         }
         title={t('confirm.title')}
+        width="wide"
       />
-      <Page>
-        {q.isLoading && <Spinner />}
-        {q.error && (
-          <ErrorState
-            title={q.error instanceof ApiError && q.error.status === 400 ? q.error.message : t('error.server.title')}
-            body={q.error instanceof ApiError && q.error.status === 400 ? undefined : t('error.server.body')}
-            onRetry={() => (q.error instanceof ApiError && q.error.status === 400 ? navigate('/input') : q.refetch())}
-          />
-        )}
-        {c && (
-          <Card className="mt-4 space-y-2">
-            <p className="font-serif text-2xl font-semibold">{t('common.honorific', { name })}</p>
-            <p className="text-[17px]">
-              {t('confirm.solarLine', { date: `${c.solarDate.year}년 ${c.solarDate.month}월 ${c.solarDate.day}일 (${weekdayOf(`${c.solarDate.year}-${pad(c.solarDate.month)}-${pad(c.solarDate.day)}`).slice(0, 1)})` })}
-            </p>
-            {c.lunarDate && (
-              <p className="text-[15px] text-ink-2">
-                = {t('confirm.lunarLine', { date: `${c.lunarDate.year}년 ${c.lunarDate.month}월 ${c.lunarDate.day}일` })} {c.lunarDate.isLeapMonth ? t('confirm.leapSuffix') : ''}
-              </p>
+      <Page width="wide">
+        {/* PC: 확인 카드(7칸) + 계산 기준 설명(5칸). 모바일은 한 줄, 아래 버튼 막대는 화면 아래에 고정된다 */}
+        <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:pt-4">
+          <div className="lg:col-span-7">
+            {q.isLoading && <Spinner />}
+            {q.error && (
+              <ErrorState
+                title={q.error instanceof ApiError && q.error.status === 400 ? q.error.message : t('error.server.title')}
+                body={q.error instanceof ApiError && q.error.status === 400 ? undefined : t('error.server.body')}
+                onRetry={() => (q.error instanceof ApiError && q.error.status === 400 ? navigate('/input') : q.refetch())}
+              />
             )}
-            <p className="text-[15px] text-ink-2">
-              {dto.hour === null || dto.hour === undefined
-                ? t('confirm.timeUnknownLine', { place: city.name, gender })
-                : t('confirm.detailLine', { time: `${pad(dto.hour)}:${pad(dto.minute ?? 0)}`, place: city.name, gender })}
-            </p>
-            {c.hourKnown && c.correctionMinutes !== 0 && c.correctedTime && (
-              // 왜 시간이 바뀌는지 먼저 말한다 — '경도 보정' 같은 용어 대신
-              <div className="rounded-lg bg-subtle p-3 text-sm leading-relaxed">
-                <p className="font-semibold text-info">{t('confirm.correctionPlain', { time: `${pad(c.correctedTime.hour)}:${pad(c.correctedTime.minute)}` })}</p>
-                <p className="mt-1 text-ink-2">{correctionWhy(c, city.name)}</p>
+            {c && (
+              <Card className="mt-4 space-y-2 lg:mt-0 lg:space-y-3 lg:p-8">
+                <p className="font-serif text-2xl font-semibold lg:text-[28px]">{t('common.honorific', { name })}</p>
+                <p className="text-[17px] lg:text-lg">
+                  {t('confirm.solarLine', { date: `${c.solarDate.year}년 ${c.solarDate.month}월 ${c.solarDate.day}일 (${weekdayOf(`${c.solarDate.year}-${pad(c.solarDate.month)}-${pad(c.solarDate.day)}`).slice(0, 1)})` })}
+                </p>
+                {c.lunarDate && (
+                  <p className="text-[15px] text-ink-2">
+                    = {t('confirm.lunarLine', { date: `${c.lunarDate.year}년 ${c.lunarDate.month}월 ${c.lunarDate.day}일` })} {c.lunarDate.isLeapMonth ? t('confirm.leapSuffix') : ''}
+                  </p>
+                )}
+                <p className="text-[15px] text-ink-2">
+                  {dto.hour === null || dto.hour === undefined
+                    ? t('confirm.timeUnknownLine', { place: city.name, gender })
+                    : t('confirm.detailLine', { time: `${pad(dto.hour)}:${pad(dto.minute ?? 0)}`, place: city.name, gender })}
+                </p>
+                {c.hourKnown && c.correctionMinutes !== 0 && c.correctedTime && (
+                  // 왜 시간이 바뀌는지 먼저 말한다 — '경도 보정' 같은 용어 대신
+                  <div className="rounded-lg bg-subtle p-3 text-sm leading-relaxed">
+                    <p className="font-semibold text-info">{t('confirm.correctionPlain', { time: `${pad(c.correctedTime.hour)}:${pad(c.correctedTime.minute)}` })}</p>
+                    <p className="mt-1 text-ink-2">{correctionWhy(c, city.name)}</p>
+                  </div>
+                )}
+                {c.warnings.map((w) => (
+                  <p key={w} className="rounded-lg bg-subtle p-2 text-sm text-ink-2">
+                    {plainWarning(w)}
+                  </p>
+                ))}
+                <div className="pt-2">
+                  <Button variant="secondary" size="sm" onClick={() => navigate('/input')}>
+                    {t('confirm.edit')}
+                  </Button>
+                </div>
+              </Card>
+            )}
+            <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas lg:static lg:border-0 lg:bg-transparent">
+              <div className="mx-auto max-w-xl px-5 py-3 lg:max-w-none lg:px-0 lg:pt-6">
+                <Button block size="lg" disabled={!c} onClick={() => navigate('/result')} className="lg:h-[60px] lg:text-lg">
+                  {t('confirm.submit')}
+                </Button>
               </div>
-            )}
-            {c.warnings.map((w) => (
-              <p key={w} className="rounded-lg bg-subtle p-2 text-sm text-ink-2">
-                {plainWarning(w)}
-              </p>
-            ))}
-            <div className="pt-2">
-              <Button variant="secondary" size="sm" onClick={() => navigate('/input')}>
-                {t('confirm.edit')}
-              </Button>
             </div>
-          </Card>
-        )}
-      </Page>
-      <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas lg:static lg:border-0 lg:bg-transparent">
-        <div className="mx-auto max-w-xl px-5 py-3 lg:pt-8">
-          <Button block size="lg" disabled={!c} onClick={() => navigate('/result')}>
-            {t('confirm.submit')}
-          </Button>
+          </div>
+          <ConfirmGuide />
         </div>
-      </div>
+      </Page>
     </div>
   );
 }

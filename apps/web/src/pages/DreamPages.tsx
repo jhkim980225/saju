@@ -50,6 +50,8 @@ const CRISIS_NOTE = t('ask.crisisNote');
 /** 많이 찾는 꿈 — 사전에 없는 것은 건너뛴다 */
 const POPULAR = ['뱀', '돼지', '이빨', '똥', '죽는-꿈', '호랑이', '물', '불', '전-애인', '쫓기는-꿈', '떨어지는-꿈', '시험', '아기', '돈', '조상', '귀신'];
 const LAST_RESULT_KEY = 'yd.dreamLast';
+/** 데스크톱에서만 흰 카드로 감싼다(모바일은 지금처럼 바탕 위에 그대로) */
+const PC_CARD = 'lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8';
 
 export const dreamPath = (e: Pick<DreamEntry, 'slug'>) => `/dream/${e.slug}`;
 const isCategory = (v: string | null): v is DreamCategory => Boolean(v) && (DREAM_CATEGORIES as readonly string[]).includes(v!);
@@ -94,7 +96,7 @@ export function ToneBadge({ tone }: { tone: DreamTone }) {
 
 function EntryLink({ entry, compact }: { entry: DreamEntry; compact?: boolean }) {
   return (
-    <Link to={dreamPath(entry)} className="flex h-full items-start gap-3 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+    <Link to={dreamPath(entry)} className="flex h-full items-start gap-3 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-strong lg:rounded-3xl lg:p-5">
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="font-semibold">{dreamTitle(entry)}</span>
@@ -184,8 +186,9 @@ function AiDreamCard({ keyword }: { keyword?: DreamEntry }) {
       </p>
       <p className="mt-2 font-serif text-lg font-semibold leading-snug">{keyword ? '내 꿈에 맞춰 더 자세히 풀어 볼까요?' : '내 꿈 이야기로 풀어 보기'}</p>
       <p className="mt-1.5 text-sm leading-relaxed text-ink-2">꿈 내용을 적어 주시면 사전의 전통 해석을 바탕으로 AI가 풀이해 드려요. 저장한 사주가 있으면 함께 참고해요.</p>
-      <Link to={to} className="mt-4 inline-flex h-11 items-center rounded-full bg-action px-5 text-sm font-semibold text-on-action">
+      <Link to={to} className="mt-4 inline-flex h-11 items-center rounded-full bg-action px-5 text-sm font-semibold text-on-action lg:flex lg:h-13 lg:w-full lg:justify-center lg:gap-1.5 lg:text-base">
         꿈 이야기 적기
+        <ChevronRight className="hidden size-5 lg:block" aria-hidden />
       </Link>
     </Card>
   );
@@ -229,10 +232,11 @@ export function DreamHomePage() {
     <div className="min-h-page pb-16">
       <DreamHeader title="꿈해몽" fallback="/" />
       <Page width="wide">
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start lg:gap-12">
-          <section className="pt-4 lg:pt-2">
+        {/* 데스크톱: 검색·많이 찾는 꿈(8칸, 흰 카드) + AI 꿈풀이·길흉 안내(4칸) */}
+        <div className="lg:mt-2 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+          <section className={`pt-4 lg:col-span-8 ${PC_CARD}`}>
             <p className="text-sm font-semibold text-ink-3">무료 꿈해몽 사전</p>
-            <h2 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[34px]">
+            <h2 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[30px]">
               <span className="block">어젯밤 꿈,</span>
               <span className="block">무슨 뜻이었을까요?</span>
             </h2>
@@ -241,7 +245,7 @@ export function DreamHomePage() {
               <DreamSearch />
             </div>
             <section className="mt-8" aria-labelledby="dream-popular">
-              <h2 id="dream-popular" className="text-lg font-semibold">
+              <h2 id="dream-popular" className="text-lg font-semibold lg:text-xl lg:font-bold">
                 많이 찾는 꿈
               </h2>
               <ul className="mt-3 flex flex-wrap gap-2">
@@ -255,9 +259,9 @@ export function DreamHomePage() {
               </ul>
             </section>
           </section>
-          <aside className="mt-8 space-y-4 lg:mt-2">
+          <aside className="mt-8 space-y-4 lg:col-span-4 lg:mt-0">
             <AiDreamCard />
-            <p className="rounded-2xl border border-line p-4 text-sm leading-relaxed text-ink-2">
+            <p className="rounded-2xl border border-line p-4 text-sm leading-relaxed text-ink-2 lg:rounded-3xl lg:bg-surface lg:p-6">
               <b className="font-semibold text-ink">길몽·흉몽 표시에 대해</b> 전해 오는 해석이 좋은 쪽인지 주의할 쪽인지를 표시한 것이에요. 흉몽이 곧 나쁜 일을 예고하는 것은 아니므로, 현재의 마음 상태를 돌아보는 계기로 읽어 주세요.
             </p>
           </aside>
@@ -268,7 +272,7 @@ export function DreamHomePage() {
         </div>
 
         <section className="mt-10" aria-labelledby="dream-browse">
-          <h2 id="dream-browse" className="text-lg font-semibold">
+          <h2 id="dream-browse" className="text-lg font-semibold lg:text-[22px] lg:font-bold">
             분류로 찾아보기
           </h2>
           <nav aria-label="꿈 분류" className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
@@ -295,7 +299,7 @@ export function DreamHomePage() {
           <p className="mt-4 text-sm text-ink-3">
             {meta.description} · {list.length}가지
           </p>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 lg:gap-3">
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:mt-4 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
             {list.map((e) => (
               <li key={e.slug}>
                 <EntryLink entry={e} />
@@ -333,8 +337,10 @@ function DreamNotFound({ slug }: { slug: string }) {
     <div className="min-h-page pb-16">
       <DreamHeader title="꿈해몽" fallback="/dream" width="medium" />
       <Page width="medium">
-        <EmptyState title="사전에 없는 꿈이에요" body={`'${slug.replace(/-/g, ' ')}'에 꼭 맞는 항목을 찾지 못했어요. 다른 말로 찾아보거나, 꿈 이야기를 적어 AI 꿈풀이를 받아 보세요.`} />
-        <DreamSearch autoFocus />
+        <div className={`${PC_CARD} lg:mt-6 lg:pt-0`}>
+          <EmptyState title="사전에 없는 꿈이에요" body={`'${slug.replace(/-/g, ' ')}'에 꼭 맞는 항목을 찾지 못했어요. 다른 말로 찾아보거나, 꿈 이야기를 적어 AI 꿈풀이를 받아 보세요.`} />
+          <DreamSearch autoFocus />
+        </div>
         <div className="mt-6">
           <AiDreamCard />
         </div>
@@ -362,8 +368,9 @@ function DreamEntryView({ entry }: { entry: DreamEntry }) {
     <div className="min-h-page pb-16">
       <DreamHeader title={`${title} 해몽`} fallback="/dream" />
       <Page width="wide">
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-12">
-          <article>
+        {/* 데스크톱: 본문 8칸(흰 카드) + 오른쪽 4칸(AI 꿈풀이·관련 꿈·다른 꿈 찾기) */}
+        <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+          <article className="lg:col-span-8">
             <nav aria-label="위치" className="pt-3 text-sm text-ink-3 lg:pt-1">
               <Link to="/dream" className="hover:text-ink">
                 꿈해몽
@@ -373,30 +380,32 @@ function DreamEntryView({ entry }: { entry: DreamEntry }) {
                 {cat.label}
               </Link>
             </nav>
-            <div className="mt-4 flex items-center gap-2">
-              <ToneBadge tone={entry.tone} />
-              <span className="text-sm text-ink-3">{DREAM_TONE_HINT[entry.tone]}</span>
+            <div className={`${PC_CARD} lg:mt-4`}>
+              <div className="mt-4 flex items-center gap-2 lg:mt-0">
+                <ToneBadge tone={entry.tone} />
+                <span className="text-sm text-ink-3">{DREAM_TONE_HINT[entry.tone]}</span>
+              </div>
+              <p className="mt-3 font-serif text-[22px] font-semibold leading-snug lg:mt-4 lg:text-[26px]">{entry.summary}</p>
+              <p className="prose-reading mt-4 text-[17px] leading-relaxed lg:mt-5 lg:leading-[1.8]">{entry.meaning}</p>
             </div>
-            <p className="mt-3 font-serif text-[22px] font-semibold leading-snug lg:text-[26px]">{entry.summary}</p>
-            <p className="prose-reading mt-4 text-[17px] leading-relaxed">{entry.meaning}</p>
 
             <div className="mt-8">
               <AdSlot placement="web_content_mid" />
             </div>
 
             <section className="mt-8" aria-labelledby="dream-variations">
-              <h2 id="dream-variations" className="text-lg font-semibold">
+              <h2 id="dream-variations" className="text-lg font-semibold lg:text-[22px] lg:font-bold">
                 상황별 풀이
               </h2>
-              <ul className="mt-3 space-y-3">
+              <ul className="mt-3 space-y-3 lg:mt-4">
                 {entry.variations.map((v) => (
                   <li key={v.title}>
-                    <Card as="article">
+                    <Card as="article" className="lg:p-7">
                       <div className="flex items-start justify-between gap-3">
-                        <h3 className="font-semibold leading-snug">{v.title}</h3>
+                        <h3 className="font-semibold leading-snug lg:text-[17px]">{v.title}</h3>
                         <ToneBadge tone={v.tone ?? entry.tone} />
                       </div>
-                      <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{v.text}</p>
+                      <p className="mt-2 text-[15px] leading-relaxed text-ink-2 lg:text-base lg:leading-[1.8]">{v.text}</p>
                     </Card>
                   </li>
                 ))}
@@ -415,10 +424,10 @@ function DreamEntryView({ entry }: { entry: DreamEntry }) {
             </div>
           </article>
 
-          <aside className="mt-10 space-y-6 lg:sticky lg:top-8 lg:mt-1">
+          <aside className="mt-10 space-y-6 lg:col-span-4 lg:mt-10">
             <AiDreamCard keyword={entry} />
             <section aria-labelledby="dream-related">
-              <h2 id="dream-related" className="text-lg font-semibold">
+              <h2 id="dream-related" className="text-lg font-semibold lg:text-xl lg:font-bold">
                 {cat.label}에 관한 다른 꿈
               </h2>
               <ul className="mt-3 grid gap-2">
@@ -544,77 +553,80 @@ export function DreamAskPage() {
       />
       <Page width="medium">
         {gate.failed && <SessionGateError onRetry={gate.retry} />}
-        <h2 className="mt-4 font-serif text-[22px] font-semibold leading-snug lg:text-[26px]">어떤 꿈을 꾸셨나요?</h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-ink-2">기억나는 장면과 그때의 느낌을 편하게 적어 주세요. 꿈에 나온 것들을 꿈해몽 사전에서 찾아, 전해 오는 풀이를 바탕으로 풀어 드려요.</p>
-        <p className="mt-3 rounded-xl bg-subtle p-3 text-sm leading-relaxed text-ink-2">
-          {aiEnabled ? 'AI가 꿈 이야기와 사전의 전통 해석을 바탕으로 풀이를 작성해요. 한 번 풀이할 때마다 질문권 1회가 차감돼요.' : '현재 AI 꿈풀이를 준비 중이어서, 사전의 전통 해석을 엮은 기본 풀이를 드려요. 질문권은 차감되지 않아요.'}
-        </p>
+        {/* 데스크톱: 입력 영역을 가운데 흰 카드 하나로 */}
+        <div className={`${PC_CARD} lg:mt-6`}>
+          <h2 className="mt-4 font-serif text-[22px] font-semibold leading-snug lg:mt-0 lg:text-[26px]">어떤 꿈을 꾸셨나요?</h2>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-2">기억나는 장면과 그때의 느낌을 편하게 적어 주세요. 꿈에 나온 것들을 꿈해몽 사전에서 찾아, 전해 오는 풀이를 바탕으로 풀어 드려요.</p>
+          <p className="mt-3 rounded-xl bg-subtle p-3 text-sm leading-relaxed text-ink-2">
+            {aiEnabled ? 'AI가 꿈 이야기와 사전의 전통 해석을 바탕으로 풀이를 작성해요. 한 번 풀이할 때마다 질문권 1회가 차감돼요.' : '현재 AI 꿈풀이를 준비 중이어서, 사전의 전통 해석을 엮은 기본 풀이를 드려요. 질문권은 차감되지 않아요.'}
+          </p>
 
-        <form
-          className="mt-6"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (canSubmit) interpret.mutate();
-          }}
-        >
-          <label htmlFor="dream-text" className="flex items-center justify-between text-[15px] font-semibold">
-            꿈 내용
-            <span className="tabular text-sm font-normal text-ink-3">
-              {text.length}/{DREAM_TEXT_MAX}
-            </span>
-          </label>
-          <textarea
-            id="dream-text"
-            value={text}
-            onChange={(e) => setText(e.target.value.slice(0, DREAM_TEXT_MAX))}
-            rows={6}
-            placeholder="예) 큰 뱀이 집 안으로 들어와 제 손을 물었어요. 무섭기보다는 신기한 느낌이었어요."
-            className="mt-2 w-full resize-none rounded-xl border border-line-strong bg-surface px-4 py-3 text-base leading-relaxed outline-none placeholder:text-ink-3 focus:border-focus"
-          />
-          <div className="mt-2 min-h-6 text-sm text-ink-3" aria-live="polite">
-            {preview.length > 0 ? (
-              <span>
-                사전에서 찾은 상징 <span className="font-medium text-ink-2">{preview.map((m) => m.entry.keyword).join(' · ')}</span>
+          <form
+            className="mt-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (canSubmit) interpret.mutate();
+            }}
+          >
+            <label htmlFor="dream-text" className="flex items-center justify-between text-[15px] font-semibold">
+              꿈 내용
+              <span className="tabular text-sm font-normal text-ink-3">
+                {text.length}/{DREAM_TEXT_MAX}
               </span>
-            ) : trimmed.length > 0 ? (
-              <span>사람·동물·물건·장소를 적으면 사전에서 상징을 찾아요.</span>
-            ) : null}
-          </div>
+            </label>
+            <textarea
+              id="dream-text"
+              value={text}
+              onChange={(e) => setText(e.target.value.slice(0, DREAM_TEXT_MAX))}
+              rows={6}
+              placeholder="예) 큰 뱀이 집 안으로 들어와 제 손을 물었어요. 무섭기보다는 신기한 느낌이었어요."
+              className="mt-2 w-full resize-none rounded-xl border border-line-strong bg-surface px-4 py-3 text-base leading-relaxed outline-none placeholder:text-ink-3 focus:border-focus lg:min-h-48 lg:px-5 lg:py-4 lg:text-[17px]"
+            />
+            <div className="mt-2 min-h-6 text-sm text-ink-3" aria-live="polite">
+              {preview.length > 0 ? (
+                <span>
+                  사전에서 찾은 상징 <span className="font-medium text-ink-2">{preview.map((m) => m.entry.keyword).join(' · ')}</span>
+                </span>
+              ) : trimmed.length > 0 ? (
+                <span>사람·동물·물건·장소를 적으면 사전에서 상징을 찾아요.</span>
+              ) : null}
+            </div>
 
-          {aiEnabled && list.length > 0 && (
-            <fieldset className="mt-5">
-              <legend className="text-[15px] font-semibold">사주와 함께 보기</legend>
-              <p className="mt-1 text-sm text-ink-3">선택한 사람의 타고난 성향을 반영해 풀이 끝에 한두 문장을 덧붙여요.</p>
-              <div className="no-scrollbar -mx-5 mt-2 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:px-0">
-                {list.map((p) => (
-                  <Chip key={p.id} active={selected?.id === p.id} onClick={() => setChoice(p.id)}>
-                    {p.name}
+            {aiEnabled && list.length > 0 && (
+              <fieldset className="mt-5">
+                <legend className="text-[15px] font-semibold">사주와 함께 보기</legend>
+                <p className="mt-1 text-sm text-ink-3">선택한 사람의 타고난 성향을 반영해 풀이 끝에 한두 문장을 덧붙여요.</p>
+                <div className="no-scrollbar -mx-5 mt-2 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:px-0">
+                  {list.map((p) => (
+                    <Chip key={p.id} active={selected?.id === p.id} onClick={() => setChoice(p.id)}>
+                      {p.name}
+                    </Chip>
+                  ))}
+                  <Chip active={choice === 'none'} onClick={() => setChoice('none')}>
+                    사주 없이
                   </Chip>
-                ))}
-                <Chip active={choice === 'none'} onClick={() => setChoice('none')}>
-                  사주 없이
-                </Chip>
-              </div>
-            </fieldset>
-          )}
+                </div>
+              </fieldset>
+            )}
 
-          {crisisNow && (
-            <p role="note" className="mt-4 rounded-xl bg-subtle p-3 text-sm leading-relaxed text-info">
-              {CRISIS_NOTE}
-            </p>
-          )}
+            {crisisNow && (
+              <p role="note" className="mt-4 rounded-xl bg-subtle p-3 text-sm leading-relaxed text-info">
+                {CRISIS_NOTE}
+              </p>
+            )}
 
-          <Button type="submit" block size="lg" className="mt-6" disabled={!canSubmit} loading={interpret.isPending}>
-            {interpret.isPending ? '꿈을 읽고 있어요' : aiEnabled ? '꿈풀이 보기 · 질문권 1회' : '꿈풀이 보기'}
-          </Button>
-          {trimmed.length > 0 && trimmed.length < DREAM_TEXT_MIN && <p className="mt-2 text-sm text-ink-3">꿈 내용을 {DREAM_TEXT_MIN}자 이상 적어 주세요.</p>}
-          {interpret.error && !(interpret.error instanceof ApiError && interpret.error.code === 'INSUFFICIENT_CREDITS') && (
-            <p role="alert" className="mt-3 text-sm text-danger">
-              {friendlyMessage(interpret.error)}
-            </p>
-          )}
-          <p className="mt-3 text-xs leading-relaxed text-ink-3">꿈 이야기는 풀이를 만드는 데에만 쓰고 서버에 저장하지 않아요.</p>
-        </form>
+            <Button type="submit" block size="lg" className="mt-6 lg:h-15 lg:text-lg" disabled={!canSubmit} loading={interpret.isPending}>
+              {interpret.isPending ? '꿈을 읽고 있어요' : aiEnabled ? '꿈풀이 보기 · 질문권 1회' : '꿈풀이 보기'}
+            </Button>
+            {trimmed.length > 0 && trimmed.length < DREAM_TEXT_MIN && <p className="mt-2 text-sm text-ink-3">꿈 내용을 {DREAM_TEXT_MIN}자 이상 적어 주세요.</p>}
+            {interpret.error && !(interpret.error instanceof ApiError && interpret.error.code === 'INSUFFICIENT_CREDITS') && (
+              <p role="alert" className="mt-3 text-sm text-danger">
+                {friendlyMessage(interpret.error)}
+              </p>
+            )}
+            <p className="mt-3 text-xs leading-relaxed text-ink-3">꿈 이야기는 풀이를 만드는 데에만 쓰고 서버에 저장하지 않아요.</p>
+          </form>
+        </div>
 
         {aiEnabled && wallet.data && wallet.data.credits < creditCost && <RewardedAdCard />}
 
@@ -634,7 +646,7 @@ export function DreamAskPage() {
 
 function DreamResult({ result, ref }: { result: DreamInterpretationDto; ref: React.Ref<HTMLElement> }) {
   return (
-    <section ref={ref} aria-labelledby="dream-result-title" className="mt-10 scroll-mt-20 border-t border-line pt-8">
+    <section ref={ref} aria-labelledby="dream-result-title" className="mt-10 scroll-mt-20 border-t border-line pt-8 lg:mt-6 lg:rounded-3xl lg:border lg:bg-surface lg:p-8">
       <div className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
         <Badge tone={result.generator === 'ai' ? 'gold' : 'default'}>{result.generator === 'ai' ? 'AI가 쓴 풀이' : '기본 풀이'}</Badge>
         {result.profileName && <span>{honorOf(result.profileName)} 사주와 함께 봤어요</span>}
@@ -642,7 +654,7 @@ function DreamResult({ result, ref }: { result: DreamInterpretationDto; ref: Rea
       <h2 id="dream-result-title" className="mt-3 font-serif text-[22px] font-semibold leading-snug lg:text-[26px]">
         {result.headline}
       </h2>
-      <div className="prose-reading mt-4 space-y-4 text-[17px] leading-relaxed">
+      <div className="prose-reading mt-4 space-y-4 text-[17px] leading-relaxed lg:leading-[1.8]">
         {result.paragraphs.map((p, i) => (
           <p key={i}>{p}</p>
         ))}

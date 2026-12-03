@@ -1,7 +1,7 @@
 import type { ReadingSection } from '@saju/shared';
 import { Lock } from 'lucide-react';
 import { t } from '@/lib/copy';
-import { Button, ScoreBar, cx } from './ui';
+import { BasisNote, Button, ScoreBar, cx } from './ui';
 
 /** 섹션 key → 카피 가이드의 기능 라벨/감성 제목 */
 const SECTION_COPY: Record<string, string> = {
@@ -66,16 +66,23 @@ export function navLabel(s: ReadingSection): string {
   return sectionLabels(s).label || SHORT_LABEL[s.key] || s.title;
 }
 
-export function ReadingSectionCard({ section, onUnlock, price, compactLock }: { section: ReadingSection; onUnlock?: (s: ReadingSection) => void; price?: string; compactLock?: boolean }) {
+/** card: PC(lg↑)에서 회색 바탕 위 흰 카드로 그린다(모바일은 그대로 구분선 목록) — 사주 결과·신년운세·궁합 화면용 */
+export function ReadingSectionCard({ section, onUnlock, price, compactLock, card }: { section: ReadingSection; onUnlock?: (s: ReadingSection) => void; price?: string; compactLock?: boolean; card?: boolean }) {
   // 리포트 맨 앞 '한눈에 보기'(points)는 리포트가 정한 제목 그대로('한눈에 보는 서윤님')
   const { label, title } = section.points?.length ? { label: '', title: section.title } : sectionLabels(section);
   const locked = Boolean(section.locked);
   // 서버가 목차를 주면 그걸 쓴다(신년운세·궁합처럼 같은 key 라도 내용이 다른 화면)
   const toc = section.toc ?? TOC[section.key] ?? TOC[section.key.replace(/\d+/, '')] ?? ['시기별 흐름과 구체적인 조언'];
   return (
-    <section id={`sec-${section.key}`} className="scroll-mt-28 border-t border-line py-8 first:border-t-0">
+    <section
+      id={`sec-${section.key}`}
+      className={cx(
+        'scroll-mt-28 border-t border-line py-8 first:border-t-0',
+        card && 'lg:mt-5 lg:scroll-mt-8 lg:rounded-3xl lg:border lg:bg-surface lg:p-8 lg:first:border-t',
+      )}
+    >
       {label && <p className="text-sm font-semibold text-ink-3">{label}</p>}
-      <h2 className="mt-1 font-serif text-[22px] font-semibold leading-snug">{title}</h2>
+      <h2 className={cx('mt-1 font-serif text-[22px] font-semibold leading-snug', card && 'lg:font-sans lg:font-bold')}>{title}</h2>
       {section.summary && <p className="mt-3 text-[17px] font-medium leading-relaxed text-ink-2">{section.summary}</p>}
       {!locked && section.points && section.points.length > 0 && (
         // 리포트 맨 앞 '한눈에 보기' — 표·용어보다 먼저 결론을 한 줄씩
@@ -102,7 +109,7 @@ export function ReadingSectionCard({ section, onUnlock, price, compactLock }: { 
           ))}
         </ul>
       )}
-      <div className={cx('prose-reading mt-5', locked && 'fade-out-bottom max-h-40 overflow-hidden')}>
+      <div className={cx('prose-reading mt-5', card && 'lg:[&_p]:leading-[1.8]', locked && 'fade-out-bottom max-h-40 overflow-hidden')}>
         {section.paragraphs.map((p, i) => (
           <p key={i}>{p}</p>
         ))}
@@ -117,15 +124,8 @@ export function ReadingSectionCard({ section, onUnlock, price, compactLock }: { 
           ))}
         </ul>
       )}
-      {!locked && section.basis && (
-        // 용어가 궁금한 사람만 펼쳐 보게 — 본문은 쉬운 말로만
-        <details className="group mt-4 text-sm text-ink-3">
-          <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-line px-3 py-1 hover:text-ink-2 [&::-webkit-details-marker]:hidden">
-            사주로 보면 <span className="transition-transform group-open:rotate-180" aria-hidden>▾</span>
-          </summary>
-          <p className="mt-2 leading-relaxed">{section.basis}</p>
-        </details>
-      )}
+      {/* 본문은 쉬운 말로만 쓰고, 명리 용어로 본 근거는 바로 아래 상자에 늘 보여 준다 */}
+      {!locked && section.basis && <BasisNote>{section.basis}</BasisNote>}
       {locked && compactLock && (
         // 같은 상품의 잠금 카드는 화면에 한 번만 크게 보이고, 그다음부터는 한 줄로 줄인다
         <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm" aria-label={t('a11y.lockedSection')}>
@@ -154,7 +154,7 @@ export function ReadingSectionCard({ section, onUnlock, price, compactLock }: { 
             ))}
           </ul>
           {onUnlock && (
-            <Button block className="mt-5" onClick={() => onUnlock(section)}>
+            <Button block className={cx('mt-5', card && 'lg:h-14 lg:text-[17px]')} onClick={() => onUnlock(section)}>
               {price ? t('paywall.cta', { price }) : t('paywall.ctaNoPrice')}
             </Button>
           )}

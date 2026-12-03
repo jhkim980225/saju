@@ -8,7 +8,7 @@
 |---|---|
 | 계정 | Cloudflare 계정 + **Workers Paid 플랜**(계정당 월 $5). 이 Worker 와 D1·Queues·Cron 은 기본 포함 사용량 안에서 이 플랜으로 충분하다. 같은 계정의 다른 프로젝트도 이 플랜을 같이 쓴다 |
 | 도메인 | Cloudflare DNS 에 올라간 도메인(네임서버가 Cloudflare). Custom Domain 연결에 필요하다 |
-| 키 | 필수: JWT 시크릿 2개, 관리자 토큰, 그로블 웹훅 시크릿·결제창 링크. 선택: Anthropic, Resend(메일), 소셜 로그인, FCM. 목록과 secret·vars 구분은 [`ENV_KEYS.md`](./ENV_KEYS.md) |
+| 키 | 필수: JWT 시크릿 2개, 관리자 토큰, 그로블 웹훅 시크릿·결제창 링크. 선택: Anthropic, Resend(메일: 비밀번호 재설정과 이메일 가입 인증번호. 넣으면 이메일 가입에 인증이 필수가 되므로 발신 도메인 인증과 실제 수신 확인을 먼저 한다), 소셜 로그인, FCM. 목록과 secret·vars 구분은 [`ENV_KEYS.md`](./ENV_KEYS.md) |
 | 작업 PC | Node 22.13+ · npm. 저장소를 받고 `npm install` (wrangler 는 개발 의존성으로 함께 설치된다). 서버·Docker·DB 설치는 필요 없다 |
 
 ## 1. 처음 한 번

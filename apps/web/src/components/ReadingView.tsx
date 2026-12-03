@@ -11,7 +11,8 @@ import { targetFortuneYear, won } from '@/lib/format';
 import { AdSlot } from './AdSlot';
 import { DaeunTimeline } from './DaeunTimeline';
 import { ELEMENT_COUNT_NOTE, ElementBars } from './ElementBars';
-import { OpenReportCard } from './OpenReportCard';
+import { IdealMatchCard } from './IdealMatchCard';
+import { OpenReportCard, ReportCtaCard } from './OpenReportCard';
 import { PaywallSheet } from './PaywallSheet';
 import { PillarTable } from './PillarTable';
 import { ReadingSectionCard, navLabel } from './ReadingSection';
@@ -86,13 +87,17 @@ export function ReadingView({
   const pad = (n: number) => String(n).padStart(2, '0');
   const timeText = chart.hourKnown ? `${pad(chart.input.hour!)}:${pad(chart.input.minute ?? 0)}` : '시간 모름';
 
-  // 데스크톱(lg↑): 왼쪽에 사주표·섹션 목차를 고정하고 오른쪽에 풀이를 둔다. 모바일은 위에서 아래로 같은 순서.
+  const lifetime = productById.get('report_saju_lifetime');
+  const reportCard = profileId && !anyLocked ? { dto: { type: 'lifetime' as const, profileId }, title: `${honorOf(name)} 사주분석서`, body: `사주 원국과 오행 분포, 대운(10년 단위의 흐름), 올해·내년 운세, 열두 달의 흐름을 한 권으로 정리했어요. ${IS_TOSS ? 'A4 20쪽 안팎이에요.' : 'A4 20쪽 안팎이며 PDF로 저장할 수 있어요.'}` } : null;
+
+  // 데스크톱(lg↑): 12칸 격자 — 맨 위 머리글(12칸), 왼쪽 8칸에 목차 칩·요약·섹션 카드, 오른쪽 4칸에 원국·오행·대운·리포트 안내.
+  // 모바일은 DOM 순서 그대로(머리글 → 요약 → 원국 → 오행 → 바로가기 → 섹션) 위에서 아래로 쌓인다. 격자 줄은 row-start 로 정한다.
   return (
-    <div className="lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-x-12 lg:pt-6 xl:grid-cols-[380px_minmax(0,1fr)] xl:gap-x-16">
-      <section className="pt-4 lg:col-start-2 lg:row-start-1 lg:pt-0">
-        <p className="text-sm text-ink-3">{t('result.iljuLabel', { ilju: chart.pillars.day.ganzhi.hangul, alias: reading.dayPillarTitle })}</p>
-        <h1 className="mt-2 font-serif text-[26px] font-semibold leading-[1.35] lg:text-[32px]">{reading.headline}</h1>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-3">
+    <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 lg:pt-2">
+      <section className="pt-4 lg:col-span-12 lg:row-start-1 lg:pt-0">
+        <p className="text-sm text-ink-3 lg:text-[15px]">{t('result.iljuLabel', { ilju: chart.pillars.day.ganzhi.hangul, alias: reading.dayPillarTitle })}</p>
+        <h1 className="mt-2 font-serif text-[26px] font-semibold leading-[1.35] lg:text-[36px] lg:font-bold lg:tracking-tight">{reading.headline}</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-3 lg:text-[15px]">
           <span>
             {chart.input.calendar === 'lunar' ? '음력' : '양력'} {chart.input.year}.{chart.input.month}.{chart.input.day} {timeText}
           </span>
@@ -103,80 +108,102 @@ export function ReadingView({
             </span>
           )}
           {isPremiumUser && <Badge tone="gold">전체 풀이</Badge>}
+          {editHref && (
+            // PC 에서는 생년월일 줄 끝에 붙인다(모바일은 아래 줄)
+            <Link to={editHref} className="hidden text-gold underline underline-offset-2 lg:ml-1 lg:inline">
+              {t('result.editInput')}
+            </Link>
+          )}
         </div>
         {editHref && (
-          <Link to={editHref} className="mt-2 inline-block text-sm text-gold underline underline-offset-2">
+          <Link to={editHref} className="mt-2 inline-block text-sm text-gold underline underline-offset-2 lg:hidden">
             {t('result.editInput')}
-          </Link>
-        )}
-        {reading.keyPoints && reading.keyPoints.length > 0 && (
-          // 사주를 몰라도 10초 안에 — 표·용어보다 먼저 결론을 보여 준다
-          <Card className="mt-5">
-            <h2 className="font-semibold">{t('result.sections.overview.title')}</h2>
-            <dl className="mt-3 space-y-2.5">
-              {reading.keyPoints.map((k) => (
-                <div key={k.label} className="grid grid-cols-[5.25rem_1fr] gap-3 text-[15px] leading-relaxed">
-                  <dt className="text-ink-3">{k.label}</dt>
-                  <dd className="text-ink">{k.text}</dd>
-                </div>
-              ))}
-            </dl>
-          </Card>
-        )}
-        {summaryHref && (
-          <Link to={summaryHref} className="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 hover:bg-subtle">
-            <ClipboardList className="size-5 shrink-0 text-gold" aria-hidden />
-            <span className="flex-1">
-              <span className="block font-semibold">사주 요약 한 장으로 보기</span>
-              <span className="block text-sm text-ink-3">원국·오행·대운과 재물·연애·직업·건강 요약을 모았어요. 텍스트로 복사할 수 있어요.</span>
-            </span>
           </Link>
         )}
       </section>
 
-      {/* 원국 표는 함께 스크롤되고, 섹션 바로가기만 화면에 붙는다 (둘을 한꺼번에 붙이면 화면 높이를 넘어 목록 아래쪽이 잘린다) */}
-      <aside className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
-        <Card className="mt-6 lg:mt-0">
+      {(Boolean(reading.keyPoints?.length) || summaryHref) && (
+        <div className="lg:col-span-8 lg:col-start-1 lg:row-start-3">
+          {reading.keyPoints && reading.keyPoints.length > 0 && (
+            // 사주를 몰라도 10초 안에 — 표·용어보다 먼저 결론을 보여 준다
+            <Card className="mt-5 lg:p-8">
+              <h2 className="font-semibold lg:text-[22px] lg:font-bold">{t('result.sections.overview.title')}</h2>
+              <dl className="mt-3 space-y-2.5 lg:mt-5 lg:space-y-3">
+                {reading.keyPoints.map((k) => (
+                  <div key={k.label} className="grid grid-cols-[5.25rem_1fr] gap-3 text-[15px] leading-relaxed lg:grid-cols-[6.5rem_1fr] lg:text-[17px] lg:leading-[1.7]">
+                    <dt className="text-ink-3">{k.label}</dt>
+                    <dd className="text-ink">{k.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          )}
+          {summaryHref && (
+            <Link to={summaryHref} className="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 hover:bg-subtle lg:mt-5 lg:rounded-3xl lg:px-8 lg:py-5">
+              <ClipboardList className="size-5 shrink-0 text-gold" aria-hidden />
+              <span className="flex-1">
+                <span className="block font-semibold">사주 요약 한 장으로 보기</span>
+                <span className="block text-sm text-ink-3">원국·오행·대운과 재물·연애·직업·건강 요약을 모았어요. 텍스트로 복사할 수 있어요.</span>
+              </span>
+            </Link>
+          )}
+        </div>
+      )}
+
+      {/* 원국·오행은 모바일에서 요약 바로 아래, PC 에서는 오른쪽 4칸 보조 영역. 대운·리포트 안내 카드는 PC 에만 있다 */}
+      <aside className="lg:col-span-4 lg:col-start-9 lg:row-span-3 lg:row-start-2 lg:mt-6 lg:flex lg:flex-col lg:gap-5" aria-label="사주 원국 요약">
+        <Card className="mt-6 lg:mt-0 lg:p-6">
+          <h2 className="mb-4 hidden text-[17px] font-bold lg:block">{t('result.pillarTable.title')}</h2>
           <PillarTable chart={chart} editHref={editHref} />
         </Card>
-        <nav className="mt-6 hidden lg:sticky lg:top-8 lg:block" aria-label="섹션 바로가기">
-          <p className="px-3 text-xs font-semibold text-ink-3">섹션 바로가기</p>
-          <ul className="mt-2 space-y-0.5">
-            {sections.map((s) => (
-              <li key={s.key}>
-                <a href={`#sec-${s.key}`} className={cx('flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-[15px] hover:bg-subtle', s.locked ? 'text-ink-3' : 'text-ink-2')}>
-                  {navLabel(s)}
-                  {s.locked && <Lock className="size-3.5 shrink-0" aria-label="잠김" />}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <Card className="mt-4 lg:mt-0 lg:p-6">
+          <div className="mb-4">
+            <h2 className="font-semibold lg:text-[17px] lg:font-bold">{t('result.ohaengChart.title')}</h2>
+            <p className="mt-1 text-sm text-ink-3 lg:text-[13px] lg:leading-relaxed">{ELEMENT_COUNT_NOTE}</p>
+          </div>
+          <ElementBars chart={chart} narrow />
+        </Card>
+        <Card className="hidden lg:block lg:p-6">
+          <h2 className="mb-3 text-[17px] font-bold">{t('result.sections.daeun.label')}</h2>
+          <DaeunTimeline chart={chart} grid />
+        </Card>
+        {/* 리포트 안내 — 누르면 아래 잠금 카드와 같은 결제 시트가 열린다 */}
+        {anyLocked && lifetime && <ReportCtaCard product={lifetime} onClick={() => openPaywall()} labelId="reading-report-cta" />}
+        {reportCard && (
+          <div className="hidden lg:block">
+            <OpenReportCard dto={reportCard.dto} title={reportCard.title} body={reportCard.body} className="mt-0" />
+          </div>
+        )}
       </aside>
 
-      <div className="lg:col-start-2 lg:row-start-2">
-        <Card className="mt-4 lg:mt-6">
-          <div className="mb-4">
-            <h2 className="font-semibold">{t('result.ohaengChart.title')}</h2>
-            <p className="mt-1 text-sm text-ink-3">{ELEMENT_COUNT_NOTE}</p>
-          </div>
-          <ElementBars chart={chart} />
-        </Card>
+      <nav
+        className="no-scrollbar sticky top-[calc(56px+env(safe-area-inset-top))] z-20 -mx-5 mt-6 flex gap-2 overflow-x-auto bg-canvas/95 px-5 py-2 backdrop-blur lg:static lg:z-auto lg:col-span-8 lg:col-start-1 lg:row-start-2 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none"
+        aria-label="섹션 바로가기"
+      >
+        {sections.map((s) => (
+          <a
+            key={s.key}
+            href={`#sec-${s.key}`}
+            className={cx(
+              'shrink-0 rounded-full border px-3 py-1.5 text-sm lg:inline-flex lg:h-9 lg:items-center lg:gap-1.5 lg:border-line lg:bg-surface lg:px-3.5 lg:py-0 lg:hover:bg-subtle',
+              s.locked ? 'border-line text-ink-3' : 'border-line-strong text-ink-2',
+            )}
+          >
+            {navLabel(s)}
+            {s.locked && <Lock className="hidden size-3.5 text-gold lg:inline" aria-label="잠김" />}
+          </a>
+        ))}
+      </nav>
 
-        <nav className="no-scrollbar sticky top-[calc(56px+env(safe-area-inset-top))] z-20 -mx-5 mt-6 flex gap-2 overflow-x-auto bg-canvas/95 px-5 py-2 backdrop-blur lg:hidden" aria-label="섹션 바로가기">
-          {sections.map((s) => (
-            <a key={s.key} href={`#sec-${s.key}`} className={cx('shrink-0 rounded-full border px-3 py-1.5 text-sm', s.locked ? 'border-line text-ink-3' : 'border-line-strong text-ink-2')}>
-              {navLabel(s)}
-            </a>
-          ))}
-        </nav>
-
-        <div className="mt-2">
+      <div className="lg:col-span-8 lg:col-start-1 lg:row-start-4">
+        <div className="mt-2 lg:mt-0">
           {sections.map((s) => (
             <div key={s.key}>
-              <ReadingSectionCard section={s} onUnlock={openPaywall} price={s.locked ? priceOf(s) : undefined} />
+              <ReadingSectionCard section={s} onUnlock={openPaywall} price={s.locked ? priceOf(s) : undefined} card />
+              {s.key === 'love' && reading.idealMatch && <IdealMatchCard match={reading.idealMatch} />}
               {s.key === 'daeun' && !s.locked && (
-                <div className="-mt-2 mb-6">
+                // PC 에서는 오른쪽 보조 영역의 대운 카드가 대신한다
+                <div className="-mt-2 mb-6 lg:hidden">
                   <DaeunTimeline chart={chart} />
                 </div>
               )}
@@ -184,27 +211,26 @@ export function ReadingView({
           ))}
         </div>
 
-        {profileId && !anyLocked && (
-          <OpenReportCard
-            dto={{ type: 'lifetime', profileId }}
-            title={`${honorOf(name)} 사주분석서`}
-            body={`사주 원국과 오행 분포, 대운(10년 단위의 흐름), 올해·내년 운세, 열두 달의 흐름을 한 권으로 정리했어요. ${IS_TOSS ? 'A4 20쪽 안팎이에요.' : 'A4 20쪽 안팎이며 PDF로 저장할 수 있어요.'}`}
-          />
+        {reportCard && (
+          // PC 에서는 오른쪽 보조 영역에 같은 카드가 있다
+          <div className="lg:hidden">
+            <OpenReportCard dto={reportCard.dto} title={reportCard.title} body={reportCard.body} />
+          </div>
         )}
 
-        <TopicReportCards profileId={profileId} ensureProfile={ensureProfile} name={name} returnTo={returnTo} />
+        <TopicReportCards profileId={profileId} ensureProfile={ensureProfile} name={name} returnTo={returnTo} className="lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8" />
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={() => setShareOpen(true)}>
+        <div className="mt-4 grid grid-cols-2 gap-2 lg:mt-5 lg:gap-3">
+          <Button variant="secondary" className="lg:h-14 lg:border lg:border-line lg:bg-surface" onClick={() => setShareOpen(true)}>
             <Share2 className="size-4" aria-hidden />
             {t('result.actions.share')}
           </Button>
-          <Link to="/compatibility" className="inline-flex h-12 items-center justify-center rounded-full bg-action-2 font-semibold">
+          <Link to="/compatibility" className="inline-flex h-12 items-center justify-center rounded-full bg-action-2 font-semibold lg:h-14 lg:border lg:border-line lg:bg-surface lg:hover:bg-subtle">
             {t('result.actions.seeCompatibility')}
           </Link>
         </div>
         {anyLocked && (
-          <Button block size="lg" className="mt-3" onClick={() => openPaywall()}>
+          <Button block size="lg" className="mt-3 lg:h-15" onClick={() => openPaywall()}>
             {t('paywall.ctaNoPrice')}
           </Button>
         )}

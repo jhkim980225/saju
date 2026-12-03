@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, ChevronDown, Loader2, Search } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { PROFILE_RELATIONS, RELATION_LABEL, type ProfileRelation } from '@saju/shared/profile';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
+import { BasicsLink } from '@/components/MoreMenu';
 import { Button, Chip, Field, IconButton, PageHeader, Segmented, TextInput, cx } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { track } from '@/lib/analytics';
@@ -29,6 +30,8 @@ export function BirthFormPage() {
  * 사주 입력 폼 — 다른 사주 서비스처럼 이름 → 성별 → 생년월일 → 시간 → 출생지 순서로 짧게.
  * - page: 입력 화면. 위에 제목·필수 항목 수, 아래에 고정 버튼
  * - embedded: 첫 화면에 바로 넣는 폼(비회원). 버튼이 폼 안에 있다
+ * - banner: PC 오늘 화면(사주 입력 전)의 남색 배너 안에 넣는 짧은 폼 — 양력 생년월일·시간·성별만 받고,
+ *   검증·저장은 다른 모드와 같은 submit 을 쓴다. 음력·출생지는 '내 사주 입력하기'(전체 입력 화면)로 보낸다
  */
 export function BirthForm({
   variant,
@@ -37,7 +40,7 @@ export function BirthForm({
   next,
   initialRelation = 'self',
 }: {
-  variant: 'page' | 'embedded';
+  variant: 'page' | 'embedded' | 'banner';
   mode?: Mode;
   editId?: string;
   next?: string | null;
@@ -56,6 +59,7 @@ export function BirthForm({
   const [citySheet, setCitySheet] = useState(false);
   const [hourSheet, setHourSheet] = useState(false);
   const [advanced, setAdvanced] = useState(false);
+  const bannerId = useId();
 
   const { data: editing } = useQuery({ queryKey: ['profile', editId], queryFn: () => api.profiles().then((l) => l.find((p) => p.id === editId) ?? null), enabled: mode === 'edit' });
   useEffect(() => {
@@ -106,13 +110,13 @@ export function BirthForm({
   };
 
   const title = mode === 'edit' ? '사주 정보 수정' : mode === 'create' ? '사주 추가하기' : t('form.title');
-  const submitLabel = mode === 'anonymous' ? (page ? t('form.submit') : '무료 사주 보기') : t('common.save');
+  const submitLabel = variant === 'banner' ? t('today.pc.bannerCta') : mode === 'anonymous' ? (page ? t('form.submit') : '무료 사주 보기') : t('common.save');
 
   const fields = (
-    <form id="birth-form" onSubmit={submit} noValidate className={page ? 'mt-6 space-y-6' : 'space-y-5'}>
+    <form id="birth-form" onSubmit={submit} noValidate className={page ? 'mt-6 space-y-6 lg:mt-0' : 'space-y-5'}>
       {mode !== 'anonymous' && (
         <Field label="관계">
-          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
+          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
             {PROFILE_RELATIONS.map((r) => (
               <Chip key={r} active={relation === r} onClick={() => setRelation(r)}>
                 {RELATION_LABEL[r]}
@@ -284,6 +288,103 @@ export function BirthForm({
     </>
   );
 
+  if (variant === 'banner') {
+    // 늘 남색 배너 위 — 감싸는 쪽이 data-theme="dark" 를 붙여 토큰이 밤하늘 값으로 바뀐다
+    const input = (invalid: boolean) =>
+      cx('mt-1.5 h-13 w-full rounded-xl border bg-subtle px-4 text-base text-ink outline-none placeholder:text-ink-3 focus:border-focus', invalid ? 'border-danger' : 'border-line-strong');
+    const err = (m?: string) =>
+      m ? (
+        <p role="alert" className="mt-1.5 text-[13px] text-danger">
+          {m}
+        </p>
+      ) : null;
+    return (
+      <form onSubmit={submit} noValidate className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-[1_1_180px]">
+          <label htmlFor={`${bannerId}-date`} className="block text-[13px] font-medium text-ink-2">
+            {t('form.calendar.label')} ({t('form.calendar.solar')})
+          </label>
+          <input
+            id={`${bannerId}-date`}
+            inputMode="numeric"
+            autoComplete="bday"
+            placeholder={t('form.birthDate.placeholder')}
+            value={formatDateDigits(form.date)}
+            onChange={(e) => set('date', e.target.value.replace(/\D/g, '').slice(0, 8))}
+            onBlur={() => onBlurValidate('date')}
+            aria-invalid={Boolean(errors.date) || undefined}
+            className={input(Boolean(errors.date))}
+          />
+          {err(errors.date)}
+        </div>
+        <div className="min-w-0 flex-[1_1_140px]">
+          <label htmlFor={`${bannerId}-time`} className="block text-[13px] font-medium text-ink-2">
+            {t('form.birthTime.label')}
+          </label>
+          <input
+            id={`${bannerId}-time`}
+            inputMode="numeric"
+            placeholder={form.timeUnknown ? t('form.birthTime.unknown') : t('form.birthTime.placeholder')}
+            disabled={form.timeUnknown}
+            value={form.timeUnknown ? '' : form.time}
+            onChange={(e) => set('time', formatTimeDigits(e.target.value))}
+            onBlur={() => onBlurValidate('time')}
+            aria-invalid={Boolean(errors.time) || undefined}
+            className={cx(input(Boolean(errors.time)), 'disabled:opacity-60')}
+          />
+          {err(errors.time)}
+        </div>
+        <div className="min-w-0 flex-[0_0_168px]">
+          <p className="block text-[13px] font-medium text-ink-2" aria-hidden>
+            {t('form.gender.label')}
+          </p>
+          <div className="mt-1.5">
+            <Segmented
+              name={t('form.gender.label')}
+              value={form.gender}
+              onChange={(v) => {
+                set('gender', v);
+                setErrors((p) => ({ ...p, gender: undefined }));
+              }}
+              options={[
+                { value: 'female', label: t('form.gender.female') },
+                { value: 'male', label: t('form.gender.male') },
+              ]}
+            />
+          </div>
+          {err(errors.gender)}
+        </div>
+        <label className="flex w-full items-center gap-2 text-sm text-ink-2">
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--action)]"
+            checked={form.timeUnknown}
+            onChange={(e) => {
+              const v = e.target.checked;
+              setForm((f) => ({ ...f, timeUnknown: v }));
+              setErrors((p) => ({ ...p, time: undefined }));
+            }}
+          />
+          {t('form.birthTime.unknown')}
+        </label>
+        {serverError && (
+          <p role="alert" className="w-full rounded-xl bg-subtle p-3 text-sm text-danger">
+            {serverError}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={busy}
+          className="mt-1 inline-flex h-[60px] w-full items-center justify-center gap-2.5 rounded-full bg-action px-7 text-lg font-bold text-on-action shadow-lg transition-[opacity,transform] duration-150 active:scale-[0.99] disabled:opacity-70"
+        >
+          {busy && <Loader2 className="size-5 animate-spin" aria-hidden />}
+          {submitLabel}
+          <ArrowRight className="size-5" strokeWidth={2.4} aria-hidden />
+        </button>
+      </form>
+    );
+  }
+
   if (!page) {
     return (
       <>
@@ -303,21 +404,56 @@ export function BirthForm({
         }
         title={title}
         right={<span className="tabular text-sm text-ink-3">{t('form.progress', { current: progress, total: 4 })}</span>}
+        width="wide"
       />
-      <Page>
-        {next === '/yearly' && <p className="mt-2 text-[15px] text-ink-2">사주를 저장하면 바로 {targetFortuneYear()} 신년운세를 보여 드려요.</p>}
-        {fields}
-      </Page>
-
-      <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas lg:static lg:border-0 lg:bg-transparent">
-        <div className="mx-auto max-w-xl px-5 py-3 lg:pt-8">
-          <Button type="submit" form="birth-form" block size="lg" loading={busy} disabled={progress < 4}>
-            {submitLabel}
-          </Button>
+      <Page width="wide">
+        {/* PC: 가운데 폼 카드(7칸) + 옆 설명(5칸). 모바일은 한 줄로 그대로, 아래 버튼 막대는 화면 아래에 고정된다 */}
+        <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:pt-4">
+          <div className="lg:col-span-7 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8">
+            {next === '/yearly' && <p className="mt-2 text-[15px] text-ink-2 lg:mb-6 lg:mt-0">사주를 저장하면 바로 {targetFortuneYear()} 신년운세를 보여 드려요.</p>}
+            {fields}
+            <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas lg:static lg:border-0 lg:bg-transparent">
+              <div className="mx-auto max-w-xl px-5 py-3 lg:max-w-none lg:px-0 lg:pb-0 lg:pt-8">
+                <Button type="submit" form="birth-form" block size="lg" loading={busy} disabled={progress < 4} className="lg:h-[60px] lg:text-lg">
+                  {submitLabel}
+                </Button>
+              </div>
+            </div>
+          </div>
+          <FormGuide />
         </div>
-      </div>
+      </Page>
       {sheets}
     </div>
+  );
+}
+
+/** PC 입력 화면 오른쪽 — 입력 전에 자주 묻는 것(시간 모름·음력·정확도·개인정보)과 사주 기초 바로가기 */
+function FormGuide() {
+  const faq = ['timeUnknown', 'lunar', 'accuracy', 'privacy'] as const;
+  return (
+    <aside className="hidden lg:col-span-5 lg:block lg:space-y-4">
+      <section className="rounded-3xl border border-line bg-surface p-7" aria-labelledby="form-guide-title">
+        <h2 id="form-guide-title" className="text-lg font-bold">
+          {t('landing.faqTitle')}
+        </h2>
+        <dl className="mt-4 space-y-4">
+          {faq.map((k) => (
+            <div key={k}>
+              <dt className="text-[15px] font-semibold">{t(`landing.faq.${k}.q`)}</dt>
+              <dd className="mt-1 text-sm leading-relaxed text-ink-2">{t(`landing.faq.${k}.a`)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <section className="rounded-3xl border border-line bg-surface p-7" aria-labelledby="form-guide-place">
+        <h2 id="form-guide-place" className="text-lg font-bold">
+          {t('form.birthPlace.label')}
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-ink-2">{t('form.birthPlace.helper')}</p>
+      </section>
+      <BasicsLink />
+    </aside>
   );
 }
 

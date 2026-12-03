@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Page } from '@/components/AppShell';
+import { RelatedLinks } from '@/components/MoreMenu';
 import { ServiceNote as Note } from '@/components/TermSheet';
 import { Card, IconButton, PageHeader, cx } from '@/components/ui';
 import { t } from '@/lib/copy';
@@ -27,6 +28,9 @@ const PILLARS: { name: string; when: string; me?: boolean }[] = [
   { name: '월주', when: '태어난 달' },
   { name: '연주', when: '태어난 해' },
 ];
+/** 항목 주제 — 본문 번호(01~09) 순서. PC 오른쪽 목차도 이 목록으로 만든다 */
+const TOPICS = ['사주의 기본 구조', '일간', '오행', '음양', '천간과 지지', '십성', '사주표의 다른 항목', '대운과 세운', '용신'];
+const sectionId = (n: number) => `basics-${n}`;
 
 /**
  * 사주 기초 화면(/basics) — 사주를 처음 접하는 성인이 결과 화면과 '전문가 보기' 사주표를 해석할 수 있게.
@@ -44,10 +48,31 @@ export function BasicsPage() {
           </IconButton>
         }
         title="사주 기초"
-        width="medium"
+        width="wide"
       />
-      <Page width="medium">
-        <BasicsContent />
+      {/* PC: 본문 8칸 + 오른쪽 목차·관련 메뉴 4칸 */}
+      <Page width="wide" className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+        <div className="lg:col-span-8">
+          <BasicsContent />
+        </div>
+        <aside className="hidden lg:sticky lg:top-8 lg:col-span-4 lg:mt-2 lg:block lg:space-y-6">
+          <nav className="rounded-3xl border border-line bg-surface p-6" aria-labelledby="basics-toc">
+            <h2 id="basics-toc" className="text-[17px] font-bold">
+              {t('basics.toc')}
+            </h2>
+            <ol className="mt-3 space-y-0.5">
+              {TOPICS.map((topic, i) => (
+                <li key={topic}>
+                  <a href={`#${sectionId(i + 1)}`} className="flex items-center gap-3 rounded-xl px-2 py-2 text-[15px] text-ink-2 transition-colors hover:bg-subtle hover:text-ink">
+                    <span className="tabular w-6 text-xs font-semibold text-gold">{String(i + 1).padStart(2, '0')}</span>
+                    {topic}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <RelatedLinks ids={['saju', 'manse', 'today']} />
+        </aside>
       </Page>
     </div>
   );
@@ -57,11 +82,11 @@ export function BasicsPage() {
 export function BasicsContent() {
   return (
     <div className="space-y-5">
-    <p className="pt-2 text-[15px] leading-relaxed text-ink-2">
+    <p className="pt-2 text-[15px] leading-relaxed text-ink-2 lg:text-base">
       사주 풀이를 이해하는 데 필요한 기본 개념을 정리했어요. 순서대로 읽으면 결과 화면의 &lsquo;전문가 보기&rsquo; 사주표를 해석하는 데 도움이 돼요.
     </p>
 
-    <Section n={1} topic="사주의 기본 구조" title="사주는 여덟 글자로 이루어져 있어요">
+    <Section n={1} title="사주는 여덟 글자로 이루어져 있어요">
       <p>사주는 태어난 해·달·날·시를 각각 두 글자로 나타낸 것이에요. 이 두 글자 한 쌍을 &lsquo;기둥&rsquo;이라고 불러요. 기둥이 네 개라서 &lsquo;사주(四柱)&rsquo;, 글자가 여덟 개라서 &lsquo;팔자(八字)&rsquo;라고 해요.</p>
       <div className="grid grid-cols-[3rem_repeat(4,minmax(0,1fr))] gap-1.5 text-center text-xs">
         <div />
@@ -88,11 +113,11 @@ export function BasicsContent() {
       <Note>태어난 시간을 모르면 시주를 뺀 여섯 글자로 계산해요. 이때는 오행 개수와 일부 풀이가 여덟 글자일 때와 달라질 수 있어요.</Note>
     </Section>
 
-    <Section n={2} topic="일간" title="사주를 해석하는 기준은 일간이에요">
+    <Section n={2} title="사주를 해석하는 기준은 일간이에요">
       <p>일주(태어난 날의 기둥)의 천간을 일간(日干)이라고 하며, 사주에서 나 자신을 나타내요. 나머지 일곱 글자는 모두 일간과 어떤 관계에 있는지를 기준으로 해석해요. 결과 화면의 사주표에서 &lsquo;나&rsquo;로 표시된 글자가 일간이에요.</p>
     </Section>
 
-    <Section n={3} topic="오행" title="다섯 가지 기운, 오행">
+    <Section n={3} title="다섯 가지 기운, 오행">
       <p>모든 글자는 목(木)·화(火)·토(土)·금(金)·수(水) 다섯 가지 오행 가운데 하나에 속해요. 사주에서 어떤 오행이 강하고 약한지를 통해 기질과 균형을 살펴봐요.</p>
       <div className="flex flex-wrap gap-2">
         {ELEMENT_ORDER.map((e) => (
@@ -114,11 +139,11 @@ export function BasicsContent() {
       <Note>결과 화면의 &lsquo;오행별 글자 수&rsquo;는 여덟 글자의 오행을 개수로 센 값이에요. 지장간이나 계절의 영향은 반영하지 않은 단순 집계예요. 이해하기 쉽도록 나무·불·흙·쇠·물을 함께 적었어요.</Note>
     </Section>
 
-    <Section n={4} topic="음양" title="양(+)과 음(−)">
+    <Section n={4} title="양(+)과 음(−)">
       <p>각 오행은 다시 양과 음으로 나뉘어요. 양은 밖으로 뻗어 드러나는 성질, 음은 안으로 모이고 응축되는 성질을 뜻해요. 같은 오행이라도 음양에 따라 성향이 달라지며, 십성을 구분하는 기준이 되기도 해요. 사주표의 +는 양, −는 음을 나타내요.</p>
     </Section>
 
-    <Section n={5} topic="천간과 지지" title="천간 열 개, 지지 열두 개">
+    <Section n={5} title="천간 열 개, 지지 열두 개">
       <TermList terms={[ROWS.stem, ROWS.branch]} />
       <Fold summary="천간 열 개 보기">
         <table className="w-full text-center text-sm">
@@ -170,7 +195,7 @@ export function BasicsContent() {
       </Fold>
     </Section>
 
-    <Section n={6} topic="십성" title="나를 중심으로 살펴보는 열 가지 관계">
+    <Section n={6} title="나를 중심으로 살펴보는 열 가지 관계">
       <p>{ROWS.tenGods.body}</p>
       <ul className="divide-y divide-line rounded-xl border border-line">
         {TEN_GOD_GROUPS.map((g) => (
@@ -189,7 +214,7 @@ export function BasicsContent() {
       {ROWS.tenGods.note && <Note>{ROWS.tenGods.note}</Note>}
     </Section>
 
-    <Section n={7} topic="사주표의 다른 항목" title="지장간, 12운성, 납음, 신살, 합·충, 공망, 신강·신약">
+    <Section n={7} title="지장간, 12운성, 납음, 신살, 합·충, 공망, 신강·신약">
       <TermList terms={[ROWS.hidden, ROWS.stage, ROWS.napeum, ROWS.shinsal, ROWS.relations, ROWS.gongmang, ROWS.strength]} />
       <Fold summary="12운성 열두 단계 보기">
         <TermList terms={Object.values(STAGES)} />
@@ -215,7 +240,7 @@ export function BasicsContent() {
       {ROWS.strength.note && <Note>{ROWS.strength.note}</Note>}
     </Section>
 
-    <Section n={8} topic="대운과 세운" title="시기에 따라 달라지는 운의 흐름">
+    <Section n={8} title="시기에 따라 달라지는 운의 흐름">
       <p>타고난 사주팔자는 바뀌지 않지만, 시기마다 들어오는 기운이 달라 운의 흐름도 달라진다고 봐요.</p>
       <TermList
         terms={[
@@ -227,7 +252,7 @@ export function BasicsContent() {
       <Note>달달사주는 태어난 때부터 다음 절기(순행일 때) 또는 지난 절기(역행일 때)까지의 날짜 수를 3으로 나누어 대운 시작 나이(만 나이)를 계산해요.</Note>
     </Section>
 
-    <Section n={9} topic="용신" title="사주의 균형을 돕는 기운, 용신">
+    <Section n={9} title="사주의 균형을 돕는 기운, 용신">
       <p>용신(用神)은 사주 전체의 균형과 흐름에 가장 도움이 되는 오행을 말해요. 전통 명리학에서는 일간의 강약을 조절하는 억부(抑扶), 계절의 차고 더움을 조절하는 조후(調候), 사주의 구조를 보는 격국(格局) 등 여러 방법을 종합해 정하며, 학파와 해석자에 따라 결과가 달라질 수 있어요.</p>
       <TermList
         terms={[
@@ -241,14 +266,15 @@ export function BasicsContent() {
   );
 }
 
-function Section({ n, topic, title, children }: { n: number; topic: string; title: string; children: ReactNode }) {
+function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
-    <Card as="section" className="space-y-3 text-[15px] leading-relaxed">
-      <div>
-        <p className="tabular text-xs font-semibold tracking-wide text-gold">
-          {String(n).padStart(2, '0')} · {topic}
+    <Card as="section" className="space-y-3 text-[15px] leading-relaxed lg:space-y-4 lg:p-8 lg:text-[17px] lg:leading-[1.8]">
+      {/* 목차에서 건너올 자리 — 카드 위 여백까지 보이게 */}
+      <div id={sectionId(n)} className="scroll-mt-16">
+        <p className="tabular text-xs font-semibold tracking-wide text-gold lg:text-sm">
+          {String(n).padStart(2, '0')} · {TOPICS[n - 1]}
         </p>
-        <h2 className="mt-1 font-serif text-lg font-semibold">{title}</h2>
+        <h2 className="mt-1 font-serif text-lg font-semibold lg:text-[22px] lg:font-bold">{title}</h2>
       </div>
       {children}
     </Card>

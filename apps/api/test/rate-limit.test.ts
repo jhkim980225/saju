@@ -89,6 +89,20 @@ describe('요청 수 제한', () => {
     expect((await formPost('203.0.113.22')).statusCode).toBe(429);
   });
 
+  it('가입 이메일 인증번호 보내기·확인도 인증 경로 제한을 받는다', async () => {
+    const post = (url: string, ip: string, payload: object) => app.inject({ method: 'POST', url: `/api/v1/auth/email/${url}`, headers: { 'cf-connecting-ip': ip }, payload });
+    // 메일 키가 없어 501 이지만 제한 확인은 그 전에 한다
+    for (const [url, ip, body] of [
+      ['send-code', '203.0.113.31', { email: 'limit@example.com' }],
+      ['verify-code', '203.0.113.32', { email: 'limit@example.com', code: '123456' }],
+    ] as const) {
+      expect((await post(url, ip, body)).statusCode).toBe(501);
+      expect((await post(url, ip, body)).statusCode).toBe(501);
+      expect((await post(url, ip, body)).statusCode).toBe(429);
+      expect(auth.seen.has(`auth:${ip}`)).toBe(true);
+    }
+  });
+
   it('전체 API 제한은 모든 /api 경로에 걸리고, /health 에는 걸리지 않는다', async () => {
     const get = (url: string) => app.inject({ method: 'GET', url, headers: { 'cf-connecting-ip': '198.51.100.7' } });
     for (let i = 0; i < 5; i++) expect((await get('/api/v1/config')).statusCode).toBe(200);

@@ -106,7 +106,6 @@ export function PaywallSheet({
             <p className="mt-1 text-sm text-ink-2">{p.description}</p>
             <p className="mt-2 flex items-baseline gap-2">
               <span className="tabular text-lg font-bold">{won(p.price)}</span>
-              {p.listPrice && <span className="tabular text-sm text-ink-3 line-through">{won(p.listPrice)}</span>}
             </p>
           </button>
         ))}

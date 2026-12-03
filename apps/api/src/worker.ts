@@ -21,6 +21,8 @@ export interface Env {
   RATE_LIMIT_ADMIN?: RateLimit;
   /** 토스 파트너 API 용 mTLS 인증서 바인딩(wrangler.jsonc mtls_certificates). 없으면 토스 기능은 꺼진다 */
   TOSS_MTLS?: Fetcher;
+  /** wrangler.jsonc vars(운영 'production'), 로컬은 .env 의 값 */
+  NODE_ENV?: string;
 }
 
 /** 매일 08:00 KST(23:00 UTC) 예약 실행 — wrangler.jsonc triggers.crons 와 같은 글이어야 한다 */
@@ -67,9 +69,11 @@ function boot(env: Env) {
 export default {
   async fetch(request, env, ctx) {
     // 운영 도메인의 평문 HTTP 요청은 HTTPS 로 돌려보낸다(308: 메서드·본문 유지). 정적 화면은 이 코드를 거치지 않으므로
-    // Cloudflare 대시보드의 'Always Use HTTPS' 도 켜 둔다(docs/DEPLOY.md). 로컬(wrangler dev)은 http 그대로 둔다
+    // Cloudflare 대시보드의 'Always Use HTTPS' 도 켜 둔다(docs/DEPLOY.md).
+    // 운영(NODE_ENV=production)에서만 한다: wrangler dev 는 로컬 요청의 주소를 routes 의 운영 도메인(http://daldalsaju.com)으로 바꿔 넘기므로,
+    // 주소만 보고 판단하면 로컬 개발·E2E 의 모든 API 요청이 308 로 돌아간다
     const url = new URL(request.url);
-    if (url.protocol === 'http:' && /(^|\.)daldalsaju\.com$/.test(url.hostname)) {
+    if (env.NODE_ENV === 'production' && url.protocol === 'http:' && /(^|\.)daldalsaju\.com$/.test(url.hostname)) {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 308);
     }

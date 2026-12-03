@@ -4,6 +4,7 @@
  *  /zodiac/:animal/:period    띠 하나의 오늘·내일·이번 주·이번 달·올해
  */
 import { useQuery } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
 import { ZODIAC_ANIMALS, zodiacAnimalBySlug, type FreeFortunePeriod, type ZodiacAnimal } from '@saju/shared';
 import { useId, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
@@ -18,6 +19,8 @@ import { usePageMeta } from '@/lib/pageMeta';
 import { NotFoundPage } from './NotFoundPage';
 
 const UPSELL = '태어난 날과 시간까지 입력하면 띠가 아니라 내 사주에 맞춘 오늘의 운세를 매일 볼 수 있어요.';
+/** 데스크톱에서만 흰 카드로 감싼다(모바일은 지금처럼 바탕 위에 그대로) */
+const PC_CARD = 'lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8';
 const BASIS_SHORT = '날마다 그날의 지지(열두 띠에 해당하는 글자)가 차례로 바뀌어요. 오늘의 지지와 내 띠가 합(조화)·충(대립) 등 어떤 관계인지를 보고 풀이했어요.';
 
 export function ZodiacHubPage() {
@@ -37,67 +40,77 @@ export function ZodiacHubPage() {
     <div className="min-h-page">
       <PageHeader title="띠별 운세" width="wide" />
       <Page width="wide" className="pb-12">
-        <section className="pt-4 lg:pt-2">
-          <p className="text-sm font-semibold text-ink-3">
-            {today.month}월 {today.day}일 {today.weekday}
-          </p>
-          <h2 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[32px]">열두 띠, 오늘은 어떤 흐름일까요</h2>
-          <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{BASIS_SHORT}</p>
-          {mine && (
-            <Link to={zodiacPath(mine.slug)} className="mt-4 flex items-center gap-3 rounded-2xl border border-line-strong bg-surface p-4 transition-colors hover:border-focus">
-              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-subtle font-serif text-2xl" aria-hidden>
-                {mine.hanja}
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm text-ink-3">{own.name ? `${own.name}님은 ${mine.name}띠예요` : `내 띠는 ${mine.name}띠예요`}</span>
-                <span className="mt-0.5 block font-semibold">{mine.name}띠 오늘의 운세 보기</span>
-              </span>
-            </Link>
-          )}
-        </section>
-
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-10">
-          <div>
-            {/* 모바일은 찾기 도구를 목록보다 먼저, 데스크톱은 오른쪽 칸에 */}
-            <div className="mt-6 lg:hidden">
-              <YearFinder />
-            </div>
-            {overview.isLoading && <Spinner />}
-            {overview.error && <ErrorState title="운세를 불러오지 못했어요" onRetry={() => overview.refetch()} />}
-            {overview.data && (
-              <ul className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:gap-3">
-                {overview.data.items.map((it) => (
-                  <li key={it.animal.slug}>
-                    <Link to={zodiacPath(it.animal.slug)} className="flex h-full gap-3 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-strong">
-                      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-subtle font-serif text-2xl" aria-hidden>
-                        {it.animal.hanja}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-2">
-                          <span className="font-semibold">{it.animal.name}띠</span>
-                          {mine?.slug === it.animal.slug && <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-ink-2">내 띠</span>}
-                          <ToneBadge tone={it.tone} label={it.toneLabel} />
-                        </span>
-                        <span className="mt-1 block text-[15px] leading-snug">{it.headline}</span>
-                        <span className="mt-1 block text-xs text-ink-3">{it.reason}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+        {/* 데스크톱: 위쪽은 소개(8칸) + 띠 찾기(4칸), 그 아래 12띠를 4열 카드로 넓게 */}
+        <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+          <section className="pt-4 lg:col-span-8 lg:pt-2">
+            <p className="text-sm font-semibold text-ink-3">
+              {today.month}월 {today.day}일 {today.weekday}
+            </p>
+            <h2 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[32px]">열두 띠, 오늘은 어떤 흐름일까요</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-ink-2 lg:text-base">{BASIS_SHORT}</p>
+            {mine && (
+              <Link to={zodiacPath(mine.slug)} className="mt-4 flex items-center gap-3 rounded-2xl border border-line-strong bg-surface p-4 transition-colors hover:border-focus lg:mt-6 lg:rounded-3xl lg:px-6">
+                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-subtle font-serif text-2xl" aria-hidden>
+                  {mine.hanja}
+                </span>
+                <span className="min-w-0 lg:flex-1">
+                  <span className="block text-sm text-ink-3">{own.name ? `${own.name}님은 ${mine.name}띠예요` : `내 띠는 ${mine.name}띠예요`}</span>
+                  <span className="mt-0.5 block font-semibold lg:text-[17px]">{mine.name}띠 오늘의 운세 보기</span>
+                </span>
+                <ChevronRight className="hidden size-5 shrink-0 text-ink-3 lg:block" aria-hidden />
+              </Link>
             )}
-            <div className="mt-6">
-              <AdSlot placement="web_content_mid" />
-            </div>
+          </section>
+          {/* 모바일은 찾기 도구를 목록 바로 위, 데스크톱은 소개 옆 칸에 */}
+          <div className="hidden lg:col-span-4 lg:block lg:pt-2">
+            <YearFinder />
           </div>
-          <aside className="mt-6">
-            <div className="hidden lg:block">
-              <YearFinder />
-            </div>
-            <CrossLink to="/horoscope" title="별자리 운세" body="생일로 찾는 열두 별자리의 오늘" />
-            <MethodNote basis={BASIS_SHORT} disclaimer="띠별 운세는 같은 띠라면 모두에게 같은 풀이예요. 재미와 참고용으로 읽어 주세요." />
-          </aside>
         </div>
+
+        <div className="mt-6 lg:hidden">
+          <YearFinder />
+        </div>
+        {overview.isLoading && <Spinner />}
+        {overview.error && <ErrorState title="운세를 불러오지 못했어요" onRetry={() => overview.refetch()} />}
+        {overview.data && (
+          <ul className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:mt-10 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+            {overview.data.items.map((it) => (
+              <li key={it.animal.slug}>
+                <Link to={zodiacPath(it.animal.slug)} className="flex h-full gap-3 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-strong lg:flex-col lg:rounded-3xl lg:p-6">
+                  <span className="lg:flex lg:items-center lg:justify-between lg:gap-2">
+                    <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-subtle font-serif text-2xl" aria-hidden>
+                      {it.animal.hanja}
+                    </span>
+                    <span className="hidden lg:block">
+                      <ToneBadge tone={it.tone} label={it.toneLabel} />
+                    </span>
+                  </span>
+                  <span className="min-w-0">
+                    {/* 흐름 배지는 데스크톱에서 위쪽(글자 옆)으로 옮겨 보여 준다 — 이 줄의 마지막 배지는 데스크톱에서 숨김 */}
+                    <span className="flex items-center gap-2 lg:[&>:last-child]:hidden">
+                      <span className="font-semibold lg:text-[17px]">{it.animal.name}띠</span>
+                      {mine?.slug === it.animal.slug && <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-ink-2">내 띠</span>}
+                      <ToneBadge tone={it.tone} label={it.toneLabel} />
+                    </span>
+                    <span className="mt-1 block text-[15px] leading-snug lg:mt-2 lg:leading-relaxed">{it.headline}</span>
+                    <span className="mt-1 block text-xs text-ink-3 lg:mt-2 lg:text-[13px] lg:leading-relaxed">{it.reason}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-6">
+          <AdSlot placement="web_content_mid" />
+        </div>
+        <aside className="mt-6 lg:mt-8 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+          <div className="lg:col-span-4 lg:[&>a]:mt-0">
+            <CrossLink to="/horoscope" title="별자리 운세" body="생일로 찾는 열두 별자리의 오늘" />
+          </div>
+          <div className="lg:col-span-8 lg:[&>section]:mt-0">
+            <MethodNote basis={BASIS_SHORT} disclaimer="띠별 운세는 같은 띠라면 모두에게 같은 풀이예요. 재미와 참고용으로 읽어 주세요." />
+          </div>
+        </aside>
       </Page>
     </div>
   );
@@ -176,28 +189,33 @@ function ZodiacDetail({ animal, period }: { animal: ZodiacAnimal; period: FreeFo
         {q.isLoading && <Spinner />}
         {q.error && <ErrorState title="운세를 불러오지 못했어요" body="잠시 후 다시 시도해 주세요." onRetry={() => q.refetch()} />}
         {d && (
-          <div className="animate-fade lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-10">
-            <div>
-              <FortuneMain eyebrow={d.range.label} tone={d.tone} toneLabel={d.toneLabel} headline={d.headline} paragraphs={d.paragraphs} tip={d.tip} />
-              <KeyDays days={d.keyDays} note={`날마다 그날의 지지(띠 글자)가 바뀌어요. ${animal.name}띠와 조화를 이루는 날(합 등)과 대립하는 날(충 등)을 골랐어요.`} />
-              <ReasonCard reasons={d.reasons} intro={`그 기간의 간지와 ${animal.name}띠 글자(${animal.hanja})가 어떤 관계인지 정리했어요.`} />
+          <div className="animate-fade lg:mt-2 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+            {/* 데스크톱: 본문 8칸(흰 카드) + 오른쪽 4칸(띠 소개·행운·다음 행동) */}
+            <div className="lg:col-span-8">
+              <div className={`${PC_CARD} lg:mt-6 lg:[&>article]:pt-0 lg:[&_.prose-reading]:leading-[1.8]`}>
+                <FortuneMain eyebrow={d.range.label} tone={d.tone} toneLabel={d.toneLabel} headline={d.headline} paragraphs={d.paragraphs} tip={d.tip} />
+              </div>
+              <div className="lg:[&>*]:p-8">
+                <KeyDays days={d.keyDays} note={`날마다 그날의 지지(띠 글자)가 바뀌어요. ${animal.name}띠와 조화를 이루는 날(합 등)과 대립하는 날(충 등)을 골랐어요.`} />
+                <ReasonCard reasons={d.reasons} intro={`그 기간의 간지와 ${animal.name}띠 글자(${animal.hanja})가 어떤 관계인지 정리했어요.`} />
+              </div>
               <div className="mt-6">
                 <AdSlot placement="web_content_mid" />
               </div>
-              <section className="mt-8" aria-labelledby="years-title">
-                <h3 id="years-title" className="text-lg font-semibold">
+              <section className={`mt-8 ${PC_CARD} lg:mt-6`} aria-labelledby="years-title">
+                <h3 id="years-title" className="text-lg font-semibold lg:text-[22px] lg:font-bold">
                   출생 연도별 {animal.name}띠 운세
                 </h3>
                 <p className="mt-1 text-sm text-ink-3">
                   {d.pillar ? `같은 ${animal.name}띠라도 태어난 해의 천간이 달라 해마다 간지가 달라요. 그래서 태어난 해마다 한 줄씩 풀이했고, 60년 차이가 나는 해는 간지가 같아 풀이도 같아요.` : `같은 ${animal.name}띠라도 태어난 해마다 이번 주에 잘 맞는 요일이 달라요.`}
                 </p>
-                <ul className="mt-3 divide-y divide-line border-y border-line">
+                <ul className="mt-3 divide-y divide-line border-y border-line lg:mt-4">
                   {d.years.map((y) => (
-                    <li key={y.year} className="py-4">
-                      <p className="font-semibold">
+                    <li key={y.year} className="py-4 lg:py-5">
+                      <p className="font-semibold lg:text-[17px]">
                         {y.year}년생 {d.pillar && <span className="font-normal text-ink-3">· {y.ganzhi}</span>}
                       </p>
-                      <p className="mt-1 text-[15px] leading-relaxed">{y.text}</p>
+                      <p className="mt-1 text-[15px] leading-relaxed lg:text-base lg:leading-[1.8]">{y.text}</p>
                     </li>
                   ))}
                 </ul>
@@ -215,8 +233,8 @@ function ZodiacDetail({ animal, period }: { animal: ZodiacAnimal; period: FreeFo
               </section>
             </div>
 
-            <aside className="mt-8 lg:mt-6">
-              <Card>
+            <aside className="mt-8 lg:col-span-4 lg:mt-6">
+              <Card className="lg:p-6">
                 <div className="flex items-center gap-3">
                   <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-subtle font-serif text-2xl" aria-hidden>
                     {animal.hanja}
@@ -227,7 +245,7 @@ function ZodiacDetail({ animal, period }: { animal: ZodiacAnimal; period: FreeFo
                 </div>
                 <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{d.trait}</p>
               </Card>
-              <Card className="mt-4">
+              <Card className="mt-4 lg:p-6">
                 <h3 className="font-semibold">행운 포인트</h3>
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
                   {[

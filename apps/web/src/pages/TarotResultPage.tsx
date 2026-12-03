@@ -72,17 +72,20 @@ function ResultActions({ reading }: { reading: TarotReadingDto }) {
     navigate('/tarot/history', { replace: true });
   };
   return (
-    <div className="mt-8 lg:ml-[calc(340px+3rem)] xl:ml-[calc(380px+4rem)]">
-      <div className="grid grid-cols-2 gap-2">
-        <Link to="/tarot" className="inline-flex h-12 items-center justify-center rounded-full bg-action-2 font-semibold">
-          {t('tarot.result.actions.askAnother')}
-        </Link>
-        <Link to="/tarot/history" className="inline-flex h-12 items-center justify-center rounded-full bg-action-2 font-semibold">
-          {t('tarot.history.title')}
-        </Link>
+    <div className="mt-8 lg:mt-0">
+      {/* 데스크톱: 오른쪽 열의 다음 행동 카드 — '다른 질문하기'를 크게 */}
+      <div className="lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+          <Link to="/tarot" className="inline-flex h-12 items-center justify-center rounded-full bg-action-2 font-semibold lg:h-14 lg:bg-action lg:text-on-action">
+            {t('tarot.result.actions.askAnother')}
+          </Link>
+          <Link to="/tarot/history" className="inline-flex h-12 items-center justify-center rounded-full bg-action-2 font-semibold">
+            {t('tarot.history.title')}
+          </Link>
+        </div>
+        {reading.spread !== 'daily' && <p className="mt-3 text-center text-xs text-ink-3">{t('tarot.result.sameQuestionNote')}</p>}
       </div>
-      {reading.spread !== 'daily' && <p className="mt-3 text-center text-xs text-ink-3">{t('tarot.result.sameQuestionNote')}</p>}
-      <div className="mt-8 rounded-2xl border border-line p-5">
+      <div className="mt-8 rounded-2xl border border-line p-5 lg:mt-4 lg:rounded-3xl lg:bg-surface lg:p-6">
         <p className="font-semibold">{t('tarot.result.crossSaju.title')}</p>
         <p className="mt-1 text-sm text-ink-2">{t('tarot.result.crossSaju.body')}</p>
         <div className="mt-3 flex gap-4 text-sm font-semibold text-gold">
@@ -91,7 +94,7 @@ function ResultActions({ reading }: { reading: TarotReadingDto }) {
         </div>
       </div>
       {reading.spread !== 'daily' && (
-        <button type="button" onClick={() => setConfirm(true)} className="mt-6 text-sm text-ink-3 underline">
+        <button type="button" onClick={() => setConfirm(true)} className="mt-6 text-sm text-ink-3 underline lg:mt-4 lg:px-2">
           {t('tarot.history.delete')}
         </button>
       )}
@@ -145,8 +148,7 @@ export function TarotResultPage() {
       )}
       {r && (
         <div className="animate-fade">
-          <TarotReadingView reading={r} onUnlock={r.locked ? () => setPaywall(true) : undefined} />
-          <ResultActions reading={r} />
+          <TarotReadingView reading={r} onUnlock={r.locked ? () => setPaywall(true) : undefined} side={<ResultActions reading={r} />} />
         </div>
       )}
       {r?.productId && (
@@ -205,13 +207,13 @@ export function TarotDailyPage() {
     <ResultShell reading={flipped ? (reading ?? undefined) : undefined} title={t('tarot.result.dailyTitle')}>
       {gate.failed && <SessionGateError onRetry={gate.retry} />}
       {!flipped && (
-        <section className="mx-auto max-w-sm pt-6 text-center">
+        <section className="mx-auto max-w-sm pt-6 text-center lg:mt-4 lg:max-w-xl lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-10">
           <h2 className="font-serif text-[22px] font-semibold">{t('tarot.home.dailyCard.title')}</h2>
           <p className="mt-2 text-[15px] text-ink-2">{t('tarot.home.dailyCard.desc')}</p>
           <button type="button" onClick={() => void reveal()} disabled={!token || busy} className="mx-auto mt-8 block w-48 transition-transform hover:-translate-y-1" aria-label={t('tarot.home.dailyCard.cta')}>
             <FlipCard card={reading?.cards[0] ?? null} flipped={flipped} />
           </button>
-          <Button className="mt-8" loading={busy} disabled={!token} onClick={() => void reveal()}>
+          <Button className="mt-8 lg:h-14 lg:px-10" loading={busy} disabled={!token} onClick={() => void reveal()}>
             {t('tarot.home.dailyCard.cta')}
           </Button>
           <p className="mt-3 text-xs text-ink-3">{t('tarot.home.dailyCard.oncePerDay')}</p>
@@ -220,9 +222,15 @@ export function TarotDailyPage() {
       )}
       {flipped && reading && (
         <div className="animate-fade">
-          <TarotReadingView reading={reading} />
-          <p className="mt-6 text-center text-sm text-ink-3 lg:ml-[calc(340px+3rem)] lg:text-left xl:ml-[calc(380px+4rem)]">{t('tarot.home.dailyCard.tomorrow')}</p>
-          <ResultActions reading={reading} />
+          <TarotReadingView
+            reading={reading}
+            side={
+              <>
+                <p className="mt-6 text-center text-sm text-ink-3 lg:mt-0 lg:px-2 lg:text-left">{t('tarot.home.dailyCard.tomorrow')}</p>
+                <ResultActions reading={reading} />
+              </>
+            }
+          />
         </div>
       )}
     </ResultShell>

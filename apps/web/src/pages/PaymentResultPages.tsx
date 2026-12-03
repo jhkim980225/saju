@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { PaymentProvider, PaymentResultDto } from '@saju/shared';
 import { Page } from '@/components/AppShell';
-import { Button, Spinner } from '@/components/ui';
+import { Button, Spinner, cx } from '@/components/ui';
 import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/copy';
@@ -14,6 +14,8 @@ import { clearPendingCheckout, pendingCheckout } from '@/lib/payments';
 export const WEBHOOK_POLL_MS = 2_000;
 const WEBHOOK_POLL_TRIES = 45;
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** 결과 카드 — 모바일은 상자 없이(display: contents) 기존 배치 그대로, PC 는 가운데 흰 카드 */
+const RESULT_CARD = 'contents lg:block lg:w-full lg:max-w-[30rem] lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:px-10 lg:py-12';
 
 /**
  * 결제 성공 리다이렉트 — 쿼리(토스: paymentKey/orderId/amount, 포트원: paymentId) 를 서버에 넘겨 승인한다.
@@ -137,67 +139,70 @@ export function PaymentSuccessPage() {
 
   return (
     <Page className="flex min-h-page flex-col items-center justify-center text-center">
-      {state.status === 'loading' && (
-        <>
-          <Spinner label={t('payment.processingTitle')} />
-          <p className="text-sm text-ink-3">{t('payment.processingBody')}</p>
-        </>
-      )}
-      {state.status === 'waiting' && (
-        <div className="space-y-4">
-          {resuming && <h1 className="font-serif text-2xl font-semibold">{t('payment.inProgressTitle')}</h1>}
-          <Spinner label={t('payment.processingTitle')} />
-          <p className="text-sm text-ink-3">{resuming ? t('payment.inProgressBody') : t('payment.waitingBody')}</p>
-          {reopenError && <p className="text-sm text-danger">{reopenError}</p>}
-          <div className="grid gap-2">
+      {/* PC: 가운데 카드. 모바일은 카드 없이 그대로(contents) */}
+      <div className={RESULT_CARD}>
+        {state.status === 'loading' && (
+          <>
+            <Spinner label={t('payment.processingTitle')} />
+            <p className="text-sm text-ink-3">{t('payment.processingBody')}</p>
+          </>
+        )}
+        {state.status === 'waiting' && (
+          <div className="space-y-4">
+            {resuming && <h1 className="font-serif text-2xl font-semibold">{t('payment.inProgressTitle')}</h1>}
+            <Spinner label={t('payment.processingTitle')} />
+            <p className="text-sm text-ink-3">{resuming ? t('payment.inProgressBody') : t('payment.waitingBody')}</p>
+            {reopenError && <p className="text-sm text-danger">{reopenError}</p>}
+            <div className="grid gap-2">
+              {reopenButton}
+              {/* 결제창에서 그냥 돌아온 경우(진입 페이지)도 같은 화면으로 온다 — 기다리지 않고 나갈 수 있게 */}
+              <Button variant="secondary" onClick={resuming ? goBack : leaveWithoutPaying}>
+                {resuming ? t('common.back') : t('payment.notPaidBack')}
+              </Button>
+            </div>
+          </div>
+        )}
+        {state.status === 'timeout' && (
+          <div className="space-y-4">
+            <h1 className="font-serif text-2xl font-semibold">{t('payment.timeoutTitle')}</h1>
+            <p className="text-ink-2">{t('payment.webhookTimeoutBody')}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" onClick={() => navigate('/my/payments', { replace: true })}>
+                {t('my.payments')}
+              </Button>
+              <Button onClick={() => pending?.orderId && void waitForWebhook(pending.orderId)}>{t('payment.recheck')}</Button>
+            </div>
+            {reopenError && <p className="text-sm text-danger">{reopenError}</p>}
             {reopenButton}
-            {/* 결제창에서 그냥 돌아온 경우(진입 페이지)도 같은 화면으로 온다 — 기다리지 않고 나갈 수 있게 */}
-            <Button variant="secondary" onClick={resuming ? goBack : leaveWithoutPaying}>
-              {resuming ? t('common.back') : t('payment.notPaidBack')}
-            </Button>
           </div>
-        </div>
-      )}
-      {state.status === 'timeout' && (
-        <div className="space-y-4">
-          <h1 className="font-serif text-2xl font-semibold">{t('payment.timeoutTitle')}</h1>
-          <p className="text-ink-2">{t('payment.webhookTimeoutBody')}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={() => navigate('/my/payments', { replace: true })}>
-              {t('my.payments')}
+        )}
+        {state.status === 'done' && (
+          <div className="animate-fade space-y-4">
+            <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
+            <h1 className="font-serif text-2xl font-semibold">{t('payment.successTitle')}</h1>
+            <p className="text-ink-2">{pending?.profileName ? t('payment.successBody', { name: pending.profileName }) : '구매한 콘텐츠를 지금 바로 볼 수 있어요.'}</p>
+            {state.result && state.result.granted.credits > 0 && <p className="text-sm text-ink-2">AI 상담 질문권 {state.result.granted.credits}회가 지급됐어요.</p>}
+            <Button size="lg" block onClick={goBack}>
+              {t('payment.successCta')}
             </Button>
-            <Button onClick={() => pending?.orderId && void waitForWebhook(pending.orderId)}>{t('payment.recheck')}</Button>
+            <p className="text-xs text-ink-3">{t('payment.receiptNote')}</p>
           </div>
-          {reopenError && <p className="text-sm text-danger">{reopenError}</p>}
-          {reopenButton}
-        </div>
-      )}
-      {state.status === 'done' && (
-        <div className="animate-fade space-y-4">
-          <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
-          <h1 className="font-serif text-2xl font-semibold">{t('payment.successTitle')}</h1>
-          <p className="text-ink-2">{pending?.profileName ? t('payment.successBody', { name: pending.profileName }) : '구매한 콘텐츠를 지금 바로 볼 수 있어요.'}</p>
-          {state.result && state.result.granted.credits > 0 && <p className="text-sm text-ink-2">AI 상담 질문권 {state.result.granted.credits}회가 지급됐어요.</p>}
-          <Button size="lg" block onClick={goBack}>
-            {t('payment.successCta')}
-          </Button>
-          <p className="text-xs text-ink-3">{t('payment.receiptNote')}</p>
-        </div>
-      )}
-      {state.status === 'error' && (
-        <div className="space-y-4">
-          <XCircle className="mx-auto size-12 text-danger" aria-hidden />
-          <h1 className="font-serif text-2xl font-semibold">{t('payment.failTitle')}</h1>
-          <p className="text-ink-2">{state.message}</p>
-          <p className="text-sm text-ink-3">{t('payment.failDuplicateNote')}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={() => navigate('/my/payments', { replace: true })}>
-              {t('my.payments')}
-            </Button>
-            <Button onClick={goBack}>{t('common.back')}</Button>
+        )}
+        {state.status === 'error' && (
+          <div className="space-y-4">
+            <XCircle className="mx-auto size-12 text-danger" aria-hidden />
+            <h1 className="font-serif text-2xl font-semibold">{t('payment.failTitle')}</h1>
+            <p className="text-ink-2">{state.message}</p>
+            <p className="text-sm text-ink-3">{t('payment.failDuplicateNote')}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" onClick={() => navigate('/my/payments', { replace: true })}>
+                {t('my.payments')}
+              </Button>
+              <Button onClick={goBack}>{t('common.back')}</Button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </Page>
   );
 }
@@ -216,15 +221,18 @@ export function PaymentFailPage() {
     if (!pending || pending.orderId === orderId) clearPendingCheckout();
   }, [code, params, pending]);
   return (
-    <Page className="flex min-h-page flex-col items-center justify-center space-y-4 text-center">
-      <XCircle className="mx-auto size-12 text-ink-3" aria-hidden />
-      <h1 className="font-serif text-2xl font-semibold">{cancelled ? t('payment.cancelTitle') : t('payment.failTitle')}</h1>
-      {/* 주소의 message 는 누구나 바꿀 수 있어 화면에 그대로 보여 주지 않는다 — 공식 주소에 가짜 안내(입금·연락처)를 띄우는 데 쓰일 수 있다 */}
-      <p className="text-ink-2">{cancelled ? t('payment.cancelBody') : t('payment.failBody')}</p>
-      <Button block size="lg" onClick={() => navigate(pending?.returnTo ?? '/today', { replace: true })}>
-        {cancelled ? '돌아가기' : t('payment.failRetry')}
-      </Button>
-      <p className="text-xs text-ink-3">{t('payment.failHelp')}</p>
+    <Page className="flex min-h-page flex-col items-center justify-center text-center">
+      {/* PC: 가운데 카드. 모바일은 카드 없이 그대로(contents) — 간격(space-y-4)은 감싼 쪽에서 준다 */}
+      <div className={cx(RESULT_CARD, 'space-y-4')}>
+        <XCircle className="mx-auto size-12 text-ink-3" aria-hidden />
+        <h1 className="font-serif text-2xl font-semibold">{cancelled ? t('payment.cancelTitle') : t('payment.failTitle')}</h1>
+        {/* 주소의 message 는 누구나 바꿀 수 있어 화면에 그대로 보여 주지 않는다 — 공식 주소에 가짜 안내(입금·연락처)를 띄우는 데 쓰일 수 있다 */}
+        <p className="text-ink-2">{cancelled ? t('payment.cancelBody') : t('payment.failBody')}</p>
+        <Button block size="lg" onClick={() => navigate(pending?.returnTo ?? '/today', { replace: true })}>
+          {cancelled ? '돌아가기' : t('payment.failRetry')}
+        </Button>
+        <p className="text-xs text-ink-3">{t('payment.failHelp')}</p>
+      </div>
     </Page>
   );
 }

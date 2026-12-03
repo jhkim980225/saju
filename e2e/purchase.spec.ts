@@ -32,7 +32,8 @@ test('비회원 결제 → 가입 → 같은 프로필로 복귀 → 목업 결�
   await expect(page.getByLabel('닉네임')).toBeVisible();
   const email = `e2e-${uid()}@example.com`;
   await page.getByLabel('이메일').fill(email);
-  await page.getByLabel('비밀번호').fill('password1234');
+  await page.getByLabel('비밀번호', { exact: true }).fill('password1234');
+  await page.getByLabel('비밀번호 확인').fill('password1234');
   await expect(page.getByLabel('이메일')).toHaveValue(email);
   const submit = page.getByRole('button', { name: '가입하고 계속하기' });
   await submit.click();

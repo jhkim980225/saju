@@ -42,18 +42,21 @@ export function RouteErrorPage() {
 
   return (
     <Page className="flex min-h-page items-center justify-center">
-      <EmptyState
-        title={t('error.page.title')}
-        body={t('error.page.body')}
-        action={
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button onClick={() => window.location.reload()}>{t('error.page.reload')}</Button>
-            <Button variant="secondary" onClick={() => window.location.assign('/')}>
-              {t('error.page.home')}
-            </Button>
-          </div>
-        }
-      />
+      {/* PC: 가운데 카드. 모바일은 상자 없이(display: contents) 그대로 */}
+      <div className="contents lg:block lg:w-full lg:max-w-[30rem] lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:px-6">
+        <EmptyState
+          title={t('error.page.title')}
+          body={t('error.page.body')}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={() => window.location.reload()}>{t('error.page.reload')}</Button>
+              <Button variant="secondary" onClick={() => window.location.assign('/')}>
+                {t('error.page.home')}
+              </Button>
+            </div>
+          }
+        />
+      </div>
     </Page>
   );
 }

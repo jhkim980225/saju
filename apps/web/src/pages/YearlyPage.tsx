@@ -73,21 +73,22 @@ export function YearlyPage() {
         {q.isLoading && <Spinner />}
         {q.error && <ErrorState title={t('error.server.title')} onRetry={() => q.refetch()} />}
         {d && (
-          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-12">
-            <div>
-              <section className="pt-4">
-                <p className="text-sm text-ink-3">
-                  {callName ? `${honorOf(callName)} ` : ''}
-                  {year}년 · {d.yearName ? `${d.yearName}(${d.yearPillar.hangul}년)` : `${d.yearPillar.hangul}년`}
-                </p>
-                <h1 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[32px]">{d.headline}</h1>
-                <div className="mt-3 flex gap-2">
-                  <Badge tone="gold">총운 {d.evaluation.scores.total}점</Badge>
-                  {d.gradeLabel && <Badge>{d.gradeLabel}</Badge>}
-                </div>
-                <p className="mt-2 text-xs text-ink-3">점수와 등급은 그해의 세운(그해의 간지)과 내 사주의 관계를 달달사주 기준으로 환산한 서비스 자체 지표예요.</p>
-                {d.keyPoints && <KeyPointsCard title={`한눈에 보는 ${year}년`} items={d.keyPoints} />}
-              </section>
+          // PC(lg↑): 머리글은 12칸 전체, 아래는 본문 8칸(요약·섹션 카드) + 오른쪽 4칸(열두 달 흐름·구매·리포트). 모바일은 위에서 아래로 같은 순서
+          <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 lg:pt-2">
+            <section className="pt-4 lg:col-span-12 lg:pt-0">
+              <p className="text-sm text-ink-3 lg:text-[15px]">
+                {callName ? `${honorOf(callName)} ` : ''}
+                {year}년 · {d.yearName ? `${d.yearName}(${d.yearPillar.hangul}년)` : `${d.yearPillar.hangul}년`}
+              </p>
+              <h1 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[36px] lg:font-bold lg:tracking-tight">{d.headline}</h1>
+              <div className="mt-3 flex gap-2">
+                <Badge tone="gold">총운 {d.evaluation.scores.total}점</Badge>
+                {d.gradeLabel && <Badge>{d.gradeLabel}</Badge>}
+              </div>
+              <p className="mt-2 text-xs text-ink-3">점수와 등급은 그해의 세운(그해의 간지)과 내 사주의 관계를 달달사주 기준으로 환산한 서비스 자체 지표예요.</p>
+            </section>
+            <div className="lg:col-span-8">
+              {d.keyPoints && <KeyPointsCard title={`한눈에 보는 ${year}년`} items={d.keyPoints} className="lg:mt-6 lg:p-8 lg:[&_dl]:mt-5 lg:[&_dl]:text-[17px] lg:[&>h2]:text-[22px] lg:[&>h2]:font-bold" />}
               {d.sections.map((s, i) => (
                 <ReadingSectionCard
                   key={s.key}
@@ -95,12 +96,13 @@ export function YearlyPage() {
                   onUnlock={openPaywall}
                   price={product?.purchasable ? won(product.price) : undefined}
                   compactLock={d.sections.findIndex((x) => x.locked) < i}
+                  card
                 />
               ))}
             </div>
-            <div className="lg:sticky lg:top-8 lg:pt-4">
-              <Card className="mt-2 lg:mt-0">
-                <h2 className="font-semibold">열두 달의 흐름</h2>
+            <aside className="lg:col-span-4 lg:mt-6" aria-label={`${year}년 흐름 요약`}>
+              <Card className="mt-2 lg:mt-0 lg:p-6">
+                <h2 className="font-semibold lg:text-[17px] lg:font-bold">열두 달의 흐름</h2>
                 <p className="mt-1 text-sm text-ink-3">막대가 길수록 점수가 높은 달이에요. 사주에서 한 달은 입춘·경칩 같은 절기를 기준으로 나누므로 매달 4~8일 무렵에 시작해요.</p>
                 <ol className="mt-4 space-y-3">
                   {d.months.map((m, i) => (
@@ -130,7 +132,7 @@ export function YearlyPage() {
                 {firstLocked && <p className="mt-4 text-sm text-ink-3">{firstLocked.label.split(' ')[0]}부터는 전체 보기에서 볼 수 있어요.</p>}
               </Card>
               {d.locked && notForSale && (
-                <p className="mt-6 rounded-xl bg-subtle p-3 text-sm text-ink-2">
+                <p className="mt-6 rounded-xl bg-subtle p-3 text-sm text-ink-2 lg:mt-5 lg:rounded-2xl lg:border lg:border-line lg:bg-surface lg:p-4">
                   {notForSaleText}{' '}
                   {year !== currentYear && (
                     <Link to={`/yearly/${profileId}`} className="font-semibold underline">
@@ -140,7 +142,7 @@ export function YearlyPage() {
                 </p>
               )}
               {d.locked && !notForSale && (
-                <Button block size="lg" className="mt-6" onClick={() => setPaywall(true)}>
+                <Button block size="lg" className="mt-6 lg:mt-5 lg:h-15" onClick={() => setPaywall(true)}>
                   {product ? `${year} 신년운세 전체 보기 · ${won(product.price)}` : '전체 보기'}
                 </Button>
               )}
@@ -149,10 +151,11 @@ export function YearlyPage() {
                   dto={{ type: 'yearly', profileId, year }}
                   title={`${year} 신년운세 리포트`}
                   body="총운과 재물·애정·직장·건강, 열두 달의 영역별 흐름과 달마다 실천할 한 가지를 담은 A4 10쪽 분량의 리포트예요."
+                  className="mt-6 lg:mt-5"
                 />
               )}
               <p className="mt-6 text-xs text-ink-3">{t('disclaimer.standard')}</p>
-            </div>
+            </aside>
           </div>
         )}
       </Page>

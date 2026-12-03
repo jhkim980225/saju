@@ -250,10 +250,10 @@ describe('사주분석서 — 결제 직후 미리 만들고, 규칙 기반 본�
     for (const id of ids) total += (await progressOf(token, id)).progress!.total;
     expect(total).toBeGreaterThan(16);
     settle();
-    // 자리가 나면 남은 덩어리가 이어서 나간다
-    await vi.waitFor(() => expect(h.calls).toHaveLength(total));
+    // 자리가 나면 남은 덩어리가 이어서 나간다. 실제 D1(TEST_D1=1)로 전체를 돌리면 기본 1초 안에 끝나지 않을 때가 있어 넉넉히 기다린다
+    await vi.waitFor(() => expect(h.calls).toHaveLength(total), { timeout: 10_000 });
     settle();
-    for (const id of ids) await vi.waitFor(async () => expect((await progressOf(token, id)).status).toBe('ready'));
+    for (const id of ids) await vi.waitFor(async () => expect((await progressOf(token, id)).status).toBe('ready'), { timeout: 10_000 });
   });
 });
 

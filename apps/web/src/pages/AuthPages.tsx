@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@saju/shared';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
@@ -60,6 +60,171 @@ function SocialButtons({ next }: { next: string }) {
   );
 }
 
+/** 남은 시간 m:ss */
+const mmss = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+/**
+ * 가입 이메일 인증 — 이메일 칸 + '인증번호 받기' → 메일로 온 6자리 입력·'확인' → 인증됨(이메일 칸 잠금).
+ * 서버에 메일이 켜져 있을 때만(/config 의 auth.emailVerification) 그린다. 확인되면 가입 요청에 넣을 토큰을 onVerified 로 넘기고,
+ * '이메일 바꾸기'를 누르면 처음부터 다시 한다. 오류는 서버의 안내 문구를 그대로 보여 준다
+ */
+function EmailVerifyField({ email, onEmailChange, verified, onVerified }: { email: string; onEmailChange: (v: string) => void; verified: boolean; onVerified: (token: string | null) => void }) {
+  const [sent, setSent] = useState<{ email: string; expiresAt: number; resendAt: number } | null>(null);
+  const [code, setCode] = useState('');
+  const [sending, setSending] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  // 남은 시간·다시 받기 대기 시간을 1초마다 다시 그린다(인증을 마치면 멈춘다)
+  useEffect(() => {
+    if (!sent || verified) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [sent, verified]);
+  // 번호를 보냈으면 인증번호 칸으로 옮겨 간다
+  useEffect(() => {
+    if (sent && !verified) codeRef.current?.focus();
+  }, [sent, verified]);
+
+  const expired = sent !== null && now >= sent.expiresAt;
+  const resendIn = sent ? Math.max(0, Math.ceil((sent.resendAt - now) / 1000)) : 0;
+
+  const send = async () => {
+    setEmailError(null);
+    setCodeError(null);
+    setSending(true);
+    try {
+      const target = email.trim();
+      const r = await api.sendEmailCode(target);
+      const t = Date.now();
+      setNow(t);
+      setSent({ email: target, expiresAt: t + r.expiresInSec * 1000, resendAt: t + r.resendAfterSec * 1000 });
+      setCode('');
+    } catch (e) {
+      const message = friendlyMessage(e);
+      if (sent) setCodeError(message);
+      else setEmailError(message);
+      // 너무 자주 받으면 서버가 기다릴 시간을 알려 준다 — '다시 받기'를 그때까지 막는다
+      const wait = e instanceof ApiError && e.status === 429 ? (e.details as { retryAfterSec?: number } | undefined)?.retryAfterSec : undefined;
+      if (sent && wait) setSent({ ...sent, resendAt: Date.now() + wait * 1000 });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const check = async () => {
+    if (!sent) return;
+    setCodeError(null);
+    setChecking(true);
+    try {
+      const r = await api.verifyEmailCode({ email: sent.email, code });
+      onVerified(r.emailVerificationToken);
+    } catch (e) {
+      setCodeError(friendlyMessage(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const restart = () => {
+    setSent(null);
+    setCode('');
+    setEmailError(null);
+    setCodeError(null);
+    onVerified(null);
+  };
+
+  return (
+    <div className="space-y-5">
+      <Field label="이메일" htmlFor="email" error={emailError ?? undefined}>
+        <div className="flex gap-2">
+          <TextInput
+            id="email"
+            type="email"
+            autoComplete="email"
+            className="min-w-0 flex-1 read-only:bg-subtle read-only:text-ink-2"
+            value={email}
+            readOnly={verified}
+            onChange={(e) => {
+              onEmailChange(e.target.value);
+              // 번호를 받은 뒤 이메일을 고치면 그 번호는 다른 주소의 것이다 — 처음부터 다시
+              if (sent) restart();
+            }}
+            required
+          />
+          {verified ? (
+            <Button type="button" variant="secondary" className="h-13 shrink-0 px-4" onClick={restart}>
+              이메일 바꾸기
+            </Button>
+          ) : (
+            !sent && (
+              <Button type="button" variant="secondary" className="h-13 shrink-0 px-4" onClick={send} loading={sending} disabled={!looksLikeEmail(email)}>
+                인증번호 받기
+              </Button>
+            )
+          )}
+        </div>
+        {verified && (
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-gold" role="status">
+            <Check className="size-4" aria-hidden />
+            인증됐어요
+          </p>
+        )}
+      </Field>
+      {sent && !verified && (
+        <Field label="인증번호" htmlFor="email-code" error={codeError ?? undefined}>
+          <div className="flex gap-2">
+            <TextInput
+              ref={codeRef}
+              id="email-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]*"
+              maxLength={6}
+              placeholder="6자리 숫자"
+              aria-describedby="email-code-help"
+              className="min-w-0 flex-1 tracking-[0.2em]"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              onKeyDown={(e) => {
+                // 가입 폼이 제출되지 않게 Enter 는 확인으로 쓴다
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (code.length === 6 && !expired && !checking) void check();
+                }
+              }}
+            />
+            <Button type="button" variant="secondary" className="h-13 shrink-0 px-5" onClick={check} loading={checking} disabled={code.length !== 6 || expired}>
+              확인
+            </Button>
+          </div>
+          <div id="email-code-help" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+            <p className={expired ? 'text-danger' : 'text-ink-3'}>
+              {expired ? (
+                '인증번호가 만료됐어요. 다시 받아 주세요.'
+              ) : (
+                <>
+                  메일로 받은 6자리 숫자를 입력해 주세요. 남은 시간 <span className="font-semibold tabular-nums text-ink-2">{mmss(sent.expiresAt - now)}</span>
+                </>
+              )}
+            </p>
+            <button type="button" className="font-semibold text-ink-2 underline disabled:text-ink-3 disabled:no-underline" onClick={send} disabled={resendIn > 0 || sending}>
+              {resendIn > 0 ? `다시 받기 (${resendIn}초)` : '다시 받기'}
+            </button>
+          </div>
+        </Field>
+      )}
+    </div>
+  );
+}
+
 function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -69,25 +234,48 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const setTokens = useSession((s) => s.setTokens);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState('');
   const [nickname, setNickname] = useState('');
+  // 가입할 때만: 확인 칸을 채웠는데 다르면 칸 아래에 바로 알린다
+  const confirmMismatch = mode === 'signup' && passwordConfirm.length > 0 && passwordConfirm !== password;
   const [agree, setAgree] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 가입 이메일 인증 — 서버에 메일이 켜져 있을 때만 필요하다. 설정을 못 읽었어도 서버가 인증을 요구하면(400 required) 그때 켠다
+  const config = useConfig();
+  const [forceVerify, setForceVerify] = useState(false);
+  const verifyRequired = mode === 'signup' && (config.data?.auth?.emailVerification === true || forceVerify);
+  const [verificationToken, setVerificationToken] = useState<string | null>(null);
+  /** 인증 칸을 처음 상태로 되돌릴 때 바꾸는 값(다시 그리기) */
+  const [verifyRound, setVerifyRound] = useState(0);
+  const needsVerification = verifyRequired && !verificationToken;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (mode === 'signup' && needsVerification) return setError('이메일 인증을 먼저 마쳐 주세요.');
+    if (mode === 'signup' && password !== passwordConfirm) return setError('두 비밀번호가 서로 달라요. 같은 비밀번호를 입력해 주세요.');
     if (mode === 'signup' && !agree) return setError('이용약관과 개인정보 처리방침에 동의해 주세요.');
     setBusy(true);
     try {
-      const tokens = mode === 'login' ? await api.login({ email, password }) : await api.signup({ email, password, nickname: nickname || undefined, marketingConsent: marketing });
+      const tokens =
+        mode === 'login'
+          ? await api.login({ email, password })
+          : await api.signup({ email, password, nickname: nickname || undefined, marketingConsent: marketing, ...(verifyRequired && verificationToken ? { emailVerificationToken: verificationToken } : {}) });
       setTokens(tokens);
       track(mode === 'login' ? 'login' : 'signup', { method: 'email' });
       await qc.invalidateQueries();
       navigate(next, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('error.server.title'));
+      // 인증이 필요하거나(설정을 늦게 읽음) 인증이 만료·사용됐으면 인증 칸을 처음부터 다시 보여 준다
+      const reason = err instanceof ApiError ? (err.details as { emailVerification?: string } | undefined)?.emailVerification : undefined;
+      if (mode === 'signup' && (reason === 'required' || reason === 'invalid')) {
+        setForceVerify(true);
+        setVerificationToken(null);
+        setVerifyRound((n) => n + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -102,88 +290,118 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
           </IconButton>
         }
         title={mode === 'login' ? '로그인' : '가입하기'}
+        width="wide"
       />
-      <Page className="pb-12">
-        <div className="pt-6">
+      {/* PC: 왼쪽 서비스 소개 카드 + 오른쪽 폼 카드(480px) 2단. 모바일은 소개 → 폼 한 줄 */}
+      <Page width="wide" className="pb-12 lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start lg:gap-8 lg:pt-2 xl:grid-cols-[minmax(0,1fr)_30rem]">
+        <div className="pt-6 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-10">
           <Wordmark />
-          <p className="mt-4 font-serif text-xl leading-snug">{reason === 'purchase' ? '구매 내역을 안전하게 보관하려면 로그인이 필요해요' : t('brand.slogan')}</p>
-          <p className="mt-2 text-sm text-ink-2">게스트로 저장한 사주는 가입 후에도 그대로 이어져요.</p>
+          <p className="mt-4 font-serif text-xl leading-snug lg:mt-6 lg:text-[28px] lg:font-semibold">{reason === 'purchase' ? '구매 내역을 안전하게 보관하려면 로그인이 필요해요' : t('brand.slogan')}</p>
+          <p className="mt-2 text-sm text-ink-2 lg:mt-3 lg:text-[15px]">게스트로 저장한 사주는 가입 후에도 그대로 이어져요.</p>
+          {/* PC 전용 — 첫 화면과 같은 서비스 소개 */}
+          <ul className="hidden lg:mt-8 lg:block lg:space-y-6 lg:border-t lg:border-line lg:pt-8">
+            {(['transparent', 'readable', 'timeUnknown'] as const).map((k) => (
+              <li key={k} className="flex gap-3">
+                <Check className="mt-1 size-5 shrink-0 text-gold" aria-hidden />
+                <div>
+                  <p className="font-semibold">{t(`landing.valueProps.${k}.title`)}</p>
+                  <p className="mt-1 text-[15px] leading-relaxed text-ink-2">{t(`landing.valueProps.${k}.body`)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
-        {isInAppBrowser() && (
-          <p className="mt-4 rounded-xl bg-subtle p-3 text-sm text-ink-2">
-            <b>{t('error.inAppBrowser.title')}</b> {t('error.inAppBrowser.body')}
-          </p>
-        )}
-        <div className="mt-8">
-          <SocialButtons next={next} />
-        </div>
-        <form onSubmit={submit} className="space-y-5" noValidate>
-          <Field label="이메일" htmlFor="email">
-            <TextInput id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </Field>
-          <Field label="비밀번호" htmlFor="password" helper={mode === 'signup' ? '8자 이상으로 입력해 주세요.' : undefined}>
-            <TextInput id="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
-            {mode === 'login' && (
-              <p className="text-right text-sm text-ink-2">
-                <Link to="/password/forgot" className="underline">
-                  비밀번호를 잊으셨나요?
-                </Link>
-              </p>
-            )}
-          </Field>
-          {mode === 'signup' && (
-            <>
-              <Field label="닉네임" htmlFor="nickname" helper="선택 항목입니다. 비워 두면 이메일 앞부분을 사용합니다.">
-                <TextInput id="nickname" maxLength={20} value={nickname} onChange={(e) => setNickname(e.target.value)} />
-              </Field>
-              <div className="space-y-2 text-[15px]">
-                <label className="flex items-start gap-2">
-                  <input type="checkbox" className="mt-1 size-5 accent-[var(--action)]" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-                  <span>
-                    (필수){' '}
-                    <Link to="/legal/terms" className="underline">
-                      이용약관
-                    </Link>
-                    과{' '}
-                    <Link to="/legal/privacy" className="underline">
-                      개인정보 처리방침
-                    </Link>
-                    에 동의합니다
-                  </span>
-                </label>
-                <label className="flex items-start gap-2 text-ink-2">
-                  <input type="checkbox" className="mt-1 size-5 accent-[var(--action)]" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
-                  (선택) 이벤트·혜택 소식 수신에 동의합니다
-                </label>
-              </div>
-            </>
-          )}
-          {error && (
-            <p role="alert" className="rounded-xl bg-subtle p-3 text-sm text-danger">
-              {error}
+        <div className="lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8">
+          {isInAppBrowser() && (
+            <p className="mt-4 rounded-xl bg-subtle p-3 text-sm text-ink-2 lg:mb-6 lg:mt-0">
+              <b>{t('error.inAppBrowser.title')}</b> {t('error.inAppBrowser.body')}
             </p>
           )}
-          <Button type="submit" block size="lg" loading={busy} disabled={!email || password.length < (mode === 'signup' ? 8 : 1)}>
-            {mode === 'login' ? '로그인' : '가입하고 계속하기'}
-          </Button>
-        </form>
-        <p className="mt-6 text-center text-sm text-ink-2">
-          {mode === 'login' ? (
-            <>
-              처음이신가요?{' '}
-              <Link to={`/signup?next=${encodeURIComponent(next)}`} className="font-semibold underline">
-                가입하기
-              </Link>
-            </>
-          ) : (
-            <>
-              이미 계정이 있나요?{' '}
-              <Link to={`/login?next=${encodeURIComponent(next)}`} className="font-semibold underline">
-                로그인
-              </Link>
-            </>
-          )}
-        </p>
+          <div className="mt-8 lg:mt-0">
+            <SocialButtons next={next} />
+          </div>
+          <form onSubmit={submit} className="space-y-5" noValidate>
+            {verifyRequired ? (
+              <EmailVerifyField key={verifyRound} email={email} onEmailChange={setEmail} verified={Boolean(verificationToken)} onVerified={setVerificationToken} />
+            ) : (
+              <Field label="이메일" htmlFor="email">
+                <TextInput id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              </Field>
+            )}
+            <Field label="비밀번호" htmlFor="password" helper={mode === 'signup' ? '8자 이상으로 입력해 주세요.' : undefined}>
+              <TextInput id="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+              {mode === 'login' && (
+                <p className="text-right text-sm text-ink-2">
+                  <Link to="/password/forgot" className="underline">
+                    비밀번호를 잊으셨나요?
+                  </Link>
+                </p>
+              )}
+            </Field>
+            {mode === 'signup' && (
+              <>
+                <Field label="비밀번호 확인" htmlFor="password-confirm" error={confirmMismatch ? '비밀번호가 서로 달라요.' : undefined}>
+                  <TextInput id="password-confirm" type="password" autoComplete="new-password" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} required minLength={8} aria-invalid={confirmMismatch || undefined} />
+                </Field>
+                <Field label="닉네임" htmlFor="nickname" helper="선택 항목입니다. 비워 두면 이메일 앞부분을 사용합니다.">
+                  <TextInput id="nickname" maxLength={20} value={nickname} onChange={(e) => setNickname(e.target.value)} />
+                </Field>
+                <div className="space-y-2 text-[15px]">
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" className="mt-1 size-5 accent-[var(--action)]" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+                    <span>
+                      (필수){' '}
+                      <Link to="/legal/terms" className="underline">
+                        이용약관
+                      </Link>
+                      과{' '}
+                      <Link to="/legal/privacy" className="underline">
+                        개인정보 처리방침
+                      </Link>
+                      에 동의합니다
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2 text-ink-2">
+                    <input type="checkbox" className="mt-1 size-5 accent-[var(--action)]" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
+                    (선택) 이벤트·혜택 소식 수신에 동의합니다
+                  </label>
+                </div>
+              </>
+            )}
+            {error && (
+              <p role="alert" className="rounded-xl bg-subtle p-3 text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <Button
+              type="submit"
+              block
+              size="lg"
+              loading={busy}
+              disabled={!email || password.length < (mode === 'signup' ? 8 : 1) || (mode === 'signup' && passwordConfirm.length < 8) || needsVerification}
+            >
+              {mode === 'login' ? '로그인' : '가입하고 계속하기'}
+            </Button>
+            {needsVerification && <p className="-mt-2 text-center text-sm text-ink-3">이메일 인증을 마치면 가입할 수 있어요.</p>}
+          </form>
+          <p className="mt-6 text-center text-sm text-ink-2">
+            {mode === 'login' ? (
+              <>
+                처음이신가요?{' '}
+                <Link to={`/signup?next=${encodeURIComponent(next)}`} className="font-semibold underline">
+                  가입하기
+                </Link>
+              </>
+            ) : (
+              <>
+                이미 계정이 있나요?{' '}
+                <Link to={`/login?next=${encodeURIComponent(next)}`} className="font-semibold underline">
+                  로그인
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
       </Page>
     </div>
   );
@@ -222,5 +440,12 @@ export function OAuthCallbackPage() {
       })
       .catch((e) => setError(friendlyMessage(e, '로그인에 실패했어요.')));
   }, [navigate, params, provider, qc, setTokens]);
-  return <Page>{error ? <ErrorState title={error} onRetry={() => navigate('/login', { replace: true })} /> : <Spinner label="로그인하고 있어요" />}</Page>;
+  return (
+    <Page className="lg:pt-16">
+      {/* PC: 가운데 카드 */}
+      <div className="lg:rounded-3xl lg:border lg:border-line lg:bg-surface">
+        {error ? <ErrorState title={error} onRetry={() => navigate('/login', { replace: true })} /> : <Spinner label="로그인하고 있어요" />}
+      </div>
+    </Page>
+  );
 }

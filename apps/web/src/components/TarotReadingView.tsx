@@ -1,15 +1,18 @@
 import type { ReadingSection, TarotPlacedCardDto, TarotReadingDto } from '@saju/shared';
 import { Check, Lock } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useDesktop } from '@/lib/useDesktop';
 import { useConfig, useProducts } from '@/hooks/queries';
 import { t } from '@/lib/copy';
 import { won } from '@/lib/format';
 import { AdSlot } from './AdSlot';
 import { TarotCardFace, orientationLabel } from './TarotCard';
 import { TarotChoiceCompare, TarotSpreadSlots, TarotYesNoScale } from './TarotSpread';
-import { Badge, Button, Card, cx } from './ui';
+import { BasisNote, Badge, Button, Card, cx } from './ui';
 
 /** 무거운 카드 — 블록 위에 안내 상자 (공포 조장 금지의 화면 버전) */
 const HEAVY: Record<string, string> = { 'major-13': 'death', 'major-15': 'devil', 'major-16': 'tower', 'swords-10': 'tenOfSwords' };
+
 
 const dateLabel = (iso: string) => {
   const [, m, d] = iso.split('-').map(Number);
@@ -74,7 +77,8 @@ function CardBlock({ card, section, id }: { card: TarotPlacedCardDto; section: R
 }
 
 /** 타로 결과 본문 — 결과 화면·오늘의 카드 공용 */
-export function TarotReadingView({ reading, onUnlock }: { reading: TarotReadingDto; onUnlock?: () => void }) {
+export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotReadingDto; onUnlock?: () => void; side?: ReactNode }) {
+  const desktop = useDesktop();
   const { data: products } = useProducts();
   const { data: config } = useConfig();
   const product = products?.find((p) => p.id === reading.productId);
@@ -90,221 +94,246 @@ export function TarotReadingView({ reading, onUnlock }: { reading: TarotReadingD
   const hasReversed = reading.cards.some((c) => c.orientation === 'reversed');
   const topic = reading.topic;
 
-  return (
-    <div className="lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-x-12 lg:pt-6 xl:grid-cols-[380px_minmax(0,1fr)] xl:gap-x-16">
-      {/* 질문 + 펼친 카드 (데스크톱: 왼쪽 고정) */}
-      <aside className="lg:sticky lg:top-8 lg:self-start">
-        {!daily && (
-          <div className="pt-4 lg:pt-0">
-            <p className="text-sm font-semibold text-ink-3">{t('tarot.result.questionLabel')}</p>
-            <p className="mt-1 font-serif text-lg leading-snug">{reading.question ? `“${reading.question}”` : t('tarot.result.noQuestion')}</p>
-          </div>
-        )}
-        {reading.options && (
-          <ul className="mt-3 space-y-1 text-[15px]" aria-label={t('tarot.spreads.choice.optionsTitle')}>
-            <li>
-              <span className="mr-2 font-semibold text-ink-3">A</span>
-              {reading.options.a}
-            </li>
-            <li>
-              <span className="mr-2 font-semibold text-ink-3">B</span>
-              {reading.options.b}
-            </li>
-          </ul>
-        )}
-        {reading.spread === 'compat' && reading.profileName && reading.partnerName && (
-          <p className="mt-3 font-serif text-lg">
-            {reading.profileName} <span className="text-ink-3">×</span> {reading.partnerName}
-          </p>
-        )}
-        <p className="mt-2 text-sm text-ink-3">
-          {reading.spreadName} · {dateLabel(reading.date)}
-        </p>
-        {single ? (
-          <ol className="mx-auto mt-4 grid max-w-[220px] grid-cols-1 gap-2" aria-label={t('tarot.result.cardsTitle')}>
-            {reading.cards.map((c) => (
-              <li key={c.id}>
-                <TarotCardFace card={c} eager />
-                <p className="mt-1.5 text-center text-xs leading-tight text-ink-2">{c.position.label}</p>
-                <p className="mt-1 text-center font-serif text-lg">
-                  {c.nameKo} <span className="text-sm text-ink-3">· {orientationLabel(c.orientation)}</span>
-                </p>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <TarotSpreadSlots
-            className="mt-4"
-            spread={reading.spread}
-            label={t('tarot.result.cardsTitle')}
-            renderCard={(i) => (
-              <a href={`#card-${i}`} className="block">
-                <TarotCardFace card={reading.cards[i]!} eager />
-              </a>
-            )}
-            caption={reading.spread === 'celtic' ? (i) => <span className="text-ink-3"> · {reading.cards[i]!.nameKo}</span> : undefined}
-          />
-        )}
-      </aside>
+  // 깊은 풀이 안내 — 모바일은 총평 아래, 데스크톱은 오른쪽 열에 한 번만 그린다
+  const lockCard = (
+    <Card className="mt-4 border-gold/40 lg:mt-0 lg:p-6">
+      <p className="flex items-center gap-2 font-semibold text-gold">
+        <Lock className="size-4" aria-hidden />
+        {t('tarot.paywall.lockTitle')}
+      </p>
+      <p className="mt-2 text-sm text-ink-2">{t('tarot.paywall.lockBody', { count: reading.cards.length })}</p>
+      <p className="mt-4 text-xs font-semibold text-ink-3">{t('tarot.paywall.tocTitle')}</p>
+      <ul className="mt-2 space-y-1.5 text-[15px]">
+        {[t('tarot.paywall.toc.position'), t('tarot.paywall.toc.flow'), t('tarot.paywall.toc.advice'), ...(saju ? [t('tarot.paywall.toc.saju')] : [])].map((x) => (
+          <li key={x} className="flex items-start gap-2">
+            <Check className="mt-1 size-4 shrink-0 text-ink-3" aria-hidden />
+            {x}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-xs text-ink-3">{t('tarot.paywall.sameCards')}</p>
+      {config?.ai.enabled && <p className="mt-1 text-xs text-ink-3">{t('tarot.paywall.aiNotice')}</p>}
+      {onUnlock && (
+        <Button block className="mt-4 lg:h-14" onClick={onUnlock}>
+          {price ? t('tarot.paywall.cta', { price }) : t('tarot.paywall.ctaNoPrice')}
+        </Button>
+      )}
+      <p className="mt-2 text-center text-xs text-ink-3">{t('tarot.paywall.previewKept')}</p>
+    </Card>
+  );
 
-      <div>
-        <section className="pt-8 lg:pt-0">
-          <p className="text-sm font-semibold text-ink-3">{t('tarot.result.headlineLabel')}</p>
-          <h1 className="mt-2 font-serif text-[24px] font-semibold leading-snug lg:text-[30px]">{reading.headline}</h1>
-          {reading.generator === 'ai' && (
-            <div className="mt-3">
-              <Badge tone="gold">{t('tarot.result.aiBadge')}</Badge>
+  return (
+    <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:pt-4">
+      <div className="lg:col-span-8">
+        {/* 질문 + 펼친 카드 (데스크톱: 본문 위 카드) */}
+        <section className="lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8">
+          {!daily && (
+            <div className="pt-4 lg:pt-0">
+              <p className="text-sm font-semibold text-ink-3">{t('tarot.result.questionLabel')}</p>
+              <p className="mt-1 font-serif text-lg leading-snug">{reading.question ? `“${reading.question}”` : t('tarot.result.noQuestion')}</p>
             </div>
           )}
-          {hasReversed && <p className="mt-4 text-sm leading-relaxed text-ink-3">{t('tarot.result.reversedNote')}</p>}
+          {reading.options && (
+            <ul className="mt-3 space-y-1 text-[15px]" aria-label={t('tarot.spreads.choice.optionsTitle')}>
+              <li>
+                <span className="mr-2 font-semibold text-ink-3">A</span>
+                {reading.options.a}
+              </li>
+              <li>
+                <span className="mr-2 font-semibold text-ink-3">B</span>
+                {reading.options.b}
+              </li>
+            </ul>
+          )}
+          {reading.spread === 'compat' && reading.profileName && reading.partnerName && (
+            <p className="mt-3 font-serif text-lg">
+              {reading.profileName} <span className="text-ink-3">×</span> {reading.partnerName}
+            </p>
+          )}
+          <p className="mt-2 text-sm text-ink-3">
+            {reading.spreadName} · {dateLabel(reading.date)}
+          </p>
+          {single ? (
+            <ol className="mx-auto mt-4 grid max-w-[220px] grid-cols-1 gap-2" aria-label={t('tarot.result.cardsTitle')}>
+              {reading.cards.map((c) => (
+                <li key={c.id}>
+                  <TarotCardFace card={c} eager />
+                  <p className="mt-1.5 text-center text-xs leading-tight text-ink-2">{c.position.label}</p>
+                  <p className="mt-1 text-center font-serif text-lg">
+                    {c.nameKo} <span className="text-sm text-ink-3">· {orientationLabel(c.orientation)}</span>
+                  </p>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <TarotSpreadSlots
+              className={cx('mt-4', reading.spread !== 'celtic' && 'lg:mt-6 lg:max-w-xl')}
+              spread={reading.spread}
+              label={t('tarot.result.cardsTitle')}
+              renderCard={(i) => (
+                <a href={`#card-${i}`} className="block">
+                  <TarotCardFace card={reading.cards[i]!} eager />
+                </a>
+              )}
+              caption={reading.spread === 'celtic' ? (i) => <span className="text-ink-3"> · {reading.cards[i]!.nameKo}</span> : undefined}
+            />
+          )}
         </section>
 
-        {yesno ? (
-          <>
-            {/* 예·아니오 — 기울기 막대 + 경향 문장 (전부 무료) */}
-            <section className="mt-6 border-t border-line pt-1">
-              <TarotYesNoScale lean={lean} />
-              {sec('lean') && (
-                <div className="prose-reading mt-3">
-                  {sec('lean')!.paragraphs.map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
-                </div>
-              )}
-              <p className="mt-3 text-sm leading-relaxed text-ink-3">
-                {reading.profileName ? t('tarot.result.yesno.note', { name: reading.profileName }) : t('tarot.result.yesno.noteNoName')}
-              </p>
-            </section>
-            <CardBlock id="card-0" card={reading.cards[0]!} section={sec('card')} />
-          </>
-        ) : daily ? (
-          <>
-            {sec('today') && (
-              <section className="mt-6 border-t border-line pt-6">
-                <h2 className="text-sm font-semibold text-ink-3">{t('tarot.result.synthesisTitleOne')}</h2>
-                <div className="prose-reading mt-2">
-                  {sec('today')!.paragraphs.map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
-                </div>
-              </section>
+        <div className="lg:mt-6 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8">
+          <section className="pt-8 lg:pt-0">
+            <p className="text-sm font-semibold text-ink-3">{t('tarot.result.headlineLabel')}</p>
+            <h1 className="mt-2 font-serif text-[24px] font-semibold leading-snug lg:text-[30px]">{reading.headline}</h1>
+            {reading.generator === 'ai' && (
+              <div className="mt-3">
+                <Badge tone="gold">{t('tarot.result.aiBadge')}</Badge>
+              </div>
             )}
-          </>
-        ) : (
-          <>
-            {sec('overview') && (
-              <section className="mt-6 border-t border-line pt-6">
-                <p className="text-sm font-semibold text-ink-3">{t('tarot.result.synthesisLabel')}</p>
-                <h2 className="mt-1 font-serif text-[22px] font-semibold">{t('tarot.result.synthesisTitle')}</h2>
-                <div className="prose-reading mt-3">
-                  {sec('overview')!.paragraphs.map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {reading.options && <TarotChoiceCompare cards={reading.cards} options={reading.options} />}
-
-            {reading.locked && (
-              <Card className="mt-4 border-gold/40">
-                <p className="flex items-center gap-2 font-semibold text-gold">
-                  <Lock className="size-4" aria-hidden />
-                  {t('tarot.paywall.lockTitle')}
-                </p>
-                <p className="mt-2 text-sm text-ink-2">{t('tarot.paywall.lockBody', { count: reading.cards.length })}</p>
-                <p className="mt-4 text-xs font-semibold text-ink-3">{t('tarot.paywall.tocTitle')}</p>
-                <ul className="mt-2 space-y-1.5 text-[15px]">
-                  {[t('tarot.paywall.toc.position'), t('tarot.paywall.toc.flow'), t('tarot.paywall.toc.advice'), ...(saju ? [t('tarot.paywall.toc.saju')] : [])].map((x) => (
-                    <li key={x} className="flex items-start gap-2">
-                      <Check className="mt-1 size-4 shrink-0 text-ink-3" aria-hidden />
-                      {x}
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-4 text-xs text-ink-3">{t('tarot.paywall.sameCards')}</p>
-                {config?.ai.enabled && <p className="mt-1 text-xs text-ink-3">{t('tarot.paywall.aiNotice')}</p>}
-                {onUnlock && (
-                  <Button block className="mt-4" onClick={onUnlock}>
-                    {price ? t('tarot.paywall.cta', { price }) : t('tarot.paywall.ctaNoPrice')}
-                  </Button>
-                )}
-                <p className="mt-2 text-center text-xs text-ink-3">{t('tarot.paywall.previewKept')}</p>
-              </Card>
-            )}
-
-            {reading.cards.map((c, i) => (
-              <CardBlock key={c.id} id={`card-${i}`} card={c} section={sec(`pos-${c.position.key}`)} />
-            ))}
-
-            {story && (
-              <section className="border-t border-line py-8">
-                <h2 className="font-serif text-[22px] font-semibold">{story.title}</h2>
-                {reading.generator === 'ai' && !story.locked && (
-                  <div className="mt-2">
-                    <Badge tone="gold">{t('tarot.result.aiBadge')}</Badge>
-                  </div>
-                )}
-                <div className="mt-3">
-                  <Paragraphs section={story} />
-                </div>
-              </section>
-            )}
-            {actions && (
-              <section className="border-t border-line py-8">
-                <h2 className="font-serif text-[22px] font-semibold">{t('tarot.result.adviceTitle')}</h2>
-                {actions.locked ? (
-                  <div className="mt-3">
-                    <Paragraphs section={actions} />
-                  </div>
-                ) : (
-                  <ol className="mt-3 space-y-3">
-                    {actions.paragraphs.map((p, i) => (
-                      <li key={i} className="flex gap-3 text-[17px] leading-relaxed">
-                        <span className="tabular font-serif text-ink-3">{i + 1}</span>
-                        {p}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </section>
-            )}
-          </>
-        )}
-
-        {saju && (
-          <section className="border-t border-line py-8">
-            <h2 className="font-serif text-[22px] font-semibold">{saju.title}</h2>
-            {saju.summary && <p className="mt-2 text-[17px] font-medium leading-relaxed text-ink-2">{saju.summary}</p>}
-            <div className="mt-3">
-              <Paragraphs section={saju} />
-            </div>
-            {!saju.locked && saju.basis && (
-              // 일간·용신·원소 같은 용어는 궁금한 사람만 펼쳐 보게 — 본문은 쉬운 말로만
-              <details className="group mt-4 text-sm text-ink-3">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-line px-3 py-1 hover:text-ink-2 [&::-webkit-details-marker]:hidden">
-                  {t('tarot.result.sajuBasisLabel')} <span className="transition-transform group-open:rotate-180" aria-hidden>▾</span>
-                </summary>
-                <p className="mt-2 leading-relaxed">{saju.basis}</p>
-              </details>
-            )}
+            {hasReversed && <p className="mt-4 text-sm leading-relaxed text-ink-3">{t('tarot.result.reversedNote')}</p>}
           </section>
-        )}
 
-        {(reading.locked || !reading.productId) && (
-          <div className="mt-6">
-            <AdSlot placement="result_bottom" />
+          {yesno ? (
+            <>
+              {/* 예·아니오 — 기울기 막대 + 경향 문장 (전부 무료) */}
+              <section className="mt-6 border-t border-line pt-1">
+                <TarotYesNoScale lean={lean} />
+                {sec('lean') && (
+                  <div className="prose-reading mt-3">
+                    {sec('lean')!.paragraphs.map((p, i) => (
+                      <p key={i}>{p}</p>
+                    ))}
+                  </div>
+                )}
+                <p className="mt-3 text-sm leading-relaxed text-ink-3">
+                  {reading.profileName ? t('tarot.result.yesno.note', { name: reading.profileName }) : t('tarot.result.yesno.noteNoName')}
+                </p>
+              </section>
+              <CardBlock id="card-0" card={reading.cards[0]!} section={sec('card')} />
+            </>
+          ) : daily ? (
+            <>
+              {sec('today') && (
+                <section className="mt-6 border-t border-line pt-6">
+                  <h2 className="text-sm font-semibold text-ink-3">{t('tarot.result.synthesisTitleOne')}</h2>
+                  <div className="prose-reading mt-2">
+                    {sec('today')!.paragraphs.map((p, i) => (
+                      <p key={i}>{p}</p>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          ) : (
+            <>
+              {sec('overview') && (
+                <section className="mt-6 border-t border-line pt-6">
+                  <p className="text-sm font-semibold text-ink-3">{t('tarot.result.synthesisLabel')}</p>
+                  <h2 className="mt-1 font-serif text-[22px] font-semibold">{t('tarot.result.synthesisTitle')}</h2>
+                  <div className="prose-reading mt-3">
+                    {sec('overview')!.paragraphs.map((p, i) => (
+                      <p key={i}>{p}</p>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {reading.options && <TarotChoiceCompare cards={reading.cards} options={reading.options} />}
+
+              {reading.locked && !desktop && lockCard}
+
+              {reading.cards.map((c, i) => (
+                <CardBlock key={c.id} id={`card-${i}`} card={c} section={sec(`pos-${c.position.key}`)} />
+              ))}
+
+              {story && (
+                <section className="border-t border-line py-8">
+                  <h2 className="font-serif text-[22px] font-semibold">{story.title}</h2>
+                  {reading.generator === 'ai' && !story.locked && (
+                    <div className="mt-2">
+                      <Badge tone="gold">{t('tarot.result.aiBadge')}</Badge>
+                    </div>
+                  )}
+                  <div className="mt-3">
+                    <Paragraphs section={story} />
+                  </div>
+                </section>
+              )}
+              {actions && (
+                <section className="border-t border-line py-8">
+                  <h2 className="font-serif text-[22px] font-semibold">{t('tarot.result.adviceTitle')}</h2>
+                  {actions.locked ? (
+                    <div className="mt-3">
+                      <Paragraphs section={actions} />
+                    </div>
+                  ) : (
+                    <ol className="mt-3 space-y-3">
+                      {actions.paragraphs.map((p, i) => (
+                        <li key={i} className="flex gap-3 text-[17px] leading-relaxed">
+                          <span className="tabular font-serif text-ink-3">{i + 1}</span>
+                          {p}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              )}
+            </>
+          )}
+
+          {saju && (
+            <section className="border-t border-line py-8">
+              <h2 className="font-serif text-[22px] font-semibold">{saju.title}</h2>
+              {saju.summary && <p className="mt-2 text-[17px] font-medium leading-relaxed text-ink-2">{saju.summary}</p>}
+              <div className="mt-3">
+                <Paragraphs section={saju} />
+              </div>
+              {/* 일간·용신·원소 같은 용어로 본 근거는 본문 바로 아래 상자에 늘 보여 준다 */}
+              {!saju.locked && saju.basis && <BasisNote label={t('tarot.result.sajuBasisLabel')}>{saju.basis}</BasisNote>}
+            </section>
+          )}
+
+          {(reading.locked || !reading.productId) && (
+            <div className="mt-6">
+              <AdSlot placement="result_bottom" />
+            </div>
+          )}
+
+          <div className="mt-8 space-y-1.5 border-t border-line pt-4 text-xs leading-relaxed text-ink-3">
+            <p>{t('tarot.result.basisNote')}</p>
+            {topic === 'money' && <p>{t('tarot.disclaimer.expert')}</p>}
+            {(topic === 'feelings' || topic === 'reunion' || topic === 'compat') && <p>{t('tarot.disclaimer.thirdParty')}</p>}
+            <p>{reading.disclaimer}</p>
+            {reading.generator === 'ai' && <p>{t('tarot.disclaimer.ai')}</p>}
           </div>
-        )}
-
-        <div className="mt-8 space-y-1.5 border-t border-line pt-4 text-xs leading-relaxed text-ink-3">
-          <p>{t('tarot.result.basisNote')}</p>
-          {topic === 'money' && <p>{t('tarot.disclaimer.expert')}</p>}
-          {(topic === 'feelings' || topic === 'reunion' || topic === 'compat') && <p>{t('tarot.disclaimer.thirdParty')}</p>}
-          <p>{reading.disclaimer}</p>
-          {reading.generator === 'ai' && <p>{t('tarot.disclaimer.ai')}</p>}
         </div>
       </div>
+
+      {/* 오른쪽 4칸(데스크톱) — 카드 목록 요약 · 깊은 풀이 안내 · 다음 행동. 모바일은 본문 아래로 이어진다 */}
+      <aside className="lg:col-span-4 lg:space-y-4">
+        {!single && (
+          <nav aria-label={t('tarot.result.cardsTitle')} className="hidden lg:block lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6">
+            <p className="text-sm font-semibold text-ink-3">{t('tarot.result.cardsTitle')}</p>
+            <ol className="mt-3 space-y-1">
+              {reading.cards.map((c, i) => (
+                <li key={c.id}>
+                  <a href={`#card-${i}`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-subtle">
+                    <span className="tabular w-4 shrink-0 text-right text-xs font-semibold text-ink-3">{i + 1}</span>
+                    <TarotCardFace card={c} className="w-8 shrink-0 rounded-md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs text-ink-3">{c.position.label}</span>
+                      <span className="block truncate text-[15px] font-medium">
+                        {c.nameKo} <span className="text-sm font-normal text-ink-3">· {orientationLabel(c.orientation)}</span>
+                      </span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
+        {reading.locked && desktop && lockCard}
+        {side}
+      </aside>
     </div>
   );
 }

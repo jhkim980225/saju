@@ -111,6 +111,11 @@ export const signupSchema = z.object({
   password: z.string().min(8, '비밀번호는 8자 이상이어야 해요.').max(72),
   nickname: z.string().trim().min(1).max(20).optional(),
   marketingConsent: z.boolean().optional(),
+  /**
+   * 이메일 인증을 마치고 받은 일회용 토큰(POST /auth/email/verify-code). 서버에 메일이 켜져 있으면(/config 의 auth.emailVerification) 필수이고,
+   * 꺼져 있으면 보내지 않아도 된다
+   */
+  emailVerificationToken: z.string().min(16).max(256).optional(),
 });
 /** 게스트로 쓰던 데이터를 이어받으려면 게스트 토큰을 Authorization 헤더에 붙인 채 가입한다(본문에는 넣지 않는다) */
 export type SignupDto = z.input<typeof signupSchema>;
@@ -127,6 +132,28 @@ export const refreshSchema = z.object({ refreshToken: z.string().min(10).max(102
 /** 비밀번호 재설정 메일 요청 — 가입 여부와 관계없이 200 */
 export const forgotPasswordSchema = z.object({ email: z.email('올바른 이메일 주소를 입력해 주세요.').max(120) });
 export type ForgotPasswordDto = z.input<typeof forgotPasswordSchema>;
+
+/** 가입 이메일 인증 — 인증번호 6자리 메일 받기 */
+export const sendEmailCodeSchema = z.object({ email: z.email('올바른 이메일 주소를 입력해 주세요.').max(120) });
+export type SendEmailCodeDto = z.input<typeof sendEmailCodeSchema>;
+/** 인증번호를 보냈다 — expiresInSec 안에 입력하고, resendAfterSec 뒤에 다시 받을 수 있다 */
+export interface SendEmailCodeResultDto {
+  ok: true;
+  expiresInSec: number;
+  resendAfterSec: number;
+}
+
+/** 가입 이메일 인증 — 받은 인증번호 확인 */
+export const verifyEmailCodeSchema = z.object({
+  email: z.email('올바른 이메일 주소를 입력해 주세요.').max(120),
+  code: z.string().trim().regex(/^\d{6}$/, '인증번호 6자리 숫자를 입력해 주세요.'),
+});
+export type VerifyEmailCodeDto = z.input<typeof verifyEmailCodeSchema>;
+/** 인증 완료 — 가입 요청(signupSchema.emailVerificationToken)에 넣는 일회용 토큰 */
+export interface VerifyEmailCodeResultDto {
+  emailVerificationToken: string;
+  expiresInSec: number;
+}
 
 /** 메일 링크의 토큰으로 새 비밀번호 설정 (규칙은 signupSchema 와 같게 8자 이상) */
 export const resetPasswordSchema = z.object({
@@ -257,6 +284,11 @@ export interface ReadingDto {
   dayPillarTitle: string;
   /** 결과 맨 위 '한눈에 보는 나' — 사주를 몰라도 10초 안에 알 수 있게 한 줄씩 */
   keyPoints?: { label: string; text: string }[];
+  /**
+   * 일간과 천간합(甲己·乙庚·丙辛·丁壬·戊癸)을 이루는 천간 — 결과 화면 '서로 끌리는 상대' 그림 카드용.
+   * gender 는 그림 속 인물의 성별(사용자와 반대)이다. 달달사주 자체 표현이며 배우자성 판단과는 다르다.
+   */
+  idealMatch?: { stemIndex: number; name: string; title: string; summary: string; gender: 'male' | 'female' };
   sections: ReadingSection[];
   generator: 'rule' | 'ai';
   disclaimer: string;
@@ -806,6 +838,8 @@ export interface PublicConfigDto {
   tossClientKey: string | null;
   portone: { storeId: string | null; channelKey: string | null };
   socialLogin: Record<SocialProvider, boolean>;
+  /** emailVerification: 이메일 가입 때 인증번호 확인이 필요한가(서버에 메일이 켜져 있을 때만 true) */
+  auth: { emailVerification: boolean };
   /** creditCost: AI 상담·꿈풀이 한 번에 쓰는 질문권 수(AI_CHAT_CREDIT_COST) — 잔액이 이보다 적으면 보상형 광고 카드를 보여 준다 */
   ai: { enabled: boolean; creditCost: number };
   ads: { enabled: boolean; provider: 'adsense' | 'adfit' | 'admob' | 'none' };

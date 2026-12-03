@@ -13,6 +13,8 @@ export function configRoutes({ ctx }: RouteKit) {
       tossClientKey: cfg.TOSS_CLIENT_KEY ?? null,
       portone: { storeId: cfg.PORTONE_STORE_ID ?? null, channelKey: cfg.PORTONE_CHANNEL_KEY ?? null },
       socialLogin: { kakao: cfg.features.kakao, naver: cfg.features.naver, google: cfg.features.google, apple: cfg.features.apple },
+      // 메일이 켜져 있을 때만 이메일 가입에 인증번호 확인을 요구한다 — 꺼져 있으면 지금처럼 바로 가입된다(modules/auth/emailVerification.ts)
+      auth: { emailVerification: cfg.features.mail },
       ai: { enabled: cfg.features.ai, creditCost: cfg.AI_CHAT_CREDIT_COST },
       ads: { enabled: cfg.ADS_ENABLED && cfg.ADS_PROVIDER !== 'none', provider: cfg.ADS_PROVIDER },
       features: {

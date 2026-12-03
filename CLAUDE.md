@@ -116,6 +116,7 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 | [SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) | 보안·로직 점검 이력과 조치 |
 | [QA.md](docs/QA.md) | 테스트 전략, E2E 시나리오, 발견 버그 |
 | [TAROT_ART.md](docs/TAROT_ART.md) | 타로 카드 그림 출처 |
+| [MATCH_ART.md](docs/MATCH_ART.md) | '서로 끌리는 상대' 인물 그림 파일 규칙과 생성 프롬프트 |
 | [research/](docs/research) | 경쟁 서비스·타로 시장 분석, 카피 리소스 |
 
 ## 문서 갱신 규칙

@@ -6,7 +6,7 @@ import { RELATION_LABEL, type AuthTokensDto } from '@saju/shared';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
 import { toast } from '@/components/Toast';
-import { Badge, Button, Card, Field, PageHeader, Segmented, TextInput, Toggle } from '@/components/ui';
+import { Badge, Button, Card, Field, PageHeader, Segmented, TextInput, Toggle, cx } from '@/components/ui';
 import { qk, useProfiles, useWallet } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { ApiError, api } from '@/lib/api';
@@ -85,56 +85,65 @@ export function MyPage() {
   return (
     <div className="min-h-page">
       <PageHeader title={t('tabs.my')} width="wide" />
-      <Page width="wide" className="pb-10 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
-        <div className="space-y-4">
-          {gate.failed && <SessionGateError onRetry={gate.retry} />}
-          <Card>
-            {member ? (
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-lg font-semibold">{t('common.honorific', { name: user!.nickname })}</p>
-                  <p className="text-sm text-ink-3">{user!.email ?? `${PROVIDER_LABEL[user!.provider] ?? user!.provider}로 로그인했어요`}</p>
-                </div>
-                {user!.isPremium && <Badge tone="gold">플러스</Badge>}
-              </div>
-            ) : IS_TOSS ? (
-              // 토스 미니앱에는 로그인 화면이 없다 — 토스 계정으로 자동으로 들어온다
-              <p className="text-sm text-ink-2">저장한 사주는 이 기기에 보관돼요. 토스 앱을 최신 버전으로 올리면 기기를 바꿔도 이어서 볼 수 있어요.</p>
-            ) : (
-              <div className="space-y-3">
-                <p className="font-semibold">로그인하면 저장한 사주와 구매 내역을 안전하게 보관해요</p>
-                <p className="text-sm text-ink-2">지금까지 저장한 사주 정보는 그대로 유지돼요.</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button onClick={() => navigate('/login?next=/my')}>로그인</Button>
-                  <Button variant="secondary" onClick={() => navigate('/signup?next=/my')}>
-                    가입하기
-                  </Button>
-                </div>
-              </div>
-            )}
-            {!IS_TOSS && wallet.data && (
-              <Link to="/my/payments" className="mt-4 flex items-center justify-between rounded-xl bg-subtle px-4 py-3 text-sm">
-                <span>AI 상담 질문권</span>
-                <span className="tabular font-semibold">{wallet.data.credits}회</span>
-              </Link>
-            )}
-          </Card>
-
-          <Card>
+      {/*
+        모바일: 한 줄로 계정 → 저장한 사주 → 메뉴 → 설정 차례.
+        PC: 왼쪽 8칸(저장한 사주·보관함·결제 내역 등 바로 가기) + 오른쪽 4칸(계정·질문권 → 설정·약관). 1280px 아래에서는 7:5.
+        계정 카드는 오른쪽 첫 줄, 왼쪽 묶음은 두 줄에 걸치고, 오른쪽 나머지는 계정 카드 바로 아래 줄에 놓는다(DOM 순서는 모바일 그대로)
+      */}
+      <Page width="wide" className={cx('space-y-4 pb-10 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 lg:gap-y-6 lg:space-y-0', gate.failed ? 'lg:grid-rows-[auto_auto_1fr]' : 'lg:grid-rows-[auto_1fr]')}>
+        {gate.failed && (
+          <div className="lg:col-span-12 lg:row-start-1">
+            <SessionGateError onRetry={gate.retry} />
+          </div>
+        )}
+        <Card className={cx('lg:col-span-5 lg:col-start-8 lg:p-7 xl:col-span-4 xl:col-start-9', gate.failed ? 'lg:row-start-2' : 'lg:row-start-1')}>
+          {member ? (
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold">
+              <div className="lg:min-w-0">
+                <p className="text-lg font-semibold lg:text-xl">{t('common.honorific', { name: user!.nickname })}</p>
+                <p className="text-sm text-ink-3 lg:break-all">{user!.email ?? `${PROVIDER_LABEL[user!.provider] ?? user!.provider}로 로그인했어요`}</p>
+              </div>
+              {user!.isPremium && <Badge tone="gold">플러스</Badge>}
+            </div>
+          ) : IS_TOSS ? (
+            // 토스 미니앱에는 로그인 화면이 없다 — 토스 계정으로 자동으로 들어온다
+            <p className="text-sm text-ink-2">저장한 사주는 이 기기에 보관돼요. 토스 앱을 최신 버전으로 올리면 기기를 바꿔도 이어서 볼 수 있어요.</p>
+          ) : (
+            <div className="space-y-3">
+              <p className="font-semibold">로그인하면 저장한 사주와 구매 내역을 안전하게 보관해요</p>
+              <p className="text-sm text-ink-2">지금까지 저장한 사주 정보는 그대로 유지돼요.</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button onClick={() => navigate('/login?next=/my')}>로그인</Button>
+                <Button variant="secondary" onClick={() => navigate('/signup?next=/my')}>
+                  가입하기
+                </Button>
+              </div>
+            </div>
+          )}
+          {!IS_TOSS && wallet.data && (
+            <Link to="/my/payments" className="mt-4 flex items-center justify-between rounded-xl bg-subtle px-4 py-3 text-sm lg:mt-5 lg:py-4 lg:text-[15px]">
+              <span>AI 상담 질문권</span>
+              <span className="tabular font-semibold lg:text-lg">{wallet.data.credits}회</span>
+            </Link>
+          )}
+        </Card>
+
+        <div className={cx('space-y-4 lg:col-span-7 lg:col-start-1 lg:row-span-2 lg:space-y-6 xl:col-span-8', gate.failed ? 'lg:row-start-2' : 'lg:row-start-1')}>
+          <Card className="lg:p-8">
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold lg:text-[22px] lg:font-bold">
                 {t('my.savedProfiles')} ({profiles.data?.length ?? 0})
               </h2>
-              <Link to="/profiles/new?save=1&relation=family&next=/my" className="text-sm font-semibold text-gold">
+              <Link to="/profiles/new?save=1&relation=family&next=/my" className="text-sm font-semibold text-gold lg:text-[15px]">
                 + {t('my.addProfile')}
               </Link>
             </div>
             {profiles.data && profiles.data.length === 0 && <p className="mt-3 text-sm text-ink-3">{t('empty.savedProfiles.body')}</p>}
-            <ul className="mt-3 divide-y divide-line">
+            <ul className="mt-3 divide-y divide-line lg:mt-4 xl:grid xl:grid-cols-2 xl:gap-x-8 xl:divide-y-0">
               {profiles.data?.map((p) => (
-                <li key={p.id} className="flex items-center gap-2 py-3">
-                  <Link to={`/saju/${p.id}`} className="flex-1">
-                    <p className="font-medium">
+                <li key={p.id} className="flex items-center gap-2 py-3 lg:py-4 xl:border-b xl:border-line">
+                  <Link to={`/saju/${p.id}`} className="flex-1 lg:min-w-0">
+                    <p className="font-medium lg:text-[17px]">
                       {p.name} <span className="text-xs text-ink-3">{RELATION_LABEL[p.relation]}</span>
                     </p>
                     <p className="text-sm text-ink-3">
@@ -159,10 +168,9 @@ export function MyPage() {
               ))}
             </ul>
           </Card>
-        </div>
 
-        <div className="mt-4 space-y-4 lg:mt-0">
-          <Card className="divide-y divide-line p-0">
+          {/* PC: 보관함·결제 내역·구매를 앞에 두고 나머지 메뉴와 함께 3열 타일로 */}
+          <Card className="divide-y divide-line p-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:divide-y-0 lg:border-0 lg:bg-transparent xl:grid-cols-3">
             {[
               ['/my/reports', '내 리포트 보관함'],
               ['/my/payments', t('my.payments')],
@@ -174,15 +182,25 @@ export function MyPage() {
               ['/zodiac', '띠별 운세'],
               ['/horoscope', '별자리 운세'],
               ['/taekil', t('taekil.meta.menuLabel')],
-            ].map(([to, label]) => (
-              <Link key={to} to={to!} className="flex items-center justify-between px-5 py-4">
+            ].map(([to, label], i) => (
+              <Link
+                key={to}
+                to={to!}
+                className={cx(
+                  'flex items-center justify-between px-5 py-4 lg:rounded-2xl lg:border lg:border-line lg:bg-surface lg:px-6 lg:transition-colors lg:hover:border-line-strong',
+                  // 앞의 셋(보관함·결제 내역·구매)은 PC 에서 더 크게
+                  i < 3 && 'lg:py-7 lg:text-[17px] lg:font-semibold',
+                )}
+              >
                 {label}
                 <ChevronRight className="size-5 text-ink-3" aria-hidden />
               </Link>
             ))}
           </Card>
+        </div>
 
-          <Card className="space-y-5">
+        <div className={cx('space-y-4 lg:col-span-5 lg:col-start-8 xl:col-span-4 xl:col-start-9', gate.failed ? 'lg:row-start-3' : 'lg:row-start-2')}>
+          <Card className="space-y-5 lg:p-7">
             {/* 토스 미니앱 첫 버전: 알림·화면 테마 선택 없음(밝은 화면 고정) */}
             {!IS_TOSS && canPush && (
             <div className="flex items-center justify-between">
@@ -228,7 +246,7 @@ export function MyPage() {
                   <p className="font-medium">비밀번호</p>
                   <p className="text-sm text-ink-3">이메일 계정의 비밀번호를 바꿔요</p>
                 </div>
-                <Button variant="secondary" size="sm" onClick={() => setChangePassword(true)}>
+                <Button variant="secondary" size="sm" className="lg:shrink-0" onClick={() => setChangePassword(true)}>
                   비밀번호 변경
                 </Button>
               </div>
@@ -236,16 +254,16 @@ export function MyPage() {
           </Card>
 
           <Card className="divide-y divide-line p-0 text-[15px]">
-            <Link to="/legal/terms" className="block px-5 py-4">
+            <Link to="/legal/terms" className="block px-5 py-4 lg:px-7">
               {t('my.terms')}
             </Link>
-            <Link to="/legal/privacy" className="block px-5 py-4">
+            <Link to="/legal/privacy" className="block px-5 py-4 lg:px-7">
               {t('my.privacy')}
             </Link>
-            <Link to="/legal/refund" className="block px-5 py-4">
+            <Link to="/legal/refund" className="block px-5 py-4 lg:px-7">
               {t('my.refund')}
             </Link>
-            <Link to="/legal/disclaimer" className="block px-5 py-4">
+            <Link to="/legal/disclaimer" className="block px-5 py-4 lg:px-7">
               {t('my.disclaimer')}
             </Link>
           </Card>

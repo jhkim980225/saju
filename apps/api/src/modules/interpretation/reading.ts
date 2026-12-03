@@ -611,10 +611,21 @@ export function buildBasicReading(chart: SajuChart, opts: { access: ReadingAcces
       { label: '필요한 것', text: ELEMENT_PLAIN[chart.yongsin.yongsin].need },
       { label: '행운 포인트', text: `색 ${LUCKY_COLOR_PLAIN[chart.yongsin.yongsin]} · 방향 ${lucky.direction} · 숫자 ${lucky.numbers.join('·')}` },
     ],
+    idealMatch: idealMatchOf(chart),
     sections: [overview!, ...defineSections(shown)],
     generator: 'rule',
     disclaimer: DISCLAIMER,
   };
+}
+
+/**
+ * 일간과 천간합을 이루는 천간 — 천간 인덱스가 5 차이 나는 짝이다(甲0-己5, 乙1-庚6, 丙2-辛7, 丁3-壬8, 戊4-癸9).
+ * 그림 속 인물은 사용자와 반대 성별이다. 합 상대가 배우자성(남성은 재성, 여성은 관성)과 늘 일치하지는 않으므로 화면에서 배우자라고 부르지 않는다.
+ */
+export function idealMatchOf(chart: SajuChart): NonNullable<ReadingDto['idealMatch']> {
+  const stemIndex = (chart.dayMaster.index + 5) % 10;
+  const dm = DAY_MASTERS[stemIndex]!;
+  return { stemIndex, name: dm.name, title: dm.title, summary: dm.summary, gender: chart.input.gender === 'male' ? 'female' : 'male' };
 }
 
 // ---------------------------------------------------------------------------

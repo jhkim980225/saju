@@ -1,9 +1,9 @@
 /**
  * 메일 발송 — Resend HTTPS API (`POST https://api.resend.com/emails`).
- * 필요한 env: RESEND_API_KEY, MAIL_FROM. 없으면 501 NOT_CONFIGURED (웹은 문의 안내로 대체). 설정 방법은 docs/ENV_KEYS.md 참고.
+ * 비밀번호 재설정 링크와 가입 이메일 인증번호를 보낸다. 필요한 env: RESEND_API_KEY, MAIL_FROM. 없으면 501 NOT_CONFIGURED (웹은 문의 안내로 대체, 가입은 인증 없이). 설정 방법은 docs/ENV_KEYS.md 참고.
  *
  * - 새 의존성 없이 fetch 로 호출한다(푸시 모듈의 FCM 호출과 같은 방식)
- * - 테스트 환경(config.isTest)에서는 실제로 보내지 않고 메모리 outbox 에 쌓는다 → 테스트가 본문에서 토큰을 읽는다
+ * - 테스트 환경(config.isTest)에서는 실제로 보내지 않고 메모리 outbox 에 쌓는다 → 테스트가 본문에서 토큰·인증번호를 읽는다
  */
 import type { AppConfig } from '../../config/env.js';
 import { notConfigured } from '../../lib/errors.js';
@@ -38,7 +38,7 @@ export function createMailService(config: AppConfig, deps: MailDeps = {}) {
     },
     outbox,
     async send(msg: MailMessage): Promise<void> {
-      if (!config.features.mail) throw notConfigured('비밀번호 재설정 메일(Resend)', MAIL_ENV_KEYS);
+      if (!config.features.mail) throw notConfigured('메일 발송(Resend)', MAIL_ENV_KEYS);
       if (config.isTest) {
         outbox.push(msg);
         return;

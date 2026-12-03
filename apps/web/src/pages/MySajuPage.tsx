@@ -58,7 +58,10 @@ export function MySajuPage() {
         {gate.failed && <SessionGateError onRetry={gate.retry} />}
         {(profiles.isLoading || (!token && !profiles.data)) && <Spinner />}
         {profiles.data && list.length === 0 && (
-          <EmptyState title={t('today.noProfileTitle')} body={t('today.noProfileBody')} action={<Button onClick={() => navigate('/profiles/new?save=1&relation=self&next=/saju')}>{t('today.noProfileCta')}</Button>} />
+          // PC(lg↑)에서는 회색 바탕 가운데의 흰 카드로
+          <div className="lg:mx-auto lg:mt-6 lg:max-w-[560px] lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6">
+            <EmptyState title={t('today.noProfileTitle')} body={t('today.noProfileBody')} action={<Button onClick={() => navigate('/profiles/new?save=1&relation=self&next=/saju')}>{t('today.noProfileCta')}</Button>} />
+          </div>
         )}
         {list.length > 1 && (
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pt-2 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
@@ -71,11 +74,11 @@ export function MySajuPage() {
         )}
         {profile && (
           <div className="mt-3 grid grid-cols-2 gap-2 lg:flex lg:gap-3">
-            <Link to={`/yearly/${profile.id}`} className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-3 text-sm font-semibold lg:px-5">
+            <Link to={`/yearly/${profile.id}`} className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-3 text-sm font-semibold lg:h-11 lg:rounded-full lg:px-5 lg:py-0 lg:hover:bg-subtle">
               <CalendarRange className="size-5 text-ink-2" aria-hidden />
               {targetFortuneYear()} 신년운세
             </Link>
-            <Link to="/my/reports" className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-3 text-sm font-semibold lg:px-5">
+            <Link to="/my/reports" className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-3 text-sm font-semibold lg:h-11 lg:rounded-full lg:px-5 lg:py-0 lg:hover:bg-subtle">
               <FileText className="size-5 text-ink-2" aria-hidden />
               내 리포트 보관함
             </Link>

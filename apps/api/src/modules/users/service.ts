@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { UserDto } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
-import { atomic } from '../../db/atomic.js';
+import { atomic, type Unit } from '../../db/atomic.js';
 import { isUniqueViolation, type Db } from '../../db/client.js';
 import { chatMessages, creditLedger, entitlements, passwordResets, profiles, pushTokens, refreshTokens, reports, tarotReadings, users, webhookEvents, type User } from '../../db/schema.js';
 import { conflict, notFound } from '../../lib/errors.js';
@@ -106,10 +106,53 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
       }
       return get(id);
     },
-    /** 이메일 가입. guestUserId 가 있으면 게스트 계정을 정회원으로 전환(데이터 유지) */
-    async createEmailUser(input: { email: string; passwordHash: string; nickname?: string; marketingConsent?: boolean; guestUserId?: string }): Promise<User> {
+    /**
+     * 이메일 가입. guestUserId 가 있으면 게스트 계정을 정회원으로 전환(데이터 유지).
+     * claimVerification 이 있으면(메일이 켜져 이메일 인증을 거친 가입) 인증 토큰 소비와 사용자 생성·전환을 한 묶음(atomic)으로 실행해,
+     * 같은 토큰으로 동시에 가입해도 한 번만 성공하고 email_verified_at 을 기록한다
+     */
+    async createEmailUser(input: {
+      email: string;
+      passwordHash: string;
+      nickname?: string;
+      marketingConsent?: boolean;
+      guestUserId?: string;
+      claimVerification?: (u: Unit) => Promise<void>;
+    }): Promise<User> {
       const email = input.email.toLowerCase();
-      if ((await db.select({ id: users.id }).from(users).where(eq(users.email, email))).length > 0) throw emailTakenError();
+      const isTaken = async () => (await db.select({ id: users.id }).from(users).where(eq(users.email, email))).length > 0;
+      if (await isTaken()) throw emailTakenError();
+      const claim = input.claimVerification;
+      if (claim) {
+        try {
+          const { id, converted } = await atomic(db, async (u) => {
+            // 다시 실행될 때(다른 요청이 먼저 썼을 때) 같은 이메일로 이미 가입됐으면 409 로 알린다
+            if (await isTaken()) throw emailTakenError();
+            await claim(u);
+            const t = Date.now();
+            const profile = { email, passwordHash: input.passwordHash, provider: 'email', marketingConsent: input.marketingConsent ?? false, emailVerifiedAt: t, registeredAt: t, updatedAt: t };
+            if (input.guestUserId) {
+              const [guest] = await db.select().from(users).where(eq(users.id, input.guestUserId));
+              if (guest && guest.provider === 'guest' && !guest.deletedAt) {
+                // 게스트 전환은 한 번만 — 실행 시점에도 아직 게스트여야 한다
+                u.expect(sql`exists (select 1 from ${users} where ${users.id} = ${guest.id} and ${users.provider} = 'guest' and ${users.deletedAt} is null)`);
+                u.write(db.update(users).set({ ...profile, nickname: input.nickname ?? guest.nickname }).where(eq(users.id, guest.id)));
+                return { id: guest.id, converted: true };
+              }
+            }
+            const id = newId();
+            u.write(db.insert(users).values({ id, ...profile, nickname: input.nickname ?? email.split('@')[0]!.slice(0, 20) }));
+            return { id, converted: false };
+          });
+          await grantSignupBonus(id);
+          ops?.signup({ provider: 'email', converted });
+          return get(id);
+        } catch (e) {
+          // 같은 이메일로 다른 인증 토큰을 들고 동시에 가입한 경우 — 유니크 위반으로 묶음 전체(토큰 소비 포함)가 취소된다
+          if (isUniqueViolation(e)) throw emailTakenError();
+          throw e;
+        }
+      }
       try {
         if (input.guestUserId) {
           const [guest] = await db.select().from(users).where(eq(users.id, input.guestUserId));

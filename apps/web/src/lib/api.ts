@@ -28,6 +28,9 @@ import type {
   ReportSummaryDto,
   SajuChart,
   SignupDto,
+  SendEmailCodeResultDto,
+  VerifyEmailCodeDto,
+  VerifyEmailCodeResultDto,
   ResetPasswordDto,
   ChangePasswordDto,
   TarotDrawDto,
@@ -164,6 +167,9 @@ export const api = {
   // 인증
   guest: (deviceId: string) => post<AuthTokensDto>('/auth/guest', { deviceId }, 'none'),
   signup: (dto: SignupDto) => post<AuthTokensDto>('/auth/signup', dto),
+  /** 가입 이메일 인증 — 서버에 메일이 켜져 있을 때만(/config 의 auth.emailVerification) 쓴다 */
+  sendEmailCode: (email: string) => post<SendEmailCodeResultDto>('/auth/email/send-code', { email }, 'none'),
+  verifyEmailCode: (dto: VerifyEmailCodeDto) => post<VerifyEmailCodeResultDto>('/auth/email/verify-code', dto, 'none'),
   // 게스트 토큰을 함께 보내면 게스트로 저장한 사주가 로그인 계정으로 옮겨진다
   login: (dto: LoginDto) => post<AuthTokensDto>('/auth/login', dto),
   logout: (refreshToken: string) => post<void>('/auth/logout', { refreshToken }, 'none'),

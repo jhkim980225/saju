@@ -23,21 +23,22 @@ const isSpreadTopic = (k: TarotTopic) => (TAROT_SPREAD_TOPICS as readonly TarotT
 function SpreadList({ yesnoToday }: { yesnoToday?: string }) {
   const { data: products } = useProducts();
   return (
-    <section className="mt-10">
-      <h2 className="text-lg font-semibold">{t('tarot.home.spreadsTitle')}</h2>
+    <section className="mt-10 lg:col-span-8 lg:mt-6">
+      <h2 className="text-lg font-semibold lg:text-[22px] lg:font-bold">{t('tarot.home.spreadsTitle')}</h2>
       <p className="mt-1 text-sm text-ink-3">{t('tarot.home.spreadsSubtitle')}</p>
-      <ul className="mt-4 divide-y divide-line rounded-2xl border border-line bg-surface">
+      {/* 데스크톱: 펼침 방식 4가지를 2열 카드로 */}
+      <ul className="mt-4 divide-y divide-line rounded-2xl border border-line bg-surface lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:border-0 lg:bg-transparent">
         {TAROT_SPREAD_TOPICS.map((k) => {
           const spread = TAROT_SPREADS[TAROT_TOPICS[k].spread];
           const product = spread.productId ? products?.find((p) => p.id === spread.productId) : undefined;
           const price = spread.productId ? (product ? t('tarot.home.deepPrice', { price: won(product.price) }) : '') : t('tarot.home.freeDaily');
           const done = k === 'yesno' && yesnoToday;
           return (
-            <li key={k}>
-              <Link to={done ? `/tarot/r/${yesnoToday}` : `/tarot/ask?topic=${k}`} className="flex items-center gap-3 px-4 py-4">
+            <li key={k} className="lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:transition-colors lg:hover:border-line-strong">
+              <Link to={done ? `/tarot/r/${yesnoToday}` : `/tarot/ask?topic=${k}`} className="flex items-center gap-3 px-4 py-4 lg:h-full lg:px-6 lg:py-5">
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
-                    <span className="font-semibold">{t(`tarot.spreads.${k}.name`)}</span>
+                    <span className="font-semibold lg:text-[17px]">{t(`tarot.spreads.${k}.name`)}</span>
                     <span className="tabular text-xs text-ink-3">{t('tarot.spreads.cardCount', { count: spread.cards })}</span>
                   </span>
                   <span className="mt-0.5 block text-sm leading-snug text-ink-2">{done ? t('tarot.home.yesnoDone') : t(`tarot.topics.${k}.title`)}</span>
@@ -85,72 +86,86 @@ export function TarotHomePage() {
         </div>
         {gate.failed && <SessionGateError onRetry={gate.retry} />}
 
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start lg:gap-12">
-          <div>
-            <section className="pt-6 lg:pt-2">
-              <p className="text-sm font-semibold text-ink-3">{t('tarot.home.eyebrow')}</p>
-              <h2 className="mt-2 whitespace-pre-line font-serif text-[26px] font-semibold leading-snug lg:text-[34px]">{t('tarot.home.title')}</h2>
-              <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{t('tarot.home.subtitle')}</p>
-            </section>
+        {/* 데스크톱 12칸: 소개 8 + 진행 순서 4 / 오늘의 카드 4 + 주제 격자 8 / 펼침 방식 8 + 기록·안내 4 */}
+        <div className="lg:grid lg:grid-cols-12 lg:gap-6">
+          <section className="pt-6 lg:col-span-8 lg:pt-2">
+            <p className="text-sm font-semibold text-ink-3">{t('tarot.home.eyebrow')}</p>
+            <h2 className="mt-2 whitespace-pre-line font-serif text-[26px] font-semibold leading-snug lg:text-[34px]">{t('tarot.home.title')}</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{t('tarot.home.subtitle')}</p>
+          </section>
 
-            <Card className="mt-6">
-              <p className="text-sm font-semibold text-ink-3">{t('tarot.home.dailyCard.label')}</p>
-              <div className="mt-3 flex gap-4">
-                {daily ? <TarotCardFace card={{ ...daily.cards[0]!, imagery: '' }} className="w-24 shrink-0" /> : <TarotCardBack className="w-24 shrink-0" />}
-                <div className="min-w-0">
-                  <p className="font-serif text-lg font-semibold">{daily ? daily.cards[0]!.nameKo : t('tarot.home.dailyCard.title')}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-ink-2">{daily ? t('tarot.home.dailyCard.oncePerDay') : t('tarot.home.dailyCard.desc')}</p>
-                  <Button size="sm" className="mt-3" onClick={() => navigate(daily ? '/tarot/daily?open=1' : '/tarot/daily')}>
-                    {daily ? t('tarot.home.dailyCard.viewCta') : t('tarot.home.dailyCard.cta')}
-                  </Button>
-                </div>
-              </div>
-            </Card>
-
-            <ol className="mt-6 hidden gap-2 text-sm text-ink-2 lg:grid">
+          {/* 진행 순서 — 데스크톱 전용 */}
+          <Card className="hidden lg:col-span-4 lg:block lg:self-end lg:p-6">
+            <p className="text-sm font-semibold text-ink-3">{t('tarot.home.howItWorks.title')}</p>
+            <ol className="mt-3 grid gap-2.5 text-[15px] text-ink-2">
               {(['step1', 'step2', 'step3'] as const).map((k, i) => (
                 <li key={k} className="flex items-center gap-3">
-                  <span className="grid size-6 place-items-center rounded-full bg-subtle text-xs font-semibold">{i + 1}</span>
+                  <span className="grid size-7 place-items-center rounded-full bg-subtle text-xs font-semibold text-ink">{i + 1}</span>
                   {t(`tarot.home.howItWorks.${k}`)}
                 </li>
               ))}
             </ol>
-          </div>
+          </Card>
 
-          <div>
-            <section className="mt-10 lg:mt-2">
-              <h2 className="text-lg font-semibold">{t('tarot.home.topicsTitle')}</h2>
-              <p className="mt-1 text-sm text-ink-3">{t('tarot.home.topicsSubtitle')}</p>
-              <ul className="mt-4 grid grid-cols-2 gap-2 lg:gap-3">
-                {TAROT_TOPIC_KEYS.filter((k) => !isSpreadTopic(k)).map((k) => {
-                  const spread = TAROT_SPREADS[TAROT_TOPICS[k].spread];
-                  return (
-                    <li key={k}>
-                      <Link to={`/tarot/ask?topic=${k}`} className="flex h-full flex-col rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-strong">
-                        <span className="flex items-center justify-between text-xs text-ink-3">
-                          {t(`tarot.topics.${k}.label`)}
-                          <span className="tabular">{t('tarot.spreads.cardCount', { count: spread.cards })}</span>
-                        </span>
-                        <span className="mt-1.5 font-semibold leading-snug">{t(`tarot.topics.${k}.title`)}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="mt-3 text-xs text-ink-3">{t('tarot.home.freeNote')}</p>
-            </section>
+          <Card className="mt-6 lg:col-span-4 lg:mt-0 lg:flex lg:flex-col lg:p-8">
+            <p className="text-sm font-semibold text-ink-3">{t('tarot.home.dailyCard.label')}</p>
+            <div className="mt-3 flex gap-4 lg:mt-5 lg:flex-1 lg:flex-col lg:gap-5">
+              {daily ? <TarotCardFace card={{ ...daily.cards[0]!, imagery: '' }} className="w-24 shrink-0 lg:w-28" /> : <TarotCardBack className="w-24 shrink-0 lg:w-28" />}
+              <div className="min-w-0 lg:flex lg:flex-1 lg:flex-col">
+                <p className="font-serif text-lg font-semibold lg:text-[22px]">{daily ? daily.cards[0]!.nameKo : t('tarot.home.dailyCard.title')}</p>
+                <p className="mt-1 text-sm leading-relaxed text-ink-2 lg:mt-2 lg:text-[15px]">{daily ? t('tarot.home.dailyCard.oncePerDay') : t('tarot.home.dailyCard.desc')}</p>
+                <Button size="sm" className="mt-3 lg:mt-auto lg:h-14 lg:w-full lg:text-base" onClick={() => navigate(daily ? '/tarot/daily?open=1' : '/tarot/daily')}>
+                  {daily ? t('tarot.home.dailyCard.viewCta') : t('tarot.home.dailyCard.cta')}
+                </Button>
+              </div>
+            </div>
+          </Card>
 
-            <SpreadList yesnoToday={yesnoToday} />
+          <section className="mt-10 lg:col-span-8 lg:mt-0">
+            <h2 className="text-lg font-semibold lg:text-[22px] lg:font-bold">{t('tarot.home.topicsTitle')}</h2>
+            <p className="mt-1 text-sm text-ink-3">{t('tarot.home.topicsSubtitle')}</p>
+            <ul className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
+              {TAROT_TOPIC_KEYS.filter((k) => !isSpreadTopic(k)).map((k) => {
+                const spread = TAROT_SPREADS[TAROT_TOPICS[k].spread];
+                return (
+                  <li key={k}>
+                    <Link to={`/tarot/ask?topic=${k}`} className="flex h-full flex-col rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-strong lg:min-h-36 lg:rounded-3xl lg:p-5">
+                      <span className="flex items-center justify-between text-xs text-ink-3 lg:text-sm">
+                        {t(`tarot.topics.${k}.label`)}
+                        <span className="tabular">{t('tarot.spreads.cardCount', { count: spread.cards })}</span>
+                      </span>
+                      <span className="mt-1.5 font-semibold leading-snug lg:mt-3 lg:text-[17px]">{t(`tarot.topics.${k}.title`)}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+              {/* 데스크톱: 격자 마지막 칸에 기록 바로가기 (모바일은 머리글 아이콘) */}
+              <li className="hidden lg:block">
+                <Link to="/tarot/history" className="flex h-full min-h-36 flex-col rounded-3xl border border-dashed border-line-strong p-5 transition-colors hover:border-ink-3">
+                  <span className="flex items-center justify-between text-sm text-ink-3">
+                    <History className="size-4" aria-hidden />
+                    <ChevronRight className="size-4" aria-hidden />
+                  </span>
+                  <span className="mt-3 text-[17px] font-semibold leading-snug">{t('tarot.history.title')}</span>
+                  <span className="mt-1 text-sm leading-snug text-ink-3">{t('tarot.history.subtitle')}</span>
+                </Link>
+              </li>
+            </ul>
+            <p className="mt-3 text-xs text-ink-3">{t('tarot.home.freeNote')}</p>
+          </section>
 
+          <SpreadList yesnoToday={yesnoToday} />
+
+          <div className="lg:col-span-4 lg:mt-6">
             {recent.length > 0 && (
-              <section className="mt-10">
+              <section className="mt-10 lg:mt-0 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold">{t('tarot.home.historyLink')}</h2>
+                  <h2 className="text-lg font-semibold lg:font-bold">{t('tarot.home.historyLink')}</h2>
                   <Link to="/tarot/history" className="text-sm font-semibold text-gold">
                     {t('tarot.history.title')}
                   </Link>
                 </div>
-                <ul className="mt-3 divide-y divide-line border-y border-line">
+                <ul className="mt-3 divide-y divide-line border-y border-line lg:border-b-0">
                   {recent.map((h) => (
                     <li key={h.id}>
                       <Link to={`/tarot/r/${h.id}`} className="flex items-center gap-3 py-3">
@@ -172,12 +187,12 @@ export function TarotHomePage() {
                 </ul>
               </section>
             )}
-
-            <button type="button" onClick={() => setAbout(true)} className="mt-8 flex w-full items-center justify-between rounded-2xl bg-subtle px-4 py-3.5 text-left text-[15px] font-medium">
+  
+            <button type="button" onClick={() => setAbout(true)} className="mt-8 flex w-full items-center justify-between rounded-2xl bg-subtle px-4 py-3.5 text-left text-[15px] font-medium lg:mt-4 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:px-6 lg:py-5">
               {t('tarot.home.aboutLink')}
               <ChevronRight className="size-5 text-ink-3" aria-hidden />
             </button>
-            <p className="mt-6 text-xs leading-relaxed text-ink-3">{t('tarot.disclaimer.short')}</p>
+            <p className="mt-6 text-xs leading-relaxed text-ink-3 lg:mt-4 lg:px-2">{t('tarot.disclaimer.short')}</p>
           </div>
         </div>
       </Page>

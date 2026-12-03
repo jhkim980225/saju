@@ -101,7 +101,7 @@ const schema = z.object({
   /** 매일 08:00 KST 오늘의 운세 푸시 발송 — Worker 예약 실행(wrangler.jsonc triggers.crons)이 이 값이 true 일 때만 보낸다 */
   DAILY_PUSH_ENABLED: bool,
 
-  // 메일 (Resend HTTPS API) — 비밀번호 재설정 링크 발송
+  // 메일 (Resend HTTPS API) — 비밀번호 재설정 링크·가입 인증번호 발송
   RESEND_API_KEY: opt,
   /** 발신자. 예: `달달사주 <no-reply@daldalsaju.com>` (Resend 에 도메인 인증 필요) */
   MAIL_FROM: opt,
@@ -177,7 +177,7 @@ export type AppConfig = z.infer<typeof schema> & {
     google: boolean;
     apple: boolean;
     push: boolean;
-    /** 메일(Resend) — 비밀번호 재설정 링크 */
+    /** 메일(Resend) — 비밀번호 재설정 링크, 가입 이메일 인증번호(켜져 있으면 이메일 가입에 인증이 필수) */
     mail: boolean;
   };
 };

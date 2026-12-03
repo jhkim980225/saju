@@ -9,13 +9,15 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/health` (prefix 없음) | - | 헬스 체크 |
-| GET | `/config` | - | 서버 주도 설정: 결제사·공개 키·소셜 로그인/AI/광고 활성 여부·기능 플래그. `ai.creditCost` 는 AI 상담·꿈풀이 한 번에 쓰는 질문권 수(`AI_CHAT_CREDIT_COST`). `supportEmail` 은 문의처(`SUPPORT_EMAIL`), `notices` 는 서비스 공지 `[{ id, title, body }]`(`SERVICE_NOTICES`, 없으면 빈 배열) |
+| GET | `/config` | - | 서버 주도 설정: 결제사·공개 키·소셜 로그인/AI/광고 활성 여부·기능 플래그. `ai.creditCost` 는 AI 상담·꿈풀이 한 번에 쓰는 질문권 수(`AI_CHAT_CREDIT_COST`). `auth.emailVerification` 은 이메일 가입에 인증번호 확인이 필요한지(메일이 켜져 있을 때만 true). `supportEmail` 은 문의처(`SUPPORT_EMAIL`), `notices` 는 서비스 공지 `[{ id, title, body }]`(`SERVICE_NOTICES`, 없으면 빈 배열) |
 
 ## 인증 · 회원
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | POST | `/auth/guest` | - | 게스트 시작 `{ deviceId }` → 토큰 (같은 기기 ID 는 같은 게스트). 요청 수 제한은 세션 제한(IP 60초 60회) |
-| POST | `/auth/signup` | opt | 이메일 가입. 게스트 토큰을 보내면 게스트 → 회원 전환(데이터 유지) |
+| POST | `/auth/email/send-code` | - | 가입 이메일 인증번호 보내기 `{ email }` → `{ ok, expiresInSec: 600, resendAfterSec: 60 }`. 6자리 숫자(앞자리 0 허용), 10분 유효, 새로 보내면 이전 번호는 무효. 이미 가입된 이메일은 409 "이미 가입된 이메일이에요.", 같은 이메일은 60초 간격·1시간 5번까지(넘으면 429 `RATE_LIMITED` + `details.retryAfterSec`), 메일 발송 실패는 502, 메일 미설정이면 501 `NOT_CONFIGURED`. 요청 수 제한은 인증 경로 제한 |
+| POST | `/auth/email/verify-code` | - | 인증번호 확인 `{ email, code }`(6자리 숫자) → `{ emailVerificationToken, expiresInSec: 1800 }`. 가장 최근 번호와만 비교하고, 한 번호로 5번까지 확인할 수 있다(틀리면 400 + `details.remainingAttempts`, 5번 틀리면 새로 받아야 함). 만료·없음도 400. 메일 미설정이면 501. 요청 수 제한은 인증 경로 제한 |
+| POST | `/auth/signup` | opt | 이메일 가입 `{ email, password, nickname?, marketingConsent?, emailVerificationToken? }`. 게스트 토큰을 보내면 게스트 → 회원 전환(데이터 유지). 메일이 켜져 있으면(`/config` 의 `auth.emailVerification=true`) `emailVerificationToken` 이 필수다: 없으면 400 `details.emailVerification='required'`, 다른 이메일의 토큰·만료(30분)·이미 쓴 토큰은 400 `details.emailVerification='invalid'`. 토큰 소비와 계정 생성은 한 묶음이라 같은 토큰으로 동시에 보내도 한 번만 201. 메일이 꺼져 있으면 토큰 없이 가입되고 보낸 토큰은 무시한다 |
 | POST | `/auth/login` | - | 이메일 로그인 |
 | POST | `/auth/refresh` | - | 토큰 회전 `{ refreshToken }` (재사용 탐지 시 전 세션 폐기). 요청 수 제한은 세션 제한(IP 60초 60회) |
 | POST | `/auth/logout` | - | refresh token 폐기 |

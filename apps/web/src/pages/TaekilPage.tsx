@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { TAEKIL_PURPOSE_IDS, type TaekilPurposeId } from '@saju/shared';
-import { ArrowLeft, ChevronRight, Lock } from 'lucide-react';
+import { TAEKIL_PRODUCT_ID, TAEKIL_PURPOSE_IDS, type TaekilPurposeId } from '@saju/shared';
+import { ArrowLeft, ArrowRight, ChevronRight, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
+import { RelatedLinks } from '@/components/MoreMenu';
 import { DatePickerCalendar } from '@/components/TaekilCalendar';
 import { Badge, Button, Card, Chip, EmptyState, IconButton, PageHeader, Segmented, Spinner, cx } from '@/components/ui';
-import { useProfiles } from '@/hooks/queries';
+import { useProducts, useProfiles } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { ApiError, api } from '@/lib/api';
 import { t } from '@/lib/copy';
-import { todayKst } from '@/lib/format';
+import { todayKst, won } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { addDaysIso, dateKo, dateShort, diffDays, monthOf, monthsLater, nextRange, selectableRange, selectionError, toggleDate, type MonthRef } from '@/lib/taekil';
 
@@ -46,6 +47,10 @@ export function TaekilPage() {
   const profile = list.find((p) => p.id === profileId) ?? list.find((p) => p.isPrimary) ?? list[0];
   const partners = list.filter((p) => p.id !== profile?.id);
   const recent = useQuery({ queryKey: ['taekil', 'list'], queryFn: api.taekilList, enabled: Boolean(token) });
+  // PC 오른쪽 안내의 상세 풀이 가격 — 서버 상품 목록에서 읽는다
+  const { data: products } = useProducts();
+  const detailProduct = products?.find((p) => p.id === TAEKIL_PRODUCT_ID);
+  const detailPrice = detailProduct ? won(detailProduct.price) : undefined;
 
   const selection = mode === 'range' ? { mode, ...range } : { mode, dates };
   const invalid = selectionError(selection, today);
@@ -110,156 +115,178 @@ export function TaekilPage() {
           />
         )}
 
-        {profile && (
-          <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-10">
-            <div className="space-y-8">
-              <section aria-labelledby="tk-purpose">
-                <h2 id="tk-purpose" className="text-lg font-semibold">
-                  {t('taekil.home.purposeTitle')}
-                </h2>
-                <div role="radiogroup" aria-labelledby="tk-purpose" className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {TAEKIL_PURPOSE_IDS.map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      role="radio"
-                      aria-checked={purpose === p}
-                      onClick={() => setPurpose(p)}
-                      className={cx('rounded-2xl border p-3.5 text-left transition-colors', purpose === p ? 'border-focus bg-surface' : 'border-line bg-canvas')}
-                    >
-                      <span className="block font-semibold">{t(`taekil.purposes.${p}.label`)}</span>
-                      <span className="mt-0.5 block text-xs text-ink-3">{t(`taekil.purposes.${p}.hint`)}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
+        {/* PC: 왼쪽 8칸에 목적·사주·날짜 입력, 오른쪽 4칸에 무료/상세 안내·최근 택일·관련 메뉴 */}
+        <div className="lg:mt-8 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+          {profile && (
+            <div className="mt-6 space-y-8 lg:col-span-8 lg:mt-0 lg:space-y-6">
+              <div className="space-y-8 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8">
+                <section aria-labelledby="tk-purpose">
+                  <h2 id="tk-purpose" className="text-lg font-semibold">
+                    {t('taekil.home.purposeTitle')}
+                  </h2>
+                  <div role="radiogroup" aria-labelledby="tk-purpose" className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {TAEKIL_PURPOSE_IDS.map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        role="radio"
+                        aria-checked={purpose === p}
+                        onClick={() => setPurpose(p)}
+                        className={cx('rounded-2xl border p-3.5 text-left transition-colors', purpose === p ? 'border-focus bg-surface' : 'border-line bg-canvas')}
+                      >
+                        <span className="block font-semibold">{t(`taekil.purposes.${p}.label`)}</span>
+                        <span className="mt-0.5 block text-xs text-ink-3">{t(`taekil.purposes.${p}.hint`)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
 
-              <section aria-labelledby="tk-profile">
-                <h2 id="tk-profile" className="text-lg font-semibold">
-                  {t('taekil.home.profileTitle')}
-                </h2>
-                <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:px-0">
-                  {list.map((p) => (
-                    <Chip key={p.id} active={p.id === profile.id} onClick={() => setProfileId(p.id)}>
-                      {p.name}
-                      <span className="ml-1 text-xs opacity-70">{p.zodiac}띠</span>
-                    </Chip>
-                  ))}
-                </div>
-                {purpose === 'wedding' && (
-                  <div className="mt-5">
-                    <h3 className="text-[15px] font-semibold">{t('taekil.home.partnerTitle')}</h3>
-                    <p className="mt-1 text-sm text-ink-3">{t('taekil.home.partnerHint')}</p>
-                    <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:px-0">
-                      <Chip active={!partnerId || !partners.some((p) => p.id === partnerId)} onClick={() => setPartnerId(null)}>
-                        {t('taekil.home.partnerNone')}
+                <section aria-labelledby="tk-profile">
+                  <h2 id="tk-profile" className="text-lg font-semibold">
+                    {t('taekil.home.profileTitle')}
+                  </h2>
+                  <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:px-0">
+                    {list.map((p) => (
+                      <Chip key={p.id} active={p.id === profile.id} onClick={() => setProfileId(p.id)}>
+                        {p.name}
+                        <span className="ml-1 text-xs opacity-70">{p.zodiac}띠</span>
                       </Chip>
-                      {partners.map((p) => (
-                        <Chip key={p.id} active={p.id === partnerId} onClick={() => setPartnerId(p.id)}>
-                          {p.name}
+                    ))}
+                  </div>
+                  {purpose === 'wedding' && (
+                    <div className="mt-5">
+                      <h3 className="text-[15px] font-semibold">{t('taekil.home.partnerTitle')}</h3>
+                      <p className="mt-1 text-sm text-ink-3">{t('taekil.home.partnerHint')}</p>
+                      <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:px-0">
+                        <Chip active={!partnerId || !partners.some((p) => p.id === partnerId)} onClick={() => setPartnerId(null)}>
+                          {t('taekil.home.partnerNone')}
+                        </Chip>
+                        {partners.map((p) => (
+                          <Chip key={p.id} active={p.id === partnerId} onClick={() => setPartnerId(p.id)}>
+                            {p.name}
+                          </Chip>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              <section aria-labelledby="tk-date">
+                <Card className="lg:p-8">
+                  <h2 id="tk-date" className="text-lg font-semibold">
+                    {t('taekil.home.dateTitle')}
+                  </h2>
+                  <div className="mt-3">
+                    <Segmented<'range' | 'dates'>
+                      name={t('taekil.home.dateTitle')}
+                      value={mode}
+                      onChange={setMode}
+                      options={[
+                        { value: 'range', label: t('taekil.home.modeRange') },
+                        { value: 'dates', label: t('taekil.home.modeDates') },
+                      ]}
+                    />
+                  </div>
+                  <p className="mt-3 text-sm text-ink-3">{mode === 'range' ? t('taekil.home.rangeHint') : t('taekil.home.datesHint')}</p>
+                  {mode === 'range' && (
+                    <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0">
+                      {[1, 2, 3].map((n) => (
+                        <Chip key={n} onClick={() => quick(n)}>
+                          {t(`taekil.home.quick${n}`)}
                         </Chip>
                       ))}
                     </div>
+                  )}
+                  <div className="mt-4">
+                    <DatePickerCalendar
+                      month={month}
+                      onMonthChange={setMonth}
+                      min={min}
+                      max={max}
+                      today={today}
+                      isSelected={(iso) => (mode === 'range' ? iso === range.from || iso === range.to : dates.includes(iso))}
+                      isInRange={mode === 'range' ? (iso) => Boolean(range.from && range.to && iso > range.from && iso < range.to) : undefined}
+                      onTap={(iso) => (mode === 'range' ? setRange((r) => nextRange(r, iso)) : setDates((ds) => toggleDate(ds, iso)))}
+                    />
                   </div>
-                )}
+                  <div className="mt-4 flex items-center justify-between gap-3 text-sm">
+                    <p className="font-medium" aria-live="polite">
+                      {summary}
+                    </p>
+                    {(mode === 'dates' ? dates.length > 0 : Boolean(range.from)) && (
+                      <button type="button" className="shrink-0 text-ink-3 underline" onClick={() => (mode === 'dates' ? setDates([]) : setRange({ from: null, to: null }))}>
+                        {t('taekil.home.clear')}
+                      </button>
+                    )}
+                  </div>
+                  {mode === 'dates' && dates.length > 0 && (
+                    <ul className="mt-2 flex flex-wrap gap-1.5 text-xs text-ink-2" aria-label={t('taekil.home.datesSummary', { count: dates.length })}>
+                      {dates.map((d) => (
+                        <li key={d} className="rounded-full bg-subtle px-2.5 py-1 tabular">
+                          {dateShort(d)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {error && (
+                    <p role="alert" className="mt-4 rounded-xl bg-subtle p-3 text-sm text-danger">
+                      {error}
+                    </p>
+                  )}
+                  <Button block size="lg" className="mt-5" disabled={Boolean(invalid)} loading={busy} onClick={submit}>
+                    {busy ? t('taekil.home.submitting') : t('taekil.home.submit')}
+                    {!busy && <ArrowRight className="hidden size-5 lg:block" aria-hidden />}
+                  </Button>
+                  <p className="mt-2 text-center text-xs text-ink-3">{invalid && (mode === 'dates' ? dates.length > 0 : true) ? invalid : t('taekil.home.freeNote')}</p>
+                </Card>
               </section>
             </div>
+          )}
 
-            <section aria-labelledby="tk-date" className="mt-8 lg:mt-0">
-              <Card className="lg:p-6">
-                <h2 id="tk-date" className="text-lg font-semibold">
-                  {t('taekil.home.dateTitle')}
+          <aside className="lg:col-span-4 lg:col-start-9">
+            {profile && (
+              <section className="hidden rounded-3xl border border-line bg-surface p-6 lg:block" aria-labelledby="tk-aside">
+                <h2 id="tk-aside" className="text-[17px] font-bold">
+                  {t('taekil.home.asideTitle')}
                 </h2>
-                <div className="mt-3">
-                  <Segmented<'range' | 'dates'>
-                    name={t('taekil.home.dateTitle')}
-                    value={mode}
-                    onChange={setMode}
-                    options={[
-                      { value: 'range', label: t('taekil.home.modeRange') },
-                      { value: 'dates', label: t('taekil.home.modeDates') },
-                    ]}
-                  />
-                </div>
-                <p className="mt-3 text-sm text-ink-3">{mode === 'range' ? t('taekil.home.rangeHint') : t('taekil.home.datesHint')}</p>
-                {mode === 'range' && (
-                  <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0">
-                    {[1, 2, 3].map((n) => (
-                      <Chip key={n} onClick={() => quick(n)}>
-                        {t(`taekil.home.quick${n}`)}
-                      </Chip>
-                    ))}
-                  </div>
-                )}
-                <div className="mt-4">
-                  <DatePickerCalendar
-                    month={month}
-                    onMonthChange={setMonth}
-                    min={min}
-                    max={max}
-                    today={today}
-                    isSelected={(iso) => (mode === 'range' ? iso === range.from || iso === range.to : dates.includes(iso))}
-                    isInRange={mode === 'range' ? (iso) => Boolean(range.from && range.to && iso > range.from && iso < range.to) : undefined}
-                    onTap={(iso) => (mode === 'range' ? setRange((r) => nextRange(r, iso)) : setDates((ds) => toggleDate(ds, iso)))}
-                  />
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-3 text-sm">
-                  <p className="font-medium" aria-live="polite">
-                    {summary}
+                <p className="mt-3 text-sm leading-relaxed text-ink-2">{t('taekil.home.freeNote')}</p>
+                <div className="mt-4 rounded-2xl bg-subtle p-4">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold">
+                    <Lock className="size-4 text-gold" aria-hidden />
+                    {detailPrice ? t('taekil.home.asideDetail', { price: detailPrice }) : t('taekil.paywall.ctaNoPrice')}
                   </p>
-                  {(mode === 'dates' ? dates.length > 0 : Boolean(range.from)) && (
-                    <button type="button" className="shrink-0 text-ink-3 underline" onClick={() => (mode === 'dates' ? setDates([]) : setRange({ from: null, to: null }))}>
-                      {t('taekil.home.clear')}
-                    </button>
-                  )}
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{t('taekil.paywall.lockBody')}</p>
                 </div>
-                {mode === 'dates' && dates.length > 0 && (
-                  <ul className="mt-2 flex flex-wrap gap-1.5 text-xs text-ink-2" aria-label={t('taekil.home.datesSummary', { count: dates.length })}>
-                    {dates.map((d) => (
-                      <li key={d} className="rounded-full bg-subtle px-2.5 py-1 tabular">
-                        {dateShort(d)}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {error && (
-                  <p role="alert" className="mt-4 rounded-xl bg-subtle p-3 text-sm text-danger">
-                    {error}
-                  </p>
-                )}
-                <Button block size="lg" className="mt-5" disabled={Boolean(invalid)} loading={busy} onClick={submit}>
-                  {busy ? t('taekil.home.submitting') : t('taekil.home.submit')}
-                </Button>
-                <p className="mt-2 text-center text-xs text-ink-3">{invalid && (mode === 'dates' ? dates.length > 0 : true) ? invalid : t('taekil.home.freeNote')}</p>
-              </Card>
-            </section>
-          </div>
-        )}
-
-        {recent.data && recent.data.length > 0 && (
-          <section className="mt-12" aria-labelledby="tk-recent">
-            <h2 id="tk-recent" className="text-lg font-semibold">
-              {t('taekil.home.recentTitle')}
-            </h2>
-            <ul className="mt-3 space-y-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
-              {recent.data.slice(0, 6).map((r) => (
-                <li key={r.id}>
-                  <Link to={`/taekil/r/${r.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <Badge>{r.purposeLabel}</Badge>
-                        {r.locked && <Lock className="size-3.5 text-ink-3" aria-label={t('taekil.paywall.ctaNoPrice')} />}
-                      </div>
-                      <p className="mt-1.5 truncate font-semibold">{r.title}</p>
-                      <p className="text-xs text-ink-3">{r.top[0] ? `1위 ${dateKo(r.top[0])}` : `${dateShort(r.from)} ~ ${dateShort(r.to)}`}</p>
-                    </div>
-                    <ChevronRight className="size-5 shrink-0 text-ink-3" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+              </section>
+            )}
+            {recent.data && recent.data.length > 0 && (
+              <section className={cx('mt-12', profile ? 'lg:mt-8' : 'lg:mt-0')} aria-labelledby="tk-recent">
+                <h2 id="tk-recent" className="text-lg font-semibold lg:text-[17px] lg:font-bold">
+                  {t('taekil.home.recentTitle')}
+                </h2>
+                <ul className="mt-3 space-y-2">
+                  {recent.data.slice(0, 6).map((r) => (
+                    <li key={r.id}>
+                      <Link to={`/taekil/r/${r.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <Badge>{r.purposeLabel}</Badge>
+                            {r.locked && <Lock className="size-3.5 text-ink-3" aria-label={t('taekil.paywall.ctaNoPrice')} />}
+                          </div>
+                          <p className="mt-1.5 truncate font-semibold">{r.title}</p>
+                          <p className="text-xs text-ink-3">{r.top[0] ? `1위 ${dateKo(r.top[0])}` : `${dateShort(r.from)} ~ ${dateShort(r.to)}`}</p>
+                        </div>
+                        <ChevronRight className="size-5 shrink-0 text-ink-3" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <RelatedLinks ids={['manse', 'basics', 'today']} className="mt-8 hidden lg:block" />
+          </aside>
+        </div>
         <p className="mt-10 text-xs text-ink-3">{t('disclaimer.standard')}</p>
       </Page>
     </div>

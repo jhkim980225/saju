@@ -41,6 +41,8 @@ export const users = sqliteTable(
     deletedAt: integer('deleted_at'),
     /** 회원이 된 시각(epoch ms) — 바로 가입은 생성 시각, 게스트에서 전환하면 전환 시각. 게스트는 null (운영 요약의 가입 수) */
     registeredAt: integer('registered_at'),
+    /** 가입 때 이메일 인증번호 확인을 거친 시각(epoch ms) — 메일이 꺼져 있을 때의 가입·소셜·게스트는 null */
+    emailVerifiedAt: integer('email_verified_at'),
     ...timestamps,
   },
   (t) => [
@@ -332,6 +334,33 @@ export const loginFailures = sqliteTable('login_failures', {
   /** 이번 집계 창이 시작된 시각(epoch ms) */
   windowStart: integer('window_start').notNull(),
 });
+
+/**
+ * 가입 이메일 인증번호(modules/auth/emailVerification.ts) — 인증번호를 보낼 때마다 한 행.
+ * 이메일 원문 대신 정규화한 이메일의 SHA-256, 인증번호는 서버 비밀로 만든 HMAC, 가입용 일회 토큰은 SHA-256 만 둔다.
+ * 같은 이메일의 가장 최근 행만 확인에 쓰고, 지난 행은 발송 횟수 제한(1시간 5번)을 세는 데만 쓴다. 매일 정리 작업이 만료 하루 지난 행을 지운다
+ */
+export const emailVerifications = sqliteTable(
+  'email_verifications',
+  {
+    id: text('id').primaryKey(),
+    emailHash: text('email_hash').notNull(),
+    codeHash: text('code_hash').notNull(),
+    /** 확인 시도 횟수 — 확인할 때마다 비교 전에 먼저 센다(동시 요청으로 한도를 넘겨 맞혀 보지 못하게) */
+    attempts: integer('attempts').notNull().default(0),
+    /** 인증번호 만료 시각(발송 + 10분) */
+    expiresAt: integer('expires_at').notNull(),
+    sentAt: integer('sent_at').notNull(),
+    verifiedAt: integer('verified_at'),
+    /** 가입용 일회 토큰의 SHA-256 — 인증번호가 맞으면 만든다 */
+    tokenHash: text('token_hash'),
+    /** 가입용 토큰 만료 시각(확인 + 30분) */
+    tokenExpiresAt: integer('token_expires_at'),
+    /** 가입에 쓴 시각 — 한 번 쓰면 다시 쓸 수 없다 */
+    usedAt: integer('used_at'),
+  },
+  (t) => [index('email_verifications_email_idx').on(t.emailHash, t.sentAt), uniqueIndex('email_verifications_token_uq').on(t.tokenHash)],
+);
 
 /**
  * 운영 집계(modules/ops/service.ts) — 하루 단위 횟수(d:<KST 날짜>:<이름>)와 알림 묶음 창(b:<종류>:<창 번호>).

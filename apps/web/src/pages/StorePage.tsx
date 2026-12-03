@@ -1,7 +1,7 @@
 import type { ProductDto } from '@saju/shared';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { TermsConsent } from '@/components/TermsConsent';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -12,7 +12,7 @@ import { useProducts, useProfiles } from '@/hooks/queries';
 import { usePurchase } from '@/hooks/usePurchase';
 import { t } from '@/lib/copy';
 import { IS_TOSS } from '@/lib/platform';
-import { formatDateKo, won } from '@/lib/format';
+import { won } from '@/lib/format';
 import { friendlyMessage } from '@/lib/api';
 
 const GROUPS: { title: string; match: (p: ProductDto) => boolean }[] = [
@@ -21,6 +21,48 @@ const GROUPS: { title: string; match: (p: ProductDto) => boolean }[] = [
   { title: '주제별 리포트', match: isTopicReportProduct },
   { title: 'AI 상담 질문권', match: (p) => p.type === 'credit_pack' },
 ];
+
+const isYearly = (p: ProductDto) => p.grants.some((g) => g.startsWith('report:yearly'));
+const isCompat = (p: ProductDto) => p.grants.includes('report:compatibility');
+/** PC 묶음 — 모바일 묶음(GROUPS)을 더 잘게 나눈 것. 사주 리포트·주제별·신년·궁합·AI 상담 차례 */
+const PC_GROUPS: { title: string; match: (p: ProductDto) => boolean }[] = [
+  { title: '사주 리포트', match: (p) => p.type === 'one_time' && !isTopicReportProduct(p) && !isYearly(p) && !isCompat(p) },
+  { title: '주제별 리포트', match: isTopicReportProduct },
+  { title: t('store.yearly'), match: (p) => p.type === 'one_time' && isYearly(p) },
+  { title: t('store.compatibility'), match: (p) => p.type === 'one_time' && isCompat(p) && !isYearly(p) },
+  { title: 'AI 상담 질문권', match: (p) => p.type === 'credit_pack' },
+];
+
+/** 상품 이름·배지·설명 */
+function ProductInfo({ p }: { p: ProductDto }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div>
+        <p className="flex flex-wrap items-center gap-2 font-semibold lg:text-[17px]">
+          {p.name}
+          {p.badge && <Badge tone="gold">{p.badge}</Badge>}
+          {p.comingSoon && <Badge>출시 예정</Badge>}
+        </p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-2">{p.description}</p>
+      </div>
+    </div>
+  );
+}
+
+/** 가격과 구매 버튼 — 가격은 고정이라 정가 취소선·할인 마감 표시가 없다 */
+function ProductBuy({ p, busy, onBuy }: { p: ProductDto; busy: boolean; onBuy: (p: ProductDto) => void }) {
+  return (
+    <div className="flex items-center justify-between">
+      <p className="flex items-baseline gap-2">
+        <span className="tabular text-lg font-bold lg:text-xl">{won(p.price)}</span>
+        {p.periodDays && <span className="text-sm text-ink-3">/ {p.periodDays === 30 ? '월' : '년'}</span>}
+      </p>
+      <Button size="sm" className="lg:h-11 lg:px-6 lg:text-[15px]" disabled={!p.purchasable} loading={busy} onClick={() => onBuy(p)}>
+        {p.comingSoon ? '준비 중' : !p.purchasable ? '구매 완료' : '구매하기'}
+      </Button>
+    </div>
+  );
+}
 
 export function StorePage() {
   const navigate = useNavigate();
@@ -34,6 +76,12 @@ export function StorePage() {
   const openReport = useOpenReport();
   /** 프로필을 고르는 중인 상품이 주제별 리포트면 — 이미 산 프로필은 다시 사지 않고 바로 연다 */
   const topic = target ? TOPIC_REPORTS.find((r) => r.productId === target.id) : undefined;
+  // PC 에서만 보이는 타로·택일 안내 — 이 상품들은 결과 화면에서 결과 하나를 열 때 판다(여기서는 가격만 안내)
+  const reading = (data ?? []).filter((p) => p.requiresReading);
+  const readingGroups = [
+    { to: '/tarot', label: t('tarot.meta.navLabel'), items: reading.filter((p) => p.grants.some((g) => g.startsWith('tarot:'))) },
+    { to: '/taekil', label: t('taekil.meta.menuLabel'), items: reading.filter((p) => p.grants.some((g) => g.startsWith('taekil:'))) },
+  ].filter((g) => g.items.length > 0);
 
   const buy = async (p: ProductDto, profileId?: string) => {
     setBusy(p.id);
@@ -73,48 +121,75 @@ export function StorePage() {
             {error}
           </p>
         )}
-        {GROUPS.map((g) => {
-          // 타로 깊은 풀이처럼 리딩 하나를 여는 상품은 그 결과 화면에서만 판다
-          const items = (data ?? []).filter((p) => g.match(p) && !p.requiresReading);
-          if (items.length === 0) return null;
-          return (
-            <section key={g.title}>
-              <h2 className="text-lg font-semibold">{g.title}</h2>
-              {/* 상품이 3개 미만인 묶음은 2칸으로 (3칸이면 오른쪽이 비어 보인다) */}
-              <ul className={cx('mt-3 space-y-3 lg:mt-4 lg:grid lg:gap-4 lg:space-y-0', items.length % 3 === 0 ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>
-                {items.map((p) => (
-                  <li key={p.id}>
-                    <Card className={cx('flex h-full flex-col', p.comingSoon && 'opacity-60')}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="flex flex-wrap items-center gap-2 font-semibold">
-                            {p.name}
-                            {p.badge && <Badge tone="gold">{p.badge}</Badge>}
-                            {p.comingSoon && <Badge>출시 예정</Badge>}
-                          </p>
-                          <p className="mt-1 text-sm leading-relaxed text-ink-2">{p.description}</p>
+        {/* 모바일: 묶음마다 상품 카드를 한 줄씩 */}
+        <div className="space-y-8 lg:hidden">
+          {GROUPS.map((g) => {
+            // 타로 깊은 풀이처럼 리딩 하나를 여는 상품은 그 결과 화면에서만 판다
+            const items = (data ?? []).filter((p) => g.match(p) && !p.requiresReading);
+            if (items.length === 0) return null;
+            return (
+              <section key={g.title}>
+                <h2 className="text-lg font-semibold">{g.title}</h2>
+                <ul className="mt-3 space-y-3">
+                  {items.map((p) => (
+                    <li key={p.id}>
+                      <Card className={cx('flex h-full flex-col', p.comingSoon && 'opacity-60')}>
+                        <ProductInfo p={p} />
+                        <div className="mt-auto flex flex-col pt-4">
+                          <ProductBuy p={p} busy={busy === p.id} onBuy={onClick} />
                         </div>
+                      </Card>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+        {/* PC: 묶음별 카드 3열 — 묶음 카드 안에 상품을 차례로 놓는다 */}
+        <div className="hidden lg:grid lg:grid-cols-3 lg:gap-6">
+          {PC_GROUPS.map((g) => {
+            const items = (data ?? []).filter((p) => g.match(p) && !p.requiresReading);
+            if (items.length === 0) return null;
+            return (
+              <section key={g.title} className="flex flex-col rounded-3xl border border-line bg-surface p-7">
+                <h2 className="text-[22px] font-bold">{g.title}</h2>
+                <ul className="mt-1 flex flex-1 flex-col divide-y divide-line">
+                  {items.map((p) => (
+                    <li key={p.id} className={cx('flex flex-1 flex-col py-5 last:pb-0', p.comingSoon && 'opacity-60')}>
+                      <ProductInfo p={p} />
+                      <div className="mt-auto pt-4">
+                        <ProductBuy p={p} busy={busy === p.id} onBuy={onClick} />
                       </div>
-                      <div className="mt-auto flex flex-col pt-4">
-                        <div className="flex items-center justify-between">
-                          <p className="flex items-baseline gap-2">
-                            <span className="tabular text-lg font-bold">{won(p.price)}</span>
-                            {p.listPrice && <span className="tabular text-sm text-ink-3 line-through">{won(p.listPrice)}</span>}
-                            {p.periodDays && <span className="text-sm text-ink-3">/ {p.periodDays === 30 ? '월' : '년'}</span>}
-                          </p>
-                          <Button size="sm" disabled={!p.purchasable} loading={busy === p.id} onClick={() => onClick(p)}>
-                            {p.comingSoon ? '준비 중' : !p.purchasable ? '구매 완료' : '구매하기'}
-                          </Button>
-                        </div>
-                        {p.saleEndsAt && <p className="mt-2 text-xs text-gold lg:order-first lg:mb-2 lg:mt-0">할인 마감 {formatDateKo(p.saleEndsAt)}</p>}
-                      </div>
-                    </Card>
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          {!IS_TOSS && readingGroups.length > 0 && (
+            <section className="flex flex-col rounded-3xl border border-line bg-surface p-7">
+              <h2 className="text-[22px] font-bold">{t('store.readingTitle')}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink-2">{t('store.readingNote')}</p>
+              {readingGroups.map((g) => (
+                <div key={g.to} className="mt-5">
+                  <Link to={g.to} className="flex items-center justify-between font-semibold hover:text-gold">
+                    {g.label}
+                    <ChevronRight className="size-5 text-ink-3" aria-hidden />
+                  </Link>
+                  <ul className="mt-1 divide-y divide-line text-[15px]">
+                    {g.items.map((p) => (
+                      <li key={p.id} className="flex items-baseline justify-between gap-3 py-2.5">
+                        <span className="text-ink-2">{p.name}</span>
+                        <span className="tabular shrink-0 font-semibold">{won(p.price)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </section>
-          );
-        })}
+          )}
+        </div>
         <TermsConsent className="text-xs leading-relaxed text-ink-3"> 결제 금액은 부가세 포함이에요.</TermsConsent>
       </Page>
 

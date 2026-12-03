@@ -5,6 +5,7 @@ import type { AppConfig } from './config/env.js';
 import type { Db } from './db/client.js';
 import { createAiService } from './modules/ai/service.js';
 import { createAuthService } from './modules/auth/service.js';
+import { createEmailVerificationService } from './modules/auth/emailVerification.js';
 import { createOAuthService } from './modules/auth/oauth.js';
 import { createChatService } from './modules/chat/service.js';
 import { createGateways, type GatewayDeps } from './modules/commerce/providers/index.js';
@@ -43,6 +44,8 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const users = createUserService(config, db, ops);
   const mail = createMailService(config);
   const auth = createAuthService(config, db, users, mail);
+  // 가입 이메일 인증번호 — 메일이 켜져 있을 때만 이메일 가입에 필수
+  const emailVerification = createEmailVerificationService(config, db, users, mail);
   const oauth = createOAuthService(config);
   const profiles = createProfileService(db);
   const gateways = createGateways(config, deps.gateways);
@@ -72,7 +75,7 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const tossAuth = createTossAuthService(config, toss, users);
   const tossIap = createTossIapService(config, db, commerce, toss);
   const tossRewards = createTossRewardsService(config, db, commerce, rewards, toss);
-  return { ops, users, mail, auth, oauth, profiles, gateways, commerce, ai, reports, chat, push, rewards, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
+  return { ops, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, ai, reports, chat, push, rewards, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
 }
 
 export type Services = ReturnType<typeof createServices>;

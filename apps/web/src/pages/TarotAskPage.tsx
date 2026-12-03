@@ -138,130 +138,139 @@ export function TarotAskPage() {
           </IconButton>
         }
         title={t(`tarot.topics.${topic}.label`)}
+        width="wide"
       />
-      <Page>
+      <Page width="wide">
         {gate.failed && <SessionGateError onRetry={gate.retry} />}
-        {spreadKey === 'compat' && (
-          <section className="mt-4">
-            <h2 className="font-serif text-[22px] font-semibold">{t('tarot.spreads.compat.pickTitle')}</h2>
-            <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('tarot.spreads.compat.pickNote')}</p>
-            <PairPicker me={me} partner={partner} onChange={(slot, id) => setPair((p) => ({ me: p.me ?? me, partner: p.partner ?? partner, [slot]: id }))} />
-          </section>
-        )}
+        {/* 데스크톱: 질문 카드 8칸 + 펼침 미리보기·요령 4칸 (모바일은 한 줄로 쌓인다) */}
+        <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:pt-4">
+          <div className="lg:col-span-8 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8">
+            {spreadKey === 'compat' && (
+              <section className="mt-4 lg:mt-0">
+                <h2 className="font-serif text-[22px] font-semibold">{t('tarot.spreads.compat.pickTitle')}</h2>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('tarot.spreads.compat.pickNote')}</p>
+                <PairPicker me={me} partner={partner} onChange={(slot, id) => setPair((p) => ({ me: p.me ?? me, partner: p.partner ?? partner, [slot]: id }))} />
+              </section>
+            )}
 
-        {spreadKey === 'choice' && (
-          <section className="mt-4">
-            <h2 className="font-serif text-[22px] font-semibold">{t('tarot.spreads.choice.optionsTitle')}</h2>
-            <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('tarot.spreads.choice.optionsNote')}</p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {(
-                [
-                  ['A', optionA, setOptionA, t('tarot.spreads.choice.optionA'), t('tarot.spreads.choice.optionPlaceholderA')],
-                  ['B', optionB, setOptionB, t('tarot.spreads.choice.optionB'), t('tarot.spreads.choice.optionPlaceholderB')],
-                ] as const
-              ).map(([k, value, set, label, placeholder]) => (
-                <div key={k}>
-                  <label htmlFor={`tarot-option-${k}`} className="flex items-center justify-between text-[15px] font-semibold">
-                    {label}
-                    <span className="tabular text-sm font-normal text-ink-3">{t('tarot.question.counter', { count: value.length, max: TAROT_OPTION_MAX })}</span>
-                  </label>
-                  <TextInput
-                    id={`tarot-option-${k}`}
-                    value={value}
-                    maxLength={TAROT_OPTION_MAX}
-                    onChange={(e) => set(e.target.value.slice(0, TAROT_OPTION_MAX))}
-                    placeholder={placeholder}
-                    invalid={touched && !value.trim()}
-                    className="mt-2"
-                  />
+            {spreadKey === 'choice' && (
+              <section className="mt-4 lg:mt-0">
+                <h2 className="font-serif text-[22px] font-semibold">{t('tarot.spreads.choice.optionsTitle')}</h2>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('tarot.spreads.choice.optionsNote')}</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      ['A', optionA, setOptionA, t('tarot.spreads.choice.optionA'), t('tarot.spreads.choice.optionPlaceholderA')],
+                      ['B', optionB, setOptionB, t('tarot.spreads.choice.optionB'), t('tarot.spreads.choice.optionPlaceholderB')],
+                    ] as const
+                  ).map(([k, value, set, label, placeholder]) => (
+                    <div key={k}>
+                      <label htmlFor={`tarot-option-${k}`} className="flex items-center justify-between text-[15px] font-semibold">
+                        {label}
+                        <span className="tabular text-sm font-normal text-ink-3">{t('tarot.question.counter', { count: value.length, max: TAROT_OPTION_MAX })}</span>
+                      </label>
+                      <TextInput
+                        id={`tarot-option-${k}`}
+                        value={value}
+                        maxLength={TAROT_OPTION_MAX}
+                        onChange={(e) => set(e.target.value.slice(0, TAROT_OPTION_MAX))}
+                        placeholder={placeholder}
+                        invalid={touched && !value.trim()}
+                        className="mt-2"
+                      />
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </section>
+            )}
+
+            <h2 className={cx('font-serif text-[22px] font-semibold', spreadKey === 'compat' || spreadKey === 'choice' ? 'mt-8' : 'mt-4 lg:mt-0')}>{t('tarot.question.title')}</h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{questionRequired ? t('tarot.spreads.yesno.questionRequired') : t('tarot.question.subtitle')}</p>
+
+            <div className="mt-6">
+              <label htmlFor="tarot-question" className="flex items-center justify-between text-[15px] font-semibold">
+                <span>
+                  {t('tarot.question.label')} {!questionRequired && <span className="text-sm font-normal text-ink-3">({t('tarot.question.optional')})</span>}
+                </span>
+                <span className="tabular text-sm font-normal text-ink-3">{t('tarot.question.counter', { count: question.length, max: TAROT_QUESTION_MAX })}</span>
+              </label>
+              <textarea
+                id="tarot-question"
+                value={question}
+                onChange={(e) => setQuestion(e.target.value.slice(0, TAROT_QUESTION_MAX))}
+                rows={3}
+                required={questionRequired}
+                placeholder={questionRequired ? t('tarot.question.examples.yesno.0') : spreadKey === 'choice' ? t('tarot.question.examples.choice.0') : t('tarot.question.placeholder')}
+                className="mt-2 w-full resize-none rounded-xl border border-line-strong bg-surface px-4 py-3 text-base leading-relaxed outline-none placeholder:text-ink-3 focus:border-focus lg:min-h-32 lg:text-[17px]"
+              />
             </div>
-          </section>
-        )}
 
-        <h2 className={cx('font-serif text-[22px] font-semibold', spreadKey === 'compat' || spreadKey === 'choice' ? 'mt-8' : 'mt-4')}>{t('tarot.question.title')}</h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{questionRequired ? t('tarot.spreads.yesno.questionRequired') : t('tarot.question.subtitle')}</p>
+            {examples.length > 0 && (
+              <div className="mt-4">
+                <p className="text-sm font-semibold text-ink-2">{t('tarot.question.examplesTitle')}</p>
+                <div className="mt-2 flex flex-col items-start gap-2 lg:flex-row lg:flex-wrap">
+                  {examples.map((x) => (
+                    <Chip key={x} onClick={() => setQuestion(x)} className="h-auto min-h-10 whitespace-normal py-2 text-left">
+                      {x}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            )}
 
-        <div className="mt-6">
-          <label htmlFor="tarot-question" className="flex items-center justify-between text-[15px] font-semibold">
-            <span>
-              {t('tarot.question.label')} {!questionRequired && <span className="text-sm font-normal text-ink-3">({t('tarot.question.optional')})</span>}
-            </span>
-            <span className="tabular text-sm font-normal text-ink-3">{t('tarot.question.counter', { count: question.length, max: TAROT_QUESTION_MAX })}</span>
-          </label>
-          <textarea
-            id="tarot-question"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value.slice(0, TAROT_QUESTION_MAX))}
-            rows={3}
-            required={questionRequired}
-            placeholder={questionRequired ? t('tarot.question.examples.yesno.0') : spreadKey === 'choice' ? t('tarot.question.examples.choice.0') : t('tarot.question.placeholder')}
-            className="mt-2 w-full resize-none rounded-xl border border-line-strong bg-surface px-4 py-3 text-base leading-relaxed outline-none placeholder:text-ink-3 focus:border-focus"
-          />
-        </div>
+            {notes.map((n) => (
+              <p key={n} role="note" className="mt-4 rounded-xl bg-subtle p-3 text-sm leading-relaxed text-ink-2">
+                {n}
+              </p>
+            ))}
 
-        {examples.length > 0 && (
-          <div className="mt-4">
-            <p className="text-sm font-semibold text-ink-2">{t('tarot.question.examplesTitle')}</p>
-            <div className="mt-2 flex flex-col items-start gap-2">
-              {examples.map((x) => (
-                <Chip key={x} onClick={() => setQuestion(x)} className="h-auto min-h-10 whitespace-normal py-2 text-left">
-                  {x}
-                </Chip>
-              ))}
+            {/* 모바일은 화면 아래 고정, 데스크톱은 질문 카드 안 맨 아래 */}
+            <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas lg:static lg:border-0 lg:bg-transparent">
+              <div className="mx-auto max-w-xl space-y-1 px-5 py-3 lg:max-w-none lg:px-0 lg:pb-0 lg:pt-8">
+                {touched && error && (
+                  <p role="alert" className="pb-1 text-center text-sm text-danger">
+                    {error}
+                  </p>
+                )}
+                <Button block size="lg" className="lg:h-[60px]" disabled={touched && Boolean(error)} onClick={() => go(question)}>
+                  {t('tarot.question.submit')}
+                </Button>
+                {!questionRequired && (
+                  <Button block variant="ghost" size="sm" onClick={() => go('')}>
+                    {t('tarot.question.skip')}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
-        )}
 
-        {notes.map((n) => (
-          <p key={n} role="note" className="mt-4 rounded-xl bg-subtle p-3 text-sm leading-relaxed text-ink-2">
-            {n}
-          </p>
-        ))}
+          <div className="lg:col-span-4">
+            <section className="mt-8 lg:mt-0 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6">
+              <p className="flex items-baseline justify-between text-[15px] font-semibold">
+                {t('tarot.question.spreadLabel')}
+                <span className="text-sm font-normal text-ink-3">
+                  {/* '질문 리딩 3장'처럼 이름에 장수가 이미 있으면 '· 3장'을 덧붙이지 않는다 */}
+                  {/\d장/.test(spread.name) ? spread.name : `${spread.name} · ${t('tarot.spreads.cardCount', { count: spread.cards })}`}
+                </span>
+              </p>
+              <TarotSpreadSlots className="mt-3" spread={spreadKey} renderCard={() => <TarotCardBack className="opacity-60" />} />
+              {spread.freeCards > 0 && spread.productId && <p className="mt-3 text-xs text-ink-3">첫 자리 풀이는 무료로, 나머지 자리는 깊은 풀이에서 이어서 읽어요.</p>}
+              {spreadKey === 'yesno' && <p className="mt-3 text-xs text-ink-3">{t('tarot.spreads.yesno.dailyFree')}</p>}
+              {spreadKey === 'celtic' && <p className="mt-3 text-xs leading-relaxed text-ink-3">{t('tarot.spreads.celtic.crossNote')}</p>}
+            </section>
 
-        <section className="mt-8">
-          <p className="flex items-baseline justify-between text-[15px] font-semibold">
-            {t('tarot.question.spreadLabel')}
-            <span className="text-sm font-normal text-ink-3">
-              {/* '질문 리딩 3장'처럼 이름에 장수가 이미 있으면 '· 3장'을 덧붙이지 않는다 */}
-              {/\d장/.test(spread.name) ? spread.name : `${spread.name} · ${t('tarot.spreads.cardCount', { count: spread.cards })}`}
-            </span>
-          </p>
-          <TarotSpreadSlots className="mt-3" spread={spreadKey} renderCard={() => <TarotCardBack className="opacity-60" />} />
-          {spread.freeCards > 0 && spread.productId && <p className="mt-3 text-xs text-ink-3">첫 자리 풀이는 무료로, 나머지 자리는 깊은 풀이에서 이어서 읽어요.</p>}
-          {spreadKey === 'yesno' && <p className="mt-3 text-xs text-ink-3">{t('tarot.spreads.yesno.dailyFree')}</p>}
-          {spreadKey === 'celtic' && <p className="mt-3 text-xs leading-relaxed text-ink-3">{t('tarot.spreads.celtic.crossNote')}</p>}
-        </section>
-
-        <details className="mt-6 rounded-xl border border-line p-4 text-sm text-ink-2">
-          <summary className="cursor-pointer font-semibold text-ink">{t('tarot.question.tips.title')}</summary>
-          <ul className="mt-2 space-y-1.5 leading-relaxed">
-            <li>{t('tarot.question.tips.open')}</li>
-            <li>{t('tarot.question.tips.self')}</li>
-            <li>{t('tarot.question.tips.time')}</li>
-          </ul>
-        </details>
-        <p className="mt-4 text-xs text-ink-3">{t('tarot.question.privacyNote')}</p>
-      </Page>
-
-      <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas lg:static lg:border-0 lg:bg-transparent">
-        <div className="mx-auto max-w-xl space-y-1 px-5 py-3 lg:pt-8">
-          {touched && error && (
-            <p role="alert" className="pb-1 text-center text-sm text-danger">
-              {error}
-            </p>
-          )}
-          <Button block size="lg" disabled={touched && Boolean(error)} onClick={() => go(question)}>
-            {t('tarot.question.submit')}
-          </Button>
-          {!questionRequired && (
-            <Button block variant="ghost" size="sm" onClick={() => go('')}>
-              {t('tarot.question.skip')}
-            </Button>
-          )}
+            <details className="mt-6 rounded-xl border border-line p-4 text-sm text-ink-2 lg:mt-4 lg:rounded-3xl lg:bg-surface lg:p-6">
+              <summary className="cursor-pointer font-semibold text-ink">{t('tarot.question.tips.title')}</summary>
+              <ul className="mt-2 space-y-1.5 leading-relaxed">
+                <li>{t('tarot.question.tips.open')}</li>
+                <li>{t('tarot.question.tips.self')}</li>
+                <li>{t('tarot.question.tips.time')}</li>
+              </ul>
+            </details>
+            <p className="mt-4 text-xs text-ink-3 lg:px-2">{t('tarot.question.privacyNote')}</p>
+          </div>
         </div>
-      </div>
+      </Page>
     </div>
   );
 }

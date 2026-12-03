@@ -74,6 +74,7 @@ function SummaryShell({ back, name, q, gateError }: { back: string; name?: strin
           </IconButton>
         }
         title="사주 요약"
+        width="medium"
         right={
           summary ? (
             <IconButton label="텍스트로 복사" onClick={copy}>
@@ -82,7 +83,8 @@ function SummaryShell({ back, name, q, gateError }: { back: string; name?: strin
           ) : undefined
         }
       />
-      <Page>
+      {/* PC(lg↑): 흰 바탕 가운데에 A4 종이처럼 테두리를 두른 한 장(인쇄 때는 테두리·여백 없이 그대로) */}
+      <Page width="medium">
         {gateError}
         {q.isLoading && <Spinner />}
         {Boolean(q.error) && <ErrorState title={t('error.server.title')} onRetry={() => q.refetch()} />}
@@ -118,7 +120,7 @@ function Block({ title, children, note }: { title: string; children: ReactNode; 
 function Glyph({ hanja, hangul, element }: { hanja: string; hangul: string; element: keyof typeof ELEMENT_META }) {
   const m = ELEMENT_META[element];
   return (
-    <div className={cx('flex flex-col items-center rounded-lg py-2', m.cls.soft, m.cls.ink)}>
+    <div className={cx('flex flex-col items-center rounded-lg py-2 lg:w-full lg:max-w-20 lg:py-2.5', m.cls.soft, m.cls.ink)}>
       <span className="font-serif text-2xl font-medium leading-none">{hanja}</span>
       <span className="mt-1 text-[11px] font-semibold">
         {hangul}·{m.name}
@@ -169,8 +171,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 function SummaryBody({ s, onCopy }: { s: SajuSummary; onCopy: () => void }) {
   return (
-    <article className="pt-4">
-      <h1 className="font-serif text-2xl font-semibold">{honorOf(s.name)} 사주 요약</h1>
+    <article className="pt-4 lg:mt-4 lg:rounded-3xl lg:border lg:border-line lg:px-14 lg:py-12 lg:shadow-[0_1px_3px_rgba(14,21,56,0.06)] print:border-0 print:p-0 print:shadow-none">
+      <h1 className="font-serif text-2xl font-semibold lg:text-[28px]">{honorOf(s.name)} 사주 요약</h1>
       <div className="mt-3">
         <Rows rows={s.profile} />
       </div>
@@ -208,7 +210,7 @@ function SummaryBody({ s, onCopy }: { s: SajuSummary; onCopy: () => void }) {
         </Block>
       )}
 
-      <Button block size="lg" className="mt-10" onClick={onCopy}>
+      <Button block size="lg" className="mt-10 lg:mx-auto lg:flex lg:h-15 lg:max-w-sm" onClick={onCopy}>
         텍스트로 복사
       </Button>
       <p className="mt-2 text-center text-xs text-ink-3">메모장이나 다른 AI 대화창에 붙여 넣어 볼 수 있어요.</p>

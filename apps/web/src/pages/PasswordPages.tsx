@@ -7,7 +7,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
-import { Button, Card, Field, IconButton, PageHeader, Spinner, TextInput } from '@/components/ui';
+import { Button, Card, Field, IconButton, PageHeader, Spinner, TextInput, cx } from '@/components/ui';
 import { useConfig } from '@/hooks/queries';
 import { ApiError, api } from '@/lib/api';
 import { t } from '@/lib/copy';
@@ -32,6 +32,11 @@ function BackHeader({ title }: { title: string }) {
   );
 }
 
+/** PC: 폼을 가운데 흰 카드 하나로 감싼다(모바일은 그대로) */
+const FORM_CARD = 'space-y-6 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-10';
+/** 폼 카드 안에 들어가는 안내 카드 — PC 에서는 테두리·여백을 빼 카드가 겹쳐 보이지 않게 한다 */
+const IN_CARD = 'lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0';
+
 const BackToLogin = () => (
   <p className="text-center text-sm text-ink-2">
     <Link to="/login" className="font-semibold underline">
@@ -44,7 +49,7 @@ const BackToLogin = () => (
 function ContactNotice({ supportEmail }: { supportEmail: string | null }) {
   const query = `?subject=${encodeURIComponent('[달달사주] 비밀번호 재설정 문의')}&body=${encodeURIComponent('가입한 이메일: ')}`;
   return (
-    <Card className="space-y-3">
+    <Card className={cx('space-y-3', IN_CARD)}>
       <p className="font-semibold">지금은 메일로 재설정할 수 없습니다.</p>
       <p className="text-[15px] leading-relaxed text-ink-2">
         {supportEmail ? (
@@ -98,7 +103,7 @@ export function ForgotPasswordPage() {
   else if (!mailOn) content = <ContactNotice supportEmail={config.data?.supportEmail || BUSINESS.EMAIL || null} />;
   else if (sent)
     content = (
-      <Card>
+      <Card className={IN_CARD}>
         <div role="status" className="space-y-3">
           <p className="font-semibold">요청을 받았습니다</p>
           <p className="text-[15px] leading-relaxed text-ink-2">입력한 주소가 가입된 계정이면 재설정 링크를 보냈습니다. 30분 안에 메일함을 확인해 주세요.</p>
@@ -129,8 +134,8 @@ export function ForgotPasswordPage() {
   return (
     <div className="min-h-page">
       <BackHeader title="비밀번호 찾기" />
-      <Page className="space-y-6 pb-12 pt-6">
-        {content}
+      <Page className="space-y-6 pb-12 pt-6 lg:pt-4">
+        <div className={FORM_CARD}>{content}</div>
         <BackToLogin />
       </Page>
     </div>
@@ -173,7 +178,7 @@ export function ResetPasswordPage() {
   let content: React.ReactNode;
   if (done)
     content = (
-      <Card>
+      <Card className={IN_CARD}>
         <div role="status" className="space-y-4">
           <p className="font-semibold">비밀번호를 바꿨습니다. 다시 로그인해 주세요.</p>
           <p className="text-sm text-ink-3">다른 기기에서 로그인돼 있던 세션도 모두 끊겼습니다.</p>
@@ -185,7 +190,7 @@ export function ResetPasswordPage() {
     );
   else if (invalid)
     content = (
-      <Card className="space-y-4">
+      <Card className={cx('space-y-4', IN_CARD)}>
         <p role="alert" className="text-[15px] leading-relaxed text-ink-2">
           {invalid}
         </p>
@@ -217,8 +222,8 @@ export function ResetPasswordPage() {
   return (
     <div className="min-h-page">
       <BackHeader title="비밀번호 재설정" />
-      <Page className="space-y-6 pb-12 pt-6">
-        {content}
+      <Page className="space-y-6 pb-12 pt-6 lg:pt-4">
+        <div className={FORM_CARD}>{content}</div>
         {!done && <BackToLogin />}
       </Page>
     </div>

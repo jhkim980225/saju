@@ -54,8 +54,9 @@ function arcPath(a0: number, a1: number) {
  * 오행 분포 — 도넛(상생 순서 목→화→토→금→수, 12시에서 시계 방향) + 범례(글자 수·상태).
  * 사주 여덟(시간 모르면 여섯) 글자의 오행 개수 기준이라 풀이 글과 같은 숫자를 보여 준다. 정확한 비교는 범례의 숫자가 맡는다.
  * 조각·범례에 마우스를 올리거나(터치는 탭) 포커스하면 가운데에 그 오행이 나온다. 기본은 가장 많은 오행.
+ * narrow: PC(lg↑) 오른쪽 보조 영역처럼 좁은 칸 — 도넛을 위에, 범례를 아래에 쌓는다(모바일은 그대로).
  */
-export function ElementBars({ chart, compact }: { chart: SajuChart; compact?: boolean }) {
+export function ElementBars({ chart, compact, narrow }: { chart: SajuChart; compact?: boolean; narrow?: boolean }) {
   const { count } = chart.elements;
   const [active, setActive] = useState<Element | null>(null);
 
@@ -79,8 +80,8 @@ export function ElementBars({ chart, compact }: { chart: SajuChart; compact?: bo
   const toggle = (e: Element) => setActive((cur) => (cur === e ? null : e));
 
   return (
-    <div className={cx('flex items-center gap-4 sm:gap-8', compact && 'gap-3')}>
-      <div className={cx('relative shrink-0', compact ? 'size-28' : 'size-32 sm:size-40')}>
+    <div className={cx('flex items-center gap-4 sm:gap-8', compact && 'gap-3', narrow && 'lg:flex-col lg:items-stretch lg:gap-4')}>
+      <div className={cx('relative shrink-0', compact ? 'size-28' : 'size-32 sm:size-40', narrow && 'lg:mx-auto lg:size-36')}>
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="size-full [print-color-adjust:exact]" role="img" aria-label={`${t('result.ohaengChart.title')}: ${ELEMENT_ORDER.map(label).join(', ')}`}>
           {segments.length === 1 ? (
             <circle cx={C} cy={C} r={(R_OUT + R_IN) / 2} fill="none" stroke={CHART_COLOR[segments[0]!.e]} strokeWidth={R_OUT - R_IN} />
@@ -108,7 +109,7 @@ export function ElementBars({ chart, compact }: { chart: SajuChart; compact?: bo
         </div>
       </div>
 
-      <ul className={cx('min-w-0 flex-1', compact ? 'space-y-1' : 'space-y-1.5')}>
+      <ul className={cx('min-w-0 flex-1', compact ? 'space-y-1' : 'space-y-1.5', narrow && 'lg:w-full')}>
         {ELEMENT_ORDER.map((e) => {
           const m = ELEMENT_META[e];
           const status = elementStatus(count[e]);

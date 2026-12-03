@@ -96,7 +96,7 @@ function RootLayout() {
       <ScrollRestoration />
       {!IS_TOSS && <SideNav />}
       {/* 데스크톱은 왼쪽 사이드바(--side-w)만큼 본문을 민다 */}
-      <div className={IS_TOSS ? undefined : 'lg:pl-20 xl:pl-60'}>
+      <div className={IS_TOSS ? undefined : 'lg:min-h-screen lg:bg-page lg:pl-20 xl:pl-60'}>
         {/* 약관 변경 등 서비스 공지(GET /config notices) */}
         <NoticeBar />
         <Suspense fallback={<Spinner />}>
@@ -118,18 +118,11 @@ export const routes = [
       { path: '/', element: isNativeApp() ? <Navigate to="/today" replace /> : <LandingPage /> },
       { path: '/input', element: <BirthFormPage /> },
       { path: '/confirm', element: <ConfirmPage /> },
-      { path: '/result', element: <ResultPage /> },
       { path: '/result/summary', element: <SummaryPage /> },
       { path: '/profiles/new', element: <BirthFormPage /> },
       { path: '/profiles/:id/edit', element: <BirthFormPage /> },
-      { path: '/saju/:profileId', element: <MySajuPage /> },
       { path: '/saju/:profileId/summary', element: <SummaryPage /> },
-      { path: '/yearly', element: <YearlyEntryPage /> },
-      { path: '/yearly/:profileId', element: <YearlyPage /> },
-      { path: '/my/payments', element: <PaymentsPage /> },
-      { path: '/my/reports', element: <ReportsPage /> },
       { path: '/reports/:id', element: <ReportViewPage /> },
-      { path: '/store', element: <StorePage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/signup', element: <SignupPage /> },
       { path: '/password/forgot', element: <ForgotPasswordPage /> },
@@ -137,23 +130,32 @@ export const routes = [
       { path: '/auth/callback/:provider', element: <OAuthCallbackPage /> },
       { path: '/payments/success', element: <PaymentSuccessPage /> },
       { path: '/payments/fail', element: <PaymentFailPage /> },
-      { path: '/manse', element: <MansePage /> },
-      { path: '/basics', element: <BasicsPage /> },
-      { path: '/legal/:doc', element: <LegalPage /> },
+      // 화면 아래에 고정 버튼 막대가 있는 흐름(입력·확인·질문·카드 뽑기)과 한 가지 일에 집중하는 화면(로그인·결제 결과·인쇄용 요약·리포트 보기)은
+      // 하단 탭 없이 두고, 나머지는 모두 하단 탭을 보여 다른 메뉴로 바로 이어지게 한다
       { path: '/tarot/ask', element: <TarotAskPage /> },
       { path: '/tarot/draw', element: <TarotDrawPage /> },
-      { path: '/tarot/daily', element: <TarotDailyPage /> },
-      { path: '/tarot/r/:id', element: <TarotResultPage /> },
-      { path: '/tarot/history', element: <TarotHistoryPage /> },
-      { path: '/tojeong', element: <TojeongPage /> },
-      { path: '/dream', element: <DreamHomePage /> },
-      { path: '/dream/ask', element: <DreamAskPage /> },
-      { path: '/dream/:slug', element: <DreamEntryPage /> },
-      { path: '/taekil', element: <TaekilPage /> },
-      { path: '/taekil/r/:id', element: <TaekilResultPage /> },
       {
         element: <TabLayout />,
         children: [
+          { path: '/result', element: <ResultPage /> },
+          { path: '/saju/:profileId', element: <MySajuPage /> },
+          { path: '/yearly', element: <YearlyEntryPage /> },
+          { path: '/yearly/:profileId', element: <YearlyPage /> },
+          { path: '/my/payments', element: <PaymentsPage /> },
+          { path: '/my/reports', element: <ReportsPage /> },
+          { path: '/store', element: <StorePage /> },
+          { path: '/manse', element: <MansePage /> },
+          { path: '/basics', element: <BasicsPage /> },
+          { path: '/legal/:doc', element: <LegalPage /> },
+          { path: '/tarot/daily', element: <TarotDailyPage /> },
+          { path: '/tarot/r/:id', element: <TarotResultPage /> },
+          { path: '/tarot/history', element: <TarotHistoryPage /> },
+          { path: '/tojeong', element: <TojeongPage /> },
+          { path: '/dream', element: <DreamHomePage /> },
+          { path: '/dream/ask', element: <DreamAskPage /> },
+          { path: '/dream/:slug', element: <DreamEntryPage /> },
+          { path: '/taekil', element: <TaekilPage /> },
+          { path: '/taekil/r/:id', element: <TaekilResultPage /> },
           { path: '/today', element: <TodayPage /> },
           { path: '/saju', element: <MySajuPage /> },
           { path: '/compatibility', element: <CompatibilityPage /> },

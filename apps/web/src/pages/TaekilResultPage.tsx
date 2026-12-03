@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ProductDto, ReadingSection, TaekilDayDto, TaekilResultDto } from '@saju/shared';
-import { ArrowLeft, Clock, Lock } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock, Lock } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
+import { RelatedLinks } from '@/components/MoreMenu';
 import { PaywallSheet } from '@/components/PaywallSheet';
 import { GradeCalendar, RankSeal } from '@/components/TaekilCalendar';
-import { Badge, Button, Card, Chip, ErrorState, IconButton, PageHeader, Segmented, Spinner, cx } from '@/components/ui';
+import { BasisNote, Badge, Button, Card, Chip, ErrorState, IconButton, PageHeader, Segmented, Spinner, cx } from '@/components/ui';
 import { useProducts } from '@/hooks/queries';
 import { usePurchase } from '@/hooks/usePurchase';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
@@ -26,6 +27,8 @@ function GradeBadge({ day }: { day: Pick<TaekilDayDto, 'grade' | 'gradeLabel'> }
     </span>
   );
 }
+
+const GRADE_COUNTS_LABEL = '등급별 날짜 수';
 
 const lunarText = (d: TaekilDayDto) => (d.lunar ? `음력 ${d.lunar.isLeapMonth ? '윤' : ''}${d.lunar.month}.${d.lunar.day}` : '');
 
@@ -230,14 +233,7 @@ function SectionCard({ s, onUnlock, price }: { s: ReadingSection; onUnlock: () =
           ))}
         </div>
       )}
-      {!s.locked && s.basis && (
-        <details className="group mt-4 text-sm text-ink-3">
-          <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-line px-3 py-1 hover:text-ink-2 [&::-webkit-details-marker]:hidden">
-            {t('taekil.result.sectionBasisLabel')} <span className="transition-transform group-open:rotate-180" aria-hidden>▾</span>
-          </summary>
-          <p className="mt-2 leading-relaxed">{s.basis}</p>
-        </details>
-      )}
+      {!s.locked && s.basis && <BasisNote label={t('taekil.result.sectionBasisLabel')}>{s.basis}</BasisNote>}
       {s.locked && (
         // 결제 안내는 위쪽 큰 카드에서 한 번 한다. 섹션마다는 한 줄로만 알린다
         <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm" aria-label={t('a11y.lockedSection')}>
@@ -300,88 +296,135 @@ export function TaekilResultPage() {
           />
         )}
         {r && (
-          <div className="animate-fade">
-            <section className="pt-4">
-              <p className="text-sm font-semibold text-ink-3">{t('taekil.result.eyebrow', { name: r.partnerName ? `${r.profileName}·${r.partnerName}` : r.profileName, purpose: r.purposeLabel })}</p>
-              <h1 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[32px]">{r.headline}</h1>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-3">
-                <span>{r.mode === 'range' ? t('taekil.result.period', { from: dateShort(r.from), to: dateShort(r.to), count: r.days.length }) : t('taekil.result.periodDates', { count: r.days.length })}</span>
-                {r.generator === 'ai' && <Badge tone="gold">{t('result.aiBadge')}</Badge>}
-              </div>
-              <p className="mt-2 text-sm leading-relaxed text-ink-2">
-                {r.partnerName ? t('taekil.result.basisIntroPair', { name: r.profileName, partner: r.partnerName }) : t('taekil.result.basisIntro', { name: r.profileName })}
-              </p>
-              <details className="group mt-2 text-sm text-ink-3">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-line px-3 py-1 hover:text-ink-2 [&::-webkit-details-marker]:hidden">
-                  {t('taekil.result.basisLabel')} <span className="transition-transform group-open:rotate-180" aria-hidden>▾</span>
-                </summary>
-                <p className="mt-2 font-serif leading-relaxed">{r.basis}</p>
-              </details>
-            </section>
-
-            <section className="mt-8" aria-labelledby="tk-top">
-              <h2 id="tk-top" className="text-lg font-semibold">
-                {t('taekil.result.topTitle')}
-              </h2>
-              <TopCards r={r} onOpen={setOpenDate} />
-            </section>
-
-            {r.locked && (
-              <Card className="mt-6 border-gold/40">
-                <p className="flex items-center gap-2 font-semibold text-gold">
-                  <Lock className="size-4" aria-hidden />
-                  {t('taekil.paywall.lockTitle')}
+          // PC: 왼쪽 8칸에 결과·달력·풀이, 오른쪽 4칸에 등급 요약·상세 풀이 결제·관련 메뉴
+          <div className="animate-fade lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+            <div className="lg:col-span-8">
+              <section className="pt-4">
+                <p className="text-sm font-semibold text-ink-3">{t('taekil.result.eyebrow', { name: r.partnerName ? `${r.profileName}·${r.partnerName}` : r.profileName, purpose: r.purposeLabel })}</p>
+                <h1 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[32px]">{r.headline}</h1>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-3">
+                  <span>{r.mode === 'range' ? t('taekil.result.period', { from: dateShort(r.from), to: dateShort(r.to), count: r.days.length }) : t('taekil.result.periodDates', { count: r.days.length })}</span>
+                  {r.generator === 'ai' && <Badge tone="gold">{t('result.aiBadge')}</Badge>}
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-ink-2">
+                  {r.partnerName ? t('taekil.result.basisIntroPair', { name: r.profileName, partner: r.partnerName }) : t('taekil.result.basisIntro', { name: r.profileName })}
                 </p>
-                <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('taekil.paywall.lockBody')}</p>
-                <p className="mt-2 text-xs text-ink-3">{t('taekil.paywall.freeIncluded')}</p>
-                <Button block className="mt-4 lg:w-auto lg:px-10" onClick={unlock}>
-                  {price ? t('taekil.paywall.cta', { price }) : t('taekil.paywall.ctaNoPrice')}
-                </Button>
-              </Card>
-            )}
+                <details className="group mt-2 text-sm text-ink-3">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-line px-3 py-1 hover:text-ink-2 [&::-webkit-details-marker]:hidden">
+                    {t('taekil.result.basisLabel')} <span className="transition-transform group-open:rotate-180" aria-hidden>▾</span>
+                  </summary>
+                  <p className="mt-2 font-serif leading-relaxed">{r.basis}</p>
+                </details>
+              </section>
 
-            <ul className="mt-8 flex flex-wrap gap-2 text-sm" aria-label="등급별 날짜 수">
-              {GRADE_ORDER.map((g) => (
-                <li key={g} className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-3 py-1.5">
-                  <span aria-hidden>{GRADE_STYLE[g].mark}</span>
-                  {GRADE_STYLE[g].label} <b className="tabular">{r.counts[g]}일</b>
-                </li>
-              ))}
-            </ul>
+              <section className="mt-8" aria-labelledby="tk-top">
+                <h2 id="tk-top" className="text-lg font-semibold">
+                  {t('taekil.result.topTitle')}
+                </h2>
+                <TopCards r={r} onOpen={setOpenDate} />
+              </section>
 
-            <div className="mt-4 lg:hidden">
-              <Segmented<'calendar' | 'list'>
-                name={t('taekil.result.viewLabel')}
-                value={view}
-                onChange={setView}
-                options={[
-                  { value: 'calendar', label: t('taekil.result.viewCalendar') },
-                  { value: 'list', label: t('taekil.result.viewList') },
-                ]}
-              />
-            </div>
-            <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-10">
-              <div className={cx(view !== 'calendar' && 'hidden lg:block', 'lg:sticky lg:top-[calc(var(--nav-h)+1.5rem)]')}>
-                <GradeCalendar days={r.days} selected={openDate} onSelect={setOpenDate} />
+              {r.locked && (
+                <Card className="mt-6 border-gold/40 lg:hidden">
+                  <p className="flex items-center gap-2 font-semibold text-gold">
+                    <Lock className="size-4" aria-hidden />
+                    {t('taekil.paywall.lockTitle')}
+                  </p>
+                  <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('taekil.paywall.lockBody')}</p>
+                  <p className="mt-2 text-xs text-ink-3">{t('taekil.paywall.freeIncluded')}</p>
+                  <Button block className="mt-4 lg:w-auto lg:px-10" onClick={unlock}>
+                    {price ? t('taekil.paywall.cta', { price }) : t('taekil.paywall.ctaNoPrice')}
+                  </Button>
+                </Card>
+              )}
+
+              {/* PC 는 오른쪽 요약 카드에 같은 목록을 둔다 */}
+              <ul className="mt-8 flex flex-wrap gap-2 text-sm lg:hidden" aria-label={GRADE_COUNTS_LABEL}>
+                {GRADE_ORDER.map((g) => (
+                  <li key={g} className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-3 py-1.5">
+                    <span aria-hidden>{GRADE_STYLE[g].mark}</span>
+                    {GRADE_STYLE[g].label} <b className="tabular">{r.counts[g]}일</b>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-4 lg:hidden">
+                <Segmented<'calendar' | 'list'>
+                  name={t('taekil.result.viewLabel')}
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: 'calendar', label: t('taekil.result.viewCalendar') },
+                    { value: 'list', label: t('taekil.result.viewList') },
+                  ]}
+                />
               </div>
-              <div className={cx(view !== 'list' && 'hidden lg:block')}>
-                <DayList r={r} onOpen={setOpenDate} />
+              <div className="mt-5 lg:mt-8 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-6">
+                <div className={cx(view !== 'calendar' && 'hidden lg:block', 'lg:sticky lg:top-[calc(var(--nav-h)+1.5rem)] lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-5')}>
+                  <GradeCalendar days={r.days} selected={openDate} onSelect={setOpenDate} />
+                </div>
+                <div className={cx(view !== 'list' && 'hidden lg:block')}>
+                  <DayList r={r} onOpen={setOpenDate} />
+                </div>
               </div>
+
+              <div className="mt-10 lg:mt-8 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:px-8">
+                {r.sections.map((s) => (
+                  <SectionCard key={s.key} s={s} onUnlock={unlock} price={price} />
+                ))}
+              </div>
+
+              {/* PC 는 오른쪽 요약 카드 아래에 같은 링크를 둔다 */}
+              <div className="mt-6 grid grid-cols-1 gap-2 lg:hidden">
+                <Link to="/taekil" className="inline-flex h-12 items-center justify-center rounded-full bg-action-2 font-semibold">
+                  {t('taekil.result.again')}
+                </Link>
+              </div>
+              <p className="mt-8 text-xs leading-relaxed text-ink-3">{r.disclaimer}</p>
+              {r.generator === 'ai' && <p className="mt-1 text-xs leading-relaxed text-ink-3">{t('taekil.result.aiNotice')}</p>}
             </div>
 
-            <div className="mt-10 lg:max-w-3xl">
-              {r.sections.map((s) => (
-                <SectionCard key={s.key} s={s} onUnlock={unlock} price={price} />
-              ))}
-            </div>
-
-            <div className="mt-6 grid grid-cols-1 gap-2 lg:max-w-sm">
-              <Link to="/taekil" className="inline-flex h-12 items-center justify-center rounded-full bg-action-2 font-semibold">
+            <aside className="hidden space-y-6 pt-4 lg:col-span-4 lg:block">
+              <section className="rounded-3xl border border-line bg-surface p-6" aria-labelledby="tk-summary">
+                <h2 id="tk-summary" className="text-[17px] font-bold">
+                  {t('taekil.result.asideTitle')}
+                </h2>
+                {/* 기간 문구는 왼쪽 머리말에 이미 있어 되풀이하지 않는다(같은 글자가 두 번 생기지 않게) */}
+                <ul className="mt-3 divide-y divide-line text-[15px]" aria-label={GRADE_COUNTS_LABEL}>
+                  {GRADE_ORDER.map((g) => (
+                    <li key={g} className="flex items-center justify-between py-2">
+                      <span className="flex items-center gap-2">
+                        <span className="w-4 text-center" aria-hidden>
+                          {GRADE_STYLE[g].mark}
+                        </span>
+                        {GRADE_STYLE[g].label}
+                      </span>
+                      <b className="tabular">{r.counts[g]}일</b>
+                    </li>
+                  ))}
+                </ul>
+                {r.locked ? (
+                  <div className="mt-5 border-t border-line pt-5">
+                    <p className="flex items-center gap-2 font-semibold text-gold">
+                      <Lock className="size-4" aria-hidden />
+                      {t('taekil.paywall.lockTitle')}
+                    </p>
+                    <p className="mt-2 text-sm leading-relaxed text-ink-2">{t('taekil.paywall.lockBody')}</p>
+                    <p className="mt-2 text-xs text-ink-3">{t('taekil.paywall.freeIncluded')}</p>
+                    <Button block size="lg" className="mt-5 h-[3.75rem]" onClick={unlock}>
+                      {price ? t('taekil.paywall.cta', { price }) : t('taekil.paywall.ctaNoPrice')}
+                      <ArrowRight className="size-5" aria-hidden />
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="mt-5 border-t border-line pt-5 text-sm font-semibold text-success">{t('taekil.paywall.unlocked')}</p>
+                )}
+              </section>
+              <Link to="/taekil" className="flex h-12 items-center justify-center rounded-full border border-line-strong bg-surface font-semibold transition-colors hover:border-ink-3">
                 {t('taekil.result.again')}
               </Link>
-            </div>
-            <p className="mt-8 text-xs leading-relaxed text-ink-3">{r.disclaimer}</p>
-            {r.generator === 'ai' && <p className="mt-1 text-xs leading-relaxed text-ink-3">{t('taekil.result.aiNotice')}</p>}
+              <RelatedLinks ids={['manse', 'basics', 'today']} />
+            </aside>
           </div>
         )}
       </Page>

@@ -30,6 +30,13 @@ let app: App;
 let api: ReturnType<typeof call>;
 const outbox = () => app.ctx.services.mail.outbox;
 const tokenFrom = (text: string) => /password\/reset\?token=([A-Za-z0-9_-]+)/.exec(text)?.[1];
+/** 메일이 켜져 있으면 이메일 가입에 인증이 필요하다 — 인증번호 메일을 읽어 확인한 뒤 가입한다(인증 메일은 outbox 에서 뺀다) */
+async function signupVerified(body: { email: string; password: string; nickname?: string }) {
+  expect((await api('POST', '/auth/email/send-code', { body: { email: body.email } })).status).toBe(200);
+  const code = /^(\d{6})$/m.exec(outbox().pop()!.text)![1];
+  const verified = await api('POST', '/auth/email/verify-code', { body: { email: body.email, code } });
+  return api('POST', '/auth/signup', { body: { ...body, emailVerificationToken: verified.body.emailVerificationToken } });
+}
 
 beforeAll(async () => {
   app = await makeApp(MAIL_ENV);
@@ -44,6 +51,8 @@ describe('공개 설정', () => {
     const r = await api('GET', '/config');
     expect(r.status).toBe(200);
     expect(r.body.features.mail).toBe(true);
+    // 메일이 켜져 있으면 이메일 가입에 인증번호 확인이 필요하다
+    expect(r.body.auth).toEqual({ emailVerification: true });
     expect(r.body.supportEmail).toBe('help@daldalsaju.test');
   });
 });
@@ -56,7 +65,7 @@ describe('재설정 메일 흐름', () => {
   let resetToken: string;
 
   it('가입한 이메일로 요청하면 메일 1통에 재설정 링크가 담긴다', async () => {
-    const signup = await api('POST', '/auth/signup', { body: { email, password: oldPassword, nickname: '재설정' } });
+    const signup = await signupVerified({ email, password: oldPassword, nickname: '재설정' });
     expect(signup.status).toBe(201);
     firstTokens = signup.body;
 
@@ -153,7 +162,7 @@ describe('비밀번호 변경 (로그인 상태)', () => {
   let refresh: string;
 
   it('현재 비밀번호가 맞으면 바뀌고, 다른 기기 로그인은 끊기며 이 기기는 새 토큰으로 이어진다', async () => {
-    const signup = await api('POST', '/auth/signup', { body: { email, password } });
+    const signup = await signupVerified({ email, password });
     expect(signup.status).toBe(201);
     access = signup.body.accessToken;
     refresh = signup.body.refreshToken;
@@ -212,6 +221,7 @@ describe('메일 미설정', () => {
   it('공개 설정의 mail 이 false 이고 문의 주소는 null', async () => {
     const r = await call(bare)('GET', '/config');
     expect(r.body.features.mail).toBe(false);
+    expect(r.body.auth).toEqual({ emailVerification: false });
     expect(r.body.supportEmail).toBeNull();
   });
 

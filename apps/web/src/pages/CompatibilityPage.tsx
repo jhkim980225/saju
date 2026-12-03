@@ -8,7 +8,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { PaywallSheet } from '@/components/PaywallSheet';
 import { ReadingSectionCard } from '@/components/ReadingSection';
 import { ShareSheet } from '@/components/ShareSheet';
-import { OpenReportCard } from '@/components/OpenReportCard';
+import { OpenReportCard, ReportCtaCard } from '@/components/OpenReportCard';
 import { toast } from '@/components/Toast';
 import { Button, Card, EmptyState, ErrorState, PageHeader, ScoreBar, Spinner, cx } from '@/components/ui';
 import { qk, useProducts, useProfiles } from '@/hooks/queries';
@@ -97,34 +97,41 @@ export function CompatibilityPage() {
         {gate.failed && <SessionGateError onRetry={gate.retry} />}
         {profiles.isLoading && <Spinner />}
         {profiles.isFetched && list.length === 0 && (
-          <EmptyState
-            title={t('empty.compatibility.title')}
-            body={t('empty.compatibility.body')}
-            action={<Button onClick={() => navigate('/profiles/new?save=1&relation=self&next=/compatibility')}>{t('empty.compatibility.cta')}</Button>}
-          />
+          <div className="lg:mx-auto lg:mt-6 lg:max-w-[560px] lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6">
+            <EmptyState
+              title={t('empty.compatibility.title')}
+              body={t('empty.compatibility.body')}
+              action={<Button onClick={() => navigate('/profiles/new?save=1&relation=self&next=/compatibility')}>{t('empty.compatibility.cta')}</Button>}
+            />
+          </div>
         )}
-        <div className="lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-12">
-          {list.length > 0 && (
-            <div className="lg:sticky lg:top-8">
-              <h2 className="mt-2 font-serif text-[22px] font-semibold">{t('compatibility.pickTitle')}</h2>
-              <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                <button type="button" onClick={() => setPicking('a')} className="h-14 rounded-2xl border border-line-strong bg-surface px-3 font-semibold">
-                  {nameOf(a) ?? t('compatibility.pickPerson')}
-                </button>
-                <span className="font-serif text-xl text-ink-3">×</span>
-                <button type="button" onClick={() => setPicking('b')} className={cx('h-14 rounded-2xl border px-3 font-semibold', b ? 'border-line-strong bg-surface' : 'border-dashed border-line-strong text-ink-3')}>
-                  {nameOf(b) ?? `+ ${t('compatibility.pickPerson')}`}
-                </button>
+        {/* PC(lg↑): 본문 8칸(점수·풀이) + 오른쪽 4칸(두 사람 고르기·리포트 안내). 모바일은 고르기 → 결과 순서 그대로 */}
+        <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 lg:pt-4">
+          <div className="lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:flex lg:flex-col lg:gap-5">
+            {list.length > 0 && (
+              <div className="lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6">
+                <h2 className="mt-2 font-serif text-[22px] font-semibold lg:mt-0 lg:font-sans lg:text-[17px] lg:font-bold">{t('compatibility.pickTitle')}</h2>
+                <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                  <button type="button" onClick={() => setPicking('a')} className="h-14 rounded-2xl border border-line-strong bg-surface px-3 font-semibold">
+                    {nameOf(a) ?? t('compatibility.pickPerson')}
+                  </button>
+                  <span className="font-serif text-xl text-ink-3">×</span>
+                  <button type="button" onClick={() => setPicking('b')} className={cx('h-14 rounded-2xl border px-3 font-semibold', b ? 'border-line-strong bg-surface' : 'border-dashed border-line-strong text-ink-3')}>
+                    {nameOf(b) ?? `+ ${t('compatibility.pickPerson')}`}
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+            {/* PC 전용 리포트 안내 — 잠금 카드와 같은 흐름(1회권 확인 → 결제 시트) */}
+            {r && compatProduct && r.sections.some((s: ReadingSection) => s.locked) && <ReportCtaCard product={compatProduct} onClick={() => void onUnlock()} labelId="compat-report-cta" />}
+          </div>
 
-          <div>
+          <div className="lg:col-span-8 lg:col-start-1 lg:row-start-1">
             {list.length > 0 && !b && (
-              <div className="mt-10 rounded-2xl border border-dashed border-line-strong p-6 text-center lg:mt-2 lg:p-10">
-                <p className="font-serif text-lg">두 사람이 얼마나 잘 맞는지 볼까요?</p>
-                <p className="mt-2 text-sm text-ink-2">상대를 선택하면 두 사람의 사주를 비교해 궁합 점수와 잘 맞는 점을 보여 드려요. 목록에 없는 상대는 고르는 화면에서 새로 추가할 수 있어요.</p>
-                <Button className="mt-4" onClick={() => setPicking('b')}>
+              <div className="mt-10 rounded-2xl border border-dashed border-line-strong p-6 text-center lg:mt-0 lg:rounded-3xl lg:bg-surface lg:p-12">
+                <p className="font-serif text-lg lg:text-[22px] lg:font-semibold">두 사람이 얼마나 잘 맞는지 볼까요?</p>
+                <p className="mt-2 text-sm text-ink-2 lg:mx-auto lg:mt-3 lg:max-w-md lg:text-[15px] lg:leading-relaxed">상대를 선택하면 두 사람의 사주를 비교해 궁합 점수와 잘 맞는 점을 보여 드려요. 목록에 없는 상대는 고르는 화면에서 새로 추가할 수 있어요.</p>
+                <Button className="mt-4 lg:mt-6 lg:h-14 lg:px-10 lg:text-[17px]" onClick={() => setPicking('b')}>
                   {t('compatibility.pickPerson')}
                 </Button>
               </div>
@@ -132,26 +139,31 @@ export function CompatibilityPage() {
             {result.isLoading && <Spinner />}
             {result.error && <ErrorState title={t('error.server.title')} onRetry={() => result.refetch()} />}
             {r && (
-              <div className="animate-fade mt-8 lg:mt-2">
-                <Card className="text-center">
-                  <p className="text-sm text-ink-3">
-                    {r.a.name} × {r.b.name}
-                  </p>
-                  <p className="tabular mt-3 font-serif text-6xl font-semibold">{r.result.score}</p>
-                  <p className="mt-1 text-sm font-semibold text-gold">{r.gradeLabel}</p>
-                  <p className="mt-4 font-serif text-lg leading-snug">{r.headline}</p>
-                  <p className="mt-2 text-xs text-ink-3">두 사람의 태어난 날 글자(일간·일지)와 띠의 관계, 오행의 보완 정도를 달달사주 기준으로 환산한 점수예요(100점 만점, 서비스 자체 지표).</p>
-                  <p className="mt-6 text-left text-sm text-ink-3">항목별 점수예요. 막대가 길수록 잘 맞아요.</p>
-                  <ul className="mt-3 space-y-3 text-left">
-                    {(Object.keys(CAT_LABEL) as (keyof typeof CAT_LABEL)[]).map((k) => (
-                      <li key={k}>
-                        <p className="mb-1 text-sm font-semibold">{CAT_LABEL[k]}</p>
-                        <ScoreBar score={r.result.categories[k]} label={CAT_LABEL[k]} />
-                      </li>
-                    ))}
-                  </ul>
+              <div className="animate-fade mt-8 lg:mt-0">
+                {/* PC: 왼쪽에 점수·한 줄 평, 오른쪽에 항목별 점수 */}
+                <Card className="text-center lg:grid lg:grid-cols-2 lg:items-center lg:gap-10 lg:p-8">
+                  <div>
+                    <p className="text-sm text-ink-3">
+                      {r.a.name} × {r.b.name}
+                    </p>
+                    <p className="tabular mt-3 font-serif text-6xl font-semibold">{r.result.score}</p>
+                    <p className="mt-1 text-sm font-semibold text-gold">{r.gradeLabel}</p>
+                    <p className="mt-4 font-serif text-lg leading-snug lg:text-xl">{r.headline}</p>
+                    <p className="mt-2 text-xs text-ink-3">두 사람의 태어난 날 글자(일간·일지)와 띠의 관계, 오행의 보완 정도를 달달사주 기준으로 환산한 점수예요(100점 만점, 서비스 자체 지표).</p>
+                  </div>
+                  <div className="lg:border-l lg:border-line lg:pl-10">
+                    <p className="mt-6 text-left text-sm text-ink-3 lg:mt-0">항목별 점수예요. 막대가 길수록 잘 맞아요.</p>
+                    <ul className="mt-3 space-y-3 text-left lg:mt-4 lg:space-y-4">
+                      {(Object.keys(CAT_LABEL) as (keyof typeof CAT_LABEL)[]).map((k) => (
+                        <li key={k}>
+                          <p className="mb-1 text-sm font-semibold">{CAT_LABEL[k]}</p>
+                          <ScoreBar score={r.result.categories[k]} label={CAT_LABEL[k]} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </Card>
-                <div className="mt-2">
+                <div className="mt-2 lg:mt-0">
                   {r.sections.map((s: ReadingSection, i: number) => (
                     <ReadingSectionCard
                       key={s.key}
@@ -159,6 +171,7 @@ export function CompatibilityPage() {
                       onUnlock={() => void onUnlock()}
                       price={compatProduct?.purchasable ? won(compatProduct.price) : undefined}
                       compactLock={r.sections.findIndex((x: ReadingSection) => x.locked) < i}
+                      card
                     />
                   ))}
                 </div>
@@ -167,9 +180,10 @@ export function CompatibilityPage() {
                     dto={{ type: 'compatibility', profileId: a, partnerProfileId: b }}
                     title="궁합 리포트 전체"
                     body="두 사람의 타고난 성향과 오행의 균형, 끌림과 주의할 점, 대화·갈등 방식, 서로를 대하는 방법, 올해·내년의 흐름까지 담은 리포트예요."
+                    className="mt-6 lg:mt-5"
                   />
                 )}
-                <Button variant="secondary" block className="mt-2 lg:w-auto lg:px-8" onClick={() => setShareOpen(true)}>
+                <Button variant="secondary" block className="mt-2 lg:mt-5 lg:h-14 lg:w-auto lg:border lg:border-line lg:bg-surface lg:px-10" onClick={() => setShareOpen(true)}>
                   <Share2 className="size-4" aria-hidden />
                   {t('common.share')}
                 </Button>

@@ -11,6 +11,7 @@
 | 게스트 · 이메일 가입·로그인 · 비밀번호 변경 · 탈퇴 · 로그인 실패 잠금 | 운영 중 |
 | 소셜 로그인 4종(카카오·네이버·구글·Apple) | 키 없어 꺼짐 |
 | 비밀번호 재설정 메일(Resend) | 키 없어 꺼짐. 웹은 문의 안내로 대체하는데 문의 이메일도 비어 있다 |
+| 가입 이메일 인증(인증번호 6자리, Resend) | 코드 완료(2026-12-03). 메일 키가 없어 꺼져 있고, 그동안 이메일 가입은 인증 없이 된다. 키를 넣으면 바로 필수가 된다 |
 | 앱의 토큰 보안 저장(Keychain·Keystore) · 앱 id_token 로그인 | 앱 전용(앱 출시 전) |
 | 토스 로그인(`POST /auth/toss`) | 보류. [toss-miniapp.md](./toss-miniapp.md) |
 
@@ -24,7 +25,7 @@
 | 마이 | `/my` | 비밀번호 변경(이메일 계정만 보임)·로그아웃·탈퇴·글자 크기·화면 테마 |
 
 1. **게스트 시작**: 탭 화면에 들어오거나 저장·오늘의 운세처럼 서버 데이터가 필요해지면 웹의 `ensureSession()` 이 기기 ID(`crypto.randomUUID`, 저장소에 보관)로 `POST /auth/guest` 를 부른다. 같은 기기 ID 는 같은 게스트를 돌려받는다. 동시에 여러 곳에서 불러도 요청은 하나로 합치고, 서버도 같은 기기의 첫 요청이 겹쳐 게스트가 둘 생기면 먼저 만든 하나만 남긴다(「게스트 시작이 겹칠 때」).
-2. **가입**: 게스트 토큰을 붙인 채 가입하면 그 게스트 행을 회원으로 바꾼다. 사용자 ID 가 그대로라 저장한 사주와 기록이 남는다.
+2. **가입**: 게스트 토큰을 붙인 채 가입하면 그 게스트 행을 회원으로 바꾼다. 사용자 ID 가 그대로라 저장한 사주와 기록이 남는다. 메일이 켜져 있으면(`/config` 의 `auth.emailVerification`) 가입 화면에서 이메일을 넣고 "인증번호 받기" → 메일로 온 6자리 입력 → "확인" 으로 인증해야 가입 버튼이 켜진다(「가입 이메일 인증」). 소셜 로그인은 제공자가 검증한 이메일만 저장하므로 따로 인증하지 않는다.
 3. **기존 계정으로 로그인**: 게스트 토큰을 붙인 채 이미 있는 계정으로 로그인하면 게스트 데이터를 그 계정으로 옮기고 게스트를 정리한다(`mergeGuestInto`).
 4. **결제 시도**: 회원이 아니면 웹이 결제 전에 `/login?next=…&reason=purchase` 로 보내고, 로그인 뒤 원래 화면으로 돌아온다. 결제 규칙은 [payments.md](./payments.md).
 5. **소셜 로그인(웹, code 방식)**: 웹이 8자 이상 난수 `state` 를 저장소에 두고 `GET /auth/oauth/:provider/authorize` 로 받은 주소로 이동한다. 콜백 화면은 돌아온 `state` 가 저장한 값과 같을 때만 `POST /auth/oauth/:provider/callback` 을 부른다(로그인 CSRF 방지). 로그인 화면은 `/config` 의 `socialLogin` 이 켜진 제공자 버튼만 그린다.
@@ -38,16 +39,16 @@
 
 ## 관련 파일
 
-- 서버 라우트·서비스: `apps/api/src/modules/auth/routes.ts`, `apps/api/src/modules/auth/service.ts`(토큰 발급·회전, 재설정, 변경), `apps/api/src/modules/auth/oauth.ts`(제공자 4종), `apps/api/src/modules/auth/loginThrottle.ts`
+- 서버 라우트·서비스: `apps/api/src/modules/auth/routes.ts`, `apps/api/src/modules/auth/service.ts`(토큰 발급·회전, 재설정, 변경), `apps/api/src/modules/auth/emailVerification.ts`(가입 이메일 인증번호·토큰), `apps/api/src/modules/auth/oauth.ts`(제공자 4종), `apps/api/src/modules/auth/loginThrottle.ts`
 - 사용자: `apps/api/src/modules/users/service.ts`(`createGuest`, `createEmailUser`, `upsertSocialUser`, `mergeGuestInto`, `deleteAccount`)
 - 메일: `apps/api/src/modules/mail/service.ts`
 - 토큰·비밀번호: `apps/api/src/lib/tokens.ts`, `apps/api/src/lib/password.ts`
 - 인증 미들웨어와 요청 수 제한: `apps/api/src/app.ts`(`authenticate`, `optionalAuth`, `authLimit`), `apps/api/src/lib/http.ts`, `apps/api/wrangler.jsonc`(`ratelimits`)
-- 스키마·마이그레이션: `apps/api/src/db/schema.ts`, `apps/api/drizzle/0001_login_failures.sql`, `apps/api/drizzle/0003_refresh_token_replaced_by.sql`, `apps/api/drizzle/0004_ops_alerts.sql`
+- 스키마·마이그레이션: `apps/api/src/db/schema.ts`, `apps/api/drizzle/0001_login_failures.sql`, `apps/api/drizzle/0003_refresh_token_replaced_by.sql`, `apps/api/drizzle/0004_ops_alerts.sql`, `apps/api/drizzle/0006_email_verifications.sql`
 - 토스 로그인(보류): `apps/api/src/modules/toss/auth.ts`
 - 웹: `apps/web/src/lib/session.ts`, `apps/web/src/lib/api.ts`(401 재시도·refresh), `apps/web/src/pages/AuthPages.tsx`, `apps/web/src/pages/PasswordPages.tsx`, `apps/web/src/pages/MyPage.tsx`, `apps/web/src/hooks/usePurchase.ts`
 - 앱: `apps/web/src/native/storage.ts`(세션 보안 저장)
-- 테스트: `apps/api/test/login-throttle.test.ts`, `password.test.ts`, `oauth-push.test.ts`, `security.test.ts`, `idempotency.test.ts`, `concurrency.test.ts`(게스트 시작 경쟁 포함), `rate-limit.test.ts`, `apps/web/src/native/__tests__/storage.test.ts`
+- 테스트: `apps/api/test/login-throttle.test.ts`, `password.test.ts`, `email-verification.test.ts`, `oauth-push.test.ts`, `security.test.ts`, `idempotency.test.ts`, `concurrency.test.ts`(게스트 시작 경쟁 포함), `rate-limit.test.ts`, `apps/web/src/native/__tests__/storage.test.ts`, `apps/web/src/pages/__tests__/AuthPages.test.tsx`(가입 화면 인증 흐름)
 
 ## API / 데이터 모델
 
@@ -56,15 +57,26 @@
 - `users.provider`: `guest | email | kakao | naver | google | apple | toss`. 회원 판정은 `provider !== 'guest'` 다. `(provider, provider_user_id)` 와 `email` 은 유니크다.
 - `users.provider_refresh_token`: Apple 회원 탈퇴 때 토큰 철회에 쓰는 Apple refresh_token 이다.
 - `users.registered_at`: 회원이 된 시각이다. 게스트는 null 이고, 게스트에서 전환하면 전환 시각이 들어간다. 운영 요약의 가입 수를 세는 데 쓴다.
+- `users.email_verified_at`: 가입 때 인증번호 확인을 거친 시각이다. 메일이 꺼져 있을 때 가입한 계정, 소셜·게스트 계정은 null 이다.
 - `users.deleted_at`: 탈퇴·병합으로 정리된 행이다. 행을 지우지 않는 이유는 주문과 질문권 원장이 이 행을 참조하기 때문이다.
 - `refresh_tokens`: 원문 대신 SHA-256 해시만 저장한다. `replaced_by` 는 회전할 때 이어 받은 토큰 행 ID 로, 동시 갱신과 탈취를 구분하는 데 쓴다.
 - `password_resets`: 토큰 해시, 만료 시각, 사용 시각을 둔다.
+- `email_verifications`: 인증번호를 보낼 때마다 한 행. 정규화한 이메일의 SHA-256(`email_hash`), 인증번호의 HMAC-SHA256(`code_hash`, 서버 비밀 `JWT_ACCESS_SECRET` 과 행 ID 를 섞는다), 시도 횟수, 만료(발송 + 10분), 발송·인증 시각, 가입용 토큰의 SHA-256(`token_hash`, 유니크)과 만료(인증 + 30분), 사용 시각을 둔다. 이메일·인증번호·토큰 원문은 저장하지 않는다. 사용자와 연결하지 않으므로 탈퇴 때 지울 것이 없고, 매일 정리 작업이 인증번호와 토큰이 모두 만료되고 하루 지난 행을 지운다.
 - `login_failures`: 이메일 원문 대신 정규화한 이메일의 SHA-256 을 키로 실패 횟수와 집계 창 시작 시각을 둔다.
 - access token 은 HS256 JWT(`iss=saju-api`, `sub`, `role`, `provider`)이고 운영에서는 시크릿이 32자 이상이어야 기동한다.
 
 ## 비즈니스 규칙 & 엣지케이스
 
 **입력 한도**: 이메일 120자, 비밀번호 8~72자, 닉네임 1~20자, 기기 ID 8~128자다. 게스트 닉네임은 '별빛1234' 같은 임의 값이다. 이미 있는 이메일로 가입하면 409 "이미 가입된 이메일이에요" 다. 가입 여부가 드러나지만 사용성을 위해 받아들였다([../SECURITY_REVIEW.md](../SECURITY_REVIEW.md) 운영 점검의 수용 항목).
+
+**가입 이메일 인증**: 메일(`features.mail`)이 켜져 있을 때만 필수다. 꺼져 있으면 인증 단계 없이 지금처럼 가입되고(보낸 토큰은 무시), 인증 API 두 개는 501 `NOT_CONFIGURED` 다. 운영에 메일 키가 없는 동안 아무도 가입하지 못하는 일을 막기 위해서다.
+
+- 인증번호 보내기(`POST /auth/email/send-code`): 이미 가입된 이메일은 409 "이미 가입된 이메일이에요."(가입과 같은 문구, 가입 여부 노출은 가입과 같은 이유로 받아들인다). 번호는 `crypto` 난수로 000000~999999 를 고르게 뽑고(앞자리 0 허용) 10분 유효하다. 같은 이메일은 60초 간격, 1시간에 5번까지 보낼 수 있고 넘으면 429 와 `details.retryAfterSec` 를 준다. 간격·횟수 확인과 행 저장은 `atomic` 한 묶음이라 같은 이메일로 동시에 요청해도 한 통만 간다. 메일 발송이 실패하면 그 행을 지우고(횟수에 세지 않음) 502 를 준다.
+- 인증번호 확인(`POST /auth/email/verify-code`): 그 이메일의 가장 최근 행만 본다. 새로 보내면 이전 번호는 쓸 수 없다. 비교 전에 시도 횟수를 조건부 갱신(`attempts < 5` 이고 더 최근 행이 없을 때만 +1)으로 먼저 세므로, 동시에 여러 번 보내도 한 번호로는 5번까지만 비교한다. 비교는 HMAC 끼리 상수 시간(`timingSafeEqual`)으로 한다. 틀리면 400 "인증번호가 맞지 않아요. N번 더 입력할 수 있어요."(`details.remainingAttempts`), 5번째로 틀리면 그 번호는 끝이고 새로 받아야 한다. 맞으면 32바이트 일회용 토큰을 만들어 해시만 저장하고 30분 동안 쓸 수 있게 돌려준다. 같은 번호로 다시 확인하면 토큰을 새로 만들고 이전 토큰은 쓸 수 없게 된다.
+- 가입(`POST /auth/signup`): 메일이 켜져 있으면 `emailVerificationToken` 이 필수다. 없으면 400(`details.emailVerification='required'`), 다른 이메일의 토큰·만료·이미 쓴 토큰은 400(`details.emailVerification='invalid'`)이다. 토큰 소비(`used_at`)와 사용자 생성(또는 게스트 전환)을 `atomic` 한 묶음으로 실행하고 "토큰이 아직 안 쓰였고 만료 전"을 guard 로 확인한다. 같은 토큰으로 동시에 가입해도 한 번만 201 이고 나머지는 400 이나 409 다. 같은 이메일을 두 번 인증해 다른 토큰으로 동시에 가입하면 이메일 유니크 위반으로 한쪽 묶음 전체(토큰 소비 포함)가 취소되고 409 다. 인증을 거쳐 만든 계정에는 `users.email_verified_at` 을 적는다.
+- 웹: 이메일 칸 옆 "인증번호 받기" → 인증번호 칸(숫자 키패드 `inputMode=numeric`, `autoComplete=one-time-code`) + "확인" + 남은 시간(10:00 부터) + "다시 받기"(60초 뒤 켜짐). 확인되면 이메일 칸을 잠그고 "인증됐어요" 를 보이며, "이메일 바꾸기" 로 처음부터 다시 한다. 인증 전에는 가입 버튼이 꺼져 있다. 서버가 `required`·`invalid` 로 거절하면 인증 칸을 처음 상태로 되돌린다(설정을 늦게 읽은 경우도 이 경로로 인증 칸이 나타난다). 오류는 서버 문구를 그대로 보여 준다.
+- 로그·운영 알림에는 이메일·인증번호를 남기지 않는다(발송 실패 로그는 메일 주소처럼 보이는 글을 지운다).
+- 테스트 환경에서는 인증 메일도 `mail.outbox` 에 쌓이고, 테스트는 본문에서 번호를 읽는다. 만료·발송 간격은 시계를 돌리지 않고 행의 시각을 앞당겨 확인한다.
 
 **게스트 시작이 겹칠 때**: 살아 있는 게스트의 `device_id` 에 부분 유니크 인덱스(`users_guest_device_uq`, `provider='guest' AND deleted_at IS NULL`)가 있다. 같은 기기의 첫 요청이 동시에 오면 나중 저장은 `ON CONFLICT DO NOTHING` 으로 건너뛰고, `createGuest` 가 먼저 만든 게스트를 돌려준다. 겹친 요청 모두가 같은 계정을 받는다. 게스트가 회원으로 전환되거나 병합·탈퇴되면 조건에서 빠지므로 같은 기기에서 새 게스트를 만들 수 있다.
 
@@ -111,7 +123,7 @@
 - 사용자 행은 이메일·비밀번호·소셜 ID·Apple 토큰·기기 ID 를 비우고 닉네임을 '탈퇴한 사용자'로 바꿔 남긴다.
 - 주문·결제 기록과 질문권 원장은 전자상거래법 보존 의무(5년) 때문에 익명화된 행에 남긴다.
 
-**요청 수 제한**: 운영 모드에서만 접속 IP 기준 60초 창으로 건다. 인증 경로(`/signup`, `/login`, `/password/*`, `/toss`, 소셜 콜백 `/oauth/:provider/callback`, Apple `/oauth/apple/form-post`)는 10회(`authLimit`)다. 게스트 시작·토큰 갱신(`/auth/guest`, `/refresh`)은 비밀번호를 맞히는 경로가 아니라 세션 제한(`sessionLimit`, 60회)을 쓰고, 그 밖의 API 는 120회다. 이 제한은 느슨하므로 계정 단위 잠금이 실제 방어선이다.
+**요청 수 제한**: 운영 모드에서만 접속 IP 기준 60초 창으로 건다. 인증 경로(`/signup`, `/login`, `/password/*`, `/email/send-code`, `/email/verify-code`, `/toss`, 소셜 콜백 `/oauth/:provider/callback`, Apple `/oauth/apple/form-post`)는 10회(`authLimit`)다. 게스트 시작·토큰 갱신(`/auth/guest`, `/refresh`)은 비밀번호를 맞히는 경로가 아니라 세션 제한(`sessionLimit`, 60회)을 쓰고, 그 밖의 API 는 120회다. 이 제한은 느슨하므로 계정 단위 잠금이 실제 방어선이다.
 
 **비밀번호 해시**: scrypt N=2^14 이다. OWASP 권장 N=2^17 은 한 번에 128MB 가 필요해 Workers isolate 한도를 넘는다. 파라미터가 해시 문자열에 함께 저장되므로 나중에 올려도 기존 해시는 그대로 검증된다.
 
@@ -136,3 +148,5 @@
 13. 게스트 모드의 한계: 공용 기기에서 가입 전에 저장한 게스트 데이터는 그 기기에 남는다([../SECURITY_REVIEW.md](../SECURITY_REVIEW.md) 15번).
 14. 해결됨: 탈퇴 때 타로 기록·열람 권한·재설정 기록도 지운다. 기존 계정 로그인 때 타로 기록과 무상 질문권도 옮긴다(FEATURES.md §22.2 12·13번).
 15. 운영자 할 일: Cloudflare 대시보드에서 최소 TLS 1.2 설정과 `/api/v1/auth/` IP 기준 WAF Rate limiting rule 추가를 권장했다. TODO: 확인 필요(적용 여부).
+16. 메일 키(`RESEND_API_KEY`·`MAIL_FROM`)를 넣는 순간 이메일 가입에 인증이 필수가 된다. 넣기 전에 Resend 발신 도메인 인증(SPF·DKIM)을 끝내고 실제로 인증 메일이 오는지 확인해야 한다. 메일이 가지 않으면 아무도 이메일로 가입하지 못한다. 운영 D1 에 마이그레이션 `0006_email_verifications` 를 먼저 적용해야 한다.
+17. 의도된 동작: 메일이 꺼져 있던 동안 가입한 계정과 인증 기능 이전 계정은 `email_verified_at` 이 null 이다. 나중에 인증을 요구하는 기능은 없다.

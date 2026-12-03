@@ -8,8 +8,9 @@ import { cx } from './ui';
 /**
  * 10년마다 바뀌는 흐름(대운) 타임라인 — 처음 보는 사람용.
  * 칸마다 시작 나이, 두 글자(색 = 나무·불·흙·쇠·물), 그 10년의 분위기를 한 단어로. 십성 이름(정관 등)은 쓰지 않는다.
+ * grid: PC(lg↑) 오른쪽 보조 영역용 — 가로 스크롤 대신 네 칸씩 줄을 바꿔 모두 보여 준다.
  */
-export function DaeunTimeline({ chart }: { chart: SajuChart }) {
+export function DaeunTimeline({ chart, grid }: { chart: SajuChart; grid?: boolean }) {
   const year = new Date().getFullYear();
   const current = chart.daeun.periods.find((p) => year >= p.startYear && year <= p.endYear);
   const ref = useRef<HTMLLIElement>(null);
@@ -29,7 +30,7 @@ export function DaeunTimeline({ chart }: { chart: SajuChart }) {
       <p className="mb-3 text-sm text-ink-3">
         대운은 10년 단위로 바뀌는 운의 흐름이며, 시작 나이는 성별과 출생일에 따라 사람마다 달라요. 칸마다 시작 나이와 그 시기의 성격(대운 천간의 십성 기준)을 적었고, 글자 색은 오행을 나타내요.
       </p>
-      <ol ref={list} className="no-scrollbar -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-2 lg:mx-0 lg:px-0 print:mx-0 print:flex-wrap print:overflow-visible print:px-0" aria-label={t('result.sections.daeun.title')}>
+      <ol ref={list} className={cx('no-scrollbar -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-2 lg:mx-0 lg:px-0 print:mx-0 print:flex-wrap print:overflow-visible print:px-0', grid && 'lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0')} aria-label={t('result.sections.daeun.title')}>
         {chart.daeun.periods.map((p) => {
           const isNow = p === current;
           const se = ELEMENT_META[stemElement[p.stem]!];
@@ -39,7 +40,7 @@ export function DaeunTimeline({ chart }: { chart: SajuChart }) {
               key={p.startAge}
               ref={isNow ? ref : undefined}
               aria-label={`${p.startAge}세부터 10년, ${mood(p.stemTenGod)}${isNow ? `, ${t('result.daeunTimeline.current')}` : ''}`}
-              className={cx('w-[4.75rem] shrink-0 snap-center rounded-2xl border p-2 text-center', isNow ? 'border-focus bg-surface' : 'border-line')}
+              className={cx('w-[4.75rem] shrink-0 snap-center rounded-2xl border p-2 text-center', grid && 'lg:w-auto lg:min-w-0 lg:px-1', isNow ? 'border-focus bg-surface' : 'border-line')}
             >
               <p className="tabular text-xs font-semibold text-ink-2">{t('result.daeunTimeline.age', { age: p.startAge })}</p>
               <div className={cx('mx-auto mt-1.5 grid size-10 place-items-center rounded-lg font-serif text-xl', se.cls.soft, se.cls.ink)} aria-hidden>

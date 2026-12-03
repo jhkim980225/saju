@@ -52,6 +52,8 @@
   --scrim: rgba(3, 6, 18, 0.7);
   /* 바탕 위쪽에 비치는 달빛 */
   --glow: rgba(232, 196, 124, 0.09);
+  /* 데스크톱 본문 바탕 — 밤하늘에서는 바탕과 같게 둔다 */
+  --page: #060b24;
 
   --wood: #5bc0a0;
   --wood-soft: #12302f;
@@ -123,6 +125,8 @@
   --info: #3a4f7a;
   --scrim: rgba(20, 27, 61, 0.48);
   --glow: transparent;
+  /* 데스크톱(lg↑) 본문 바탕 — 연한 회색 위에 흰 카드를 올려 화면을 나눈다. 모바일은 흰 바탕 그대로 */
+  --page: #f6f6f8;
 
   --wood: #2e7d67;
   --wood-soft: #e2f1eb;
@@ -156,6 +160,7 @@
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-subtle: var(--subtle);
+  --color-page: var(--page);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
   --color-focus: var(--focus);
