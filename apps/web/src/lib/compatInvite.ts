@@ -1,12 +1,12 @@
 /**
  * 궁합 초대 링크(docs/features/compatibility.md 「궁합 초대 링크」) — 웹 도우미.
  *
- * 링크 토큰 다루기(선물하기와 같은 방식 — lib/gift.ts):
+ * 링크 토큰 다루기:
  *  - 받은 사람이 /invite/<토큰> 을 열면 토큰을 이 기기 저장소(yd.inviteToken)로 옮기고 주소를 /invite 로 바꾼다.
  *    사주 입력·로그인 화면을 다녀와도 이어서 받을 수 있고, 주소의 토큰이 화면 기록·분석 도구에 남지 않는다. 받으면 지운다.
  *  - 초대한 사람 쪽에서는 서버에 토큰 원문이 남지 않는다(해시만). 방금 만든 링크는 이 탭(sessionStorage)에만 기억한다.
  */
-import type { CompatInviteDto, ProfileDto } from '@saju/shared';
+import { COMPAT_INVITE_LABEL_MAX, type CompatInviteDto, type ProfileDto } from '@saju/shared';
 import { IS_TOSS } from './platform';
 import { storage } from './storage';
 
@@ -16,6 +16,14 @@ export const COMPAT_INVITES_QUERY_KEY = ['compatInvites'] as const;
 
 /** 초대 진입점을 보여도 되나 — 토스 미니앱(보류)에서는 숨긴다(링크가 웹 주소로 열린다) */
 export const inviteEntryAvailable = () => !IS_TOSS;
+
+/** 초대 만들기 시트의 '내 이름' 기본값 — 닉네임. 이메일 가입의 기본 닉네임(이메일 앞부분)은 받는 사람에게 이메일 일부가 보이지 않게 미리 넣지 않는다 */
+export function defaultInviterLabel(user: { nickname: string; email: string | null; provider: string } | null): string {
+  if (!user || user.provider === 'guest') return '';
+  const local = user.email?.split('@')[0]?.slice(0, COMPAT_INVITE_LABEL_MAX).toLowerCase();
+  const nick = user.nickname.trim();
+  return local && nick.toLowerCase() === local ? '' : nick.slice(0, COMPAT_INVITE_LABEL_MAX);
+}
 
 /** 링크 토큰 모양(32바이트 base64url) — 잘린 링크를 서버에 묻기 전에 걸러 낸다 */
 export const isInviteToken = (s: string | null | undefined): s is string => typeof s === 'string' && /^[A-Za-z0-9_-]{32,100}$/.test(s);

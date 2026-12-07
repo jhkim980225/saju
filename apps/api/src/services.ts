@@ -10,7 +10,6 @@ import { createOAuthService } from './modules/auth/oauth.js';
 import { createChatService } from './modules/chat/service.js';
 import { createGateways, type GatewayDeps } from './modules/commerce/providers/index.js';
 import { createCommerceService } from './modules/commerce/service.js';
-import { createGiftService } from './modules/gifts/service.js';
 import { createCompatInviteService } from './modules/compatInvites/service.js';
 import { createMailService } from './modules/mail/service.js';
 import { createOpsService } from './modules/ops/service.js';
@@ -75,8 +74,6 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   commerce.setGrantReadingCheck('taekil:reading', taekil.assertPurchasable);
   // 결제가 확정되면 산 리포트를 바로 만들기 시작한다(처음 열 때 기다리지 않게)
   commerce.setFulfilledListener((e) => reports.prewarm(e));
-  // 선물하기 — 받는 사람이 받으면 같은 지급 알림으로 리포트를 미리 만든다
-  const gifts = createGiftService(config, db, commerce);
   // 궁합 초대 링크 — 두 사람의 사주를 각자 계정에 둔 채 잇는다
   const compatInvites = createCompatInviteService(config, db, profiles);
   // 토스 미니앱(앱인토스) — mTLS 바인딩이 없으면 모두 '미설정'으로 동작한다
@@ -84,7 +81,7 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const tossAuth = createTossAuthService(config, toss, users);
   const tossIap = createTossIapService(config, db, commerce, toss);
   const tossRewards = createTossRewardsService(config, db, commerce, rewards, toss);
-  return { ops, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, gifts, compatInvites, ai, reports, chat, push, rewards, attendance, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
+  return { ops, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, compatInvites, ai, reports, chat, push, rewards, attendance, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
 }
 
 export type Services = ReturnType<typeof createServices>;

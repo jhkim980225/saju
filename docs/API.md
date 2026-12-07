@@ -120,8 +120,8 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/products` | opt | 상품 카탈로그(판매가·계정당 구매 가능 여부. 가격은 고정이라 `listPrice`·`saleEndsAt` 은 모든 상품에서 `null`) |
-| POST | `/orders` | ✓(회원) | `{ productId, profileId?, partnerProfileId?, readingId?, resumeOrderId?, gift? }` → 결제창 파라미터(`CheckoutDto`). `gift: { recipientLabel?(20자), message?(100자), senderLabel?(20자) }` 이면 선물 주문(선물할 수 있는 상품만 400, 앱 출처 `capacitor://localhost`·`http(s)://localhost` 는 403 `GIFT_WEB_ONLY`, 프로필 없이 만들고 결제 확정 때 산 사람 대신 선물을 만든다 — [features/gift.md](./features/gift.md)). 409 `details.reason`: `PAYMENT_IN_PROGRESS`(같은 상품·대상의 결제를 30분 안에 시작함, `orderId` 를 `resumeOrderId` 로 보내면 같은 주문의 결제창), `ALREADY_OWNED`(이미 가진 리포트·풀이), `ALREADY_PAID`(이어서 결제하려던 주문이 결제 확인됨). 결제창 링크형 결제사(그로블)만 진행 중 확인을 한다 |
-| GET | `/orders`, `/orders/:id` | ✓ | 주문 내역(선물 주문은 `gift: true`). 그로블 미결 주문을 `/orders/:id` 로 조회하면 첫 조회 시각을 남기고, 20초 넘게 지나 다시 조회하면 결제 확인 대기 표시(`awaitingAt`)를 남긴다(결제 확인 지연 알림 대상) |
+| POST | `/orders` | ✓(회원) | `{ productId, profileId?, partnerProfileId?, readingId?, resumeOrderId? }` → 결제창 파라미터(`CheckoutDto`). 409 `details.reason`: `PAYMENT_IN_PROGRESS`(같은 상품·대상의 결제를 30분 안에 시작함, `orderId` 를 `resumeOrderId` 로 보내면 같은 주문의 결제창), `ALREADY_OWNED`(이미 가진 리포트·풀이), `ALREADY_PAID`(이어서 결제하려던 주문이 결제 확인됨). 결제창 링크형 결제사(그로블)만 진행 중 확인을 한다 |
+| GET | `/orders`, `/orders/:id` | ✓ | 주문 내역. 그로블 미결 주문을 `/orders/:id` 로 조회하면 첫 조회 시각을 남기고, 20초 넘게 지나 다시 조회하면 결제 확인 대기 표시(`awaitingAt`)를 남긴다(결제 확인 지연 알림 대상) |
 | POST | `/payments/confirm` | ✓ | `{ provider, orderId, amount, paymentKey? }` 서버 승인 + 금액 검증 + 지급 (멱등). 계정당 한도 초과는 409 `PER_USER_LIMIT`(결제사 취소에 성공하면 주문 `canceled`, 실패하면 `failed` + 운영 알림) |
 | POST | `/payments/fail` | ✓ | `{ orderId, code?, message? }` 결제창 취소/실패 기록(미결 주문만 `failed`). 그로블 결제 확인 화면의 '결제하지 않고 돌아가기'도 `code: USER_CANCEL` 로 부른다. 그 뒤 결제 알림이 오면 그대로 지급된다 |
 | POST | `/payments/iap/check` | ✓(회원) | `{ platform, productId, profileId?, readingId? }` → `{ ok: true }`. 스토어 결제창을 띄우기 전 확인. 판매 중지·출시 예정 409 `NOT_FOR_SALE`, 한도 초과 409 `PER_USER_LIMIT`, 이미 가진 콘텐츠 409 `ALREADY_OWNED`, 대상 오류 400 |
@@ -130,18 +130,8 @@
 | POST | `/payments/iap/notifications/apple` | - (Apple 서명) | App Store Server Notifications V2 `{ signedPayload }` — x5c 체인을 Apple Root CA - G3 까지 검증, `REFUND`·`REVOKE` → 지급분 회수, `REFUND_REVERSED` → 복구, 그 밖은 기록. notificationUUID 멱등. 위조 400, 키 없으면 501 |
 | POST | `/payments/iap/notifications/google` | - (Pub/Sub OIDC) | Google Play RTDN Pub/Sub 푸시 — `Authorization: Bearer` OIDC 토큰 검증(audience·서비스 계정), `voidedPurchaseNotification` → 지급분 회수, 그 밖은 기록. messageId 멱등. 인증 실패 401, 키 없으면 501 |
 | GET | `/wallet` | ✓ | 질문권(유상/무상)·원장·보유 권한 |
-| POST | `/admin/orders/:id/refund` | admin | 환불: 결제사 취소 + 권한·질문권 회수(같은 권한을 주는 다른 유효 주문이 있으면 그 권한은 남긴다). 선물 주문은 받기 전이면 선물을 무효(`refunded`)로, 받은 뒤면 409 `GIFT_REDEEMED` |
+| POST | `/admin/orders/:id/refund` | admin | 환불: 결제사 취소 + 권한·질문권 회수(같은 권한을 주는 다른 유효 주문이 있으면 그 권한은 남긴다) |
 | POST | `/admin/users/:id/credits` | admin | 무상 질문권 지급 |
-
-## 선물하기 (웹 결제만)
-문서: [features/gift.md](./features/gift.md). 토큰은 주소가 아니라 본문으로 보낸다. `/gifts/lookup`·`/gifts/redeem` 은 접속 IP 당 60초 10회(운영, 인증 제한 바인딩의 `gift:` 키).
-
-| 메서드 | 경로 | 인증 | 설명 |
-|---|---|---|---|
-| GET | `/gifts` | ✓ | 내가 산 선물 목록(최근 50개, `GiftDto`: 상태 `pending·redeemed·refunded·expired`, 기한, 호칭·메시지, `linkIssued`) |
-| POST | `/gifts/:id/link` | ✓(산 사람) | 링크 만들기 → 201 `{ giftId, token, url }`. 토큰은 32바이트 난수(base64url 43자)이고 서버에는 SHA-256 만 남는다. 다시 만들면 전 링크는 404. 받음·환불·기간 지남은 409(`GIFT_ALREADY_REDEEMED`·`GIFT_REFUNDED`·`GIFT_EXPIRED`) |
-| POST | `/gifts/lookup` | opt | `{ token }` → 공개 정보(`GiftPublicDto`: 상품명·연도·보내는 사람 이름·호칭·메시지·상태·기한·`mine`·받은 본인이면 `redeemedProfileId`). 이메일·계정 정보 없음. 메시지는 받기 전이거나 받은 본인·산 사람에게만. 모르는 토큰 404, 형식 오류 400 |
-| POST | `/gifts/redeem` | ✓(게스트 가능) | `{ token, profileId }`(내 프로필) → `{ giftId, profileId, year, entitlements }`. 그 사용자·사주에 `report:yearly:<프로필>:<연도>` 지급(동시 요청에도 1회). 받은 본인이 다시 부르면 같은 결과. 409 `GIFT_ALREADY_REDEEMED`·`GIFT_REFUNDED`·`GIFT_EXPIRED`·`ALREADY_OWNED`(그 사주로 이미 가짐), 남의 프로필 400 |
 
 ## 궁합 초대 링크
 문서: [features/compatibility.md 「궁합 초대 링크」](./features/compatibility.md#궁합-초대-링크). 토큰은 주소가 아니라 본문으로 보낸다. `/compat-invites/lookup`·`/compat-invites/accept` 는 접속 IP 당 60초 10회(운영, 인증 제한 바인딩의 `invite:` 키). 상대의 생년월일·태어난 시각·원국(일주·띠·차트)·근거 목록·프로필 ID 는 어떤 응답에도 넣지 않는다.

@@ -5,7 +5,6 @@ import { iapCheckSchema, iapVerifySchema, idString, orderCreateSchema, paymentCo
 import { AppError, forbidden } from '../../lib/errors.js';
 import { headersOf, readJson, requireUser, type AppEnv, type Ctx, type RouteKit } from '../../lib/http.js';
 import { parse } from '../../lib/validate.js';
-import { APP_ORIGIN_RE } from './service.js';
 
 export function commerceRoutes({ ctx, authenticate, optionalAuth, adminLimit }: RouteKit) {
   const { commerce, tossIap } = ctx.services;
@@ -28,9 +27,7 @@ export function commerceRoutes({ ctx, authenticate, optionalAuth, adminLimit }: 
   // ── 주문 ────────────────────────────────────────────────────
   app.post('/orders', authenticate, async (c) => {
     const body = parse(orderCreateSchema, await readJson(c));
-    // 앱(Capacitor)에서 온 요청은 선물 주문을 받지 않는다 — 앱은 인앱결제만 쓴다
-    const appClient = APP_ORIGIN_RE.test(c.req.header('origin') ?? '');
-    return c.json(await commerce.createOrder(requireUser(c).id, body, { appClient }), 201);
+    return c.json(await commerce.createOrder(requireUser(c).id, body), 201);
   });
   app.get('/orders', authenticate, async (c) => c.json(await commerce.listOrders(requireUser(c).id)));
   app.get('/orders/:id', authenticate, async (c) => {

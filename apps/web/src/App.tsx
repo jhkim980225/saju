@@ -35,8 +35,6 @@ const MyPage = lazyPage(() => import('./pages/MyPage'), 'MyPage');
 const MySajuPage = lazyPage(() => import('./pages/MySajuPage'), 'MySajuPage');
 const PaymentSuccessPage = lazyPage(() => import('./pages/PaymentResultPages'), 'PaymentSuccessPage');
 const PaymentFailPage = lazyPage(() => import('./pages/PaymentResultPages'), 'PaymentFailPage');
-const GiftTokenPage = lazyPage(() => import('./pages/GiftPage'), 'GiftTokenPage');
-const GiftPage = lazyPage(() => import('./pages/GiftPage'), 'GiftPage');
 const InviteTokenPage = lazyPage(() => import('./pages/CompatInvitePage'), 'InviteTokenPage');
 const InvitePage = lazyPage(() => import('./pages/CompatInvitePage'), 'InvitePage');
 const CompatInviteResultPage = lazyPage(() => import('./pages/CompatInvitePage'), 'CompatInviteResultPage');
@@ -136,9 +134,6 @@ export const routes = [
       { path: '/auth/callback/:provider', element: <OAuthCallbackPage /> },
       { path: '/payments/success', element: <PaymentSuccessPage /> },
       { path: '/payments/fail', element: <PaymentFailPage /> },
-      // 선물 받기 — 받는 사람이 한 가지 일에 집중하는 화면(하단 탭 없음). /gift/:token 은 토큰을 저장소로 옮기고 /gift 로 바꾼다
-      { path: '/gift/:token', element: <GiftTokenPage /> },
-      { path: '/gift', element: <GiftPage /> },
       // 궁합 초대 받기 — 받은 사람이 한 가지 일에 집중하는 화면(하단 탭 없음). /invite/:token 은 토큰을 저장소로 옮기고 /invite 로 바꾼다
       { path: '/invite/:token', element: <InviteTokenPage /> },
       { path: '/invite', element: <InvitePage /> },

@@ -1,20 +1,18 @@
 import type { ProductDto } from '@saju/shared';
-import { ArrowLeft, ChevronRight, Gift } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
-import { GiftSheet } from '@/components/GiftSheet';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { TermsConsent } from '@/components/TermsConsent';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
 import { useOpenReport } from '@/components/OpenReportCard';
 import { TOPIC_REPORTS, TOPIC_REPORTS_ANCHOR, isTopicReportProduct, useOwnedTopicReports } from '@/components/TopicReportCards';
 import { Badge, Button, Card, IconButton, PageHeader, Spinner, cx } from '@/components/ui';
-import { useConfig, useProducts, useProfiles } from '@/hooks/queries';
+import { useProducts, useProfiles } from '@/hooks/queries';
 import { usePurchase } from '@/hooks/usePurchase';
 import { t } from '@/lib/copy';
 import { IS_TOSS } from '@/lib/platform';
-import { targetFortuneYear, won } from '@/lib/format';
-import { giftEntryAvailable } from '@/lib/gift';
+import { won } from '@/lib/format';
 import { friendlyMessage } from '@/lib/api';
 
 const GROUPS: { title: string; match: (p: ProductDto) => boolean }[] = [
@@ -51,25 +49,17 @@ function ProductInfo({ p }: { p: ProductDto }) {
   );
 }
 
-/** 가격과 구매 버튼 — 가격은 고정이라 정가 취소선·할인 마감 표시가 없다. onGift 가 있으면 같은 가격으로 선물하기 버튼을 함께 둔다(웹만) */
-function ProductBuy({ p, busy, onBuy, onGift }: { p: ProductDto; busy: boolean; onBuy: (p: ProductDto) => void; onGift?: (p: ProductDto) => void }) {
+/** 가격과 구매 버튼 — 가격은 고정이라 정가 취소선·할인 마감 표시가 없다 */
+function ProductBuy({ p, busy, onBuy }: { p: ProductDto; busy: boolean; onBuy: (p: ProductDto) => void }) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex items-center justify-between">
       <p className="flex items-baseline gap-2">
         <span className="tabular text-lg font-bold lg:text-xl">{won(p.price)}</span>
         {p.periodDays && <span className="text-sm text-ink-3">/ {p.periodDays === 30 ? '월' : '년'}</span>}
       </p>
-      <div className="flex items-center gap-2">
-        {onGift && (
-          <Button size="sm" variant="gold" className="lg:h-11 lg:px-5 lg:text-[15px]" onClick={() => onGift(p)}>
-            <Gift className="size-4" aria-hidden />
-            {t('gift.entry')}
-          </Button>
-        )}
-        <Button size="sm" className="lg:h-11 lg:px-6 lg:text-[15px]" disabled={!p.purchasable} loading={busy} onClick={() => onBuy(p)}>
-          {p.comingSoon ? '준비 중' : !p.purchasable ? '구매 완료' : '구매하기'}
-        </Button>
-      </div>
+      <Button size="sm" className="lg:h-11 lg:px-6 lg:text-[15px]" disabled={!p.purchasable} loading={busy} onClick={() => onBuy(p)}>
+        {p.comingSoon ? '준비 중' : !p.purchasable ? '구매 완료' : '구매하기'}
+      </Button>
     </div>
   );
 }
@@ -84,22 +74,6 @@ export function StorePage() {
   const [error, setError] = useState<string | null>(null);
   const owned = useOwnedTopicReports();
   const openReport = useOpenReport();
-  // 선물하기(신년운세) — 웹 결제만. 앱·토스 빌드는 버튼을 숨긴다. 로그인하고 돌아오면(?gift=<상품>) 시트를 다시 연다
-  const config = useConfig();
-  const canGift = giftEntryAvailable(config.data);
-  const [gift, setGift] = useState<ProductDto | null>(null);
-  const [params, setParams] = useSearchParams();
-  const giftable = (p: ProductDto) => canGift && Boolean(p.giftable) && p.purchasable && !p.comingSoon;
-  const onGift = (p: ProductDto) => setGift(p);
-  useEffect(() => {
-    const want = params.get('gift');
-    const p = want ? data?.find((x) => x.id === want) : undefined;
-    if (!want || !data) return;
-    if (p && giftable(p)) setGift(p);
-    const next = new URLSearchParams(params);
-    next.delete('gift');
-    setParams(next, { replace: true });
-  }, [data, params, canGift]);
   /** 프로필을 고르는 중인 상품이 주제별 리포트면 — 이미 산 프로필은 다시 사지 않고 바로 연다 */
   const topic = target ? TOPIC_REPORTS.find((r) => r.productId === target.id) : undefined;
   // PC 에서만 보이는 타로·택일 안내 — 이 상품들은 결과 화면에서 결과 하나를 열 때 판다(여기서는 가격만 안내)
@@ -162,7 +136,7 @@ export function StorePage() {
                       <Card className={cx('flex h-full flex-col', p.comingSoon && 'opacity-60')}>
                         <ProductInfo p={p} />
                         <div className="mt-auto flex flex-col pt-4">
-                          <ProductBuy p={p} busy={busy === p.id} onBuy={onClick} onGift={giftable(p) ? onGift : undefined} />
+                          <ProductBuy p={p} busy={busy === p.id} onBuy={onClick} />
                         </div>
                       </Card>
                     </li>
@@ -185,7 +159,7 @@ export function StorePage() {
                     <li key={p.id} className={cx('flex flex-1 flex-col py-5 last:pb-0', p.comingSoon && 'opacity-60')}>
                       <ProductInfo p={p} />
                       <div className="mt-auto pt-4">
-                        <ProductBuy p={p} busy={busy === p.id} onBuy={onClick} onGift={giftable(p) ? onGift : undefined} />
+                        <ProductBuy p={p} busy={busy === p.id} onBuy={onClick} />
                       </div>
                     </li>
                   ))}
@@ -219,7 +193,6 @@ export function StorePage() {
         <TermsConsent className="text-xs leading-relaxed text-ink-3"> 결제 금액은 부가세 포함이에요.</TermsConsent>
       </Page>
 
-      {gift && <GiftSheet open onClose={() => setGift(null)} product={gift} year={Number(gift.grants.find((g) => g.startsWith('report:yearly:'))?.split(':')[2]) || targetFortuneYear()} returnTo={`/store?gift=${gift.id}`} />}
       <BottomSheet open={target !== null} onClose={() => setTarget(null)} title="누구의 리포트를 볼까요?">
         {profiles.data && profiles.data.length === 0 && (
           <Button block onClick={() => navigate('/profiles/new?save=1&relation=self&next=/store')}>

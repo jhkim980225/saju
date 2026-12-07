@@ -1,5 +1,5 @@
 /**
- * 궁합 초대 링크 웹 도우미 — 링크 토큰 보관, 방금 만든 링크 기억, 받을 사주 기본값, 분석 도구로 토큰이 나가지 않음,
+ * 궁합 초대 링크 웹 도우미 — 링크 토큰 보관, 방금 만든 링크 기억, 받을 사주 기본값, 초대한 사람 이름 기본값, 분석 도구로 토큰이 나가지 않음,
  * 색인 제외(noindex·robots), 처리방침의 초대 공유 문구.
  */
 import type { ProfileDto } from '@saju/shared';
@@ -8,6 +8,7 @@ import {
   cacheInviteLink,
   cachedInviteLink,
   currentInviteToken,
+  defaultInviterLabel,
   forgetInviteToken,
   inviteDate,
   invitePartnerName,
@@ -71,6 +72,15 @@ describe('받을 사주 기본값', () => {
     expect(pickInviteProfile(list, false)).toBeNull();
     expect(pickInviteProfile([list[0]!], false)).toBe('p1');
     expect(pickInviteProfile([], true)).toBeNull();
+  });
+});
+
+describe('초대한 사람 이름 기본값', () => {
+  it('이메일 앞부분과 같은 닉네임은 미리 넣지 않는다', () => {
+    expect(defaultInviterLabel({ nickname: 'jimin92', email: 'jimin92@example.com', provider: 'email' })).toBe('');
+    expect(defaultInviterLabel({ nickname: '지민', email: 'jimin92@example.com', provider: 'email' })).toBe('지민');
+    expect(defaultInviterLabel({ nickname: '게스트1234', email: null, provider: 'guest' })).toBe('');
+    expect(defaultInviterLabel(null)).toBe('');
   });
 });
 

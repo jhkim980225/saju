@@ -8,6 +8,7 @@ import {
   COMPAT_INVITES_QUERY_KEY,
   cacheInviteLink,
   cachedInviteLink,
+  defaultInviterLabel,
   inviteDate,
   inviteEntryAvailable,
   invitePartnerName,
@@ -17,7 +18,6 @@ import { t } from '@/lib/copy';
 import { copyLink } from '@/lib/share';
 import { ensureSession, useSession } from '@/lib/session';
 import { BottomSheet } from './BottomSheet';
-import { defaultSenderName } from './GiftSheet';
 import { ShareSheet } from './ShareSheet';
 import { toast } from './Toast';
 import { Badge, Button, Field, TextInput, cx } from './ui';
@@ -56,10 +56,10 @@ function CompatInviteSheet({ open, onClose, profileId, profileName }: { open: bo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<{ id: string; url: string; expiresAt: string } | null>(null);
-  // 시트를 열 때마다 새로 — 닉네임이 이메일 앞부분이면 미리 넣지 않는다(선물하기와 같은 규칙)
+  // 시트를 열 때마다 새로 — 닉네임이 이메일 앞부분이면 미리 넣지 않는다
   useEffect(() => {
     if (!open) return;
-    setLabel(defaultSenderName(user));
+    setLabel(defaultInviterLabel(user));
     setMade(null);
     setError(null);
   }, [open, user]);

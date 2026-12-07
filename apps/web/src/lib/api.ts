@@ -44,11 +44,6 @@ import type {
   WalletDto,
   AttendanceDto,
   YearlyFortuneDto,
-  GiftDto,
-  GiftLinkDto,
-  GiftPublicDto,
-  GiftRedeemDto,
-  GiftRedeemResultDto,
   CompatInviteAcceptDto,
   CompatInviteAcceptResultDto,
   CompatInviteCreateDto,
@@ -262,13 +257,6 @@ export const api = {
     post<PaymentResultDto>('/payments/iap/verify', body, 'required'),
   /** 스토어 결제창을 띄우기 전 확인 — 판매 중지·한도 초과·이미 가진 콘텐츠면 409 */
   checkIap: (body: { platform: 'ios' | 'android'; productId: string; profileId?: string; readingId?: string }) => post<{ ok: true }>('/payments/iap/check', body, 'required'),
-
-  // 선물하기 — 토큰은 주소가 아니라 본문으로 보낸다(요청 로그에 남지 않게)
-  gifts: () => get<GiftDto[]>('/gifts', 'required'),
-  /** 선물 링크 만들기 — 다시 만들면 전 링크는 열리지 않는다 */
-  giftLink: (giftId: string) => post<GiftLinkDto>(`/gifts/${encodeURIComponent(giftId)}/link`, {}, 'required'),
-  giftLookup: (token: string) => post<GiftPublicDto>('/gifts/lookup', { token }),
-  giftRedeem: (dto: GiftRedeemDto) => post<GiftRedeemResultDto>('/gifts/redeem', dto, 'required'),
 
   // 궁합 초대 링크 — 토큰은 주소가 아니라 본문으로 보낸다(요청 로그에 남지 않게)
   compatInvites: () => get<CompatInviteListDto>('/compat-invites', 'required'),

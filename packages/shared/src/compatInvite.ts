@@ -14,7 +14,7 @@ export const COMPAT_INVITE_TTL_DAYS = 14;
 /** 한 사람이 동시에 열어 둘 수 있는 대기 중 초대 수 */
 export const COMPAT_INVITE_PENDING_MAX = 20;
 
-/** 줄바꿈·제어 문자를 빈칸으로 바꾸고 앞뒤 빈칸을 지운다 — 한 줄 문구로만 보여 준다(선물하기와 같은 규칙) */
+/** 줄바꿈·제어 문자를 빈칸으로 바꾸고 앞뒤 빈칸을 지운다 — 한 줄 문구로만 보여 준다 */
 const oneLine = (max: number) =>
   z
     .string()

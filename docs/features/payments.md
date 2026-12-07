@@ -66,7 +66,7 @@
 |---|---:|---|---:|---|
 | `report_saju_mini` | 990 | `report:mini:<프로필>` | 0 | 계정당 1회(`perUserLimit=1`) |
 | `report_saju_lifetime` | 9,900 | `report:lifetime:<프로필>` | 3 | |
-| `report_newyear_2027` | 5,900 | `report:yearly:<프로필>:2027` | 0 | 기한 없이 같은 가격(2026-11-26 결정, 연말 인상 없음). 선물하기 가능(`giftable`, 같은 가격·같은 그로블 결제창, [gift.md](./gift.md)) |
+| `report_newyear_2027` | 5,900 | `report:yearly:<프로필>:2027` | 0 | 기한 없이 같은 가격(2026-11-26 결정, 연말 인상 없음) |
 | `report_compat` | 5,900 | `report:compatibility:<a>:<b>`(정렬) | 0 | 상대가 없으면 1회권 `ticket:compatibility:<주문>` |
 | `report_love`, `report_career_wealth` | 각 4,900 | `report:<종류>:<프로필>` | 0 | |
 | `bundle_newyear_2027` | 16,900 | 평생 + 2027 신년 + 궁합 1회권 | 10 | |
@@ -81,8 +81,7 @@
 
 **테이블**
 
-- `orders`: 상태는 `pending | paid | failed | canceled | refunded` 다. 선물 주문은 `metadata.gift = true` 이고 대상 프로필이 없다([gift.md](./gift.md)).
-- `gifts`: 선물 주문이 결제 확정되면 한 행(주문당 하나). 링크 토큰은 해시만, 받으면 받은 사람의 권한을 `order_id = 선물 주문` 으로 넣는다. `(provider, provider_payment_key)` 유니크가 같은 결제의 재사용을 막는다. `metadata` 에는 대상(`profileId`, `partnerProfileId`, `readingId`)과 결제 확인 화면 첫 조회 시각(`firstPolledAt`), 결제 확인 대기 표시(`awaitingAt`, `delayAlerted`), 반복 결제 표시(`repeatOf`)가 들어간다.
+- `orders`: 상태는 `pending | paid | failed | canceled | refunded` 다. `(provider, provider_payment_key)` 유니크가 같은 결제의 재사용을 막는다. `metadata` 에는 대상(`profileId`, `partnerProfileId`, `readingId`)과 결제 확인 화면 첫 조회 시각(`firstPolledAt`), 결제 확인 대기 표시(`awaitingAt`, `delayAlerted`), 반복 결제 표시(`repeatOf`)가 들어간다.
 - `entitlements`: `(user_id, key)` 유니크다. `order_id` 로 어느 주문이 준 권한인지 기록해 환불 때 그 주문분만 지운다. 두 주문이 같은 키를 주면(평생 사주분석서와 신년 패키지 등) 행은 먼저 지급한 주문 ID 로 하나만 남으므로, 그 주문을 회수할 때 같은 키를 주는 다른 `paid` 주문이 있으면 지우지 않고 그 주문 ID 로 넘긴다. 1회권은 사용할 때 실제 키로 바뀌며 원래 주문 ID 를 물려받는다.
 - `credit_ledger`: `reason`(purchase·consume·refund·bonus·admin), `source`(paid·free), `channel`(web·ios·android·toss·system), `ref_type`·`ref_id`(주문 `order`, 상담 `chat`, 꿈풀이 `dream`, AI 장애 환급 `ai_refund`, 출석 보상 `attendance`)를 남긴다. 무상 지급의 종류는 아래 「질문권 원장」의 표처럼 `memo` 로도 가른다. `users.credits` 는 합계, `users.paid_credits` 는 유상분이다.
 - `webhook_events`: 기본 키 하나로 여러 용도를 겸한다. `<결제사>:<이벤트 ID>`(웹훅·스토어 알림 중복 방지, `processed_at` 이 있어야 처리 완료), `<결제사>:voided:<결제 키>`(먼저 환불된 결제 표시), `<결제사>:duplicate:<결제 키>`(지급하지 않은 결제 기록, `event_type=DUPLICATE_PAYMENT`), `<종류>:<사용자>:<요청 ID>`(상담·꿈풀이 요청 ID 선점)다. 그로블 알림 사본에서는 구매자 이름·연락처·설문 답·카드번호를 지운다.
@@ -94,7 +93,6 @@
 - 게스트는 403(`reason: LOGIN_REQUIRED`)이다. 웹은 403 을 받으면 로그인 화면으로 보낸다.
 - 리포트 상품은 내 프로필이, 궁합은 상대도 내 프로필이어야 한다. 타로·택일 상품은 내 결과 ID 이고 펼침 방식·상품이 맞아야 한다.
 - 계정당 한도를 넘었으면 409 다. 결제사가 설정되지 않았거나, 그로블 결제창이 연결되지 않은 상품은 주문을 만들기 전에 501 `NOT_CONFIGURED` 다.
-- 선물 주문(`gift`)은 선물할 수 있는 상품만, 웹에서만(앱 출처 403 `GIFT_WEB_ONLY`) 받고 대상 프로필·이미 가진 콘텐츠 검사를 하지 않는다. 진행 중 판정은 호칭·메시지까지 같을 때만 같은 결제로 본다([gift.md](./gift.md)).
 - 같은 대상으로 이미 가진 리포트·풀이는 409 `ALREADY_OWNED` 다. 리포트에 덤으로 딸린 질문권은 따지지 않고, 질문권 팩과 1회권이 든 상품(신년 패키지·상대 없는 궁합)은 해당하지 않는다.
 - 결제창 링크형 결제사(그로블)에서만, 같은 상품·같은 대상·같은 금액의 미결 주문이 30분(`CHECKOUT_RESUME_WINDOW_MS`) 안에 있으면 409 `PAYMENT_IN_PROGRESS { orderId, amount, productId }` 다. `resumeOrderId` 가 그 주문이면 같은 주문의 결제창을 다시 준다. 이어서 결제하려던 주문이 그사이 확정됐으면 409 `ALREADY_PAID` 다.
 - 두 탭에서 동시에 주문하면 주문을 넣은 뒤 다시 조회해 가장 먼저 만든 것만 남기고 나머지는 `canceled(DUPLICATE_CHECKOUT)` 와 409 로 끝낸다.
@@ -106,7 +104,7 @@
 - 주문이 아직 `pending` 이나 `failed` 다. 그래서 동시 승인·웹훅 경쟁에서도 지급은 정확히 1회다.
 - 계정당 구매 횟수가 한도 미만이다. 주문 생성 때만 확인하면 주문을 여러 개 만들어 우회할 수 있다.
 - 이 결제 키의 무효 표시(`voided`)가 없다. 환불 알림이 완료 알림과 겹쳐도 환불된 결제를 지급하지 않는다.
-- 통과하면 주문 `paid`, 권한 지급, 유상 질문권 적립(원장 `channel` 은 결제 채널)을 한 batch 로 쓴다. 선물 주문은 권한 대신 선물 행을 만들고 호칭·메시지를 주문 `metadata` 에서 지운다. 토스 미니앱 결제는 리포트·타로에 딸린 질문권을 주지 않는다(질문권 팩은 준다).
+- 통과하면 주문 `paid`, 권한 지급, 유상 질문권 적립(원장 `channel` 은 결제 채널)을 한 batch 로 쓴다. 토스 미니앱 결제는 리포트·타로에 딸린 질문권을 주지 않는다(질문권 팩은 준다).
 - batch 가 끝난 뒤에만 결제 완료 운영 알림과 지급 알림을 보낸다. 지급 알림은 산 리포트를 미리 만드는 데 쓰이고([reports.md](./reports.md)), 실패해도 결제 응답을 깨지 않는다.
 
 **웹 승인(토스·포트원)**: 요청 금액이 주문 금액과 다르면 주문을 `failed(AMOUNT_MISMATCH)` 로 두고 400 이다. 결제사 승인 뒤 확인된 금액이 다르면 결제를 취소한다. 결제사 오류는 402 `PAYMENT_FAILED { code }` 인데, 그사이 다른 요청이 확정했으면 완료로 응답한다. 한도 초과면 결제를 취소하고 409 `{ reason: PER_USER_LIMIT }` 다. 주문 상태는 모든 결제 경로에 공통인 규칙을 따른다: 결제사에서 결제를 취소했으면 `canceled(PER_USER_LIMIT)`, 취소하지 못해 돈이 결제된 채 남았으면 `failed(PER_USER_LIMIT)` 와 운영 알림이다(그로블 웹훅은 취소 API 가 없어 항상 `failed`, 인앱결제는 스토어 환불 대상이라 `failed`). 결제사별 검증(토스 재조회, 포트원 `paymentId = orderId` 규칙과 원화 확인, 가상계좌 미지원)은 [../PAYMENTS.md](../PAYMENTS.md) §1·§2·§5 를 본다.
@@ -146,8 +144,7 @@
 | 토스·포트원 | 관리자 API `POST /admin/orders/:id/refund` | 즉시 |
 | 인앱결제 | 고객이 Apple·Google 에 요청. 관리자 API 는 400 으로 거절한다 | 스토어 알림으로 자동, 환불 철회 시 복구 |
 
-- 선물 주문: 받기 전 환불이면 선물을 `refunded`(무효)로 바꾼다. 받은 뒤에는 관리자 API 가 409 `GIFT_REDEEMED` 로 거절하고(열람 뒤 환불 제한), 그래도 결제사에서 환불되면(그로블 판매자 화면) 웹훅이 받은 사람의 권한까지 회수한다. 넘겨받을 주문은 권한 행 주인(받은 사람)의 다른 유효 주문에서 찾는다([gift.md](./gift.md)).
-- 회수(`revokeOrder`)는 `paid` 주문일 때만 조건부로 바꾼다. 관리자 환불·결제사 웹훅·스토어 알림이 겹쳐도 회수는 1회다. 그 주문이 준 권한을 지우되, 같은 키를 주는 다른 `paid` 주문이 있으면 그 주문으로 넘긴다(넘겨받는 주문이 batch 실행 시점에도 `paid` 여야 하므로 두 주문이 동시에 환불되면 다시 판단해 둘 다 지운다). 남은 유상 질문권에서 그 상품의 질문권 수만큼(남은 것보다 많으면 남은 만큼) 뺀다. 이미 쓴 질문권은 거두지 못한다.
+- 회수(`revokeOrder`)는 `paid` 주문일 때만 조건부로 바꾼다. 관리자 환불·결제사 웹훅·스토어 알림이 겹쳐도 회수는 1회다. 그 주문이 준 권한을 지우되, 같은 키를 주는 다른 `paid` 주문이 있으면 그 주문으로 넘긴다(넘겨받는 주문이 batch 실행 시점에도 `paid` 여야 하므로 두 주문이 동시에 환불되면 다시 판단해 둘 다 지운다). 넘겨받을 주문은 그 권한 행을 가진 사람의 주문에서만 찾는다. 지금은 권한을 늘 주문한 사람에게 주므로 주문한 사람의 주문과 같고, 다른 사람의 주문이 권한을 떠받치지 않게 하는 규칙이다(`apps/api/test/commerce-rules.test.ts`). 남은 유상 질문권에서 그 상품의 질문권 수만큼(남은 것보다 많으면 남은 만큼) 뺀다. 이미 쓴 질문권은 거두지 못한다.
 - 관리자 환불에서 질문권 팩은 남은 유상 질문권 비율만큼만 부분 취소하고, 모두 썼으면 409 로 환불하지 않는다. 그 밖의 상품은 전액이다. 결제사 어댑터는 부분 취소를 지원하지만 서비스는 이 경우에만 쓴다.
 - 환불된 리포트는 보관함에서 빠지고 열면 402 다([reports.md](./reports.md)).
 - 리포트 생성 실패 시 자동 환불은 구현하지 않았다. 결제가 확정되면 규칙 기반 본문을 바로 저장하고 AI 다듬기가 실패해도 그 본문으로 마무리하므로 상품이 비는 경우가 없다. 장애로 열람하지 못한 경우는 운영자가 환불한다.
@@ -178,7 +175,7 @@
 
 **운영 알림**: 결제 완료, 환불·결제 취소 회수, 환불이 필요한 결제(중복 결제, 이미 가진 콘텐츠 재결제, 금액·결제창 불일치, 한도 초과, 결제사 자동 취소 실패), 지급하지 않은 App Store 결제(고객에게 Apple 환불 요청을 안내한 거래), 부분 환불, 결제 확인 지연, 웹훅 서명 검증 실패 때 나간다. 주문 ID·결제 키·금액만 넣고 이메일·연락처는 넣지 않는다. 알림 채널과 하루 요약은 [ops.md](./ops.md) 를 본다.
 
-**관리자 API**: `POST /admin/orders/:id/refund { reason(1~200자) }`(받은 선물은 409 `GIFT_REDEEMED`) 와 `POST /admin/users/:id/credits { amount(1~1000), memo }`(무상 지급) 두 개다. `x-admin-token` 헤더(SHA-256 다이제스트를 상수 시간 비교) 또는 `role=admin` 사용자의 토큰으로 인증한다. 운영에서 `ADMIN_API_TOKEN` 이 32자보다 짧으면 관리자 API 를 끈다. 운영 모드에서 접속 IP 당 60초 20회로 제한한다. 관리자 웹 화면은 없다.
+**관리자 API**: `POST /admin/orders/:id/refund { reason(1~200자) }` 와 `POST /admin/users/:id/credits { amount(1~1000), memo }`(무상 지급) 두 개다. `x-admin-token` 헤더(SHA-256 다이제스트를 상수 시간 비교) 또는 `role=admin` 사용자의 토큰으로 인증한다. 운영에서 `ADMIN_API_TOKEN` 이 32자보다 짧으면 관리자 API 를 끈다. 운영 모드에서 접속 IP 당 60초 20회로 제한한다. 관리자 웹 화면은 없다.
 
 **보관함·결제 내역**: 보관함은 볼 권한이 남은 리포트와 상세가 열린 택일 결과를 최신순으로 보여 주고, 리포트 화면에서 PDF 로 저장한다. 결제 내역은 주문 목록(결제창을 열기만 한 `pending` 주문은 숨긴다)과 질문권 원장(서버는 최근 100건을 주고 화면은 그 가운데 20건)을 보여 주고, 그 아래에 "열람한 리포트는 청약철회가 제한될 수 있고 환불 문의는 고객센터로" 안내를 둔다. 문의처는 `SUPPORT_EMAIL` 다음 `VITE_BIZ_EMAIL` 순서다.
 

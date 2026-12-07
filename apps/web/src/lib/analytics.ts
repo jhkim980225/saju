@@ -275,9 +275,9 @@ const CAMPAIGN_PARAMS = /^(utm_[a-z]+|gclid|gbraid|wbraid|fbclid|ref)$/i;
  * 주소에 일회용 비밀 값이 들어가는 화면 — 비밀번호 재설정(token), 소셜 로그인 콜백(code·state), 결제 결과(paymentKey 등).
  * Meta·카카오 픽셀은 PageView 를 보낼 때 SDK 가 document.location.href 를 통째로 보내므로 이 화면에서는 PageView 를 보내지 않는다(보안 점검 2026-11-30)
  */
-const SECRET_URL_PATHS = /^\/(password\/reset|auth\/callback|payments|gift|invite)(\/|$)/;
-/** 경로 자체에 일회용 비밀 값이 있는 화면 — 선물 링크(/gift/<토큰>)·궁합 초대 링크(/invite/<토큰>). page_location 에는 토큰 대신 자리 표시를 넣는다 */
-const SECRET_PATH_SEGMENT = /^(\/(?:gift|invite)\/)[^/?#]+/;
+const SECRET_URL_PATHS = /^\/(password\/reset|auth\/callback|payments|invite)(\/|$)/;
+/** 경로 자체에 일회용 비밀 값이 있는 화면 — 궁합 초대 링크(/invite/<토큰>). page_location 에는 토큰 대신 자리 표시를 넣는다 */
+const SECRET_PATH_SEGMENT = /^(\/invite\/)[^/?#]+/;
 
 /** 현재 URL(또는 path)에서 캠페인 파라미터만 남긴 page_location */
 function safeLocation(path?: string): string {

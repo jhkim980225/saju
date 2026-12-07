@@ -3,7 +3,7 @@ import type { UserDto } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import { atomic, type Unit } from '../../db/atomic.js';
 import { isUniqueViolation, type Db } from '../../db/client.js';
-import { attendance, chatMessages, compatInvites, creditLedger, entitlements, gifts, orders, passwordResets, profiles, pushTokens, refreshTokens, reports, tarotReadings, users, webhookEvents, type User } from '../../db/schema.js';
+import { attendance, chatMessages, compatInvites, creditLedger, entitlements, passwordResets, profiles, pushTokens, refreshTokens, reports, tarotReadings, users, webhookEvents, type User } from '../../db/schema.js';
 import { conflict, notFound } from '../../lib/errors.js';
 import { userEventsWhere } from '../../lib/requestClaim.js';
 import { newId } from '../../lib/ids.js';
@@ -223,8 +223,7 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
     /**
      * 게스트 데이터(프로필·리포트·상담·타로 기록)를 기존 회원 계정으로 옮기고 게스트를 정리한다.
      * 게스트로 사주를 저장한 뒤 "이미 있는 계정"으로 로그인한 경우의 유실을 막는다.
-     * 게스트는 결제할 수 없어서(commerce: LOGIN_REQUIRED) 주문·유상 질문권은 옮길 것이 없다. 다만 게스트로 받은 선물의 열람 권한이 있을 수 있어
-     * 권한(회원이 이미 같은 키를 가졌으면 회원 것을 남긴다)과 선물의 받은 사람을 회원으로 옮긴다(docs/features/gift.md).
+     * 게스트는 결제할 수 없어서(commerce: LOGIN_REQUIRED) 주문·열람 권한·유상 질문권은 옮길 것이 없다.
      * 궁합 초대(보낸 초대·받아 연결한 초대)도 회원으로 옮긴다(docs/features/compatibility.md).
      * 출석 기록도 옮긴다(회원이 같은 날 출석했으면 회원 것을 남긴다, docs/features/attendance.md).
      * 무상 질문권(앱 보상형 광고 등)이 남아 있으면 회원 계정으로 넘기고 두 원장에 이동을 적는다.
@@ -263,14 +262,6 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
             ),
         );
         u.write(db.update(tarotReadings).set({ userId }).where(eq(tarotReadings.userId, guestUserId)));
-        // 게스트로 받은 선물의 권한 — (사용자, 키) 유니크라 회원이 같은 키를 이미 가졌으면 게스트 것을 지우고 나머지를 옮긴다
-        u.write(
-          db
-            .delete(entitlements)
-            .where(and(eq(entitlements.userId, guestUserId), sql`exists (select 1 from ${entitlements} as m where m.user_id = ${userId} and m.key = ${entitlements.key})`)),
-        );
-        u.write(db.update(entitlements).set({ userId }).where(eq(entitlements.userId, guestUserId)));
-        u.write(db.update(gifts).set({ redeemedByUserId: userId, updatedAt: Date.now() }).where(eq(gifts.redeemedByUserId, guestUserId)));
         // 궁합 초대 — 게스트로 보낸 초대와 게스트로 받아 연결한 초대를 회원으로 옮긴다(사주도 함께 옮겨지므로 프로필 ID 는 그대로)
         u.write(db.update(compatInvites).set({ inviterUserId: userId, updatedAt: Date.now() }).where(eq(compatInvites.inviterUserId, guestUserId)));
         u.write(db.update(compatInvites).set({ inviteeUserId: userId, updatedAt: Date.now() }).where(eq(compatInvites.inviteeUserId, guestUserId)));
@@ -309,19 +300,12 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
         db.delete(attendance).where(eq(attendance.userId, id)),
         // 요청 ID 선점 기록(꿈풀이 결과·프로필 이름이 담긴다)과 토스 날짜 열기 기록 — lib/requestClaim.ts
         db.delete(webhookEvents).where(userEventsWhere(id)),
-        // 산 선물의 호칭·메시지(사용자가 쓴 글)를 지운다. 받기 전 선물은 받는 사람이 그대로 받을 수 있다(결제 기록과 함께 남는다).
-        // 결제하지 않은 선물 주문에 남은 호칭·메시지도 지운다
-        db.update(gifts).set({ senderLabel: null, recipientLabel: null, message: null, updatedAt: Date.now() }).where(eq(gifts.buyerUserId, id)),
         // 궁합 초대 — 보낸 초대는 지우고(받은 사람 쪽 결과도 사라진다), 받아 연결한 초대는 공유를 그만둔 것으로 바꾼다
         db.delete(compatInvites).where(eq(compatInvites.inviterUserId, id)),
         db
           .update(compatInvites)
           .set({ status: 'revoked', inviteeUserId: null, inviteeProfileId: null, inviteeLabel: null, consentedAt: null, updatedAt: Date.now() })
           .where(eq(compatInvites.inviteeUserId, id)),
-        db
-          .update(orders)
-          .set({ metadata: sql`json_remove(${orders.metadata}, '$.giftLabel', '$.giftMessage', '$.giftSender')` })
-          .where(and(eq(orders.userId, id), sql`json_extract(${orders.metadata}, '$.gift') is not null`)),
         db
           .update(users)
           .set({ email: null, passwordHash: null, providerUserId: null, providerRefreshToken: null, deviceId: null, nickname: '탈퇴한 사용자', deletedAt: Date.now(), updatedAt: Date.now() })

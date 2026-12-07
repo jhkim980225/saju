@@ -91,7 +91,6 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 | [taekil.md](docs/features/taekil.md) | 택일 |
 | [auth.md](docs/features/auth.md) | 게스트, 가입·로그인, 소셜 로그인, 비밀번호, 게스트 병합, 탈퇴, 로그인 잠금 |
 | [payments.md](docs/features/payments.md) | 상품·주문·결제·인앱결제·웹훅·환불·권한·질문권 원장·관리자 API |
-| [gift.md](docs/features/gift.md) | 신년운세 선물하기(웹만): 선물 주문·링크·받기·환불·게스트 병합 |
 | [push.md](docs/features/push.md) | 오늘의 운세 푸시 |
 | [attendance.md](docs/features/attendance.md) | 출석 체크(7일 연속 방문에 무상 질문권 1회) |
 | [ads-analytics.md](docs/features/ads-analytics.md) | 광고, 보상형 광고, 분석, 공유 |

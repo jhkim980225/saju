@@ -4,7 +4,6 @@
  */
 import { z } from 'zod';
 import { PROFILE_RELATIONS, type ProfileRelation } from './profile';
-import { giftOptionSchema } from './gift.js';
 import type {
   CompatibilityResult,
   DaeunInfo,
@@ -503,8 +502,6 @@ export interface ProductDto {
   perUserLimit: number | null;
   /** 이 사용자가 더 구매할 수 있는가 */
   purchasable: boolean;
-  /** 선물하기로 살 수 있는 상품인가(웹 결제만 — 앱·토스 빌드는 선물 진입점을 숨긴다) */
-  giftable?: boolean;
   saleEndsAt: string | null;
   badge: string | null;
   comingSoon: boolean;
@@ -527,11 +524,8 @@ export const orderCreateSchema = z.object({
    * 사용자가 "결제하지 않았다"고 확인한 뒤 같은 주문으로 결제창을 다시 연다(새 주문을 만들지 않는다)
    */
   resumeOrderId: z.string().max(64).optional(),
-  /** 선물하기(웹 결제·선물할 수 있는 상품만) — 산 사람에게 지급하지 않고 결제 확정 때 선물 링크를 만든다. 프로필은 받는 사람이 고른다 */
-  gift: giftOptionSchema.optional(),
 });
 export type OrderCreateDto = z.input<typeof orderCreateSchema>;
-export * from './gift.js';
 export * from './compatInvite.js';
 
 export type OrderStatus = 'pending' | 'paid' | 'failed' | 'canceled' | 'refunded';
@@ -545,8 +539,6 @@ export interface OrderDto {
   provider: PaymentProvider;
   createdAt: string;
   paidAt: string | null;
-  /** 선물하기로 산 주문 */
-  gift?: boolean;
 }
 
 /** 주문 생성 결과 — 클라이언트는 provider 에 맞는 결제창을 띄운다 */

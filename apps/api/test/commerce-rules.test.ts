@@ -1,6 +1,6 @@
 /**
  * 결제 규칙 회귀 테스트(2026-11-26 조치)
- * - 같은 권한 키를 두 주문이 줄 때 한 주문을 환불해도 다른 유효 주문의 권한은 남는다
+ * - 같은 권한 키를 두 주문이 줄 때 한 주문을 환불해도 다른 유효 주문의 권한은 남는다(넘겨받을 주문은 권한 행 주인의 주문에서만 찾는다)
  * - 한도 초과 미지급 주문의 상태 규칙(결제사에서 취소했으면 canceled)
  * - 인앱결제: 결제 전 확인(/payments/iap/check), 이미 가진 콘텐츠·판매 중지·한도 초과 거절과 details.finish,
  *   같은 거래를 다시 검증해도 같은 답, 대상 프로필을 잃은 복구는 대표 프로필로 채움, 이미 처리한 거래는 대상 확인 없이 마무리
@@ -11,7 +11,7 @@ import type { App } from '../src/app.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { createDb, runMigrations, type Db } from '../src/db/local.js';
-import { orders, products, webhookEvents } from '../src/db/schema.js';
+import { entitlements, orders, products, users, webhookEvents } from '../src/db/schema.js';
 import { seedProducts } from '../src/db/seed.js';
 
 const BIRTH = { calendar: 'solar', year: 1990, month: 5, day: 15, hour: 14, minute: 30, gender: 'male' } as const;
@@ -90,6 +90,25 @@ describe('같은 권한 키를 주는 두 주문', () => {
     const rs = await Promise.all([refund(lifetime.orderId), refund(bundle.orderId)]);
     expect(rs.map((r) => r.status)).toEqual([200, 200]);
     expect(await keys(m.token)).not.toContain(`report:lifetime:${m.profileId}`);
+  });
+
+  it('넘겨받을 주문은 권한 행 주인의 주문에서만 찾는다 — 주문한 사람의 다른 유효 주문이 남의 권한을 떠받치지 않는다', async () => {
+    // 지금은 권한을 늘 주문한 사람에게 주므로, 권한 행이 다른 사용자에게 있는 상황(계정 이전 등)은 DB 로 직접 만든다
+    const a = await member();
+    const lifetime = await buy(a.token, 'report_saju_lifetime', a.profileId);
+    const bundle = await buy(a.token, 'bundle_newyear_2027', a.profileId);
+    expect(bundle.confirm.status).toBe(200);
+    const b = await member();
+    const key = `report:lifetime:${a.profileId}`;
+    const [bUser] = await db.select({ id: users.id }).from(users).where(eq(users.email, `rules${seq}@example.com`));
+    await db.update(entitlements).set({ userId: bUser!.id }).where(eq(entitlements.orderId, lifetime.orderId));
+    expect(await keys(b.token)).toContain(key);
+
+    expect((await refund(lifetime.orderId)).status).toBe(200);
+    // b 에게는 넘겨받을 자기 주문이 없으니 지운다(a 의 신년 패키지로 넘기지 않는다). a 의 패키지가 준 신년운세는 그대로다
+    expect(await keys(b.token)).not.toContain(key);
+    expect((await db.select().from(entitlements).where(eq(entitlements.orderId, bundle.orderId))).map((e) => e.key)).not.toContain(key);
+    expect(await keys(a.token)).toContain(`report:yearly:${a.profileId}:2027`);
   });
 });
 
