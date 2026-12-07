@@ -31,6 +31,8 @@ export function configRoutes({ ctx }: RouteKit) {
         tossAuth: ctx.services.tossAuth.enabled(),
         tossIap: ctx.services.tossIap.enabled(),
         tossRewards: ctx.services.tossRewards.enabled(),
+        /** 신년운세 선물하기 — 웹 결제(그로블)가 설정돼 있을 때만. 앱·토스 빌드는 이 값과 관계없이 진입점을 숨긴다 */
+        gift: ctx.services.gateways.active.isConfigured(),
       },
       supportEmail: cfg.SUPPORT_EMAIL ?? null,
       // 약관·처리방침 변경 등 서비스 공지(SERVICE_NOTICES) — 웹·앱이 화면 위쪽에 띄운다(apps/web/src/components/NoticeBar.tsx)

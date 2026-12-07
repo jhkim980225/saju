@@ -7,13 +7,14 @@
  * 함께 sitemap.xml·robots.txt 를 만든다(주소 기준: PUBLIC_WEB_URL, 기본 https://daldalsaju.com, 끝 슬래시·www 없는 대표 주소).
  * sitemap 에는 사전 렌더링해서 canonical 이 자기 자신인 주소만 넣는다(쿼리 주소는 정적 파일을 만들 수 없어 넣지 않는다).
  *
- * 실행: `npm run build -w @saju/web` 뒤에 자동(package.json build). 제목·설명은 화면 쪽(ZodiacPage·HoroscopePage·DreamPages)과 같아야 한다.
+ * 실행: `npm run build -w @saju/web` 뒤에 자동(package.json build). 제목·설명은 화면 쪽(ZodiacPage·HoroscopePage·DreamPages·AccuracyPage)과 같아야 한다.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FREE_FORTUNE_PERIODS, STAR_SIGNS, ZODIAC_ANIMALS, starSignDates, type FreeFortunePeriod, type ZodiacAnimal } from '@saju/shared';
 import { DREAM_ENTRIES, dreamTitle } from '@saju/shared/dream';
+import { ACCURACY_META, ACCURACY_PATH } from '../src/lib/accuracy.ts';
 import { NOINDEX_PREFIXES } from '../src/lib/pageMeta.ts';
 
 const DIST = path.resolve(fileURLToPath(new URL('../dist', import.meta.url)));
@@ -61,6 +62,8 @@ export function routes(): Route[] {
     { path: '/legal/refund', title: `청약 철회·환불 규정 | ${SITE}`, description: '달달사주 유료 콘텐츠의 청약 철회와 환불 기준, 환불 절차입니다.', changefreq: 'monthly', priority: 0.1 },
     { path: '/legal/disclaimer', title: `면책 고지 | ${SITE}`, description: '달달사주의 사주·운세·타로 콘텐츠가 참고 정보라는 점과 AI 풀이에 관한 안내입니다.', changefreq: 'monthly', priority: 0.1 },
     { path: '/basics', title: `사주 기초 — 사주를 처음 접하는 분을 위한 안내 | ${SITE}`, description: '사주팔자, 천간과 지지, 일간, 오행, 십성, 용신, 대운까지 사주 풀이를 읽는 데 필요한 기본 개념을 순서대로 정리했습니다.', changefreq: 'monthly', priority: 0.7 },
+    // 제목·설명은 화면(AccuracyPage)의 usePageMeta 와 같은 값(lib/accuracy.ts)을 쓴다
+    { path: ACCURACY_PATH, title: ACCURACY_META.title, description: ACCURACY_META.description, changefreq: 'monthly', priority: 0.6 },
     { path: '/tojeong', title: `토정비결 — 생년월일로 보는 한 해의 흐름 | ${SITE}`, description: '토정비결 144괘로 보는 한 해 운세와 열두 달 흐름. 생년월일만 넣으면 무료로 볼 수 있어요.', changefreq: 'weekly', priority: 0.8 },
     { path: '/manse', title: `만세력 — 날짜별 간지와 24절기 | ${SITE}`, description: '날짜를 고르면 그날의 연주·월주·일주와 그해 24절기 시각을 보여 주는 무료 만세력입니다.', changefreq: 'monthly', priority: 0.6 },
     { path: '/tarot', title: `타로 — 웨이트-스미스 전통 해석으로 보는 오늘의 카드 | ${SITE}`, description: '오늘의 카드는 무료. 연애·돈·일 등 고민별 펼침으로 카드의 전통적인 뜻을 살펴봅니다.', changefreq: 'weekly', priority: 0.7 },

@@ -6,7 +6,7 @@
  * - SPA 이므로 GA4 자동 page_view 는 끄고(send_page_view:false) 라우트 변경 때 track('page_view') 로 수동 전송한다(App.tsx RootLayout).
  *   Meta Pixel 의 history 자동 PageView 도 끈다(disablePushState) — 중복 집계 방지.
  * - 개인정보(생년월일·이메일·이름·전화번호 등)는 보내지 않는다: sanitize() 가 키 이름/값 형태로 걸러내고,
- *   page_location 은 utm_* 등 캠페인 파라미터만 남기고 나머지 쿼리(OAuth code, 결제키 등)와 해시를 지운다.
+ *   page_location 은 utm_* 등 캠페인 파라미터와 ref(결과 이미지 카드로 들어온 유입, 예: card_saju)만 남기고 나머지 쿼리(OAuth code, 결제키 등)와 해시를 지운다.
  * - purchase / checkout_started 는 props.price(또는 value, 원 단위)를 value 로, currency 는 항상 'KRW'.
  *   props.orderId 가 있으면 GA4 transaction_id · Meta eventID 로 쓰고, 같은 주문의 purchase 는 이 기기에서 한 번만 보낸다
  *   (결제 확인 화면을 다시 열어도 중복 없음 — 주문 ID 로 거르지 못하는 카카오 픽셀 포함).
@@ -269,18 +269,20 @@ function omit(p: Params, keys: string[]): Params {
   return Object.fromEntries(Object.entries(p).filter(([k]) => !keys.includes(k)));
 }
 
-const CAMPAIGN_PARAMS = /^(utm_[a-z]+|gclid|gbraid|wbraid|fbclid)$/i;
+const CAMPAIGN_PARAMS = /^(utm_[a-z]+|gclid|gbraid|wbraid|fbclid|ref)$/i;
 
 /**
  * 주소에 일회용 비밀 값이 들어가는 화면 — 비밀번호 재설정(token), 소셜 로그인 콜백(code·state), 결제 결과(paymentKey 등).
  * Meta·카카오 픽셀은 PageView 를 보낼 때 SDK 가 document.location.href 를 통째로 보내므로 이 화면에서는 PageView 를 보내지 않는다(보안 점검 2026-11-30)
  */
-const SECRET_URL_PATHS = /^\/(password\/reset|auth\/callback|payments)(\/|$)/;
+const SECRET_URL_PATHS = /^\/(password\/reset|auth\/callback|payments|gift|invite)(\/|$)/;
+/** 경로 자체에 일회용 비밀 값이 있는 화면 — 선물 링크(/gift/<토큰>)·궁합 초대 링크(/invite/<토큰>). page_location 에는 토큰 대신 자리 표시를 넣는다 */
+const SECRET_PATH_SEGMENT = /^(\/(?:gift|invite)\/)[^/?#]+/;
 
 /** 현재 URL(또는 path)에서 캠페인 파라미터만 남긴 page_location */
 function safeLocation(path?: string): string {
   const loc = window.location;
-  const url = new URL(path && path.startsWith('/') ? path : loc.pathname, loc.origin);
+  const url = new URL((path && path.startsWith('/') ? path : loc.pathname).replace(SECRET_PATH_SEGMENT, '$1_'), loc.origin);
   const src = new URLSearchParams(loc.search);
   for (const [k, v] of src) if (CAMPAIGN_PARAMS.test(k)) url.searchParams.append(k, v);
   return url.href;

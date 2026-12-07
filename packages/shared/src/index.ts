@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { PROFILE_RELATIONS, type ProfileRelation } from './profile';
+import { giftOptionSchema } from './gift.js';
 import type {
   CompatibilityResult,
   DaeunInfo,
@@ -315,6 +316,36 @@ export interface DailyFortuneDto {
   basis?: string;
 }
 
+/** 이달의 흐름 — 볼 수 있는 달은 이번 달(KST) 앞뒤로 이만큼(지난달~다음 달) */
+export const FORTUNE_MONTH_SPAN = 1;
+
+/** 이달의 흐름(POST /fortune/month) — 저장한 사주(profileId, 로그인 필요) 또는 비회원 생년월일(birth) */
+export const fortuneMonthRequestSchema = z
+  .object({
+    profileId: idString.optional(),
+    birth: birthInputSchema.optional(),
+    year: z.number().int().min(1900).max(2100),
+    month: z.number().int().min(1).max(12),
+  })
+  .refine((v) => Boolean(v.profileId || v.birth), { message: '사주 정보가 필요해요.' });
+export type FortuneMonthRequestDto = z.input<typeof fortuneMonthRequestSchema>;
+
+/** 이달의 흐름 하루 칸 — 같은 날의 GET·POST /fortune/daily 와 같은 값 */
+export interface FortuneMonthDayDto {
+  date: string;
+  score: number;
+  grade: FortuneEvaluation['grade'];
+  gradeLabel: string;
+  headline: string;
+}
+
+export interface FortuneMonthDto {
+  year: number;
+  month: number;
+  profileId: string | null;
+  days: FortuneMonthDayDto[];
+}
+
 export const yearlyRequestSchema = z.object({
   profileId: idString,
   year: z.number().int().min(1900).max(2100),
@@ -472,6 +503,8 @@ export interface ProductDto {
   perUserLimit: number | null;
   /** 이 사용자가 더 구매할 수 있는가 */
   purchasable: boolean;
+  /** 선물하기로 살 수 있는 상품인가(웹 결제만 — 앱·토스 빌드는 선물 진입점을 숨긴다) */
+  giftable?: boolean;
   saleEndsAt: string | null;
   badge: string | null;
   comingSoon: boolean;
@@ -494,8 +527,12 @@ export const orderCreateSchema = z.object({
    * 사용자가 "결제하지 않았다"고 확인한 뒤 같은 주문으로 결제창을 다시 연다(새 주문을 만들지 않는다)
    */
   resumeOrderId: z.string().max(64).optional(),
+  /** 선물하기(웹 결제·선물할 수 있는 상품만) — 산 사람에게 지급하지 않고 결제 확정 때 선물 링크를 만든다. 프로필은 받는 사람이 고른다 */
+  gift: giftOptionSchema.optional(),
 });
 export type OrderCreateDto = z.input<typeof orderCreateSchema>;
+export * from './gift.js';
+export * from './compatInvite.js';
 
 export type OrderStatus = 'pending' | 'paid' | 'failed' | 'canceled' | 'refunded';
 
@@ -508,6 +545,8 @@ export interface OrderDto {
   provider: PaymentProvider;
   createdAt: string;
   paidAt: string | null;
+  /** 선물하기로 산 주문 */
+  gift?: boolean;
 }
 
 /** 주문 생성 결과 — 클라이언트는 provider 에 맞는 결제창을 띄운다 */
@@ -580,6 +619,36 @@ export interface WalletDto {
   freeCredits: number;
   ledger: { id: string; delta: number; reason: string; source: 'paid' | 'free'; memo: string | null; balanceAfter: number; createdAt: string }[];
   entitlements: { key: string; expiresAt: string | null; createdAt: string }[];
+}
+
+// ---------------------------------------------------------------------------
+// 출석 체크 (docs/features/attendance.md)
+// ---------------------------------------------------------------------------
+
+/** 연속 출석 보상 주기(일) — 이 날수만큼 이어서 출석한 날에 무상 질문권을 준다 */
+export const ATTENDANCE_CYCLE_DAYS = 7;
+/** 한 주기를 채웠을 때 주는 무상 질문권 수 */
+export const ATTENDANCE_REWARD_CREDITS = 1;
+
+/** POST /attendance/check 응답 — 같은 날 다시 불러도 같은 출석을 돌려준다(firstCheckToday 만 false) */
+export interface AttendanceDto {
+  /** 출석한 KST 날짜 'YYYY-MM-DD' */
+  date: string;
+  /** 연속 출석 일수(오늘 포함) */
+  streak: number;
+  /** 이번 주기에서 오늘이 몇째 날인지(1~ATTENDANCE_CYCLE_DAYS) */
+  cycleDay: number;
+  cycleDays: number;
+  /** 주기를 채우면 받는 질문권 수 */
+  rewardCredits: number;
+  /** 오늘 출석으로 받은 질문권 수(0이면 받지 않음) */
+  rewardedToday: number;
+  /** 주기를 채웠지만 이번 달 지급 상한에 걸려 주지 않았으면 'MONTHLY_CAP' */
+  rewardSkipped: 'MONTHLY_CAP' | null;
+  /** 이번 요청이 오늘의 첫 출석인가 — 지급 안내(토스트)는 이때만 띄운다 */
+  firstCheckToday: boolean;
+  /** 현재 질문권 잔액 */
+  credits: number;
 }
 
 // ---------------------------------------------------------------------------

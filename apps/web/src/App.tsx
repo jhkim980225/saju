@@ -29,11 +29,17 @@ const ConfirmPage = lazyPage(() => import('./pages/ConfirmPage'), 'ConfirmPage')
 const LegalPage = lazyPage(() => import('./pages/MiscPages'), 'LegalPage');
 const MansePage = lazyPage(() => import('./pages/MiscPages'), 'MansePage');
 const BasicsPage = lazyPage(() => import('./pages/BasicsPage'), 'BasicsPage');
+const AccuracyPage = lazyPage(() => import('./pages/AccuracyPage'), 'AccuracyPage');
 const MenuPage = lazyPage(() => import('./pages/MiscPages'), 'MenuPage');
 const MyPage = lazyPage(() => import('./pages/MyPage'), 'MyPage');
 const MySajuPage = lazyPage(() => import('./pages/MySajuPage'), 'MySajuPage');
 const PaymentSuccessPage = lazyPage(() => import('./pages/PaymentResultPages'), 'PaymentSuccessPage');
 const PaymentFailPage = lazyPage(() => import('./pages/PaymentResultPages'), 'PaymentFailPage');
+const GiftTokenPage = lazyPage(() => import('./pages/GiftPage'), 'GiftTokenPage');
+const GiftPage = lazyPage(() => import('./pages/GiftPage'), 'GiftPage');
+const InviteTokenPage = lazyPage(() => import('./pages/CompatInvitePage'), 'InviteTokenPage');
+const InvitePage = lazyPage(() => import('./pages/CompatInvitePage'), 'InvitePage');
+const CompatInviteResultPage = lazyPage(() => import('./pages/CompatInvitePage'), 'CompatInviteResultPage');
 const PaymentsPage = lazyPage(() => import('./pages/PaymentsPage'), 'PaymentsPage');
 const ReportsPage = lazyPage(() => import('./pages/ReportsPage'), 'ReportsPage');
 const ReportViewPage = lazyPage(() => import('./pages/ReportsPage'), 'ReportViewPage');
@@ -130,6 +136,12 @@ export const routes = [
       { path: '/auth/callback/:provider', element: <OAuthCallbackPage /> },
       { path: '/payments/success', element: <PaymentSuccessPage /> },
       { path: '/payments/fail', element: <PaymentFailPage /> },
+      // 선물 받기 — 받는 사람이 한 가지 일에 집중하는 화면(하단 탭 없음). /gift/:token 은 토큰을 저장소로 옮기고 /gift 로 바꾼다
+      { path: '/gift/:token', element: <GiftTokenPage /> },
+      { path: '/gift', element: <GiftPage /> },
+      // 궁합 초대 받기 — 받은 사람이 한 가지 일에 집중하는 화면(하단 탭 없음). /invite/:token 은 토큰을 저장소로 옮기고 /invite 로 바꾼다
+      { path: '/invite/:token', element: <InviteTokenPage /> },
+      { path: '/invite', element: <InvitePage /> },
       // 화면 아래에 고정 버튼 막대가 있는 흐름(입력·확인·질문·카드 뽑기)과 한 가지 일에 집중하는 화면(로그인·결제 결과·인쇄용 요약·리포트 보기)은
       // 하단 탭 없이 두고, 나머지는 모두 하단 탭을 보여 다른 메뉴로 바로 이어지게 한다
       { path: '/tarot/ask', element: <TarotAskPage /> },
@@ -146,6 +158,7 @@ export const routes = [
           { path: '/store', element: <StorePage /> },
           { path: '/manse', element: <MansePage /> },
           { path: '/basics', element: <BasicsPage /> },
+          { path: '/accuracy', element: <AccuracyPage /> },
           { path: '/legal/:doc', element: <LegalPage /> },
           { path: '/tarot/daily', element: <TarotDailyPage /> },
           { path: '/tarot/r/:id', element: <TarotResultPage /> },
@@ -159,6 +172,7 @@ export const routes = [
           { path: '/today', element: <TodayPage /> },
           { path: '/saju', element: <MySajuPage /> },
           { path: '/compatibility', element: <CompatibilityPage /> },
+          { path: '/compatibility/invites/:id', element: <CompatInviteResultPage /> },
           { path: '/ask', element: <AskPage /> },
           { path: '/tarot', element: <TarotHomePage /> },
           { path: '/my', element: <MyPage /> },

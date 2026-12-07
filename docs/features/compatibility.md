@@ -6,7 +6,7 @@
 
 저장한 두 사람의 사주로 궁합 점수와 요약을 무료로 보여 주고, 상세 풀이와 궁합 리포트를 유료(`report_compat` 5,900원, 또는 2027 신년 패키지의 궁합 1회권)로 연다. 무료 화면은 규칙 기반이며 AI 를 쓰지 않는다.
 
-운영 상태: **운영 중**.
+운영 상태: **운영 중**. 궁합 초대 링크(아래 절)는 코드 완료, 운영 반영 전(마이그레이션 `0008_compat_invites.sql` 적용 필요).
 
 ## 사용자 흐름
 
@@ -15,7 +15,7 @@
 3. 관계(연인·친구 등)는 고르지 않는다. 결과는 두 사람의 사주만으로 정해진다. 두 사람이 정해지면 `POST /compatibility` 로 점수·등급·한 줄·항목별 점수(성격·끌림·안정·보완)와 섹션을 받는다.
 4. 잠긴 섹션을 누르면 먼저 지갑(`GET /wallet`)에서 궁합 1회권 수를 본다. 1회권이 있으면 "궁합 1회권 n장을 가지고 있어요. A × B 궁합에 1장을 쓰면 …" 확인 시트를 띄우고, '1회권 1장 쓰기'를 누르면 `POST /reports { type: 'compatibility' }` 가 1회권을 써서 두 사람 조합을 연다. "궁합 1회권을 사용했어요" 알림을 띄운 뒤 화면을 다시 불러온다. 1회권이 없으면 요청 없이 결제 시트(궁합 리포트 + 대상 연도의 신년 패키지 `bundle_newyear_<targetFortuneYear()>`, 그해 상품이 없으면 빠짐)를 연다. 확인 뒤 1회권이 그사이 없어졌으면 402 가 오고 결제 시트를 연다.
 5. 결제 뒤에는 `/compatibility?a=&b=` 로 돌아온다. 잠금이 모두 풀리면 '궁합 리포트 전체' 카드(`OpenReportCard`)가 붙고, 여기서 리포트를 연다.
-6. 공유 버튼은 두 사람 이름이 들어간 문구와 `/compatibility` 링크를 보낸다. 생년월일은 넣지 않는다. 카카오톡 공유는 키가 없어 꺼져 있고 링크 복사·시스템 공유만 된다.
+6. 공유 버튼은 "우리 둘, 어디가 잘 맞을까요?" 문구와 `/compatibility` 링크를 보낸다(링크 문구에는 두 사람의 이름을 넣지 않는다). 생년월일은 넣지 않는다. 카카오톡 공유는 키가 없어 꺼져 있고 링크 복사·시스템 공유·이미지 저장이 된다. 이미지 저장은 두 사람의 이름(화면에 보이는 그대로)·점수·등급·한 줄 결론을 담은 1080×1920 궁합 카드를 만들고, 받은 사람은 `/compatibility?ref=card_compat` 로 들어온다([ads-analytics.md](ads-analytics.md) 공유).
 
 ## 관련 파일
 
@@ -65,6 +65,87 @@
 - **이미 열린 조합**은 1회권을 쓰지 않는다. 1회권이 없을 때는 동시에 다른 요청이 방금 연 경우를 대비해 권한을 한 번 더 확인한다.
 - 같은 사람끼리는 리포트를 만들 수 없다(400). 화면의 고르기 시트도 이미 고른 사람을 목록에서 뺀다.
 - 결제는 회원만 할 수 있다. 1회권 사용(`POST /reports`)은 결제가 아니므로 토큰만 있으면 된다.
+
+## 궁합 초대 링크
+
+> 2026-12-03 추가. 상대의 생년월일을 몰라도 링크 하나로 상대가 자기 생년월일만 넣으면 두 사람 모두 궁합 결과를 본다(한 명이 쓰면 한 명이 더 들어온다).
+
+**사용자 결정(2026-12)**: 받는 사람은 "입력한 생년월일로 계산한 궁합 결과(점수·풀이)가 초대한 사람에게도 보여요. 생년월일과 사주 원국은 보이지 않아요."에 동의해야 진행한다. 상대의 생년월일·태어난 시각·원국은 어느 쪽에도 보여 주지 않는다(API 응답에도 넣지 않는다). 유료 궁합 리포트는 이번 범위에서 뺐다(상대의 사주가 내 계정에 없다).
+
+### 흐름
+
+| 화면 | 주소 | 비고 |
+|---|---|---|
+| 진입 카드·만들기 시트 | `/compatibility` 의 '상대에게 링크 보내기' | PC 는 오른쪽 4칸(두 사람 고르기 아래), 모바일은 결과 아래(`useDesktop` 으로 한 번만 그린다). 토스 빌드에서는 숨긴다 |
+| 초대로 본 궁합 목록 | `/compatibility` 의 '초대로 본 궁합' | 받은 초대·보낸 초대가 하나라도 있을 때만 |
+| 초대 받기 | `/invite/:token` → `/invite` | 하단 탭 없는 집중 화면(`App.tsx` 의 `TabLayout` 밖) |
+| 결과 | `/compatibility/invites/:id` | 두 사람 모두. 하단 탭 있음 |
+
+**초대한 사람**(로그인 또는 게스트, 저장한 사주가 있어야 한다)
+
+1. 궁합 화면에서 첫 사람(`a`, 기본은 대표 사주)을 고른 상태로 '초대 링크 만들기'를 누른다. 시트에 '초대에 쓸 내 사주'와 '상대 화면에 보일 내 이름(선택, 20자)'이 있다. 이름은 닉네임으로 미리 채우되, 이메일 가입의 기본 닉네임(이메일 앞부분)이면 비워 둔다(선물하기의 `defaultSenderName` 을 그대로 쓴다).
+2. '링크 만들기' → `POST /compat-invites` → 링크·링크 복사·링크 보내기(공용 공유 시트, 카카오톡은 키가 있을 때만)·기한. 공유 문구는 "우리 둘의 궁합을 같이 볼까요? 링크를 열고 생년월일을 입력하면 궁합 결과를 함께 볼 수 있어요."로 이름·일주를 넣지 않는다.
+3. 목록의 연결 전 초대는 '링크 보기'(이 탭에서 만든 링크면 그대로, 아니면 '링크 다시 만들기' — 전 링크는 열리지 않는다, 확인을 받는다)와 '지우기'. 연결되면 상대가 적은 이름(없으면 '상대')과 '결과 보기'. 받은 사람이 공유를 그만두면 '공유가 끝난 초대'로 남고 결과는 열리지 않는다.
+
+**받은 사람**(게스트 가능)
+
+1. `/invite/<토큰>` 을 열면 토큰을 이 기기 저장소(`yd.inviteToken`)로 옮기고 주소를 `/invite` 로 바꾼다(사주 입력·로그인을 다녀와도 이어서 받고, 주소의 토큰이 기록·분석 도구에 남지 않는다).
+2. 초대한 분 이름(없으면 '달달사주 회원이 궁합을 보자고 초대했어요'), 설명, "상대의 생년월일과 사주 원국은 두 사람 모두에게 보이지 않아요" 안내를 보인다.
+3. 저장한 사주가 있으면 고르고(하나뿐이거나 방금 입력했으면 미리 선택), 없으면 '내 생년월일 입력하기' → 기존 사주 입력 화면(`/profiles/new?save=1&relation=self&next=/invite?picked=new`, 게스트 세션 자동 생성) → 돌아온다. 사주는 받은 사람의 계정에 저장된다(받은 사람 본인 데이터).
+4. '초대한 분 화면에 보일 내 이름(선택, 20자)' — 비워 두면 '상대'로 보인다. 동의 문구와 '(필수) 위 내용에 동의해요' 체크가 있어야 '궁합 보기'가 눌린다. 서버도 `consent: true` 가 없으면 400 이다.
+5. 받으면 토큰을 지우고 결과 화면으로 간다. 결과 화면에는 '공유 그만두기', '내 사주 보기', 게스트면 "가입하면 계정으로 이어져요"와 '가입하고 이어 보기'가 있다.
+6. 같은 링크를 다시 열면 연결한 본인은 '궁합 결과 보기', 초대한 본인은 '내가 보낸 초대예요', 다른 사람은 '이미 다른 분이 연결한 초대예요'(초대한 분 이름도 숨김), 공유가 끝났거나 기간이 지났으면 그 안내를 보인다.
+
+### 결과에 담는 것
+
+결과는 볼 때마다 서버가 양쪽 사주로 계산한다(`calculateCompatibility`, `buildCompatibilitySections`). 보는 사람이 `a`(내 사주 이름), 상대가 `b`(상대가 적은 이름, 없으면 '상대')다.
+
+| 담는 것 | 빼는 것 |
+|---|---|
+| 점수·등급·항목별 점수 4개, 등급 이름, 한 줄 평, 무료 섹션('한눈에 보는 궁합') | 두 사람의 `chart`·`dayPillar`·`zodiac`(일반 궁합 응답 `CompatibilityDto` 의 a·b), 근거 목록 `factors`, 섹션의 `basis`(일간 글자가 들어 있다), 잠긴 섹션(미리보기 문단 포함)·`unlockProductId`·`toc`, 두 사람의 프로필 ID·생년월일·시각 |
+
+- 한 줄 평은 같은 등급 안에서 두 사람의 출생 시각으로 고르는 문장이라, 두 사람이 같은 글을 보게 초대한 사람 → 받은 사람 순서로 고른다. 점수·등급은 순서와 관계없이 같다.
+- 무료 섹션의 문장은 일반 궁합과 같은 풀이라 두 사람의 일간 성향 설명, 띠 이름(예: "닭띠와 용띠는…")처럼 사주에서 나온 해석이 들어갈 수 있다. 이것은 동의 문구의 '풀이'에 해당한다고 보았다. 생년월일·시각·원국 표·일주 글자는 없다.
+- 초대 결과 화면에는 결제 버튼이 없다. "상세 풀이와 궁합 리포트는 두 사람의 생년월일을 모두 아는 경우에 궁합 화면에서 볼 수 있어요"라고만 안내한다.
+
+### 규칙
+
+- **토큰**: 32바이트 난수(base64url 43자). DB 에는 SHA-256 만(`compat_invites.token_hash`, 유니크). 원문은 만들기·다시 만들기 응답에만 있고 웹은 그 탭의 `sessionStorage`(`yd.inviteLinks`)에만 기억한다. 토큰은 요청 본문으로만 보내고, `/compat-invites/lookup`·`/accept` 는 접속 IP 당 60초 10회(`inviteLimit`, 인증 제한 바인딩의 `invite:` 키). 분석 도구에는 `/invite/_` 로 가린 주소만 보내고 Meta·카카오 픽셀 PageView 는 보내지 않는다(`analytics.ts` 의 `SECRET_URL_PATHS`·`SECRET_PATH_SEGMENT`). `/invite`·`/compatibility/invites/` 는 noindex·robots Disallow(`NOINDEX_PREFIXES`).
+- **유효기간**: 만든 때부터 14일(`COMPAT_INVITE_TTL_DAYS`) 안에 연결해야 한다. 기간이 지난 대기 초대는 화면·API 에서 `expired` 로 보인다(DB 는 `pending` 그대로). 연결한 뒤에는 기한이 없다.
+- **한 번만**: `accept` 는 `atomic()` 안에서 "초대가 대기·같은 토큰·기한 전"을 묶음 실행 시점에 다시 확인하고 `status='pending'` 조건으로 갱신한다. 여러 사람이 동시에 받아도 한 사람만 연결되고 나머지는 409 `INVITE_ALREADY_ACCEPTED`. 링크 다시 만들기와 겹쳐도 옛 토큰으로는 연결되지 않는다. 연결한 본인이 다시 부르면 같은 `inviteId`.
+- **내 초대·남의 사주**: 초대한 본인은 받을 수 없다(409 `INVITE_OWN`). 만들기·받기 모두 내 프로필만(남의 것 404).
+- **대기 한도**: 연결 전(기간 안) 초대는 한 사람이 20개까지(`COMPAT_INVITE_PENDING_MAX`, `atomic` 으로 동시에 만들어도 넘지 않는다). 넘으면 409 `INVITE_LIMIT`.
+- **연결된 사주의 출생 정보**: 연결된 초대에 쓴 초대한 쪽 사주는 출생 정보를 바꿀 수 없다(409, 이름은 바꿀 수 있다). 출생 정보를 바꿔 가며 결과를 비교해 상대의 사주를 짐작하는 것을 막는다. 받은 사람은 자기 사주를 고칠 수 있다(동의한 본인 정보).
+- **공유 그만두기(받은 사람)**: `POST /:id/revoke` → `status='revoked'`, 받은 사람 쪽 값(사용자·사주·이름·동의 시각)을 지운다. 두 사람 모두 결과를 볼 수 없고 같은 링크로 다시 받을 수 없다.
+- **초대 지우기(초대한 사람)**: `DELETE /:id` → 행 삭제. 연결돼 있었다면 받은 사람 쪽 결과도 사라진다.
+- **사주 삭제**(`profiles.remove`): 그 사주로 보낸 초대는 지우고, 그 사주로 받아 연결한 초대는 공유를 그만둔 것으로 바꾼다(같은 묶음).
+- **탈퇴**(`deleteAccount`): 보낸 초대는 지우고, 받아 연결한 초대는 공유를 그만둔 것으로 바꾼다.
+- **게스트 병합**(`mergeGuestInto`): 게스트로 보낸 초대(`inviter_user_id`)와 받아 연결한 초대(`invitee_user_id`)를 회원으로 옮긴다. 사주도 같은 ID 로 옮겨지므로 연결은 그대로다.
+- **개인정보**: 호칭은 사용자가 쓴 글이라 로그·운영 알림에 넣지 않는다(테스트가 console 출력을 확인한다). 처리방침 4번에 초대로 상대에게 보이는 정보(결과·이름만, 생년월일·원국 제외)를 적었다([legal.md](legal.md)).
+
+### 데이터·API·파일
+
+**`compat_invites`**(`0008_compat_invites.sql`): `id`, `token_hash`(유니크), `inviter_user_id`(users 외래 키), `inviter_profile_id`, `inviter_label`, `status`(`pending`·`connected`·`revoked`), `expires_at`, `invitee_user_id`, `invitee_profile_id`, `invitee_label`, `consented_at`, `connected_at`, `created_at`, `updated_at`. 인덱스: `compat_invites_token_uq`, `compat_invites_inviter_idx(inviter_user_id, created_at)`, `compat_invites_invitee_idx(invitee_user_id)`. 프로필 ID 에는 외래 키를 걸지 않는다(D1 은 외래 키를 켜 두므로 사주 삭제가 막히지 않게, 정리는 `profiles.remove` 가 한다).
+
+API 는 [API.md 「궁합 초대 링크」](../API.md#궁합-초대-링크): `POST /compat-invites`, `GET /compat-invites`, `POST /compat-invites/lookup`, `POST /compat-invites/accept`, `POST /compat-invites/:id/link`, `GET /compat-invites/:id/result`, `POST /compat-invites/:id/revoke`, `DELETE /compat-invites/:id`.
+
+| 구분 | 경로 |
+|---|---|
+| 계약 | `packages/shared/src/compatInvite.ts`(스키마·DTO·`COMPAT_INVITE_*` 상수) |
+| API | `apps/api/src/modules/compatInvites/service.ts`, `routes.ts`, `apps/api/src/modules/profiles/service.ts`(사주 삭제 정리·출생 정보 변경 차단), `apps/api/src/modules/users/service.ts`(병합·탈퇴), `apps/api/src/app.ts`(`inviteLimit`) |
+| 데이터 | `apps/api/src/db/schema.ts`(`compatInvites`), `apps/api/drizzle/0008_compat_invites.sql` |
+| 웹 | `apps/web/src/lib/compatInvite.ts`, `apps/web/src/components/CompatInvitePanel.tsx`(진입 카드·시트·목록), `apps/web/src/pages/CompatInvitePage.tsx`(`InviteTokenPage`·`InvitePage`·`CompatInviteResultPage`), `CompatibilityPage.tsx`, `App.tsx`, `lib/analytics.ts`, `lib/pageMeta.ts`, `lib/legal.ts`(처리방침 4번) |
+| 테스트 | `apps/api/test/compat-invite.test.ts`(libSQL·`TEST_D1=1`), `apps/web/src/lib/__tests__/compatInvite.test.ts`, `apps/web/src/pages/__tests__/CompatInvitePage.test.tsx`, `e2e/compat-invite.spec.ts` |
+
+### 운영 반영 전 할 일
+
+1. `npm run db:migrate:remote -w @saju/api` 로 `0008_compat_invites.sql` 을 운영 D1 에 적용한 뒤 배포한다(새 테이블과 인덱스만 만든다). `0007_gifts.sql` 도 아직이면 함께 적용된다.
+2. 처리방침이 바뀌었으므로 7일 전 공지(`SERVICE_NOTICES`)와 시행일(`VITE_BIZ_EFFECTIVE_DATE`)을 맞춘다([legal.md](legal.md) 이슈 10).
+
+### 남은 과제
+
+1. **초대로 이어진 두 사람의 유료 궁합 리포트**: 상대의 사주가 내 계정에 없어 지금 권한 키(`report:compatibility:<내 프로필>:<상대 프로필>`)와 리포트 저장(본문에 두 사람 원국이 들어간다)을 그대로 쓸 수 없다. 연다면 두 사람 모두의 동의, 리포트 본문에서 상대 원국을 빼는 별도 판본, 누가 사는지(한 사람이 사면 둘 다 보는지)를 먼저 정해야 한다.
+2. 링크는 웹 주소(`PUBLIC_WEB_URL/invite/…`)다. 앱의 딥링크 허용 경로(`apps/web/src/native/navigation.ts` `ALLOWED_PATHS`)에 `/invite/` 를 넣었지만, 앱이 실제로 이 주소를 가로채려면 출시 때 유니버설 링크·앱 링크 설정(`applinks`, `assetlinks.json`, [APP_PORTING.md](../APP_PORTING.md))이 이 경로를 포함해야 한다. 그 전에는 브라우저에서 열린다.
 
 ## 주의사항 / 알려진 이슈
 

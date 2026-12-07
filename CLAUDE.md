@@ -79,10 +79,10 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 ### 기능 (docs/features)
 | 문서 | 범위 |
 |---|---|
-| [saju.md](docs/features/saju.md) | 사주 입력·확인·결과·요약, 내 사주, 프로필, 만세력, 사주 기초, 잠금 규칙 |
+| [saju.md](docs/features/saju.md) | 사주 입력·확인·결과·요약(AI에 물어볼 글), 내 사주, 프로필, 만세력, 사주 기초, 계산 방법 공개(`/accuracy`), 잠금 규칙 |
 | [fortune.md](docs/features/fortune.md) | 오늘의 운세, 신년운세 화면 |
 | [reports.md](docs/features/reports.md) | 유료 리포트, 미니 리포트, 신년 패키지, 보관함, AI 다듬기 |
-| [compatibility.md](docs/features/compatibility.md) | 궁합 |
+| [compatibility.md](docs/features/compatibility.md) | 궁합, 궁합 초대 링크 |
 | [ask.md](docs/features/ask.md) | AI 상담, 질문권 사용 |
 | [tarot.md](docs/features/tarot.md) | 타로 전체 |
 | [dream.md](docs/features/dream.md) | 꿈해몽 사전, AI 꿈풀이 |
@@ -91,7 +91,9 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 | [taekil.md](docs/features/taekil.md) | 택일 |
 | [auth.md](docs/features/auth.md) | 게스트, 가입·로그인, 소셜 로그인, 비밀번호, 게스트 병합, 탈퇴, 로그인 잠금 |
 | [payments.md](docs/features/payments.md) | 상품·주문·결제·인앱결제·웹훅·환불·권한·질문권 원장·관리자 API |
+| [gift.md](docs/features/gift.md) | 신년운세 선물하기(웹만): 선물 주문·링크·받기·환불·게스트 병합 |
 | [push.md](docs/features/push.md) | 오늘의 운세 푸시 |
+| [attendance.md](docs/features/attendance.md) | 출석 체크(7일 연속 방문에 무상 질문권 1회) |
 | [ads-analytics.md](docs/features/ads-analytics.md) | 광고, 보상형 광고, 분석, 공유 |
 | [seo.md](docs/features/seo.md) | 사전 렌더링, sitemap, 페이지 메타 |
 | [legal.md](docs/features/legal.md) | 약관, 처리방침, 사업자 정보 |

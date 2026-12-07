@@ -8,7 +8,7 @@
  *  - 앱(IAP): native.purchase → 서버 영수증 검증
  * 결제 승인은 /payments/success 페이지에서 서버 confirm API 로 처리한다(그로블 제외).
  */
-import type { CheckoutDto, IapRejectDetails, PaymentResultDto, ProductDto } from '@saju/shared';
+import type { CheckoutDto, GiftOptionDto, IapRejectDetails, PaymentResultDto, ProductDto } from '@saju/shared';
 import { ApiError, api } from '../api';
 import { IS_TOSS, isNativeApp, native, nativePlatform } from '../platform';
 import { STORAGE_KEYS, storage } from '../storage';
@@ -64,14 +64,18 @@ export interface PendingCheckout {
   /** 결제 후 돌아갈 경로(읽던 위치 유지) */
   returnTo: string;
   profileName?: string;
+  /** 선물하기 주문 — 결제 완료 화면이 선물 링크를 보여 준다 */
+  gift?: boolean;
   /** 같은 주문으로 결제창을 다시 열 때 서버에 보낼 대상(진행 중인 결제 이어서 하기) */
-  resume?: { productId: string; profileId?: string; partnerProfileId?: string; readingId?: string };
+  resume?: { productId: string; profileId?: string; partnerProfileId?: string; readingId?: string; gift?: GiftOptionDto };
 }
 
 /** 진행 중인 결제 화면 주소 — 서버가 같은 상품의 결제가 진행 중이라고 알려 준 경우 */
 export const RESUME_CHECKOUT_PATH = '/payments/success?resume=1';
 
-export async function startCheckout(input: { product: ProductDto; profileId?: string; partnerProfileId?: string; readingId?: string; returnTo: string; profileName?: string }): Promise<PaymentResultDto | 'redirected'> {
+export async function startCheckout(input: { product: ProductDto; profileId?: string; partnerProfileId?: string; readingId?: string; returnTo: string; profileName?: string; gift?: GiftOptionDto }): Promise<PaymentResultDto | 'redirected'> {
+  // 선물하기는 웹 결제(그로블)만 — 앱·토스 빌드에는 진입점이 없다(인앱결제로 선물을 팔지 않는다)
+  if (input.gift && (IS_TOSS || isNativeApp())) throw new Error('선물하기는 지금 이용할 수 없어요.');
   // 토스 미니앱: 토스 인앱 결제만 쓴다(외부 결제창 이동 금지)
   if (IS_TOSS) return (await import('@/toss/purchases')).tossCheckout(input);
   // 앱: 스토어 인앱결제 (디지털 콘텐츠는 IAP 필수)
@@ -102,7 +106,10 @@ export async function startCheckout(input: { product: ProductDto; profileId?: st
     return result;
   }
 
-  const resume = { productId: input.product.id, profileId: input.profileId, partnerProfileId: input.partnerProfileId, readingId: input.readingId };
+  const resume = input.gift
+    ? { productId: input.product.id, gift: input.gift }
+    : { productId: input.product.id, profileId: input.profileId, partnerProfileId: input.partnerProfileId, readingId: input.readingId };
+  const gift = input.gift ? true : undefined;
   let checkout: CheckoutDto;
   try {
     checkout = await api.createOrder(resume);
@@ -111,14 +118,14 @@ export async function startCheckout(input: { product: ProductDto; profileId?: st
     // 그 주문의 결제 확인 화면으로 보낸다. 결제하지 않았다면 그 화면에서 같은 주문으로 결제창을 다시 연다
     const d = e instanceof ApiError ? (e.details as { reason?: string; orderId?: string; amount?: number } | undefined) : undefined;
     if (e instanceof ApiError && e.status === 409 && d?.reason === 'PAYMENT_IN_PROGRESS' && d.orderId) {
-      const pending: PendingCheckout = { orderId: d.orderId, productId: input.product.id, amount: d.amount ?? input.product.price, provider: 'groble', returnTo: input.returnTo, profileName: input.profileName, resume };
+      const pending: PendingCheckout = { orderId: d.orderId, productId: input.product.id, amount: d.amount ?? input.product.price, provider: 'groble', returnTo: input.returnTo, profileName: input.profileName, gift, resume };
       storage.setJSON(STORAGE_KEYS.pendingCheckout, pending);
       window.location.assign(RESUME_CHECKOUT_PATH);
       return 'redirected';
     }
     throw e;
   }
-  const pending: PendingCheckout = { orderId: checkout.order.id, productId: input.product.id, amount: checkout.order.amount, provider: checkout.provider, returnTo: input.returnTo, profileName: input.profileName, resume };
+  const pending: PendingCheckout = { orderId: checkout.order.id, productId: input.product.id, amount: checkout.order.amount, provider: checkout.provider, returnTo: input.returnTo, profileName: input.profileName, gift, resume };
   storage.setJSON(STORAGE_KEYS.pendingCheckout, pending);
 
   const { checkout: c } = checkout;

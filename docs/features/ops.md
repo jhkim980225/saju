@@ -115,6 +115,7 @@
 | 광고 보상(provider `admob`·`toss_ad`) | 30일 | 거래 ID 중복 차단. 토스 날짜 열기 기록은 당일에만 읽는다 |
 | 결제 웹훅·스토어 알림·환불 표시(그 밖의 provider) | 180일 | 늦은 재전송과 늦은 환불(카드 이의 제기 등)에도 같은 결제를 두 번 처리하지 않게 |
 | 로그인 실패 집계(`login_failures`) | 집계 창 시작 뒤 1일 | 15분 창이 지난 행은 없는 것과 같다 |
+| 출석 기록(`attendance`) | 날짜(KST)가 40일(`ATTENDANCE_RETENTION_MS`) 지난 행 | 연속 출석 판단에는 어제 행만 쓴다([attendance.md](attendance.md)) |
 
 **예약 실행**
 

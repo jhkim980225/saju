@@ -29,6 +29,11 @@ export interface CatalogItem {
   comingSoon?: boolean;
   iosProductId?: string;
   androidProductId?: string;
+  /**
+   * 선물하기로 살 수 있는가(웹 결제만) — 같은 상품·같은 가격·같은 그로블 결제창으로 판다. 받는 사람이 자기 사주로 받으므로
+   * 프로필 하나(report:yearly:<YYYY>)만 주는 상품만 켠다. docs/features/gift.md
+   */
+  giftable?: boolean;
 }
 
 export const CATALOG: CatalogItem[] = [
@@ -64,6 +69,8 @@ export const CATALOG: CatalogItem[] = [
     // 기한 없이 5,900원이다(2026-11-26 결정 — 연말 가격 인상 없음). 결제창(그로블) 가격과 같아야 한다
     price: 5900,
     grants: ['report:yearly:2027'],
+    // 설날(2027-02-06) 전 '부모님·친구에게 신년운세 선물' — 가격·결제창은 그대로(2026-12 결정)
+    giftable: true,
     iosProductId: 'com.daldalsaju.report.newyear2027',
     androidProductId: 'report_newyear_2027',
   },
@@ -198,3 +205,6 @@ export const CATALOG: CatalogItem[] = [
     androidProductId: 'report_taekil',
   },
 ];
+
+/** 선물하기로 살 수 있는 상품인가 — 카탈로그(이 파일)가 원본이다 */
+export const isGiftable = (productId: string) => CATALOG.some((c) => c.id === productId && c.giftable === true);

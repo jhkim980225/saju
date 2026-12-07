@@ -2,7 +2,7 @@ import { ArrowLeft, ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Page } from '@/components/AppShell';
-import { RelatedLinks } from '@/components/MoreMenu';
+import { AccuracyLink, RelatedLinks } from '@/components/MoreMenu';
 import { ServiceNote as Note } from '@/components/TermSheet';
 import { Card, IconButton, PageHeader, cx } from '@/components/ui';
 import { t } from '@/lib/copy';
@@ -54,6 +54,7 @@ export function BasicsPage() {
       <Page width="wide" className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="lg:col-span-8">
           <BasicsContent />
+          <AccuracyLink className="mt-5" />
         </div>
         <aside className="hidden lg:sticky lg:top-8 lg:col-span-4 lg:mt-2 lg:block lg:space-y-6">
           <nav className="rounded-3xl border border-line bg-surface p-6" aria-labelledby="basics-toc">

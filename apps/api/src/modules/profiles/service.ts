@@ -4,7 +4,7 @@ import { birthInputSchema, type ProfileCreateDto, type ProfileDto, type ProfileR
 import type { z } from 'zod';
 import { atomic } from '../../db/atomic.js';
 import type { Db } from '../../db/client.js';
-import { chatMessages, entitlements, profiles, reports, tarotReadings, type Profile } from '../../db/schema.js';
+import { chatMessages, compatInvites, entitlements, profiles, reports, tarotReadings, type Profile } from '../../db/schema.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { newId } from '../../lib/ids.js';
 
@@ -122,6 +122,16 @@ export function createProfileService(db: Db) {
     return Boolean(taekil);
   };
 
+  /** 이 사주로 보낸 궁합 초대 가운데 상대와 연결된 것이 있는가 */
+  const hasConnectedInvite = async (userId: string, id: string): Promise<boolean> => {
+    const [row] = await db
+      .select({ id: compatInvites.id })
+      .from(compatInvites)
+      .where(and(eq(compatInvites.inviterUserId, userId), eq(compatInvites.inviterProfileId, id), eq(compatInvites.status, 'connected')))
+      .limit(1);
+    return Boolean(row);
+  };
+
   return {
     toDto,
     getOwned,
@@ -159,6 +169,8 @@ export function createProfileService(db: Db) {
         // 구매한 리포트·택일 권한은 프로필 ID 에 묶여 있으므로, 출생정보를 바꿔 다른 사람 풀이에 재사용하는 것을 막는다
         const changed = JSON.stringify(values(dto.birth)) !== JSON.stringify(values(birthDtoFromProfile(current)));
         if (changed && (await hasPurchase(userId, id))) throw conflict('구매한 풀이가 있는 사주는 출생 정보를 바꿀 수 없어요. 새 사주로 추가해 주세요. (입력 실수는 고객센터로 문의해 주세요)');
+        // 궁합 초대로 연결된 초대한 쪽 사주 — 출생 정보를 바꿔 가며 상대의 사주를 짐작하지 못하게 막는다(docs/features/compatibility.md)
+        if (changed && (await hasConnectedInvite(userId, id))) throw conflict('궁합 초대로 연결된 사주는 출생 정보를 바꿀 수 없어요. 새 사주로 추가하거나 초대를 지운 뒤 바꿔 주세요.');
       }
       // 대표를 끄면 다른 사주를 대표로 올린다(대표가 비지 않게). 다른 사주가 없으면 그대로 대표로 둔다
       const handOver = dto.isPrimary === false && current.isPrimary ? await nextPrimary(userId, id) : undefined;
@@ -189,10 +201,16 @@ export function createProfileService(db: Db) {
         .update(tarotReadings)
         .set({ sajuSnapshot: null })
         .where(and(eq(tarotReadings.userId, userId), or(eq(tarotReadings.profileId, id), eq(tarotReadings.partnerProfileId, id))));
+      // 궁합 초대 — 이 사주로 보낸 초대는 지우고, 이 사주로 받아 연결한 초대는 공유를 그만둔 것으로 바꾼다(상대에게서 결과가 사라진다)
+      const removeSentInvites = db.delete(compatInvites).where(and(eq(compatInvites.inviterUserId, userId), eq(compatInvites.inviterProfileId, id)));
+      const revokeReceivedInvites = db
+        .update(compatInvites)
+        .set({ status: 'revoked', inviteeUserId: null, inviteeProfileId: null, inviteeLabel: null, consentedAt: null, updatedAt: Date.now() })
+        .where(and(eq(compatInvites.inviteeUserId, userId), eq(compatInvites.inviteeProfileId, id)));
       // 대표를 지우면 남은 사주 하나를 대표로 올린다 — 지우기와 한 묶음으로
       const handOver = current.isPrimary ? await nextPrimary(userId, id) : undefined;
-      if (handOver) await db.batch([remove, removeChat, clearTarot, db.update(profiles).set({ isPrimary: true }).where(eq(profiles.id, handOver))]);
-      else await db.batch([remove, removeChat, clearTarot]);
+      if (handOver) await db.batch([remove, removeChat, clearTarot, removeSentInvites, revokeReceivedInvites, db.update(profiles).set({ isPrimary: true }).where(eq(profiles.id, handOver))]);
+      else await db.batch([remove, removeChat, clearTarot, removeSentInvites, revokeReceivedInvites]);
     },
   };
 }

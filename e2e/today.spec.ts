@@ -1,7 +1,7 @@
 /**
  * 시나리오 4 — 오늘의 운세: 프로필 저장 후 오늘 탭, 주간 흐름 7개, 프로필 전환
  */
-import { createProfileViaApi, expect, fillBirthForm, guestViaApi, injectSession, test } from './support/fixtures';
+import { BIRTH_ME, createProfileViaApi, expect, fillBirthForm, guestViaApi, injectSession, test } from './support/fixtures';
 
 const WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
 
@@ -9,6 +9,14 @@ const WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일
 function todayTitle() {
   const now = new Date(Date.now() + 9 * 3_600_000);
   return `${now.getUTCMonth() + 1}월 ${now.getUTCDate()}일 ${WEEKDAYS[now.getUTCDay()]}`;
+}
+
+/** KST 기준 이번 달 — 연·월·일수·오늘 날짜 */
+function kstMonth() {
+  const now = new Date(Date.now() + 9 * 3_600_000);
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth() + 1;
+  return { year, month, day: now.getUTCDate(), days: new Date(Date.UTC(year, month, 0)).getUTCDate() };
 }
 
 test('오늘의 운세: 사주 저장 → 오늘 탭 → 주간 흐름 7일 → 다른 사람으로 전환', async ({ page }) => {
@@ -53,6 +61,26 @@ test('오늘의 운세: 사주 저장 → 오늘 탭 → 주간 흐름 7일 → 
   await dayButtons.nth(todayIdx).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(todayTitle());
 
+  // 이달의 흐름: 이번 달 날마다 등급·점수, 오늘 표시, 날짜를 누르면 그날 운세로, 지난달~다음 달까지만 이동
+  const cur = kstMonth();
+  const monthGrid = page.getByRole('grid', { name: `${cur.year}년 ${cur.month}월` });
+  await expect(page.getByRole('heading', { name: '이달의 흐름' })).toBeVisible();
+  await expect(monthGrid.getByRole('button', { name: /, .+ \d+점$/ })).toHaveCount(cur.days);
+  const todayCell = monthGrid.getByRole('button', { name: new RegExp(`^${cur.year}년 ${cur.month}월 ${cur.day}일 .요일 오늘, `) });
+  await expect(todayCell).toHaveAttribute('aria-pressed', 'true');
+  const pickDay = cur.day === 15 ? 16 : 15;
+  await monthGrid.getByRole('button', { name: new RegExp(`^${cur.year}년 ${cur.month}월 ${pickDay}일 `) }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${cur.month}월 ${pickDay}일`);
+  await todayCell.click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(todayTitle());
+  await page.getByRole('button', { name: '다음 달 보기' }).click();
+  await expect(page.getByRole('button', { name: '다음 달 보기' })).toBeDisabled();
+  await page.getByRole('button', { name: '지난달 보기' }).click();
+  await page.getByRole('button', { name: '지난달 보기' }).click();
+  await expect(page.getByRole('button', { name: '지난달 보기' })).toBeDisabled();
+  await page.getByRole('button', { name: '다음 달 보기' }).click();
+  await expect(monthGrid).toBeVisible();
+
   // 다른 사람 추가 → 전환
   await page.getByRole('button', { name: '서윤 ▾' }).click();
   const sheet = page.getByRole('dialog');
@@ -93,6 +121,18 @@ test.describe('해외(음수 UTC 오프셋) 시간대 사용자', () => {
     await expect(page.getByText('오늘의 한 줄')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(todayTitle());
   });
+});
+
+test('이달의 흐름: 비회원 입력(생년월일)만 있어도 한 달 달력과 이번 주 흐름이 나온다', async ({ page }) => {
+  const draft = { form: { name: '지훈' }, dto: BIRTH_ME };
+  await page.addInitScript((v) => window.localStorage.setItem('yd.birthDraft', v), JSON.stringify(draft));
+  const monthReq = page.waitForResponse((r) => r.url().includes('/fortune/month') && r.request().method() === 'POST' && r.status() === 200);
+  await page.goto('/today');
+  await monthReq;
+  await expect(page.getByText('입력한 생년월일로 보고 있어요.')).toBeVisible();
+  const cur = kstMonth();
+  await expect(page.getByRole('grid', { name: `${cur.year}년 ${cur.month}월` }).getByRole('button', { name: /, .+ \d+점$/ })).toHaveCount(cur.days);
+  await expect(page.getByRole('button', { name: /^[월화수목금토일]요일 [1-9]\d*점$/ })).toHaveCount(7);
 });
 
 test('메뉴의 신년운세: 저장한 사주가 없으면 먼저 저장하고 바로 신년운세로, 있으면 곧장 간다', async ({ page }) => {

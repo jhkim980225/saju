@@ -192,6 +192,10 @@ function PcSteps() {
           {t('landing.sectionsPreviewTitle')}
         </h2>
         <p className="mt-3 text-base leading-relaxed text-ink-2">{t('landing.pc.stepsBody')}</p>
+        <Link to="/accuracy" className="mt-4 inline-flex items-center gap-1 text-[15px] font-semibold text-ink-2 hover:text-ink">
+          {t('landing.pc.accuracyLink')}
+          <ChevronRight className="size-4 text-gold" aria-hidden />
+        </Link>
       </div>
       <ol className="col-span-7 space-y-3">
         {steps.map((k, i) => (

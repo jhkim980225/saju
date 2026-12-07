@@ -1,5 +1,5 @@
 /**
- * 사주 요약 — 풀이 화면의 '사주 요약 한 장으로 보기'에서 원국·분석·대운·분야별 한 줄 요약을 흰 바탕 한 장으로 보고, 텍스트로 복사한다.
+ * 사주 요약 — 풀이 화면의 '사주 요약 한 장으로 보기'에서 원국·분석·대운·분야별 한 줄 요약을 흰 바탕 한 장으로 보고, 텍스트·AI에 물어볼 글로 복사한다. 계산 방법 화면(/accuracy)도 함께 본다.
  */
 import { createProfileViaApi, expect, goToResult, injectSession, signupViaApi, test } from './support/fixtures';
 
@@ -32,6 +32,26 @@ test('사주 요약 — 내 사주에서 열고, 분야별 요약이 모두 있�
   expect(text).toContain('■ 사주 원국');
   expect(text).toMatch(/재물운: .+/);
   expect(text).toMatch(/연애·결혼운: .+/);
+
+  // AI에 물어볼 글 — 지시문으로 시작하고 원국·계산 기준을 담되 이름은 넣지 않는다
+  await page.getByRole('button', { name: 'AI에 물어볼 글로 복사' }).click();
+  await expect(page.getByText('AI에 물어볼 글을 복사했어요', { exact: false })).toBeVisible();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  // Windows 클립보드는 줄바꿈을 \r\n 으로 바꾸므로 둘 다 받는다
+  expect(prompt.split(/\r?\n/)[0]).toBe('아래는 달달사주 만세력으로 계산한 사주 데이터예요. 간지를 새로 계산하지 말고 이 값을 그대로 써서 풀이해 주세요.');
+  expect(prompt).toContain('[사주 원국]');
+  expect(prompt).toContain('[계산 기준]');
+  expect(prompt).not.toContain('서윤');
+});
+
+test('계산 방법 화면 — 전체 운세와 사주 기초에서 들어가고 검증 결과를 보여 준다', async ({ page }) => {
+  await page.goto('/basics');
+  await page.getByRole('link', { name: /계산 방법과 검증/ }).first().click();
+  await expect(page).toHaveURL(/\/accuracy$/);
+  await expect(page).toHaveTitle(/달달사주는 이렇게 계산해요/);
+  await expect(page.getByRole('heading', { name: '같은 입력은 언제나 같은 결과를 내요' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '독립 검증 요약' })).toBeVisible();
+  await expect(page.getByText('불일치 0건').first()).toBeVisible();
 });
 
 test('사주 요약 — 비회원 결과에서도 열린다', async ({ page }) => {

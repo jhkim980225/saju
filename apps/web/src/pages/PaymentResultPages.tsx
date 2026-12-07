@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { PaymentProvider, PaymentResultDto } from '@saju/shared';
 import { Page } from '@/components/AppShell';
+import { GiftOrderLink } from '@/components/GiftLinkPanel';
 import { Button, Spinner, cx } from '@/components/ui';
 import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { track } from '@/lib/analytics';
@@ -101,7 +102,16 @@ export function PaymentSuccessPage() {
       .catch((e) => setState({ status: 'error', message: e instanceof ApiError ? e.message : t('payment.failBody') }));
   }, [navigate, params, pending, qc, waitForWebhook]);
 
-  const goBack = () => navigate(pending?.returnTo ?? '/my/payments', { replace: true });
+  /** 돌아갈 곳 — 선물하기 시트를 다시 여는 표시(?gift=…)는 지운다(결제가 끝났으므로) */
+  const returnPath = () => {
+    const to = pending?.returnTo ?? '/my/payments';
+    if (!pending?.gift) return to;
+    const [path, query = ''] = to.split('?');
+    const q = new URLSearchParams(query);
+    q.delete('gift');
+    return q.toString() ? `${path}?${q}` : path!;
+  };
+  const goBack = () => navigate(returnPath(), { replace: true });
 
   /**
    * '결제하지 않고 돌아가기' — 결제창 진입 페이지에서 결제하지 않고 돌아온 경우다. 주문을 failed(USER_CANCEL)로 닫아
@@ -176,7 +186,20 @@ export function PaymentSuccessPage() {
             {reopenButton}
           </div>
         )}
-        {state.status === 'done' && (
+        {state.status === 'done' && pending?.gift && (
+          // 선물 — 산 사람에게 지급한 것은 없고, 받는 분께 보낼 링크를 바로 보여 준다
+          <div className="animate-fade space-y-4">
+            <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
+            <h1 className="font-serif text-2xl font-semibold">{t('gift.successTitle')}</h1>
+            <p className="text-ink-2">{t('gift.successBody')}</p>
+            <GiftOrderLink orderId={state.result?.order.id ?? pending.orderId} />
+            <Button size="lg" block variant="secondary" onClick={goBack}>
+              {t('gift.done')}
+            </Button>
+            <p className="text-xs text-ink-3">{t('payment.receiptNote')}</p>
+          </div>
+        )}
+        {state.status === 'done' && !pending?.gift && (
           <div className="animate-fade space-y-4">
             <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
             <h1 className="font-serif text-2xl font-semibold">{t('payment.successTitle')}</h1>

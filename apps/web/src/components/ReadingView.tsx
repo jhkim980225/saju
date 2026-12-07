@@ -7,6 +7,7 @@ import { usePurchase } from '@/hooks/usePurchase';
 import { track } from '@/lib/analytics';
 import { IS_TOSS } from '@/lib/platform';
 import { honorOf, t } from '@/lib/copy';
+import { sajuCardOf } from '@/lib/shareCard';
 import { targetFortuneYear, won } from '@/lib/format';
 import { AdSlot } from './AdSlot';
 import { DaeunTimeline } from './DaeunTimeline';
@@ -244,7 +245,7 @@ export function ReadingView({
         <p className="mt-8 border-t border-line pt-4 text-xs leading-relaxed text-ink-3">{reading.disclaimer}</p>
       </div>
 
-      <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} payload={sharePayload} />
+      <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} payload={sharePayload} card={shareOpen ? sajuCardOf(reading, window.location.origin) : undefined} />
       <PaywallSheet open={paywall.open} onClose={() => setPaywall((p) => ({ ...p, open: false }))} productIds={paywall.productIds} name={name} onPurchase={onPurchase} />
     </div>
   );

@@ -10,6 +10,8 @@ import type {
   CompatibilityDto,
   CompatibilityRequestDto,
   DailyFortuneDto,
+  FortuneMonthDto,
+  FortuneMonthRequestDto,
   LoginDto,
   ManseDto,
   OrderCreateDto,
@@ -40,7 +42,20 @@ import type {
   TarotShuffleResultDto,
   UserDto,
   WalletDto,
+  AttendanceDto,
   YearlyFortuneDto,
+  GiftDto,
+  GiftLinkDto,
+  GiftPublicDto,
+  GiftRedeemDto,
+  GiftRedeemResultDto,
+  CompatInviteAcceptDto,
+  CompatInviteAcceptResultDto,
+  CompatInviteCreateDto,
+  CompatInviteLinkDto,
+  CompatInviteListDto,
+  CompatInvitePublicDto,
+  CompatInviteResultDto,
   BirthInputDto,
   FreeFortunePeriod,
   HoroscopeDto,
@@ -208,6 +223,8 @@ export const api = {
   },
   /** name: 풀이에서 부를 이름(비회원 입력) */
   dailyByBirth: (birth: BirthInputDto, date?: string, name?: string) => post<DailyFortuneDto>('/fortune/daily', { birth, date, ...(name ? { name } : {}) }, 'none'),
+  /** 이달의 흐름 — 한 달 치 점수·등급·한 줄. 저장한 사주면 로그인 필요, 생년월일이면 로그인 없이 */
+  fortuneMonth: (body: FortuneMonthRequestDto) => post<FortuneMonthDto>('/fortune/month', body, body.profileId ? 'required' : 'none'),
   yearly: (profileId: string, year: number) => get<YearlyFortuneDto>(`/fortune/yearly?profileId=${profileId}&year=${year}`, 'required'),
   compatibility: (dto: CompatibilityRequestDto) => post<CompatibilityDto>('/compatibility', dto),
 
@@ -246,10 +263,32 @@ export const api = {
   /** 스토어 결제창을 띄우기 전 확인 — 판매 중지·한도 초과·이미 가진 콘텐츠면 409 */
   checkIap: (body: { platform: 'ios' | 'android'; productId: string; profileId?: string; readingId?: string }) => post<{ ok: true }>('/payments/iap/check', body, 'required'),
 
+  // 선물하기 — 토큰은 주소가 아니라 본문으로 보낸다(요청 로그에 남지 않게)
+  gifts: () => get<GiftDto[]>('/gifts', 'required'),
+  /** 선물 링크 만들기 — 다시 만들면 전 링크는 열리지 않는다 */
+  giftLink: (giftId: string) => post<GiftLinkDto>(`/gifts/${encodeURIComponent(giftId)}/link`, {}, 'required'),
+  giftLookup: (token: string) => post<GiftPublicDto>('/gifts/lookup', { token }),
+  giftRedeem: (dto: GiftRedeemDto) => post<GiftRedeemResultDto>('/gifts/redeem', dto, 'required'),
+
+  // 궁합 초대 링크 — 토큰은 주소가 아니라 본문으로 보낸다(요청 로그에 남지 않게)
+  compatInvites: () => get<CompatInviteListDto>('/compat-invites', 'required'),
+  createCompatInvite: (dto: CompatInviteCreateDto) => post<CompatInviteLinkDto>('/compat-invites', dto, 'required'),
+  /** 링크 다시 만들기 — 전 링크는 열리지 않는다 */
+  compatInviteLink: (id: string) => post<CompatInviteLinkDto>(`/compat-invites/${encodeURIComponent(id)}/link`, {}, 'required'),
+  compatInviteLookup: (token: string) => post<CompatInvitePublicDto>('/compat-invites/lookup', { token }),
+  acceptCompatInvite: (dto: CompatInviteAcceptDto) => post<CompatInviteAcceptResultDto>('/compat-invites/accept', dto, 'required'),
+  compatInviteResult: (id: string) => get<CompatInviteResultDto>(`/compat-invites/${encodeURIComponent(id)}/result`, 'required'),
+  /** 공유 그만두기(받은 사람) */
+  revokeCompatInvite: (id: string) => post<void>(`/compat-invites/${encodeURIComponent(id)}/revoke`, {}, 'required'),
+  /** 초대 지우기(초대한 사람) */
+  deleteCompatInvite: (id: string) => request<void>('DELETE', `/compat-invites/${encodeURIComponent(id)}`, { auth: 'required' }),
+
   // 푸시
   registerPush: (token: string, platform: 'web' | 'ios' | 'android') => post<void>('/push/tokens', { token, platform }, 'required'),
   unregisterPush: (token: string) => request<void>('DELETE', '/push/tokens', { body: { token }, auth: 'required' }),
   rewardStatus: () => get<{ used: number; limit: number; remaining: number; creditsPerReward: number }>('/rewards/status', 'required'),
+  /** 오늘(KST) 출석 — 같은 날 여러 번 불러도 한 번만 기록·지급한다 */
+  attendanceCheck: () => post<AttendanceDto>('/attendance/check', {}, 'required'),
 
   // 띠별·별자리 운세 (공개 콘텐츠, 로그인 불필요)
   zodiacOverview: (period: FreeFortunePeriod, date: string) => get<ZodiacOverviewDto>(`/zodiac?period=${period}&date=${date}`, 'none'),

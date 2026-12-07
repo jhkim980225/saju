@@ -149,3 +149,70 @@ export function summaryToText(s: SajuSummary): string {
   lines.push('', '※ 강약 점수와 용신은 달달사주의 억부 중심 간이 계산이에요.');
   return lines.join('\n');
 }
+
+/** 'AI에 물어볼 글'의 첫 줄 — 다른 AI 가 간지를 다시 세우다 틀리지 않게 */
+export const AI_PROMPT_INSTRUCTION = '아래는 달달사주 만세력으로 계산한 사주 데이터예요. 간지를 새로 계산하지 말고 이 값을 그대로 써서 풀이해 주세요.';
+
+const yinYangKo = (y: 'yang' | 'yin') => (y === 'yang' ? '양' : '음');
+
+/**
+ * 다른 AI 대화창에 붙여 넣을 구조화된 사주 데이터 — 원국·오행 개수·강약·용신·대운·계산 기준.
+ * 이름·생년월일·출생 시각은 넣지 않는다(사용자 클립보드라도 개인정보를 줄인다). 대운은 시작 나이와 지금 대운 표시만 둔다
+ * (시작 연도를 넣으면 출생 연도가 드러난다). 화면(사주 요약)에 이미 있는 계산값만 쓴다.
+ */
+export function chartToAiPrompt(c: SajuChart, now = new Date()): string {
+  const el = (e: keyof typeof ELEMENT_META) => `${ELEMENT_META[e].name}(${ELEMENT_META[e].hanja})`;
+  const lines: string[] = [AI_PROMPT_INSTRUCTION, '이름과 생년월일은 개인정보라 넣지 않았어요. 생년월일을 추정해 사주를 다시 세우지 말고 아래 값만 기준으로 삼아 주세요.', ''];
+
+  lines.push('[기본]');
+  lines.push(`성별: ${genderKo(c.input.gender)} (대운 방향과 배우자성 판단에 씀)`);
+  lines.push(`일간(나): ${c.dayMaster.hanja}(${c.dayMaster.hangul}) · ${yinYangKo(c.dayMaster.yinYang)}의 ${el(c.dayMaster.element)}`);
+
+  lines.push('', '[사주 원국] 시주 · 일주 · 월주 · 년주 순서. 십성은 일간 기준, 지지의 십성은 지장간 본기 기준');
+  for (const p of POS_ORDER) {
+    const d = c.pillars[p];
+    const label = `${POSITION_LABEL[p]}주`;
+    if (!d) {
+      lines.push(`${label}: 없음 (태어난 시간을 몰라 시주 없이 여섯 글자로 계산)`);
+      continue;
+    }
+    const stem = `천간 ${d.stem.hanja}(${d.stem.hangul}) ${yinYangKo(d.stem.yinYang)}${ELEMENT_META[d.stem.element].name} ${d.stem.tenGod === '일간' ? '일간(나)' : d.stem.tenGod}`;
+    const branch = `지지 ${d.branch.hanja}(${d.branch.hangul}) ${yinYangKo(d.branch.yinYang)}${ELEMENT_META[d.branch.element].name} ${d.branch.tenGod}`;
+    lines.push(`${label} ${d.ganzhi.hanja}(${d.ganzhi.hangul}): ${stem} / ${branch} / 지장간 ${d.branch.hiddenStems.map((h) => h.hanja).join('')} / 12운성(일간 기준) ${d.branch.twelveStage}`);
+  }
+
+  lines.push('', '[오행 개수] 여덟 글자를 단순히 센 값(지장간·계절 미반영)');
+  lines.push(ELEMENT_ORDER.map((e) => `${el(e)} ${c.elements.count[e]}`).join(' · '));
+
+  const s = c.strength;
+  const parts = [s.deukryeong && '득령', s.deukji && '득지', s.deukse && '득세'].filter(Boolean).join('·');
+  lines.push('', '[일간의 강약] 달달사주 기준 점수(0~100, 클수록 신강)');
+  lines.push(`${s.level} ${s.score}점${parts ? ` · ${parts}` : ''}`);
+
+  lines.push('', '[용신] 억부 중심의 간이 계산(조후·격국 미반영)');
+  lines.push(`용신 ${el(c.yongsin.yongsin)} · 희신 ${el(c.yongsin.heesin)} · 기신 ${el(c.yongsin.gisin)}`);
+
+  lines.push('', '[합·충·신살·공망]');
+  lines.push(`합·충: ${c.relations.length ? c.relations.map((r) => r.label).join(', ') : '없음'}`);
+  lines.push(`신살: ${c.shinsal.length ? c.shinsal.map((x) => `${x.name}(${x.positions.map((p) => POSITION_LABEL[p]).join('·')})`).join(', ') : '없음'}`);
+  lines.push(`공망: ${c.gongmang.join('')}`);
+
+  const age = new Date(now.getTime() + 9 * 3_600_000).getUTCFullYear() - c.solarDate.year;
+  lines.push('', `[대운] ${c.daeun.direction === 'forward' ? '순행' : '역행'} · 대운수 ${c.daeun.startAge} (만 ${c.daeun.startAge}세부터 10년마다 바뀜, 나이는 만 나이)`);
+  for (const p of c.daeun.periods) {
+    const current = age >= p.startAge && age <= p.endAge;
+    lines.push(`${p.startAge}세~: ${p.ganzhi.hanja}(${p.ganzhi.hangul}) · 천간 ${p.stemTenGod} · 지지 ${p.branchTenGod}${current ? ' ← 지금' : ''}`);
+  }
+
+  const i = c.input;
+  const correction =
+    !c.hourKnown
+      ? '태어난 시간 모름: 시주 없이 계산하고, 년주·월주·대운은 생일 정오 기준'
+      : `${i.timeCorrection === 'lmt' ? '출생지 경도 보정(지방평균태양시)' : i.timeCorrection === 'trueSolar' ? '출생지 경도와 균시차 보정(진태양시)' : '보정 없음(시계 시각 그대로)'}${c.correctionMinutes !== 0 ? ` · 기록된 시각보다 ${Math.abs(c.correctionMinutes)}분 ${c.correctionMinutes < 0 ? '이른' : '늦은'} 시각으로 시주를 정함(서머타임·옛 표준시 차이가 있으면 포함)` : ''}`;
+  lines.push('', '[계산 기준]');
+  lines.push('년주는 입춘, 월주는 12절의 절입 시각 기준(음력 달·설날 기준 아님)');
+  lines.push(`시간 보정: ${correction}`);
+  lines.push(`자시 규칙: ${i.ziHourRule === 'midnight' ? '야자시(밤 11시~자정 출생은 일주를 그날로, 시주 천간만 다음 날 기준)' : '통자시(밤 11시부터 다음 날 일주)'}`);
+  lines.push('대운수: 출생부터 절입까지 날수 ÷ 3, 반올림');
+  return lines.join('\n');
+}

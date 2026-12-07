@@ -3,6 +3,7 @@
  * 사전 렌더링·sitemap·robots — 검색 엔진이 받는 값의 회귀 테스트(docs/features/seo.md).
  */
 import { describe, expect, it } from 'vitest';
+import { ACCURACY_META, ACCURACY_PATH } from '../../src/lib/accuracy';
 import { canonicalOrigin, NOINDEX_PREFIXES } from '../../src/lib/pageMeta';
 import { render, robotsTxt, routes, sitemapXml, SITEMAP_NS } from '../prerender.mts';
 
@@ -26,6 +27,11 @@ describe('sitemap', () => {
     expect(all.some((r) => r.path.includes('?'))).toBe(false);
     for (const r of all.slice(0, 30)) expect(render(TEMPLATE, r)).toContain(`<link rel="canonical" href="https://daldalsaju.com${r.path}" />`);
     expect(all.map((r) => r.path)).toContain('/legal/disclaimer');
+  });
+
+  it('계산 방법 공개 화면(/accuracy)은 화면의 usePageMeta 와 같은 제목·설명으로 넣는다', () => {
+    const r = routes().find((x) => x.path === ACCURACY_PATH);
+    expect(r).toMatchObject({ title: ACCURACY_META.title, description: ACCURACY_META.description });
   });
 });
 

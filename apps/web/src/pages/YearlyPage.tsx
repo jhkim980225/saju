@@ -1,20 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ProductDto } from '@saju/shared';
-import { ArrowLeft, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, Gift, Lock } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { KeyPointsCard } from '@/components/KeyPointsCard';
 import { OpenReportCard } from '@/components/OpenReportCard';
+import { GiftSheet } from '@/components/GiftSheet';
 import { PaywallSheet } from '@/components/PaywallSheet';
 import { ReadingSectionCard } from '@/components/ReadingSection';
 import { toast } from '@/components/Toast';
 import { Badge, Button, Card, ErrorState, IconButton, PageHeader, Spinner, cx } from '@/components/ui';
-import { useProducts, useProfiles } from '@/hooks/queries';
+import { useConfig, useProducts, useProfiles } from '@/hooks/queries';
 import { usePurchase } from '@/hooks/usePurchase';
 import { api } from '@/lib/api';
 import { honorOf, t } from '@/lib/copy';
 import { targetFortuneYear, won } from '@/lib/format';
+import { giftEntryAvailable } from '@/lib/gift';
 import { useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 
@@ -34,7 +36,7 @@ export function YearlyEntryPage() {
 export function YearlyPage() {
   const navigate = useNavigate();
   const { profileId } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const year = Number(params.get('year')) || targetFortuneYear();
   const profiles = useProfiles();
   const profile = profiles.data?.find((p) => p.id === profileId);
@@ -57,6 +59,18 @@ export function YearlyPage() {
   const onPurchase = async (p: ProductDto) => {
     await purchase({ product: p, profileId, returnTo: `/yearly/${profileId}?year=${year}`, profileName: profile?.name });
   };
+  // 선물하기 — 웹 결제만(앱·토스 빌드는 숨김). 로그인하고 돌아오면(?gift=1) 시트를 다시 연다
+  const config = useConfig();
+  const canGift = giftEntryAvailable(config.data) && Boolean(product?.giftable && product.purchasable);
+  const [giftOpen, setGiftOpen] = useState(false);
+  useEffect(() => {
+    if (canGift && params.get('gift') === '1') {
+      setGiftOpen(true);
+      const next = new URLSearchParams(params);
+      next.delete('gift');
+      setParams(next, { replace: true });
+    }
+  }, [canGift, params, setParams]);
 
   return (
     <div className="min-h-page">
@@ -154,11 +168,24 @@ export function YearlyPage() {
                   className="mt-6 lg:mt-5"
                 />
               )}
+              {canGift && (
+                <Card className="mt-6 lg:mt-5 lg:p-6">
+                  <h2 className="flex items-center gap-2 font-semibold lg:text-[17px] lg:font-bold">
+                    <Gift className="size-5 text-gold" aria-hidden />
+                    {t('gift.entryTitle')}
+                  </h2>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-2">{t('gift.entryBody', { year })}</p>
+                  <Button block variant="gold" className="mt-4" onClick={() => setGiftOpen(true)}>
+                    {t('gift.entry')} · {won(product!.price)}
+                  </Button>
+                </Card>
+              )}
               <p className="mt-6 text-xs text-ink-3">{t('disclaimer.standard')}</p>
             </aside>
           </div>
         )}
       </Page>
+      {canGift && <GiftSheet open={giftOpen} onClose={() => setGiftOpen(false)} product={product} year={year} returnTo={`/yearly/${profileId}?year=${year}&gift=1`} />}
       <PaywallSheet open={paywall} onClose={() => setPaywall(false)} productIds={[productId, bundleId]} name={profile?.name} subtitle="총운 · 재물 · 애정 · 직장 · 건강 · 열두 달 흐름" onPurchase={onPurchase} />
     </div>
   );

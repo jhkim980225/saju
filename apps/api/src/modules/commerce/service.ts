@@ -4,17 +4,17 @@
  */
 import { and, asc, count, desc, eq, gte, inArray, like, ne, notInArray, sql } from 'drizzle-orm';
 import type { CheckoutDto, IapRejectDetails, OrderCreateDto, OrderDto, PaymentProvider, PaymentResultDto, ProductDto, WalletDto } from '@saju/shared';
-import { ERROR_CODES } from '@saju/shared';
+import { ERROR_CODES, GIFT_TTL_DAYS } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import { safeErrorText } from '../../lib/log.js';
 import { atomic, type Unit } from '../../db/atomic.js';
 import { isUniqueViolation, type Db } from '../../db/client.js';
 import { createOpsAlert } from '../../lib/alert.js';
 import type { OpsService } from '../ops/service.js';
-import { creditLedger, entitlements, orders, products, profiles, users, webhookEvents, type Order, type Product } from '../../db/schema.js';
+import { creditLedger, entitlements, gifts, orders, products, profiles, users, webhookEvents, type Order, type Product } from '../../db/schema.js';
 import { AppError, badRequest, conflict, forbidden, insufficientCredits, notConfigured, notFound } from '../../lib/errors.js';
 import { newId, newOrderId } from '../../lib/ids.js';
-import { CATALOG } from './catalog.js';
+import { CATALOG, isGiftable } from './catalog.js';
 import type { Gateways } from './providers/index.js';
 import { GatewayError } from './providers/types.js';
 
@@ -107,9 +107,38 @@ export function currentPrice(p: Product, now = Date.now()): number {
  */
 export const balanceNow = (userId: string) => sql<number>`(select ${users.credits} from ${users} where ${users.id} = ${userId})`;
 
+/** 선물로 산 주문의 metadata — 받는 사람 호칭·메시지·보내는 사람 이름은 결제 확정 때 gifts 로 옮기고 주문에서는 지운다 */
+interface GiftMeta {
+  gift?: boolean;
+  giftLabel?: string;
+  giftMessage?: string;
+  giftSender?: string;
+}
+/** 선물로 산 주문인가 — 권한을 산 사람에게 주지 않고 선물(gifts)을 만든다 */
+export const isGiftOrder = (o: Pick<Order, 'metadata'>) => Boolean((o.metadata as GiftMeta | null)?.gift);
+export const GIFT_TTL_MS = GIFT_TTL_DAYS * 86_400_000;
+
+/**
+ * Capacitor 앱의 출처 — 앱은 디지털 콘텐츠를 스토어 인앱결제로만 판다(외부 결제 금지). 선물하기는 웹(그로블) 결제만 쓰므로
+ * 앱에서 온 선물 주문은 서버에서도 막는다(앱 화면에는 선물 진입점이 없다)
+ */
+export const APP_ORIGIN_RE = /^(capacitor:\/\/localhost|https?:\/\/localhost)$/;
+
 export function compatKey(a: string, b: string) {
   const [x, y] = [a, b].sort();
   return `report:compatibility:${x}:${y}`;
+}
+
+/**
+ * 선물 받는 사람 화면에 보일 보내는 사람 이름의 기본값 — 닉네임. 이메일 가입의 기본 닉네임은 이메일 앞부분이라
+ * 그대로 보이면 이메일 일부가 드러나므로 그때는 이름 없이 둔다
+ */
+export function defaultSenderLabel(user: { nickname: string; email: string | null; provider: string }): string | undefined {
+  const nick = user.nickname.trim();
+  if (!nick || user.provider === 'guest') return undefined;
+  const local = user.email?.split('@')[0]?.slice(0, 20).toLowerCase();
+  if (local && nick.toLowerCase() === local) return undefined;
+  return nick.slice(0, 20);
 }
 
 export function createCommerceService(config: AppConfig, db: Db, gateways: Gateways, ops?: OpsService) {
@@ -142,6 +171,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       periodDays: p.periodDays,
       perUserLimit: p.perUserLimit,
       purchasable,
+      giftable: isGiftable(p.id),
       saleEndsAt: p.saleEndsAt && p.saleEndsAt > Date.now() ? new Date(p.saleEndsAt).toISOString() : null,
       badge: p.badge,
       comingSoon: p.comingSoon,
@@ -159,6 +189,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     provider: o.provider as PaymentProvider,
     createdAt: new Date(o.createdAt).toISOString(),
     paidAt: o.paidAt ? new Date(o.paidAt).toISOString() : null,
+    ...(isGiftOrder(o) ? { gift: true } : {}),
   });
 
   const getOwnedOrder = async (userId: string, orderId: string): Promise<Order> => {
@@ -287,6 +318,36 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
   const fulfill = async (u: Unit, order: Order, channel: Channel) => {
     const [product] = await db.select().from(products).where(eq(products.id, order.productId));
     if (!product) throw notFound('상품을 찾을 수 없어요.');
+    if (isGiftOrder(order)) {
+      // 선물 — 산 사람에게는 아무것도 지급하지 않고 선물을 만든다(주문당 하나). 받는 사람이 링크로 받을 때 그 사람·사주에 지급한다.
+      // 호칭·메시지는 선물로 옮기고 주문 metadata 에서는 지운다(결제 기록은 탈퇴 뒤에도 5년 남는다)
+      const meta = (order.metadata ?? {}) as GiftMeta;
+      const now = Date.now();
+      u.write(
+        db
+          .insert(gifts)
+          .values({
+            id: newId(),
+            orderId: order.id,
+            buyerUserId: order.userId,
+            productId: product.id,
+            grants: product.grants,
+            senderLabel: meta.giftSender || null,
+            recipientLabel: meta.giftLabel || null,
+            message: meta.giftMessage || null,
+            status: 'pending',
+            expiresAt: now + GIFT_TTL_MS,
+          })
+          .onConflictDoNothing(),
+      );
+      u.write(
+        db
+          .update(orders)
+          .set({ metadata: sql`json_remove(coalesce(${orders.metadata}, '{}'), '$.giftLabel', '$.giftMessage', '$.giftSender')` })
+          .where(eq(orders.id, order.id)),
+      );
+      return { credits: 0, entitlements: [] as string[], premiumUntil: null as string | null };
+    }
     const granted = entitlementKeys(product, order);
     for (const key of granted) grantEntitlement(u, order.userId, key, order.id);
     let premiumUntil: number | null = null;
@@ -311,19 +372,21 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
    * 넘겨받는 주문이 묶음 실행 시점에도 paid 여야 한다(두 주문이 동시에 환불되면 다시 판단해 둘 다 지운다)
    */
   const releaseEntitlements = async (u: Unit, order: Order) => {
-    const held = await db.select({ id: entitlements.id, key: entitlements.key }).from(entitlements).where(eq(entitlements.orderId, order.id));
+    const held = await db.select({ id: entitlements.id, key: entitlements.key, userId: entitlements.userId }).from(entitlements).where(eq(entitlements.orderId, order.id));
     if (held.length > 0) {
+      // 권한 행의 주인 기준으로 넘겨받을 주문을 찾는다 — 선물 주문이 준 권한은 산 사람이 아니라 받은 사람의 것이다
+      const owners = [...new Set(held.map((h) => h.userId))];
       const others = await db
         .select()
         .from(orders)
-        .where(and(eq(orders.userId, order.userId), eq(orders.status, 'paid'), ne(orders.id, order.id)))
+        .where(and(inArray(orders.userId, owners), eq(orders.status, 'paid'), ne(orders.id, order.id)))
         .orderBy(asc(orders.paidAt), asc(orders.id));
       const productRows = others.length > 0 ? await db.select().from(products).where(inArray(products.id, [...new Set(others.map((o) => o.productId))])) : [];
       const productById = new Map(productRows.map((p) => [p.id, p]));
       for (const row of held) {
         const heir = others.find((o) => {
           const p = productById.get(o.productId);
-          return p ? entitlementKeys(p, o).includes(row.key) : false;
+          return o.userId === row.userId && !isGiftOrder(o) && p ? entitlementKeys(p, o).includes(row.key) : false;
         });
         if (!heir) continue;
         expectOrderStatus(u, heir.id, ['paid']);
@@ -347,6 +410,10 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
         .where(and(eq(orders.id, order.id), eq(orders.status, 'paid'))),
     );
     await releaseEntitlements(u, order);
+    if (isGiftOrder(order)) {
+      // 선물 주문 — 받기 전이면 선물을 무효로, 받은 뒤면(결제사에서 환불이 이미 끝난 경우) 받은 사람의 권한도 위에서 지웠다
+      u.write(db.update(gifts).set({ status: 'refunded', updatedAt: Date.now() }).where(and(eq(gifts.orderId, order.id), inArray(gifts.status, ['pending', 'redeemed']))));
+    }
     const [product] = await db.select().from(products).where(eq(products.id, order.productId));
     const credits = product ? creditsFor(product, order.provider === 'iap_toss') : 0;
     if (product && credits > 0) {
@@ -375,6 +442,8 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     );
     const [product] = await db.select().from(products).where(eq(products.id, order.productId));
     if (!product) return true;
+    // 선물 주문은 인앱결제로 팔지 않아 여기에 오지 않는다 — 오더라도 산 사람에게 지급하지 않는다
+    if (isGiftOrder(order)) return true;
     for (const key of entitlementKeys(product, order)) grantEntitlement(u, order.userId, key, order.id);
     if (product.credits > 0) {
       const net =
@@ -610,27 +679,62 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     productDto,
     orderDto,
     /** 토스 인앱 결제(tossIap.ts)가 같은 검증·지급·회수 흐름을 쓰도록 내어 주는 내부 도구 */
-    internals: { getProduct, paidCount, assertOwnedProfile, assertReading, getOwnedOrder, settle, failIfPending, revokeOrder, revokeAndNotify, balance, emptyGrant: EMPTY_GRANT },
+    internals: {
+      getProduct,
+      paidCount,
+      assertOwnedProfile,
+      assertReading,
+      getOwnedOrder,
+      settle,
+      failIfPending,
+      revokeOrder,
+      revokeAndNotify,
+      balance,
+      emptyGrant: EMPTY_GRANT,
+      // 선물 받기(modules/gifts)가 같은 권한 키 규칙·지급 문장·지급 알림을 쓴다
+      entitlementKeys,
+      grantEntitlement,
+      expectOrderStatus,
+      notifyGranted: async (e: FulfilledEvent) => {
+        if (!fulfilledListener || e.entitlements.length === 0) return;
+        try {
+          await fulfilledListener(e);
+        } catch (err) {
+          console.error('[commerce] 지급 후처리 실패', safeErrorText(err));
+        }
+      },
+    },
 
     async listProducts(userId?: string): Promise<ProductDto[]> {
       const rows = await db.select().from(products).where(eq(products.active, true)).orderBy(asc(products.sortOrder));
       return Promise.all(rows.map((p) => productDto(p, userId)));
     },
 
-    /** 주문 생성 → 결제창 파라미터 반환 */
-    async createOrder(userId: string, dto: OrderCreateDto): Promise<CheckoutDto> {
+    /**
+     * 주문 생성 → 결제창 파라미터 반환.
+     * gift 가 있으면 선물 주문이다 — 대상 프로필 없이 만들고, 결제가 확정되면 산 사람에게 지급하지 않고 선물 링크를 만든다(docs/features/gift.md).
+     * opts.appClient: 요청이 Capacitor 앱에서 왔다(앱은 인앱결제만 쓰므로 선물 주문을 받지 않는다)
+     */
+    async createOrder(userId: string, dto: OrderCreateDto, opts: { appClient?: boolean } = {}): Promise<CheckoutDto> {
       const [user] = await db.select().from(users).where(eq(users.id, userId));
       if (!user) throw notFound('사용자를 찾을 수 없어요.');
       if (user.provider === 'guest') throw new AppError(403, ERROR_CODES.FORBIDDEN, '구매 내역을 안전하게 보관하려면 로그인이 필요해요.', { reason: 'LOGIN_REQUIRED' });
       const product = await getProduct(dto.productId);
       if (product.comingSoon) throw badRequest('곧 출시될 상품이에요.');
+      const gift = dto.gift;
+      if (gift) {
+        if (opts.appClient) throw new AppError(403, ERROR_CODES.FORBIDDEN, '선물하기는 지금 이용할 수 없어요.', { reason: 'GIFT_WEB_ONLY' });
+        if (!isGiftable(product.id)) throw badRequest('선물할 수 없는 상품이에요.');
+        // 선물은 받는 사람이 자기 사주로 받는다 — 산 사람의 프로필·리딩은 받지 않는다
+        dto = { productId: dto.productId, resumeOrderId: dto.resumeOrderId, gift };
+      }
       if (product.perUserLimit !== null && (await paidCount(userId, product.id)) >= product.perUserLimit) throw conflict('이미 구매한 상품이에요. (계정당 1회)');
-      if (requiresProfile(product)) {
+      if (requiresProfile(product) && !gift) {
         if (!dto.profileId) throw badRequest('리포트를 받을 프로필을 선택해 주세요.');
         await assertOwnedProfile(userId, dto.profileId);
       }
       if (dto.partnerProfileId) await assertOwnedProfile(userId, dto.partnerProfileId);
-      await assertReading(userId, product, dto.readingId);
+      if (!gift) await assertReading(userId, product, dto.readingId);
 
       const gateway = gateways.active;
       if (!gateway.isConfigured()) throw notConfigured('결제', gateway.envKeys);
@@ -638,14 +742,16 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       if (gateway.checkoutUrl && !gateway.productRef?.(product.id)) throw notConfigured(`${product.name} 결제창`, gateway.envKeys);
 
       // 상품에 필요한 대상만 저장한다 — 쓰지 않는 값까지 받아 두면 주문 행이 임의 값의 저장소가 된다(보안 점검 2026-11-30)
-      const metadata = {
-        profileId: requiresProfile(product) ? dto.profileId : undefined,
-        partnerProfileId: requiresProfile(product) ? dto.partnerProfileId : undefined,
-        readingId: requiresReading(product) ? dto.readingId : undefined,
-      };
-      dto = { ...dto, ...metadata };
-      // 이미 가진 리포트·풀이를 다시 사는 것은 결제 전에 막는다(다시 결제해도 새로 받는 것이 없다)
-      if (await ownsAllGrants(userId, product, metadata)) throw conflict('이미 구매한 콘텐츠예요. 보관함에서 바로 볼 수 있어요.', { reason: 'ALREADY_OWNED' });
+      const metadata: Record<string, unknown> & { profileId?: string; partnerProfileId?: string; readingId?: string } & GiftMeta = gift
+        ? { gift: true, giftLabel: gift.recipientLabel || undefined, giftMessage: gift.message || undefined, giftSender: gift.senderLabel || defaultSenderLabel(user) }
+        : {
+            profileId: requiresProfile(product) ? dto.profileId : undefined,
+            partnerProfileId: requiresProfile(product) ? dto.partnerProfileId : undefined,
+            readingId: requiresReading(product) ? dto.readingId : undefined,
+          };
+      dto = { ...dto, profileId: metadata.profileId, partnerProfileId: metadata.partnerProfileId, readingId: metadata.readingId };
+      // 이미 가진 리포트·풀이를 다시 사는 것은 결제 전에 막는다(다시 결제해도 새로 받는 것이 없다). 선물은 받는 사람이 정해지지 않아 해당 없다
+      if (!gift && (await ownsAllGrants(userId, product, metadata))) throw conflict('이미 구매한 콘텐츠예요. 보관함에서 바로 볼 수 있어요.', { reason: 'ALREADY_OWNED' });
 
       const amount = currentPrice(product);
       /** 같은 상품·같은 대상·같은 금액으로 최근에 시작한 미결 주문(결제창 링크형 결제사만) — 오래된 것부터 */
@@ -656,9 +762,17 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
           .from(orders)
           .where(and(eq(orders.userId, userId), eq(orders.productId, product.id), eq(orders.provider, gateway.id), eq(orders.status, 'pending'), gte(orders.createdAt, Date.now() - CHECKOUT_RESUME_WINDOW_MS)))
           .orderBy(asc(orders.createdAt), asc(orders.id));
+        // 선물은 호칭·메시지까지 같아야 같은 결제로 본다(엄마·아빠에게 따로 보내는 선물은 다른 주문이다)
+        const giftKey = (m: GiftMeta) => (m.gift ? JSON.stringify([m.giftLabel ?? null, m.giftMessage ?? null, m.giftSender ?? null]) : null);
         return rows.filter((o) => {
-          const m = (o.metadata ?? {}) as Record<string, unknown>;
-          return o.amount === amount && (m.profileId ?? null) === (dto.profileId ?? null) && (m.partnerProfileId ?? null) === (dto.partnerProfileId ?? null) && (m.readingId ?? null) === (dto.readingId ?? null);
+          const m = (o.metadata ?? {}) as Record<string, unknown> & GiftMeta;
+          return (
+            o.amount === amount &&
+            (m.profileId ?? null) === (dto.profileId ?? null) &&
+            (m.partnerProfileId ?? null) === (dto.partnerProfileId ?? null) &&
+            (m.readingId ?? null) === (dto.readingId ?? null) &&
+            giftKey(m) === giftKey(metadata)
+          );
         });
       };
       const inProgress = (o: Order) =>
@@ -968,7 +1082,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
           return { duplicate: false };
         }
         const [orderProduct] = await db.select().from(products).where(eq(products.id, order.productId));
-        if (orderProduct && (await ownsAllGrants(order.userId, orderProduct, order.metadata))) {
+        if (orderProduct && !isGiftOrder(order) && (await ownsAllGrants(order.userId, orderProduct, order.metadata))) {
           // 다른 주문으로 이미 받은 콘텐츠다(두 주문을 각각 결제) — 지급할 것이 없으니 실패로 닫고 환불 대상으로 남긴다
           await db
             .update(orders)
@@ -1049,6 +1163,11 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
       if (!order) throw notFound('주문을 찾을 수 없어요.');
       if (order.status !== 'paid') throw conflict('결제 완료된 주문만 환불할 수 있어요.');
+      if (isGiftOrder(order)) {
+        // 받는 사람이 이미 받은 선물은 열람이 시작된 콘텐츠라 환불하지 않는다(이용약관 제5조 ⑦). 받기 전이면 환불하고 선물을 무효로 한다
+        const [g] = await db.select({ status: gifts.status }).from(gifts).where(eq(gifts.orderId, order.id));
+        if (g?.status === 'redeemed') throw conflict('받는 사람이 이미 받은 선물이라 환불할 수 없어요.', { reason: 'GIFT_REDEEMED' });
+      }
       // 스토어 환불은 스토어 서버 알림(handleStoreNotification)으로 같은 revokeOrder 가 적용된다
       if (order.provider.startsWith('iap_')) throw badRequest('인앱결제는 스토어(App Store/Google Play)에서 환불이 진행돼요.');
       // 그로블은 환불 API 가 없다 — 판매자 화면에서 환불하면 payment.refunded 웹훅으로 같은 revokeOrder 가 적용된다
@@ -1177,6 +1296,13 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
         return true;
       });
       return granted ? balance(userId) : null;
+    },
+    /**
+     * 다른 서비스의 원자적 쓰기(atomic) 묶음에 무상 질문권 지급을 넣는다(출석 보상 등) — 지급 조건 확인(guard)과
+     * 지급이 같은 묶음에서 실행되게 할 때 쓴다. 잔액과 원장은 addCredits 와 같은 규칙으로 적는다
+     */
+    writeFreeCredits(u: Unit, userId: string, amount: number, opts: { memo: string; refType?: string; refId?: string }) {
+      addCredits(u, userId, amount, { reason: 'bonus', source: 'free', channel: 'system', ...opts });
     },
     async grantFreeCredits(userId: string, amount: number, memo: string): Promise<number> {
       if (!(await db.select({ id: users.id }).from(users).where(eq(users.id, userId))).length) throw notFound('사용자를 찾을 수 없어요.');

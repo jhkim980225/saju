@@ -9,6 +9,7 @@ import { PaywallSheet } from '@/components/PaywallSheet';
 import { ReadingSectionCard } from '@/components/ReadingSection';
 import { ShareSheet } from '@/components/ShareSheet';
 import { OpenReportCard, ReportCtaCard } from '@/components/OpenReportCard';
+import { CompatInviteEntry, CompatInviteList } from '@/components/CompatInvitePanel';
 import { toast } from '@/components/Toast';
 import { Button, Card, EmptyState, ErrorState, PageHeader, ScoreBar, Spinner, cx } from '@/components/ui';
 import { qk, useProducts, useProfiles } from '@/hooks/queries';
@@ -17,7 +18,9 @@ import { usePurchase } from '@/hooks/usePurchase';
 import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/copy';
+import { compatCardOf } from '@/lib/shareCard';
 import { targetFortuneYear, won } from '@/lib/format';
+import { useDesktop } from '@/lib/useDesktop';
 
 const CAT_LABEL = { personality: '성격', romance: '끌림·애정', stability: '안정·생활', complement: '상호 보완' } as const;
 
@@ -39,6 +42,7 @@ export function CompatibilityPage() {
   const purchase = usePurchase();
   const { data: products } = useProducts();
   const compatProduct = products?.find((p) => p.id === 'report_compat');
+  const desktop = useDesktop();
 
   const result = useQuery({ queryKey: ['compat', a, b], queryFn: () => api.compatibility({ profileIdA: a, profileIdB: b }), enabled: Boolean(a && b && a !== b) });
   useEffect(() => {
@@ -85,6 +89,13 @@ export function CompatibilityPage() {
   };
   const nameOf = (id?: string) => list.find((p) => p.id === id)?.name;
   const r = result.data;
+  // 궁합 초대 링크 — 상대의 생년월일을 몰라도 링크로 함께 본다. PC 는 오른쪽 4칸, 모바일은 결과 아래에 한 번만 그린다
+  const invitePanel = list.length > 0 && (
+    <div className="space-y-4 lg:space-y-5">
+      <CompatInviteEntry profileId={a} profileName={nameOf(a)} />
+      <CompatInviteList />
+    </div>
+  );
 
   const onPurchase = async (product: ProductDto) => {
     await purchase({ product, profileId: a, partnerProfileId: product.requiresPartner ? b : undefined, returnTo: `/compatibility?a=${a}&b=${b}`, profileName: nameOf(a) });
@@ -124,6 +135,7 @@ export function CompatibilityPage() {
             )}
             {/* PC 전용 리포트 안내 — 잠금 카드와 같은 흐름(1회권 확인 → 결제 시트) */}
             {r && compatProduct && r.sections.some((s: ReadingSection) => s.locked) && <ReportCtaCard product={compatProduct} onClick={() => void onUnlock()} labelId="compat-report-cta" />}
+            {desktop && invitePanel}
           </div>
 
           <div className="lg:col-span-8 lg:col-start-1 lg:row-start-1">
@@ -196,10 +208,12 @@ export function CompatibilityPage() {
                     url: `${window.location.origin}/compatibility`,
                     buttons: [{ title: t('share.kakaoCompatibility.buttonPrimary'), url: `${window.location.origin}/compatibility` }],
                   }}
+                  card={shareOpen ? compatCardOf(r, window.location.origin) : undefined}
                 />
                 <p className="mt-6 text-xs text-ink-3">{t('disclaimer.short')}</p>
               </div>
             )}
+            {!desktop && invitePanel && <div className="mt-8">{invitePanel}</div>}
           </div>
         </div>
       </Page>

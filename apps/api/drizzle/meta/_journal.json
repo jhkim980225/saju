@@ -50,6 +50,27 @@
       "when": 1796259022969,
       "tag": "0006_email_verifications",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796276227388,
+      "tag": "0007_gifts",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796278367010,
+      "tag": "0008_compat_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796279838061,
+      "tag": "0009_attendance",
+      "breakpoints": true
     }
   ]
 }

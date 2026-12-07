@@ -138,7 +138,7 @@
 | `purchase` | `PaymentResultPages`(웹), `usePurchase`(IAP), `recoverWebPurchase`(결제 확인 화면을 닫아 빠진 그로블 결제, 다음 시작 때) | `product`, `price`, `channel`, (`orderId`) | `purchase {value, currency:'KRW', items, transaction_id}` | `Purchase {value, currency:'KRW', content_ids}` + `eventID` | `purchase({total_price, currency:'KRW', products})` |
 | `signup` | `AuthPages`(이메일 가입, 소셜 콜백의 `isNewUser` 가 참일 때) | `method` | `sign_up {method}` | `CompleteRegistration` | `signUp()` |
 | `login` | `AuthPages` | `method` | `login {method}` | — | — |
-| `share` | `share.ts` | `channel`(`kakao`/`system`/`clipboard`/`copy_link`) | `share {method}` | — | — |
+| `share` | `share.ts`, `shareImage.ts`(결과 이미지) | `channel`(`kakao`/`system`/`clipboard`/`copy_link`/`image`), 이미지일 때 `kind`(`saju`/`compat`)·`via`(`file`/`download`) | `share {method, kind, via}` | — | — |
 | `chat_sent` | `AskPage` | — | `chat_sent` | — | — |
 | `tarot_drawn` · `tarot_daily_drawn` · `tarot_result_viewed` | 타로 화면 | — | 같은 이름 | — | — |
 

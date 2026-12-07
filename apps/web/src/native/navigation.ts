@@ -19,6 +19,8 @@ const ALLOWED_PATHS = [
   '/saju',
   '/yearly/',
   '/compatibility',
+  // 궁합 초대 링크(/invite/<토큰>) — 받은 링크를 앱에서 열면 이어서 받는다
+  '/invite/',
   '/ask',
   '/my',
   '/reports/',

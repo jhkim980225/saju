@@ -15,24 +15,25 @@
 3. **결과**(`/result`): 입력값은 브라우저 저장소(`STORAGE_KEYS.birthDraft`)에만 있고 서버에는 저장하지 않는다. `POST /saju/reading` 에 생년월일과 이름만 보낸다. 로딩 화면은 최소 1.5초 보여 준다(`MIN_LOADING_MS`).
 4. **저장·결제**: 결과 화면에서 저장 버튼이나 결제를 누르면 게스트 세션을 만들고(`ensureSession`) 지금 계정의 프로필 목록을 받는다. 같은 출생 정보(이름을 넣었으면 이름까지)의 사주가 있으면 그 사주를 쓰고, 없으면 입력값을 새 프로필로 저장한 뒤 `/saju/:id` 로 옮긴다(`ResultPage` 의 `ensureProfile`). 새로 저장할 때 대표이거나 관계가 '본인'인 사주가 이미 있으면 관계 '기타'로, 없으면 '본인'으로 저장한다. 이름을 비웠으면 '나'(본인) 또는 '기타'가 이름이 된다. 결제는 회원만 가능하므로 게스트는 로그인 화면을 거쳐 돌아온다([payments.md](payments.md), [auth.md](auth.md)).
 5. **내 사주**(`/saju`, `/saju/:profileId`): 하단 탭 '내 사주'. 마지막으로 고른 프로필(`STORAGE_KEYS.activeProfile`) → 목록 첫 번째 순서로 보여 주고, 프로필이 둘 이상이면 칩으로 바꾼다. 위에 신년운세 바로가기와 리포트 보관함 링크, 본문 아래에 '보고서 열기'·주제별 리포트 카드가 붙는다([reports.md](reports.md)).
-6. **사주 요약**(`/result/summary`, `/saju/:profileId/summary`): 결과·내 사주 화면의 '사주 요약' 카드에서 들어간다. 원국·분석(오행·강약·용신·십성·신살·합충·공망)·대운·분야별 한 줄·한눈에 보는 나를 한 장에 모으고 '텍스트로 복사'를 준다. 풀이 화면과 같은 query key 를 써서 다시 계산하지 않는다.
+6. **사주 요약**(`/result/summary`, `/saju/:profileId/summary`): 결과·내 사주 화면의 '사주 요약' 카드에서 들어간다. 원국·분석(오행·강약·용신·십성·신살·합충·공망)·대운·분야별 한 줄·한눈에 보는 나를 한 장에 모으고 '텍스트로 복사'와 'AI에 물어볼 글로 복사'를 준다(아래 「AI에 물어볼 글」). 두 버튼은 인쇄에 찍히지 않는다(`print:hidden`). 풀이 화면과 같은 query key 를 써서 다시 계산하지 않는다.
 7. **프로필 추가·수정**(`/profiles/new`, `/profiles/:id/edit`): 내 사주·마이·오늘·궁합의 추가 버튼에서 들어간다. 저장하면 쿼리 캐시 전체를 무효화한다(아래 QA BUG-02).
 8. **만세력**(`/manse`): 전체 운세 메뉴·마이·데스크톱 메뉴에서 들어간다. 날짜를 고르면 양력·음력, 연주·월주·일주, 입춘 전이면 "아직 지난해 간지" 안내, 그해 24절기 시각(KST)을 보여 준다. 아래에 택일 바로가기 카드가 있고, 고른 날이 오늘 뒤면 그 날짜를 넘긴다([taekil.md](taekil.md)).
-9. **사주 기초**(`/basics`): 천간·지지·일간·오행·십성·용신·대운 설명. 첫 화면 '사주 기초부터 보기', 마이, 전체 운세 메뉴, 풀이 화면의 용어 시트(`TermSheet`)에서 들어간다. 이 화면이 문체 기준의 기준 예시다([PLAIN_KOREAN.md](../PLAIN_KOREAN.md)).
+9. **사주 기초**(`/basics`): 천간·지지·일간·오행·십성·용신·대운 설명. 첫 화면 '사주 기초부터 보기', 마이, 전체 운세 메뉴, 풀이 화면의 용어 시트(`TermSheet`)에서 들어간다. 이 화면이 문체 기준의 기준 예시다([PLAIN_KOREAN.md](../PLAIN_KOREAN.md)). 본문 아래에 계산 방법 화면 바로가기(`AccuracyLink`)가 있다.
+10. **계산 방법과 검증**(`/accuracy`, 제목 「달달사주는 이렇게 계산해요」): 계산 원칙(규칙 기반·결정론적, AI 는 간지를 계산하지 않음), 절기 기준 년·월주, 일주·시주, KASI 음력, 표준시 변경(1908~1911·1954~1961 UTC+8:30)과 서머타임, 출생지 경도 보정, 자시·시간 모름, 2026-12-02 독립 검증 결과, 다른 서비스와 결과가 다른 이유와 고급 설정에서 바꾸는 법, 계산 범위와 한계를 열 개 카드로 보여 준다. PC 는 본문 8칸 + 오른쪽 목차·검증 요약 수치·관련 메뉴 4칸, 모바일은 검증 요약을 본문 위에 그린다(`useDesktop`). 하단 탭이 있고 로그인 없이 보며, 사전 렌더링·sitemap 대상이다([seo.md](seo.md)). 들어오는 곳: 전체 운세 PC '찾아보기' 묶음, 모바일 전체 운세의 사주 기초 바로가기 아래, 사주 기초 본문 아래, PC 첫 화면 '이렇게 풀어 드려요' 설명 아래 링크. 검증 수치는 `apps/web/src/lib/accuracy.ts` 에 있고 [SAJU_ENGINE.md §4.1](../SAJU_ENGINE.md)과 같아야 한다.
 
 ## 관련 파일
 
 | 구분 | 경로 |
 |---|---|
-| 화면 | `apps/web/src/pages/BirthFormPage.tsx`(`BirthForm`: 입력·추가·수정 공용), `apps/web/src/pages/ConfirmPage.tsx`, `apps/web/src/pages/ResultPage.tsx`, `apps/web/src/pages/MySajuPage.tsx`, `apps/web/src/pages/SummaryPage.tsx`, `apps/web/src/pages/BasicsPage.tsx`, `apps/web/src/pages/MiscPages.tsx`(`MansePage`), `apps/web/src/pages/LandingPage.tsx` |
+| 화면 | `apps/web/src/pages/BirthFormPage.tsx`(`BirthForm`: 입력·추가·수정 공용), `apps/web/src/pages/ConfirmPage.tsx`, `apps/web/src/pages/ResultPage.tsx`, `apps/web/src/pages/MySajuPage.tsx`, `apps/web/src/pages/SummaryPage.tsx`, `apps/web/src/pages/BasicsPage.tsx`, `apps/web/src/pages/AccuracyPage.tsx`, `apps/web/src/pages/MiscPages.tsx`(`MansePage`), `apps/web/src/pages/LandingPage.tsx` |
 | 공통 본문 | `apps/web/src/components/ReadingView.tsx`(결과·내 사주 공용, 결제 시트 선택), `apps/web/src/components/ReadingSection.tsx`(`navLabel`, 잠금 카드), `apps/web/src/components/PillarTable.tsx`, `apps/web/src/components/ElementBars.tsx`, `apps/web/src/components/DaeunTimeline.tsx`, `apps/web/src/components/TermSheet.tsx`, `apps/web/src/components/BasicsDialog.tsx` |
-| 웹 로직 | `apps/web/src/lib/birth.ts`(폼 검증·변환, 도시 목록, `sameBirth`·`draftProfileFields`), `apps/web/src/lib/sajuSummary.ts`, `apps/web/src/lib/sajuBasics.ts`, `apps/web/src/lib/storage.ts` |
+| 웹 로직 | `apps/web/src/lib/birth.ts`(폼 검증·변환, 도시 목록, `sameBirth`·`draftProfileFields`), `apps/web/src/lib/sajuSummary.ts`(`buildSajuSummary`, `summaryToText`, `chartToAiPrompt`), `apps/web/src/lib/sajuBasics.ts`, `apps/web/src/lib/accuracy.ts`(계산 방법 화면 메타·검증 수치), `apps/web/src/lib/storage.ts` |
 | API | `apps/api/src/modules/saju/routes.ts`(`resolveChart`, `dateQuery`, 만세력), `apps/api/src/modules/profiles/routes.ts`, `apps/api/src/modules/profiles/service.ts` |
 | 풀이 생성 | `apps/api/src/modules/interpretation/reading.ts`(`buildBasicReading`, `lock`, `targetFortuneYear`), `apps/api/src/modules/interpretation/content/`, `apps/api/src/modules/interpretation/verdicts.ts` |
 | 권한 판정 | `apps/api/src/modules/reports/service.ts`(`access`) |
 | 계산 엔진 | `packages/saju-core/src/chart.ts`, `packages/saju-core/src/calendar.ts`, `packages/saju-core/src/basics.ts`, `packages/saju-core/src/elements.ts`, `packages/saju-core/src/shinsal.ts`, `packages/saju-core/src/relations.ts`, `packages/saju-core/src/luck.ts` |
 | 계약 | `packages/shared/src/index.ts`(`birthInputSchema`, `chartRequestSchema`, `profileCreateSchema`), `packages/shared/src/profile.ts`(관계 목록) |
-| 테스트 | `packages/saju-core/test/pillars.test.ts`, `packages/saju-core/test/analysis.test.ts`, `apps/api/test/api.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/plain-reading.test.ts`, `apps/web/src/pages/__tests__/ResultPage.test.tsx`, `apps/web/src/lib/__tests__/core.test.ts`, `apps/api/test/plain-tone.test.ts`, `e2e/onboarding.spec.ts`, `e2e/input-validation.spec.ts`, `e2e/profile-edit.spec.ts`, `e2e/summary.spec.ts`, `e2e/basics.spec.ts`, `e2e/content.spec.ts`(만세력) |
+| 테스트 | `packages/saju-core/test/pillars.test.ts`, `packages/saju-core/test/analysis.test.ts`, `packages/saju-core/test/astro-crosscheck.test.ts`(astronomy-engine 독립 검증), `apps/web/src/lib/__tests__/aiPrompt.test.ts`(AI에 물어볼 글), `apps/api/test/api.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/plain-reading.test.ts`, `apps/web/src/pages/__tests__/ResultPage.test.tsx`, `apps/web/src/lib/__tests__/core.test.ts`, `apps/api/test/plain-tone.test.ts`, `e2e/onboarding.spec.ts`, `e2e/input-validation.spec.ts`, `e2e/profile-edit.spec.ts`, `e2e/summary.spec.ts`, `e2e/basics.spec.ts`, `e2e/content.spec.ts`(만세력) |
 
 ## API / 데이터 모델
 
@@ -92,11 +93,22 @@
 - 합 상대가 배우자성(남성은 재성, 여성은 관성)과 늘 같지는 않다. 양간 남성·음간 여성만 일치한다. 그래서 화면에서 '배우자'라고 부르지 않고, 달달사주 자체 표현이라고 밝힌다.
 - 그림은 `apps/web/src/assets/match/<천간>-<성별>.webp` 20장이다. 천간 키는 `gap eul byeong jeong mu gi gyeong sin im gye`, 성별은 `male`·`female` 이다. 빌드할 때 `import.meta.glob` 으로 있는 파일만 묶고, 파일이 없는 조합은 카드를 그리지 않는다. 권장 크기는 768×1024(3:4) webp 다.
 
+### AI에 물어볼 글 (사주 요약)
+
+- `chartToAiPrompt(chart)` 가 만드는 글이다. 첫 줄은 "아래는 달달사주 만세력으로 계산한 사주 데이터예요. 간지를 새로 계산하지 말고 이 값을 그대로 써서 풀이해 주세요."(`AI_PROMPT_INSTRUCTION`)이고, 다음 줄에 생년월일로 사주를 다시 세우지 말라는 안내가 붙는다.
+- 담는 것: 성별, 일간, 원국 네 기둥(천간·지지의 한자·읽기·음양·오행·십성, 지장간, 12운성), 오행 개수, 강약(단계·점수·득령/득지/득세, 달달사주 기준), 용신·희신·기신(억부 중심 간이 계산), 합·충·신살·공망, 대운(순행/역행, 대운수, 시작 나이·간지·십성, 지금 대운 표시), 계산 기준(입춘·절입 기준, 시간 보정 방식과 보정 분량, 자시 규칙, 대운수 계산법).
+- 넣지 않는 것: 이름, 생년월일, 출생 시각, 대운 시작 연도(출생 연도가 드러난다). 원국과 대운 표가 있으면 풀이에 필요한 값은 모두 있고, 지금 대운은 '← 지금'으로 표시하므로 나이 없이도 현재 시기를 알 수 있다. 그해 세운은 받는 AI 가 그해 간지로 본다.
+- 화면에 이미 받은 `ReadingDto.chart` 만 쓰고 서버에 요청하지 않는다.
+
 ### 만세력
 
 - 날짜 범위는 1900-01-01 ~ 2100-12-31 이고, 없는 날짜는 400 이다. 음력은 2050년 뒤에는 `null` 이다.
 - 연주·월주는 그날 **정오(KST), 보정 없음** 기준으로 계산한다. 절입이 그날 오후에 있으면 그날의 월주는 앞 달로 나온다. 입춘 전 안내도 같은 정오 기준이다.
 - 로그인이 필요 없고 저장하지 않는다.
+
+### 공유 (결과·내 사주)
+
+결과·내 사주 화면 아래 '공유'는 공유 시트를 연다. 링크 공유는 무료 입력 화면(`/input`)으로 보내고 이름·일주·생년월일을 넣지 않는다. '이미지 저장'은 일간 유형 카드(1080×1920 PNG)를 만든다: 일간 한자, 'X목(X木) 유형', 일간 뜻 한 줄, 결과 머리글(`headline`), '한눈에 보는 나'의 성격 줄, 일주 이름·별칭. 이름·생년월일은 넣지 않고, 받은 사람은 첫 화면(`/?ref=card_saju`)으로 들어온다. 저장·공유 방식과 앱 제한은 [ads-analytics.md](ads-analytics.md) 공유에 있다.
 
 ## 주의사항 / 알려진 이슈
 

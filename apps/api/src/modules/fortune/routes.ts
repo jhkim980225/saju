@@ -1,14 +1,16 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { calculateSaju } from '@saju/core';
-import { birthInputSchema } from '@saju/shared';
+import { birthInputSchema, fortuneMonthRequestSchema } from '@saju/shared';
+import { unauthorized } from '../../lib/errors.js';
 import { readJson, requireUser, type AppEnv, type RouteKit } from '../../lib/http.js';
 import { parse } from '../../lib/validate.js';
 import { buildDailyFortune, buildYearlyFortune, targetFortuneYear } from '../interpretation/reading.js';
 import { birthDtoToInput } from '../profiles/service.js';
 import { dateQuery, parseDate, todayInSeoul } from '../saju/routes.js';
+import { assertMonthInRange, buildFortuneMonth } from './service.js';
 
-export function fortuneRoutes({ ctx, authenticate }: RouteKit) {
+export function fortuneRoutes({ ctx, authenticate, optionalAuth }: RouteKit) {
   const { profiles, reports } = ctx.services;
   const app = new Hono<AppEnv>();
 
@@ -25,6 +27,22 @@ export function fortuneRoutes({ ctx, authenticate }: RouteKit) {
   app.post('/daily', async (c) => {
     const body = parse(z.object({ birth: birthInputSchema, date: dateQuery.optional(), name: z.string().max(20).optional() }), await readJson(c));
     return c.json(buildDailyFortune(calculateSaju(birthDtoToInput(body.birth)), body.date ? parseDate(body.date) : todayInSeoul(), null, body.name ?? null));
+  });
+
+  /**
+   * 이달의 흐름 — 한 달 치 날마다 총운 점수·등급·한 줄(오늘의 운세와 같은 계산, 전부 무료).
+   * 저장한 사주(profileId, 로그인 필요) 또는 비회원 생년월일(birth). 지난달~다음 달만 받는다.
+   */
+  app.post('/month', optionalAuth, async (c) => {
+    const body = parse(fortuneMonthRequestSchema, await readJson(c));
+    assertMonthInRange(body.year, body.month, todayInSeoul());
+    if (body.profileId) {
+      const user = c.get('user');
+      if (!user) throw unauthorized();
+      const profile = await profiles.getOwned(user.id, body.profileId);
+      return c.json(buildFortuneMonth(profiles.chartOf(profile), body.year, body.month, profile.id));
+    }
+    return c.json(buildFortuneMonth(calculateSaju(birthDtoToInput(body.birth!)), body.year, body.month, null));
   });
 
   /** 신년운세 — 미구매 시 총운·첫 두 달만 공개 */

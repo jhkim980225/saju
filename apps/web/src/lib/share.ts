@@ -5,10 +5,13 @@
  *  - 카카오 디벨로퍼스 > 앱 > 플랫폼 > Web 에 서비스 도메인을 등록해야 동작한다(미등록 도메인은 SDK 오류 → false 반환).
  *  - 데스크톱에서는 공유 팝업이 열리므로, 시트가 열릴 때 preloadKakao() 로 미리 로드해 두면 클릭 즉시(사용자 제스처 안에서) 호출된다.
  *  - 생년월일·태어난 시각은 공유 내용에 넣지 않는다(share.privacyNote).
+ * 앱 웹뷰의 origin(capacitor://localhost 등)으로 만든 주소는 publicUrl(lib/shareImage.ts)이 서비스 주소(VITE_PUBLIC_WEB_URL)로 바꿔 보낸다.
+ * 결과 이미지 카드의 파일 공유·내려받기는 lib/shareImage.ts 에 있다(토스 빌드의 대체 파일 toss/replace/share.ts 와 내보내는 이름을 맞추려고 나눴다).
  */
 import { t } from './copy';
 import { loadScript, track } from './analytics';
 import { isNativeApp, native } from './platform';
+import { publicUrl } from './shareImage';
 
 export interface SharePayload {
   title: string;
@@ -43,27 +46,28 @@ export function systemShareAvailable(): boolean {
 }
 
 export async function shareLink(p: SharePayload): Promise<'shared' | 'copied' | 'cancelled'> {
-  if (native.share && (await native.share({ title: p.title, text: p.text, url: p.url }))) {
+  const url = publicUrl(p.url);
+  if (native.share && (await native.share({ title: p.title, text: p.text, url }))) {
     track('share', { channel: 'system' });
     return 'shared';
   }
   if (typeof navigator !== 'undefined' && navigator.share) {
     try {
-      await navigator.share({ title: p.title, text: p.text, url: p.url });
+      await navigator.share({ title: p.title, text: p.text, url });
       track('share', { channel: 'system' });
       return 'shared';
     } catch {
       return 'cancelled';
     }
   }
-  await writeClipboard(`${p.text}\n${p.url}`);
+  await writeClipboard(`${p.text}\n${url}`);
   track('share', { channel: 'clipboard' });
   return 'copied';
 }
 
 /** 링크(URL)만 복사 — 공유 시트의 '링크 복사' */
 export async function copyLink(url: string): Promise<boolean> {
-  const ok = await writeClipboard(url);
+  const ok = await writeClipboard(publicUrl(url));
   if (ok) track('share', { channel: 'copy_link' });
   return ok;
 }

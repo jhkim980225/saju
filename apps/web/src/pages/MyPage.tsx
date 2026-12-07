@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router';
 import { RELATION_LABEL, type AuthTokensDto } from '@saju/shared';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
+import { SentGifts } from '@/components/SentGifts';
 import { toast } from '@/components/Toast';
 import { Badge, Button, Card, Field, PageHeader, Segmented, TextInput, Toggle, cx } from '@/components/ui';
 import { qk, useProfiles, useWallet } from '@/hooks/queries';
@@ -126,6 +127,12 @@ export function MyPage() {
               <span className="tabular font-semibold lg:text-lg">{wallet.data.credits}회</span>
             </Link>
           )}
+          {/* 출석 보상 안내 — 오늘의 운세를 7일 연속으로 열면 무상 질문권 1회(docs/features/attendance.md) */}
+          {!IS_TOSS && wallet.data && (
+            <Link to="/today" className="mt-2 block text-xs leading-relaxed text-ink-3 hover:text-ink-2">
+              {t('attendance.myHint')}
+            </Link>
+          )}
         </Card>
 
         <div className={cx('space-y-4 lg:col-span-7 lg:col-start-1 lg:row-span-2 lg:space-y-6 xl:col-span-8', gate.failed ? 'lg:row-start-2' : 'lg:row-start-1')}>
@@ -197,6 +204,8 @@ export function MyPage() {
               </Link>
             ))}
           </Card>
+          {/* 보낸 선물(웹만, 없으면 그리지 않는다) */}
+          <SentGifts />
         </div>
 
         <div className={cx('space-y-4 lg:col-span-5 lg:col-start-8 xl:col-span-4 xl:col-start-9', gate.failed ? 'lg:row-start-3' : 'lg:row-start-2')}>

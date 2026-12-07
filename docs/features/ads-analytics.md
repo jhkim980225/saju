@@ -7,7 +7,7 @@
 - **웹 광고**: 무료 화면에서 수익을 낸다. 입력·결제·유료 콘텐츠·AI 상담처럼 사용자가 집중하거나 돈을 낸 화면에는 넣지 않는다.
 - **앱 보상형 광고**: 질문권을 다 쓴 사용자에게 광고 시청으로 무상 질문권 1회를 준다. 유료 상품을 광고로 대신 열어 주지는 않는다(AdMob 정책).
 - **분석**: 유입과 전환(가입·결제)을 매체별로 측정한다.
-- **공유**: 결과를 친구에게 보내 새 사용자를 데려온다.
+- **공유**: 결과를 친구에게 보내 새 사용자를 데려온다. 사주 결과와 궁합은 인스타 스토리 비율의 결과 이미지로도 저장·공유한다.
 
 모든 매체는 키가 없으면 스크립트를 불러오지 않고, 그리지 않고, 보내지 않는다. 외부 SDK 는 npm 의존성 없이 공식 CDN 스크립트를 처음 필요할 때 한 번만 불러오고, 광고 차단기 등으로 실패하면 조용히 넘어간다(`loadScript`).
 
@@ -18,6 +18,7 @@
 | 앱 배너·전면 광고 | 미구현(알려진 이슈 5) |
 | GA4·메타 픽셀·카카오 픽셀 | 키 없어 꺼짐(웹 빌드에 `apps/web/.env` 없음) |
 | 링크 복사·시스템 공유 | 운영 중 |
+| 결과 이미지 저장·공유(사주·궁합) | 웹 운영 중. 앱은 웹뷰가 파일 공유를 지원할 때만(Android 는 숨김) |
 | 카카오톡 공유 | 키 없어 꺼짐(`VITE_KAKAO_JS_KEY` 없음) |
 
 ## 사용자 흐름
@@ -58,7 +59,21 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 
 ### 공유
 
-공유 시트(`ShareSheet`)는 사주 결과·내 사주(`ReadingView`), 오늘의 운세, 궁합, 토정비결, 타로 결과에 있다. 사주 요약 화면은 공유 대신 '텍스트로 복사'를 준다. 선택지는 카카오톡(웹 빌드에 `VITE_KAKAO_JS_KEY` 가 있을 때만), 시스템 공유(브라우저·앱이 지원할 때), 링크 복사다.
+공유 시트(`ShareSheet`)는 사주 결과·내 사주(`ReadingView`), 오늘의 운세, 궁합, 토정비결, 타로 결과에 있다. 사주 요약 화면은 공유 대신 '텍스트로 복사'를 준다. 선택지는 카카오톡(웹 빌드에 `VITE_KAKAO_JS_KEY` 가 있을 때만), 이미지 저장(사주 결과·내 사주·궁합), 링크 복사, 시스템 공유(브라우저·앱이 지원할 때)다.
+
+**결과 이미지 카드**(2026-12-03): '이미지 저장'을 누르면 기기에서 1080×1920 PNG(인스타 스토리 비율)를 그려 미리보기를 보여 준다. 미리보기 아래에서 '이미지 보내기'(파일 공유를 지원하는 브라우저·웹뷰)나 '기기에 저장'(웹 PNG 내려받기)을 고른다. 파일 공유는 사용자 동작 안에서 바로 불러야 해서, 그림을 만드는 첫 누름과 보내는 두 번째 누름으로 나눴다.
+
+| 카드 | 화면 | 들어가는 것 | 받은 사람이 들어올 주소 |
+|---|---|---|---|
+| 일간 유형 | 사주 결과(`/result`), 내 사주(`/saju`, `/saju/:id`) | 일간 한자, 'X목(X木) 유형', 일간 뜻 한 줄, 결과 머리글(`ReadingDto.headline`), '한눈에 보는 나'의 성격 줄, 일주 이름·별칭 | `/?ref=card_saju`(첫 화면) |
+| 궁합 | 궁합 결과(`/compatibility`) | 화면에 보이는 두 사람의 이름, 점수·등급, 한 줄 결론, 점수 기준 안내 | `/compatibility?ref=card_compat` |
+
+- 공통: 위에 달달사주 로고(`/brand/emblem.webp`·`word.webp`), 밤하늘 남색·금빛(index.css 토큰과 같은 값), 명조(마루 부리)·본문(Pretendard)을 `document.fonts` 로 받은 뒤 그린다. 아래에 "나도 내 사주 보기 · daldalsaju.com" 알약을 인스타 스토리 입력창에 가리지 않는 높이에 둔다.
+- 글은 화면 DTO 에 이미 있는 값만 쓴다(`lib/shareCard.ts` 의 `sajuCardOf`·`compatCardOf`). 사주 카드에는 이름을 넣지 않고(넣는 옵션도 없다), 두 카드 모두 생년월일·태어난 시각을 넣지 않는다. 미리보기 아래에 무엇이 들어가는지 적는다(사주: 일주 이름은 들어감, 궁합: 두 사람의 이름은 들어감).
+- 그리기는 의존성 없이 Canvas 2D 로 한다(`lib/shareCardCanvas.ts`, 공유 시트에서 처음 누를 때 동적으로 불러온다). 글은 어절 단위로 줄을 고르게 나누고(`balancedLines`), 줄 수 상한을 넘으면 끝을 '…'로 줄인다. 내용이 길면 가운데 원의 크기와 간격을 줄여 아래 안내와 겹치지 않게 한다.
+- 이미지는 기기 안에서만 만들고 서버로 보내지 않는다. 만들지 못하면 "이미지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." 토스트를 띄운다. 파일 공유가 막히면 웹에서는 내려받기로 대신한다. 카카오톡·인스타그램 같은 인앱 브라우저에서는 "이미지를 길게 눌러 저장할 수 있어요" 안내를 덧붙인다.
+- 앱(Capacitor): `@capacitor/share` 는 기기 파일 경로만 받는데 파일 저장 플러그인이 없어 쓰지 않는다. 웹뷰가 Web Share API 파일 공유를 지원할 때(iOS WKWebView)만 선택지를 보이고, Android WebView 는 `navigator.share` 가 없어 숨긴다. 앱 웹뷰에는 내려받기가 없어 '기기에 저장'도 보이지 않는다.
+- 토스 빌드는 공유 시트가 `toss/replace/ShareSheet.tsx` 로 바뀌어 이미지 저장이 없다.
 
 ## 관련 파일
 
@@ -69,14 +84,15 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 | 앱 광고 native | `apps/web/src/native/ads.ts`(`showRewardedAd`, `REWARDED_DAILY_LIMIT`), `apps/web/src/native/env.ts`(광고 단위 키) |
 | 분석·스크립트 로더 | `apps/web/src/lib/analytics.ts`(`initAnalytics`, `track`, `loadScript`, `sanitize`, `recoverWebPurchase`) |
 | 공유 | `apps/web/src/lib/share.ts`, `apps/web/src/components/ShareSheet.tsx` |
+| 결과 이미지 카드 | `apps/web/src/lib/shareCard.ts`(카드 글·줄바꿈), `apps/web/src/lib/shareCardCanvas.ts`(그리기), `apps/web/src/lib/shareImage.ts`(파일 공유·내려받기·`publicUrl`) |
 | 서버 광고 스위치 | `apps/api/src/modules/config/routes.ts`(`ads`), `apps/api/src/config/env.ts`(`ADS_ENABLED`, `ADS_PROVIDER`) |
 | 광고 보상 | `apps/api/src/modules/rewards/routes.ts`, `apps/api/src/modules/rewards/service.ts`(`handleAdmobSsv`, `todayCount`), `apps/api/src/modules/commerce/service.ts`(`grantDailyCapped`) |
-| 테스트 | `apps/web/src/lib/__tests__/marketing.test.ts`, `apps/web/src/native/__tests__/native.test.ts`('보상형 광고'), `apps/api/test/rewards.test.ts`, `apps/api/test/idempotency.test.ts`('질문권 한도가 있는 무상 지급') |
+| 테스트 | `apps/web/src/lib/__tests__/marketing.test.ts`, `apps/web/src/lib/__tests__/shareCard.test.tsx`(카드 글·줄바꿈·공유 시트 흐름), `apps/web/src/native/__tests__/native.test.ts`('보상형 광고'), `apps/api/test/rewards.test.ts`, `apps/api/test/idempotency.test.ts`('질문권 한도가 있는 무상 지급') |
 
 ## API / 데이터 모델
 
 - `GET /config` 의 `ads: { enabled, provider }`, `GET /rewards/admob-ssv`(Google 호출, 인증 없음, IP 요청 수 제한에서 뺀다), `GET /rewards/status`(로그인 필요). 형식은 [API.md 보상형 광고 절](../API.md)을 본다.
-- 광고 보상 기록은 `webhook_events` 의 `admob:<transaction_id>` 행(payload 는 광고 단위·보상량·시각뿐이고 사용자 ID 는 두지 않는다, 30일 뒤 정리)과 `credit_ledger` 의 `reason='bonus'`, `memo='광고 보상'` 행이다. 하루 한도는 이 원장 행 수로 센다.
+- 광고 보상 기록은 `webhook_events` 의 `admob:<transaction_id>` 행(payload 는 광고 단위·보상량·시각뿐이고 사용자 ID 는 두지 않는다, 30일 뒤 정리)과 `credit_ledger` 의 `reason='bonus'`, `memo='광고 보상'` 행이다. 하루 한도는 이 원장 행 수로 센다. 출석 보상(`memo='출석 보상'`, [attendance.md](attendance.md))은 memo 가 달라 이 한도에 들어가지 않는다.
 - 키 목록과 위치(서버 vars·웹 빌드·앱 빌드 `.env.app`)는 [ENV_KEYS.md §7](../ENV_KEYS.md)에 있다.
 
 ## 비즈니스 규칙 & 엣지케이스
@@ -107,15 +123,17 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 **공유**
 
 - 웹 공유 순서는 앱 네이티브 공유, Web Share API, 클립보드(글+주소) 순이다. 사용자가 시스템 공유를 취소하면 이벤트를 보내지 않는다.
+- 앱 웹뷰에서 `window.location.origin`(capacitor://localhost 등)으로 만든 공유 주소는 `publicUrl` 이 서비스 주소(`VITE_PUBLIC_WEB_URL`)로 바꿔 보낸다(링크 복사·시스템 공유·이미지 공유 모두).
 - 사주 결과의 공유 주소와 카카오 버튼은 모두 무료 풀이 입력 화면(`/input`)이다. 결과는 공유한 사람의 생년월일로만 열리므로 받은 사람은 자기 사주를 넣게 한다.
-- 공유 내용에는 프로필 이름, 일주, 생년월일, 태어난 시각을 넣지 않는다. 사주 결과 제목은 "여덟 글자로 읽은 사주, '`별칭`'"(`share.kakaoResult.title`), 오늘의 운세 제목은 "오늘의 한 줄: `한 줄`", 궁합 설명에는 두 사람의 이름을 넣지 않는다. 공유 시트 아래 안내도 "이름과 생년월일, 태어난 시간은 공유되지 않아요."다.
+- 링크 공유 내용에는 프로필 이름, 일주, 생년월일, 태어난 시각을 넣지 않는다(결과 이미지 카드의 예외는 위 표). 사주 결과 제목은 "여덟 글자로 읽은 사주, '`별칭`'"(`share.kakaoResult.title`), 오늘의 운세 제목은 "오늘의 한 줄: `한 줄`", 궁합 설명에는 두 사람의 이름을 넣지 않는다. 공유 시트 아래 안내도 "이름과 생년월일, 태어난 시간은 공유되지 않아요."다.
 - 카카오 SDK(2.7.4)는 공유 시트가 열릴 때 미리 받아 두어, 버튼을 누른 사용자 동작 안에서 바로 호출한다(데스크톱 팝업 차단 방지). 앱에서는 `kakaoAvailable()` 이 거짓이라 시스템 공유를 쓴다.
 - 카카오 디벨로퍼스의 Web 플랫폼에 운영·스테이징·개발 도메인을 모두 등록해야 SDK 호출이 성공한다. JavaScript 키는 공개 키라 이 도메인 제한이 사실상 유일한 보호 장치다.
-- 공유하면 분석 이벤트 `share`(채널 `kakao`·`system`·`clipboard`·`copy_link`)를 보낸다.
+- 공유하면 분석 이벤트 `share`(채널 `kakao`·`system`·`clipboard`·`copy_link`·`image`)를 보낸다. 이미지는 `kind`(`saju`·`compat`)와 `via`(`file` 파일 공유·`download` 내려받기)를 함께 보낸다. GA4 에서는 채널이 `method` 가 된다.
+- 카드로 들어온 유입은 주소의 `ref`(`card_saju`·`card_compat`)로 구분한다. `page_location` 은 캠페인 파라미터만 남기는데 `ref` 도 남긴다(`analytics.ts` 의 `CAMPAIGN_PARAMS`).
 
 **토스 빌드**: `AdSlot`·`RewardedAdCard`·`ShareSheet`·`lib/share.ts`·`lib/analytics.ts` 는 토스 빌드에서 `apps/web/src/toss/replace/*` 로 바뀐다([toss-miniapp.md](toss-miniapp.md)).
 
-**비밀 값이 든 주소**: `/password/reset`, `/auth/callback/*`, `/payments/*` 에서는 Meta·카카오 픽셀 PageView 를 보내지 않는다. 픽셀 SDK 는 주소 전체(재설정 token, 로그인 code)를 보내기 때문이다. GA4 는 쿼리를 지운 주소를 보내므로 그대로 보낸다. 카카오 SDK 는 버전 고정 주소에 SRI(`integrity`)를 붙여 불러온다(2026-11-30 보안 점검).
+**비밀 값이 든 주소**: `/password/reset`, `/auth/callback/*`, `/payments/*`, 선물 링크 `/gift/*`, 궁합 초대 링크 `/invite/*` 에서는 Meta·카카오 픽셀 PageView 를 보내지 않는다. 선물·초대 링크는 경로에 토큰이 있어 GA4 `page_location` 에도 `/gift/_`·`/invite/_` 로 가린 주소를 보낸다. 픽셀 SDK 는 주소 전체(재설정 token, 로그인 code)를 보내기 때문이다. GA4 는 쿼리를 지운 주소를 보내므로 그대로 보낸다. 카카오 SDK 는 버전 고정 주소에 SRI(`integrity`)를 붙여 불러온다(2026-11-30 보안 점검).
 
 ## 주의사항 / 알려진 이슈
 
@@ -133,3 +151,5 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 12. 해결(2026-11-26): **공유 제목에 이름과 일주가 들어가던 문제**. 사주 결과·오늘의 운세·궁합 공유 문구에서 프로필 이름과 일주를 뺐다. 처리방침 8번도 "결과 제목(사주 풀이의 별칭 등)·요약·링크, 이름과 생년월일·태어난 시각은 공유하지 않음"으로 맞췄다.
 13. **CSP 를 강화할 때 광고·분석 도메인을 함께 넣어야 한다**: 지금 `apps/web/public/_headers` 의 CSP 는 `script-src` 를 걸지 않아 광고·분석 스크립트를 막지 않는다. `script-src`·`frame-src`·`connect-src` 를 넣으려면 [ADS_ANALYTICS.md §6](../ADS_ANALYTICS.md)의 도메인 목록을 함께 넣는다. 남김: CSP 강화는 보안 점검 범위다.
 14. **ads.txt·app-ads.txt 가 없다**: 남김(외부 작업): 게시할 내용(AdSense 게시자 ID·AdMob 앱 ID)이 아직 없어 빈 파일을 만들지 않는다. AdSense 승인 뒤 `apps/web/public/ads.txt` 에, 앱 출시 전 개발자 웹사이트에 `app-ads.txt` 를 게시한다([ADS_ANALYTICS.md §5](../ADS_ANALYTICS.md), [APP_PORTING.md §9](../APP_PORTING.md)).
+15. **결과 이미지 카드에는 일주 이름(사주)과 두 사람의 이름(궁합)이 들어간다**: 12번에서 링크 공유 문구에서는 뺐지만, 이미지 카드는 사용자가 미리보기로 내용을 보고 직접 보내는 것이라 넣었다(2026-12-03). 미리보기 아래에 무엇이 들어가는지 적는다. 이미지는 서버나 카카오를 거치지 않아 처리방침 8번(카카오톡 공유)과 관계없다. 일주(60갑자 중 하나)는 생일 범위를 좁힐 수 있으므로, 빼기로 하면 `lib/shareCard.ts` 의 `ilju` 만 비우면 된다.
+16. **Android 앱에는 이미지 저장이 없다**: Android WebView 는 Web Share API 가 없고, `@capacitor/share` 로 파일을 보내려면 파일 저장 플러그인(`@capacitor/filesystem`)이 필요하다. 남김(새 의존성): 앱에서도 쓰려면 플러그인을 넣고 `native.shareFile` 을 만들어 PNG 를 캐시 폴더에 쓴 뒤 `Share.share({ files })` 로 보낸다.

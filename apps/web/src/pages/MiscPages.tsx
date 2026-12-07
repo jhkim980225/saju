@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Page } from '@/components/AppShell';
-import { BasicsLink, FortuneDirectory, MoreMenu, RelatedLinks } from '@/components/MoreMenu';
+import { AccuracyLink, BasicsLink, FortuneDirectory, MoreMenu, RelatedLinks } from '@/components/MoreMenu';
 import { TaekilEntryCard } from '@/components/TaekilEntryCard';
 import { Card, IconButton, PageHeader, Spinner, TextInput, cx, type PageWidth } from '@/components/ui';
 import { useConfig } from '@/hooks/queries';
@@ -42,6 +42,7 @@ export function MenuPage() {
         <div className="lg:hidden">
           <MoreMenu title="무엇을 볼까요?" className="mt-4" />
           <BasicsLink className="mt-6" />
+          <AccuracyLink className="mt-2" />
         </div>
         <div className="hidden lg:block">
           <p className="text-base text-ink-2">{t('menu.intro')}</p>

@@ -17,5 +17,8 @@
   "dependencies": {
     "korean-lunar-calendar": "^0.4.0",
     "lunar-javascript": "^1.7.7"
+  },
+  "devDependencies": {
+    "astronomy-engine": "2.1.19"
   }
 }

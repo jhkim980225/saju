@@ -1,0 +1,86 @@
+# 출석 체크 보상
+
+> 기준일: 2026-12-03. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다.
+
+## 목적
+
+매일 다시 찾아오게 하는 장치다. 오늘의 운세(`/today`)를 7일 연속으로 열면 무상 AI 상담 질문권 1회를 준다(2026-12-03 사용자 결정). 할인이 아니라 무상 질문권이므로 가격 고정 원칙([payments.md](payments.md))과 충돌하지 않는다. 과한 게임 요소(룰렛·랜덤 보상) 없이 7칸 도장과 연속 일수만 보여 준다.
+
+| 기능 | 운영 상태 |
+|---|---|
+| 출석 기록·7일 연속 보상(웹·앱) | 코드 완료. 운영 반영 전 마이그레이션 `0009_attendance` 적용 필요 |
+| 토스 미니앱 | 다루지 않음(토스 첫 버전에는 질문권이 없어 카드도 요청도 없다) |
+| 출석 알림 푸시 | 범위 밖 |
+
+## 사용자 흐름
+
+1. 오늘의 운세 화면을 열면 웹이 세션(게스트 포함)을 확인한 뒤 `POST /attendance/check` 를 자동으로 부른다. 출석 버튼은 없다. 앱의 시작 화면도 `/today` 라서 앱을 열면 같은 방식으로 출석한다.
+2. 사주를 입력하기 전(프로필·비회원 입력 없음)에도 출석은 센다. 카드는 운세 본문이 보일 때만 그린다.
+3. 출석 카드(`AttendanceCard`): 이번 주기 7칸 도장(출석한 날 체크, 오늘은 금색 테두리, 7일째 칸에는 선물 표시), "N일째 출석 중", 안내 한 줄("N일 더 이어서 출석하면 AI 상담 질문권 1회를 받아요." / "7일 연속 출석으로 AI 상담 질문권 1회를 받았어요." / 월 상한 안내), 규칙 한 줄. 게스트에게는 "로그인하면 출석과 받은 질문권이 계정에 함께 보관돼요."를 덧붙인다.
+   - 모바일: 운세 카드(오늘의 한 줄·한눈에 보는 오늘) 아래, 이번 주 흐름 위.
+   - PC: 오른쪽 보조 영역의 총운 점수 카드 아래. 두 자리 중 한 곳에만 그린다(`useDesktop`).
+4. 7일째 첫 출석이면 "출석 보상으로 질문권 1회를 받았어요" 토스트를 띄우고 지갑·내 정보를 다시 불러온다. 같은 앱 실행에서 같은 사용자·날짜로 다시 열면 토스트는 띄우지 않고 카드 안내만 남는다.
+5. 마이 화면 질문권 잔액 아래에 "오늘의 운세를 7일 연속으로 보면 질문권 1회를 무료로 받아요." 한 줄(오늘 화면으로 가는 링크)을 둔다.
+
+## 관련 파일
+
+| 구분 | 경로 |
+|---|---|
+| API | `apps/api/src/modules/attendance/service.ts`(`check`, `ATTENDANCE_MEMO`, `ATTENDANCE_REF`, `ATTENDANCE_MONTHLY_CAP`, `shiftDate`, `cycleDayOf`), `apps/api/src/modules/attendance/routes.ts` |
+| 지급 | `apps/api/src/modules/commerce/service.ts`(`writeFreeCredits` — 다른 서비스의 atomic 묶음에 무상 지급을 넣는다) |
+| 병합·탈퇴·정리 | `apps/api/src/modules/users/service.ts`(`mergeGuestInto`, `deleteAccount`), `apps/api/src/modules/ops/service.ts`(`cleanup`, `ATTENDANCE_RETENTION_MS`, `kstDate`) |
+| 스키마 | `apps/api/src/db/schema.ts`(`attendance`), `apps/api/drizzle/0009_attendance.sql` |
+| 계약 | `packages/shared/src/index.ts`(`AttendanceDto`, `ATTENDANCE_CYCLE_DAYS`, `ATTENDANCE_REWARD_CREDITS`) |
+| 웹 | `apps/web/src/components/AttendanceCard.tsx`(`useAttendance`, `AttendanceCard`), `apps/web/src/pages/TodayPage.tsx`, `apps/web/src/pages/MyPage.tsx`, `apps/web/src/lib/api.ts`(`attendanceCheck`), `apps/web/src/i18n/ko.json`(`attendance.*`) |
+| 테스트 | `apps/api/test/attendance.test.ts`, `apps/web/src/components/__tests__/AttendanceCard.test.tsx`, `e2e/attendance.spec.ts` |
+
+## API / 데이터 모델
+
+| 메서드 | 경로 | 인증 | 설명 |
+|---|---|---|---|
+| POST | `/attendance/check` | ✓(게스트 포함) | 오늘(KST) 출석 → `AttendanceDto`. 같은 날 여러 번 불러도 한 번만 기록·지급하고 같은 출석을 돌려준다(`firstCheckToday` 만 false) |
+
+`AttendanceDto`: `date`(KST `YYYY-MM-DD`), `streak`(연속 일수), `cycleDay`(이번 주기의 몇째 날 1~7), `cycleDays`(7), `rewardCredits`(1), `rewardedToday`(오늘 받은 질문권 수), `rewardSkipped`(`'MONTHLY_CAP'` 또는 null), `firstCheckToday`, `credits`(잔액).
+
+**`attendance` 표** (마이그레이션 `0009_attendance`)
+
+| 열 | 뜻 |
+|---|---|
+| `id` | UUIDv7 |
+| `user_id` | 사용자(외래 키, 사용자 행 삭제 시 함께 삭제) |
+| `date` | KST 날짜 `YYYY-MM-DD` |
+| `streak` | 그날까지의 연속 출석 일수 |
+| `reward_credits` | 그날 출석 보상으로 준 질문권 수(대부분 0) |
+| `created_at` | epoch ms |
+
+인덱스: `attendance_user_date_uq`(`user_id`, `date`) 유니크, `attendance_date_idx`(정리 작업용).
+
+**사용자 표 컬럼(`streak`, `last_date`) 대신 출석 표를 고른 이유**
+
+- 하루 1행 유니크 `(user_id, date)` 가 "같은 날 한 번"을 DB 가 직접 보장한다. 사용자 컬럼 방식은 `last_date` 비교를 guard 로 따로 걸어야 하고, 실수하면 같은 날 두 번 세어진다.
+- 게스트 병합이 단순하다. 행을 옮기고 같은 날짜만 회원 것을 남기면 된다. 컬럼 방식은 두 계정의 연속 기록 가운데 무엇을 남길지 규칙이 따로 필요하다.
+- 탈퇴·정리는 `DELETE` 한 줄이고, 사용자 행(결제 기록 보존을 위해 익명화만 하는 행)을 건드리지 않는다.
+- 대가: 행이 쌓인다. 연속 판단에는 어제 행만 쓰므로 정리 작업이 40일 넘은 행을 지운다(사용자당 최대 약 40행).
+
+**질문권 원장**: 지급은 `credit_ledger` 에 `reason='bonus'`, `source='free'`, `channel='system'`, `memo='출석 보상'`, `ref_type='attendance'`, `ref_id=<지급한 KST 날짜>` 로 남긴다. 광고 보상(`memo='광고 보상'`)과 memo 가 달라 광고 보상 하루 한도에 세이지 않는다.
+
+## 비즈니스 규칙 & 엣지케이스
+
+- **하루**: KST 0시 기준(`ops/service.ts` 의 `kstDate`). KST 23:59:59 와 다음 날 00:00:00 은 다른 날이고, UTC 자정(KST 09:00)은 같은 날이다.
+- **연속 일수**: 어제(KST) 행이 있으면 어제 `streak + 1`, 없으면 1. 하루라도 빠지면 1부터 다시 센다.
+- **주기**: `streak` 이 7의 배수인 날(7·14·21…일째)에 지급하고, 다음 날은 새 주기의 1일째다(`cycleDay = (streak - 1) % 7 + 1`). 연속 일수는 계속 늘어난다("14일째 출석 중").
+- **같은 날 한 번**: `atomic()` 이 "오늘 행이 아직 없음"과 "어제 행의 연속 일수가 그대로"를 묶음 실행 시점에 다시 확인한다. 동시에 여러 요청이 와도 출석 1행·지급 1회이고, 늦은 요청은 다시 읽어 같은 출석을 돌려준다.
+- **같은 주기에 한 번**: 오늘을 포함한 최근 7일 안에 출석 지급 원장(`ref_id` 날짜)이 없어야 준다. 정상 출석이면 7일에 한 번이라 걸리지 않고, 병합 등으로 연속 일수가 튄 경우를 막는다.
+- **월 상한**: `ref_id` 가 이번 달(KST)인 출석 지급이 `ATTENDANCE_MONTHLY_CAP`(5)번 미만일 때만 준다. 걸리면 출석은 기록하고 `rewardSkipped: 'MONTHLY_CAP'` 로 안내한다. 정상 출석은 한 달에 최대 5번(1일이 7일째인 달)이라 이 상한은 이상한 경우의 안전장치다.
+- 세 조건과 출석 행·잔액·원장 쓰기는 한 batch 다. 지급 쓰기는 커머스의 `writeFreeCredits` 를 써서 잔액(`credits = credits + 1`)과 원장 `balance_after` 를 기존 규칙대로 적는다.
+- **게스트**: 게스트에게도 질문권이 있으므로(앱 보상형 광고와 같다) 게스트도 출석하고 지급받는다. 로그인으로 기존 회원 계정에 합칠 때(`mergeGuestInto`) 출석 행을 회원으로 옮기고(같은 날짜는 회원 행을 남긴다), 받은 무상 질문권은 기존 규칙대로 회원 계정으로 넘어간다. 게스트를 회원으로 전환(가입)하면 같은 계정이라 그대로 이어진다.
+- **탈퇴**: 출석 행을 지운다. 지급 원장은 다른 원장과 같이 익명화한 사용자 행에 남는다.
+- **정리**: 매일 08:00 KST `ops.cleanup` 이 40일(`ATTENDANCE_RETENTION_MS`)보다 오래된 날짜의 행을 지운다([ops.md](ops.md)).
+- 요청 수 제한은 일반 API 한도(IP 60초 120회)를 같이 쓴다. 웹은 사용자·날짜별로 한 번만 요청한다(TanStack Query 캐시).
+
+## 주의사항 / 알려진 이슈
+
+1. **운영 반영 전 마이그레이션**: `apps/api/drizzle/0009_attendance.sql` 을 배포 전에 운영 D1 에 적용해야 한다(`npm run db:migrate:remote -w @saju/api`). 적용 전에 배포하면 `POST /attendance/check` 가 500 이고, 화면은 카드만 그리지 않는다(오늘의 운세는 그대로).
+2. **여러 게스트 계정**: 기기마다 게스트를 만들 수 있으므로 기기 여러 대에서 따로 출석하면 각자 보상을 받는다. 병합 때 질문권이 합쳐지지만, 게스트 쪽 지급 원장은 게스트에 남아 회원의 같은 주기·월 상한 계산에는 들어가지 않는다. 광고 보상과 같은 수준의 한계이고 1회씩이라 그대로 둔다.
+3. **토스 미니앱**: 질문권이 없어 카드와 요청을 모두 끈다(`IS_TOSS`). 토스에 질문권을 넣을 때 다시 본다.
+4. 화면을 연 채 KST 자정을 넘기면 다음에 오늘 화면을 열 때(날짜가 바뀐 쿼리 키) 새로 출석한다.

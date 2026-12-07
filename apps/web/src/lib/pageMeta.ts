@@ -45,7 +45,7 @@ function upsertCanonical(href: string): void {
  * 색인하지 않을 화면(회원·개인 결과·결제·인증) — prerender.mts 의 robots.txt Disallow 와 같은 목록.
  * 끝이 / 인 항목은 그 아래 주소만, 아니면 그 주소와 그 아래 주소를 모두 막는다(robots.txt 의 접두어 규칙과 같다)
  */
-export const NOINDEX_PREFIXES = ['/my', '/payments/', '/auth/', '/reports/', '/confirm', '/result', '/saju', '/profiles/', '/yearly/', '/tarot/r/', '/tarot/history', '/taekil/r/', '/login', '/signup', '/password/'];
+export const NOINDEX_PREFIXES = ['/my', '/payments/', '/auth/', '/reports/', '/confirm', '/result', '/saju', '/profiles/', '/yearly/', '/tarot/r/', '/tarot/history', '/taekil/r/', '/login', '/signup', '/password/', '/gift', '/invite', '/compatibility/invites/'];
 
 /**
  * 주소가 바뀔 때마다 canonical 을 지금 주소(쿼리 제외)로 맞추고, 개인 화면에는 noindex 를 단다.

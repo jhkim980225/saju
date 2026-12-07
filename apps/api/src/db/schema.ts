@@ -197,6 +197,107 @@ export const entitlements = sqliteTable(
   (t) => [uniqueIndex('entitlements_user_key_uq').on(t.userId, t.key)],
 );
 
+/**
+ * 선물하기(docs/features/gift.md) — 선물로 산 주문(orders.metadata.gift)이 결제 확정되면 한 행을 만든다(주문당 하나).
+ * 받는 사람이 링크를 열어 받으면 그 사람·사주로 권한(entitlements, order_id = 선물 주문)을 지급한다.
+ * 링크 토큰은 원문을 저장하지 않고 SHA-256 해시만 둔다 — 산 사람이 링크를 다시 만들면 해시를 바꾸고 전 링크는 열리지 않는다
+ */
+export const gifts = sqliteTable(
+  'gifts',
+  {
+    id: text('id').primaryKey(),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => orders.id),
+    buyerUserId: text('buyer_user_id')
+      .notNull()
+      .references(() => users.id),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id),
+    /** 받을 때 지급할 권한 템플릿 — 결제 확정 시점 상품의 grants 를 복사한다(예: ["report:yearly:2027"]) */
+    grants: text('grants', { mode: 'json' }).$type<string[]>().notNull(),
+    /** 링크 토큰(32바이트 난수)의 SHA-256 — 링크를 아직 만들지 않았으면 null */
+    tokenHash: text('token_hash'),
+    /** 받는 사람 화면에 보일 보내는 사람 이름(선택) */
+    senderLabel: text('sender_label'),
+    /** 받는 사람 호칭(선택, 20자) */
+    recipientLabel: text('recipient_label'),
+    /** 짧은 메시지(선택, 100자) — 로그·운영 알림에 남기지 않는다 */
+    message: text('message'),
+    /** pending(대기) | redeemed(받음) | refunded(환불·무효). 기간이 지난 대기 선물은 화면에서 expired 로 보인다 */
+    status: text('status').notNull().default('pending'),
+    /** 받을 수 있는 마지막 시각(결제 확정 + GIFT_TTL_DAYS) */
+    expiresAt: integer('expires_at').notNull(),
+    redeemedByUserId: text('redeemed_by_user_id'),
+    redeemedProfileId: text('redeemed_profile_id'),
+    redeemedAt: integer('redeemed_at'),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('gifts_order_uq').on(t.orderId), uniqueIndex('gifts_token_uq').on(t.tokenHash), index('gifts_buyer_idx').on(t.buyerUserId, t.createdAt)],
+);
+
+/**
+ * 궁합 초대 링크(docs/features/compatibility.md 「궁합 초대 링크」) — 초대한 사람의 사주와 받은 사람의 사주를 잇는다.
+ * 두 사주는 각자의 계정에 있고(남의 프로필을 복사하지 않는다), 결과는 볼 때마다 서버가 양쪽 사주로 계산한다.
+ * 프로필 ID 에는 외래 키를 걸지 않는다 — 사주를 지우면 profiles.remove 가 이 행을 지우거나(초대한 쪽) 연결을 끊는다(받은 쪽).
+ */
+export const compatInvites = sqliteTable(
+  'compat_invites',
+  {
+    id: text('id').primaryKey(),
+    /** 링크 토큰(32바이트 난수)의 SHA-256 — 원문은 저장하지 않는다. 링크를 다시 만들면 바뀐다 */
+    tokenHash: text('token_hash').notNull(),
+    inviterUserId: text('inviter_user_id')
+      .notNull()
+      .references(() => users.id),
+    inviterProfileId: text('inviter_profile_id').notNull(),
+    /** 받은 사람 화면에 보일 초대한 사람 이름(선택, 20자) */
+    inviterLabel: text('inviter_label'),
+    /** pending(대기) | connected(연결) | revoked(받은 사람이 공유를 그만둠). 기간이 지난 대기 초대는 화면에서 expired 로 보인다 */
+    status: text('status').notNull().default('pending'),
+    /** 연결할 수 있는 마지막 시각(만든 때 + COMPAT_INVITE_TTL_DAYS) */
+    expiresAt: integer('expires_at').notNull(),
+    inviteeUserId: text('invitee_user_id'),
+    inviteeProfileId: text('invitee_profile_id'),
+    /** 초대한 사람 화면에 보일 받은 사람 이름(선택, 20자) */
+    inviteeLabel: text('invitee_label'),
+    /** 받은 사람이 결과 공유에 동의한 시각 */
+    consentedAt: integer('consented_at'),
+    connectedAt: integer('connected_at'),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('compat_invites_token_uq').on(t.tokenHash),
+    index('compat_invites_inviter_idx').on(t.inviterUserId, t.createdAt),
+    index('compat_invites_invitee_idx').on(t.inviteeUserId),
+  ],
+);
+
+/**
+ * 출석 체크(docs/features/attendance.md) — 사용자가 KST 하루에 처음 오늘의 운세를 열 때 한 행. (사용자, 날짜) 유니크라 같은 날 여러 번 불러도 한 행이다.
+ * streak 은 그날까지의 연속 출석 일수(어제 행이 있으면 어제 streak + 1, 없으면 1)라서 다음 출석은 어제 행 하나만 읽으면 된다.
+ * 7일째(streak 이 7의 배수)에 무상 질문권을 주면 그 수를 reward_credits 에 남긴다(지급 원장은 credit_ledger 의 memo='출석 보상').
+ * 연속 판단에는 어제 행만 쓰므로 오래된 행은 정리 작업(ops.cleanup)이 지운다
+ */
+export const attendance = sqliteTable(
+  'attendance',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** KST 날짜 'YYYY-MM-DD' */
+    date: text('date').notNull(),
+    /** 그날까지의 연속 출석 일수(1부터) */
+    streak: integer('streak').notNull(),
+    /** 이날 출석 보상으로 준 질문권 수(대부분 0) */
+    rewardCredits: integer('reward_credits').notNull().default(0),
+    createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [uniqueIndex('attendance_user_date_uq').on(t.userId, t.date), index('attendance_date_idx').on(t.date)],
+);
+
 export const reports = sqliteTable(
   'reports',
   {
@@ -386,5 +487,8 @@ export type User = typeof users.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;
 export type Product = typeof products.$inferSelect;
 export type Order = typeof orders.$inferSelect;
+export type Gift = typeof gifts.$inferSelect;
+export type CompatInvite = typeof compatInvites.$inferSelect;
+export type Attendance = typeof attendance.$inferSelect;
 export type Report = typeof reports.$inferSelect;
 export type TarotReading = typeof tarotReadings.$inferSelect;

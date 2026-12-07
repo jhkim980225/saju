@@ -40,6 +40,10 @@ export interface RouteKit {
   sessionLimit: MiddlewareHandler<AppEnv>;
   /** 관리자 경로 제한 */
   adminLimit: MiddlewareHandler<AppEnv>;
+  /** 선물 링크 조회·받기 제한 — 인증 제한과 같은 한도(60초 10회)를 따로 센다(토큰 대입 방지) */
+  giftLimit: MiddlewareHandler<AppEnv>;
+  /** 궁합 초대 링크 조회·받기 제한 — 인증 제한과 같은 한도(60초 10회)를 'invite' 키로 따로 센다(토큰 대입 방지) */
+  inviteLimit: MiddlewareHandler<AppEnv>;
 }
 
 /** 인증된 요청에서 사용자 꺼내기 (authenticate 이후) */

@@ -65,7 +65,7 @@ apps/api/src
   lib/                   alert(운영 알림·백그라운드 작업) · requestClaim(요청 멱등성) · tokens · password · http · errors
   modules/<도메인>/       routes.ts(HTTP) + service.ts(규칙). interpretation/ 은 해석 생성기와 콘텐츠 문안
   jobs/dailyPush.ts      08:00 KST 오늘의 운세 푸시
-apps/api/drizzle         마이그레이션 SQL(0000~0005)
+apps/api/drizzle         마이그레이션 SQL(0000~0009)
 apps/api/wrangler.jsonc  Worker 설정: 정적 파일 · D1 · Queue · Cron · 요청 수 제한 · vars
 apps/web/src             pages · components · hooks · lib(api·session·payments·analytics·share·platform·legal) · native · toss · i18n/ko.json
 apps/web/scripts         prerender.mts(SEO 사전 렌더링) · 토스 빌드 점검 스크립트
@@ -117,16 +117,16 @@ Worker 의 `scheduled` 와 `queue` 도 같은 백그라운드 범위 안에서 �
 
 ## 5. 데이터 모델 (Drizzle, `apps/api/src/db/schema.ts`)
 
-`users` · `refresh_tokens`(해시 저장, 회전·재사용 탐지) · `password_resets` · `email_verifications`(가입 이메일 인증번호, 이메일·번호·토큰은 해시만) · `profiles`(출생 정보) · `products` · `orders` · `credit_ledger` · `entitlements` · `reports` · `chat_messages` · `tarot_readings` · `push_tokens` · `webhook_events` · `app_meta`(카탈로그 해시) · `login_failures`(로그인 실패 잠금) · `ops_counters`(운영 집계·알림 묶음 창) · `atomic_guards`(원자적 쓰기의 조건 확인용, 행은 남지 않음)
+`users` · `refresh_tokens`(해시 저장, 회전·재사용 탐지) · `password_resets` · `email_verifications`(가입 이메일 인증번호, 이메일·번호·토큰은 해시만) · `profiles`(출생 정보) · `products` · `orders` · `credit_ledger` · `entitlements` · `gifts`(신년운세 선물, 주문당 하나, 링크 토큰은 해시만, 받으면 받은 사람의 권한을 선물 주문 ID 로 지급 — [features/gift.md](./features/gift.md)) · `compat_invites`(궁합 초대 링크, 초대한 사람·사주와 받은 사람·사주를 잇는 행, 링크 토큰은 해시만, 두 사주는 각자의 계정에 두고 결과는 볼 때마다 계산 — [features/compatibility.md](./features/compatibility.md#궁합-초대-링크)) · `attendance`(출석 체크, 사용자·KST 날짜당 한 행, 그날까지의 연속 일수와 그날 준 출석 보상 질문권 수, 40일 뒤 정리 — [features/attendance.md](./features/attendance.md)) · `reports` · `chat_messages` · `tarot_readings` · `push_tokens` · `webhook_events` · `app_meta`(카탈로그 해시) · `login_failures`(로그인 실패 잠금) · `ops_counters`(운영 집계·알림 묶음 창) · `atomic_guards`(원자적 쓰기의 조건 확인용, 행은 남지 않음)
 
 - 금액은 원 단위 정수, 시각은 epoch ms(`integer`), JSON 은 `text`(drizzle json 모드)다. ID 는 시간순 UUIDv7(`lib/ids.ts`)이라 같은 ms 에 만든 행도 순서대로 정렬된다.
 - `reports_target_uq`: 같은 대상(사람·종류·연도·상대)의 리포트는 하나만 만든다(택일 제외). 결제 직후 미리 만들기와 첫 열람이 겹쳐도 한 번만 생성된다.
-- 탈퇴하면 프로필·리포트·상담·타로 기록·토큰을 바로 지우고, 결제 기록은 익명화한 사용자 행에 5년 보존한다(전자상거래법).
+- 탈퇴하면 프로필·리포트·상담·타로 기록·출석 기록·토큰을 바로 지우고, 결제 기록은 익명화한 사용자 행에 5년 보존한다(전자상거래법).
 
 ### 5.1 D1 동시성
 D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는 한 번에 실행되고 한 문장이라도 실패하면 전체가 취소된다. `db/atomic.ts` 의 `atomic()` 은 이 성질로 낙관적 동시성 제어를 한다.
-- 먼저 읽고 판단한 뒤, 모든 쓰기를 batch 하나로 실행한다.
-- batch 맨 앞에 판단의 전제를 다시 확인하는 문장(guard)을 둔다. 예: "주문이 아직 pending", "무상 질문권이 n 이상", "사용자별 구매 횟수 < 한도", "1회권이 아직 있음", "재설정 토큰 미사용", "가입 인증 토큰 미사용·만료 전", "같은 이메일 인증번호 60초 안 발송 없음·1시간 5번 미만". guard 는 `insert into atomic_guards select null where (조건) is not 1` 이라서 조건이 깨졌으면 NOT NULL 위반으로 batch 전체가 취소되고, 처음부터 다시 실행한다(최대 12번, 넘으면 409).
+- 먼저 읽고 판단한 뒤, 모든 쓰기를 batch 하나로 실행한다. 선물 받기도 이 방식이다("선물이 대기·같은 토큰·기한 전", "주문 paid", "같은 권한 없음"). 궁합 초대 받기("초대가 대기·같은 토큰·기한 전")와 초대 만들기("연결 전 초대 수가 그대로")도 같다.
+- batch 맨 앞에 판단의 전제를 다시 확인하는 문장(guard)을 둔다. 예: "주문이 아직 pending", "무상 질문권이 n 이상", "오늘 출석 행 없음·최근 7일 출석 지급 없음·이번 달 출석 지급 5번 미만", "사용자별 구매 횟수 < 한도", "1회권이 아직 있음", "재설정 토큰 미사용", "가입 인증 토큰 미사용·만료 전", "같은 이메일 인증번호 60초 안 발송 없음·1시간 5번 미만". guard 는 `insert into atomic_guards select null where (조건) is not 1` 이라서 조건이 깨졌으면 NOT NULL 위반으로 batch 전체가 취소되고, 처음부터 다시 실행한다(최대 12번, 넘으면 409).
 - 잔액은 상대 SQL(`credits = credits + ?`)로 갱신하고, 원장의 `balance_after` 는 같은 batch 안의 서브쿼리로 계산한다.
 - 중복 생성은 유니크 인덱스와 `ON CONFLICT DO NOTHING` 으로 막는다(`reports_target_uq`, `webhook_events`, 광고 보상).
 - 함정: drizzle 의 D1 batch 는 인자가 있는 원시 문장 ``db.run(sql`…`)`` 을 실행하지 못한다(drizzle 버그). batch 에 넣는 쓰기는 쿼리 빌더(`insert … select(sql)`, 값에 SQL 서브쿼리를 넣는 `values`)로 쓴다.

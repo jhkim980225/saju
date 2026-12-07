@@ -10,12 +10,15 @@ import { createOAuthService } from './modules/auth/oauth.js';
 import { createChatService } from './modules/chat/service.js';
 import { createGateways, type GatewayDeps } from './modules/commerce/providers/index.js';
 import { createCommerceService } from './modules/commerce/service.js';
+import { createGiftService } from './modules/gifts/service.js';
+import { createCompatInviteService } from './modules/compatInvites/service.js';
 import { createMailService } from './modules/mail/service.js';
 import { createOpsService } from './modules/ops/service.js';
 import { createProfileService } from './modules/profiles/service.js';
 import { createPushService } from './modules/push/service.js';
 import { createReportService, type StartJob } from './modules/reports/service.js';
 import { createRewardsService } from './modules/rewards/service.js';
+import { createAttendanceService } from './modules/attendance/service.js';
 import { createTarotService } from './modules/tarot/service.js';
 import { createUserService } from './modules/users/service.js';
 import { createTaekilService } from './modules/taekil/service.js';
@@ -64,18 +67,24 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const chat = createChatService(config, db, profiles, commerce, ai, reports.access);
   const push = createPushService(config, db);
   const rewards = createRewardsService(config, db, commerce);
+  // 출석 체크 — 7일 연속 출석에 무상 질문권(원장 memo '출석 보상', 광고 보상과 따로 센다)
+  const attendance = createAttendanceService(db, commerce);
   const tarot = createTarotService(config, db, profiles, commerce, ai);
   commerce.setReadingCheck(tarot.assertPurchasable);
   const taekil = createTaekilService(db, profiles, commerce, ai);
   commerce.setGrantReadingCheck('taekil:reading', taekil.assertPurchasable);
   // 결제가 확정되면 산 리포트를 바로 만들기 시작한다(처음 열 때 기다리지 않게)
   commerce.setFulfilledListener((e) => reports.prewarm(e));
+  // 선물하기 — 받는 사람이 받으면 같은 지급 알림으로 리포트를 미리 만든다
+  const gifts = createGiftService(config, db, commerce);
+  // 궁합 초대 링크 — 두 사람의 사주를 각자 계정에 둔 채 잇는다
+  const compatInvites = createCompatInviteService(config, db, profiles);
   // 토스 미니앱(앱인토스) — mTLS 바인딩이 없으면 모두 '미설정'으로 동작한다
   const toss = deps.tossClient ?? createTossClient(config, deps.tossFetch);
   const tossAuth = createTossAuthService(config, toss, users);
   const tossIap = createTossIapService(config, db, commerce, toss);
   const tossRewards = createTossRewardsService(config, db, commerce, rewards, toss);
-  return { ops, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, ai, reports, chat, push, rewards, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
+  return { ops, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, gifts, compatInvites, ai, reports, chat, push, rewards, attendance, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
 }
 
 export type Services = ReturnType<typeof createServices>;

@@ -1,5 +1,5 @@
 import { TAEKIL_PRODUCT_ID } from '@saju/shared';
-import { BookOpen, CalendarCheck, CalendarDays, ChevronRight, CloudMoon, GalleryVerticalEnd, GraduationCap, HeartHandshake, ScrollText, Star, Sun, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarCheck, CalendarDays, ChevronRight, CloudMoon, GalleryVerticalEnd, GraduationCap, HeartHandshake, ScrollText, ShieldCheck, Star, Sun, type LucideIcon } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { useProducts } from '@/hooks/queries';
@@ -21,18 +21,28 @@ const ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/manse', label: '만세력', icon: BookOpen },
 ];
 
-/** 사주가 처음인 사람을 위한 안내 화면(/basics) 바로가기 */
-export function BasicsLink({ className }: { className?: string }) {
+/** 안내 화면 바로가기 한 줄 — 아이콘·이름·한 줄 설명 */
+function GuideLink({ to, icon: Icon, name, desc, className }: { to: string; icon: LucideIcon; name: string; desc: string; className?: string }) {
   return (
-    <Link to="/basics" className={cx('flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 transition-colors hover:border-line-strong', className)}>
-      <GraduationCap className="size-6 shrink-0 text-gold" strokeWidth={1.5} aria-hidden />
+    <Link to={to} className={cx('flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 transition-colors hover:border-line-strong', className)}>
+      <Icon className="size-6 shrink-0 text-gold" strokeWidth={1.5} aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold">사주 기초</span>
-        <span className="block text-sm text-ink-2">사주가 처음이라면 여기부터 읽어 보세요</span>
+        <span className="block text-[15px] font-semibold">{name}</span>
+        <span className="block text-sm text-ink-2">{desc}</span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-ink-3" aria-hidden />
     </Link>
   );
+}
+
+/** 사주가 처음인 사람을 위한 안내 화면(/basics) 바로가기 */
+export function BasicsLink({ className }: { className?: string }) {
+  return <GuideLink to="/basics" icon={GraduationCap} name="사주 기초" desc="사주가 처음이라면 여기부터 읽어 보세요" className={className} />;
+}
+
+/** 계산 방법·검증 결과 공개 화면(/accuracy) 바로가기 */
+export function AccuracyLink({ className }: { className?: string }) {
+  return <GuideLink to="/accuracy" icon={ShieldCheck} name={t('menu.items.accuracy.name')} desc={t('menu.items.accuracy.desc')} className={className} />;
 }
 
 export function MoreMenu({ title = '다른 운세 보기', exclude, className }: { title?: string; exclude?: string; className?: string }) {
@@ -69,7 +79,7 @@ export function MoreMenu({ title = '다른 운세 보기', exclude, className }:
 /* ── PC 전체 운세(/menu) — 묶음별 4열 카드. 모바일 /menu 는 위 MoreMenu 를 그대로 쓴다 ── */
 
 type TagKind = 'free' | 'paid' | 'mixed';
-type DirectoryId = 'today' | 'zodiac' | 'horoscope' | 'tarotDaily' | 'saju' | 'yearly' | 'tojeong' | 'compatibility' | 'ask' | 'tarotAsk' | 'dream' | 'taekil' | 'manse' | 'basics';
+type DirectoryId = 'today' | 'zodiac' | 'horoscope' | 'tarotDaily' | 'saju' | 'yearly' | 'tojeong' | 'compatibility' | 'ask' | 'tarotAsk' | 'dream' | 'taekil' | 'manse' | 'basics' | 'accuracy';
 
 /** 메뉴 하나 — 한자 한 글자, 주소. 이름·설명은 ko.json 의 menu.items.<id> */
 const DIRECTORY_ITEMS: Record<DirectoryId, { to: string; glyph: string }> = {
@@ -87,13 +97,14 @@ const DIRECTORY_ITEMS: Record<DirectoryId, { to: string; glyph: string }> = {
   taekil: { to: '/taekil', glyph: '擇' },
   manse: { to: '/manse', glyph: '曆' },
   basics: { to: '/basics', glyph: '學' },
+  accuracy: { to: '/accuracy', glyph: '驗' },
 };
 
 const DIRECTORY_GROUPS: { key: string; items: DirectoryId[] }[] = [
   { key: 'daily', items: ['today', 'zodiac', 'horoscope', 'tarotDaily'] },
   { key: 'saju', items: ['saju', 'yearly', 'tojeong', 'compatibility'] },
   { key: 'worry', items: ['ask', 'tarotAsk', 'dream', 'taekil'] },
-  { key: 'browse', items: ['manse', 'basics'] },
+  { key: 'browse', items: ['manse', 'basics', 'accuracy'] },
 ];
 
 const TAG_STYLE: Record<TagKind, string> = {
@@ -130,6 +141,7 @@ function useDirectoryTags(): Record<DirectoryId, { kind: TagKind; text: string }
     taekil: plus(taekil, t('menu.tag.freeDetail')),
     manse: free,
     basics: free,
+    accuracy: free,
   };
 }
 

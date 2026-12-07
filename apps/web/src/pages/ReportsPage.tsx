@@ -8,6 +8,7 @@ import { DaeunTimeline } from '@/components/DaeunTimeline';
 import { ELEMENT_COUNT_NOTE, ElementBars } from '@/components/ElementBars';
 import { PillarTable } from '@/components/PillarTable';
 import { ReadingSectionCard } from '@/components/ReadingSection';
+import { SentGifts } from '@/components/SentGifts';
 import { toast } from '@/components/Toast';
 import { TopicReportCards } from '@/components/TopicReportCards';
 import { Badge, Button, Card, Chip, EmptyState, ErrorState, IconButton, PageHeader, Spinner, cx } from '@/components/ui';
@@ -88,6 +89,8 @@ export function ReportsPage() {
               <TopicReportCards profileId={target.id} name={target.name} returnTo="/my/reports" heading={`${honorOf(target.name)} 주제별 리포트`} className={profileList.length > 1 ? 'mt-4' : 'mt-6'} />
             </div>
           )}
+          {/* 선물하기로 산 신년운세 — 받기 전이면 링크를 다시 보낼 수 있다(웹만, 보낸 선물이 없으면 그리지 않는다) */}
+          <SentGifts className="mt-6" />
         </div>
         {/* PC 전용 — 관련 화면 바로 가기 */}
         <aside className="hidden lg:col-span-4 lg:block">

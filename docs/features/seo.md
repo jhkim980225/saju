@@ -21,17 +21,17 @@
 4. **요청 처리**: Worker 는 `/api/*`·`/health` 만 코드로 받고 나머지는 Workers Static Assets 가 낸다(`run_worker_first`). `html_handling: drop-trailing-slash` 라서 `dist/zodiac/rat/today/index.html` 은 `/zodiac/rat/today` 로 나가고, 끝에 슬래시가 붙은 주소는 슬래시 없는 주소로 보낸다. 파일이 없는 주소는 `not_found_handling: single-page-application` 으로 `index.html` 을 받는다.
 5. **JS 실행 뒤**: `RootLayout`(`App.tsx`)의 `useRouteMeta` 가 주소가 바뀔 때마다 canonical 을 지금 주소(쿼리 제외, 끝 슬래시 제거)로 맞추고, 개인 화면에는 `<meta name="robots" content="noindex">` 를 단다. 사전 렌더링하지 않은 주소는 홈 canonical 을 가진 대체 파일을 받기 때문이다. 화면이 `usePageMeta` 로 정한 제목·설명·canonical 이 있으면 그 값이 이긴다(`useRouteMeta` 는 `useLayoutEffect` 라 먼저 실행된다). canonical 의 출처는 `canonicalOrigin()` 으로, 지금 주소에서 앞의 `www.` 를 뗀 값이다. 그래서 www 로 들어와도 사전 렌더링한 HTML 과 같은 www 없는 대표 주소를 가리킨다.
 
-**대상 주소**(2026-11-25 기준, 최신 목록은 스크립트의 `routes()`):
+**대상 주소**(2026-12-03 기준, 최신 목록은 스크립트의 `routes()`):
 
 | 묶음 | 개수 | 정적 파일 |
 |---|---|---|
-| 주요 무료 화면: `/`, `/input`, `/today`, `/yearly`, `/compatibility`, `/tarot/daily`, `/ask`, `/store`, `/legal/terms`, `/legal/privacy`, `/legal/disclaimer`, `/basics`, `/tojeong`, `/manse`, `/tarot`, `/taekil`, `/zodiac`, `/horoscope`, `/dream` | 19 | 만든다 |
+| 주요 무료 화면: `/`, `/input`, `/today`, `/yearly`, `/compatibility`, `/tarot/daily`, `/ask`, `/store`, `/legal/terms`, `/legal/privacy`, `/legal/refund`, `/legal/disclaimer`, `/basics`, `/accuracy`, `/tojeong`, `/manse`, `/tarot`, `/taekil`, `/zodiac`, `/horoscope`, `/dream` | 21 | 만든다 |
 | 띠 12 × 기간 5(`/zodiac/<띠>/<today·tomorrow·week·month·year>`) | 60 | 만든다 |
 | 별자리 12 × 기간 5(`/horoscope/<별자리>/<기간>`) | 60 | 만든다 |
 | 꿈해몽 항목(`/dream/<slug>`) | 337 | 만든다 |
 | 꿈해몽 분류(`/dream?c=<분류>`) | 11 | 만들 수 없고 sitemap 에도 넣지 않는다. 화면의 canonical 도 `/dream` 이다 |
 
-사전 렌더링과 sitemap 모두 476개다.
+사전 렌더링과 sitemap 모두 478개다.
 
 ## 관련 파일
 
@@ -42,7 +42,7 @@
 | 틀 HTML | `apps/web/index.html`(기본 제목·설명·og, `<link rel="manifest">` 앞에 canonical 을 끼운다) |
 | 화면 메타 | `apps/web/src/lib/pageMeta.ts`(`useRouteMeta`, `usePageMeta`, `canonicalOrigin`, `NOINDEX_PREFIXES`), `apps/web/src/App.tsx`(`RootLayout`) |
 | 테스트 | `apps/web/scripts/__tests__/prerender.test.ts` |
-| 제목·설명을 맞춰야 하는 화면 | `apps/web/src/pages/ZodiacPage.tsx`, `HoroscopePage.tsx`, `DreamPages.tsx` |
+| 제목·설명을 맞춰야 하는 화면 | `apps/web/src/pages/ZodiacPage.tsx`, `HoroscopePage.tsx`, `DreamPages.tsx`. `AccuracyPage.tsx`(계산 방법 공개)는 스크립트와 같은 상수(`apps/web/src/lib/accuracy.ts` 의 `ACCURACY_META`)를 써서 손으로 맞출 필요가 없다 |
 | 정적 파일 설정 | `apps/api/wrangler.jsonc`(`assets`, `routes`), `apps/web/public/_headers` |
 | 공유 이미지 | `apps/web/public/og-image.png` |
 
@@ -52,8 +52,8 @@ API 와 DB 는 쓰지 않는다. 입력은 빌드 환경 변수 `PUBLIC_WEB_URL`
 
 ## 비즈니스 규칙 & 엣지케이스
 
-- **제목·설명을 손으로 맞춘다**: 스크립트의 제목·설명은 화면(`ZodiacPage`·`HoroscopePage`·`DreamPages`)의 `usePageMeta` 값과 같아야 한다. 자동으로 맞추는 장치는 없다.
-- **색인 제외 목록**: `robots.txt` 는 `pageMeta.ts` 의 `NOINDEX_PREFIXES`(`/my`, `/payments/`, `/auth/`, `/reports/`, `/confirm`, `/result`, `/saju`, `/profiles/`, `/yearly/`, `/tarot/r/`, `/tarot/history`, `/taekil/r/`, `/login`, `/signup`, `/password/`)에 `/api/` 를 더해 막는다. 스크립트가 이 목록을 그대로 가져다 쓰므로 두 목록이 어긋나지 않는다. 끝이 `/` 인 항목은 그 아래 주소만 막는다(`/yearly` 자체는 열고 `/yearly/:profileId` 는 막는다). `/saju` 처럼 `/` 가 없는 항목은 그 주소와 아래 주소를 모두 막는다.
+- **제목·설명을 손으로 맞춘다**: 스크립트의 제목·설명은 화면(`ZodiacPage`·`HoroscopePage`·`DreamPages`)의 `usePageMeta` 값과 같아야 한다. 자동으로 맞추는 장치는 없다. 예외로 `/accuracy` 는 화면과 스크립트가 `ACCURACY_META` 상수를 같이 쓰고, `prerender.test.ts` 가 같은 값인지 확인한다.
+- **색인 제외 목록**: `robots.txt` 는 `pageMeta.ts` 의 `NOINDEX_PREFIXES`(`/my`, `/payments/`, `/auth/`, `/reports/`, `/confirm`, `/result`, `/saju`, `/profiles/`, `/yearly/`, `/tarot/r/`, `/tarot/history`, `/taekil/r/`, `/login`, `/signup`, `/password/`, `/gift`, `/invite`, `/compatibility/invites/`)에 `/api/` 를 더해 막는다. `/invite`(궁합 초대 받기)와 `/compatibility/invites/`(초대로 본 궁합 결과)는 2026-12-03 에 더했다([compatibility.md](compatibility.md#궁합-초대-링크)). `/compatibility` 자체는 공개 화면이라 그대로 색인한다. 스크립트가 이 목록을 그대로 가져다 쓰므로 두 목록이 어긋나지 않는다. 끝이 `/` 인 항목은 그 아래 주소만 막는다(`/yearly` 자체는 열고 `/yearly/:profileId` 는 막는다). `/saju` 처럼 `/` 가 없는 항목은 그 주소와 아래 주소를 모두 막는다.
 - **빌드 날짜가 들어간다**: 신년운세 제목의 연도는 빌드 날짜 기준으로 10월부터 다음 해다(화면의 `targetFortuneYear()` 와 같은 규칙). 띠 상세 설명의 "최근 년생 5개"와 sitemap 의 `lastmod` 도 빌드 날짜다.
 - **www**: `www.daldalsaju.com` 도 같은 Worker 가 낸다. 사전 렌더링한 canonical 은 `PUBLIC_WEB_URL`(www 없는 주소)을 가리키고, JS 가 다시 쓰는 canonical 도 `canonicalOrigin()` 으로 `www.` 를 떼므로 같다. www 에서 대표 주소로 보내는 301 리디렉션은 없다.
 - **꿈해몽 분류**: `/dream?c=<분류>` 는 정적 파일을 만들 수 없어 `/dream` 의 HTML 을 받는다. 화면(`DreamHomePage`)도 분류 보기의 canonical 을 `/dream` 으로 두고, sitemap 에는 넣지 않는다. 분류 목록은 `/dream` 화면의 링크로 크롤러가 따라간다.

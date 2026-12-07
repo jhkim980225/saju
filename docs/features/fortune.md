@@ -1,6 +1,6 @@
 # 운세 (오늘의 운세 · 신년운세 화면)
 
-> 기준일: 2026-11-26. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §3·§4.3과 §22 중 이 도메인 항목을 대체한다. 유료 신년운세 리포트(`/reports/:id`)와 상품 규칙은 [reports.md](reports.md)에 있다.
+> 기준일: 2026-11-26(이달의 흐름은 2026-12-03). `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §3·§4.3과 §22 중 이 도메인 항목을 대체한다. 유료 신년운세 리포트(`/reports/:id`)와 상품 규칙은 [reports.md](reports.md)에 있다.
 
 ## 목적
 
@@ -19,12 +19,14 @@
 1. 하단 탭 '오늘', 앱의 시작 화면, 첫 화면과 전체 운세 메뉴에서 들어온다.
 2. 보여 줄 사람은 화면에서 고른 프로필 → 마지막으로 고른 프로필(`activeProfile`) → 대표 프로필 → 목록 첫 번째 순서로 정한다. 오른쪽 위 버튼으로 바꾸면 `activeProfile` 에 기억한다.
 3. 프로필이 없고 비회원 입력값(`birthDraft`)만 있으면 그 생년월일로 `POST /fortune/daily` 를 부르고, "결과에서 저장하면 매일 바로 볼 수 있어요" 안내를 띄운다. 둘 다 없으면 프로필 추가로 안내한다.
-4. 화면 구성: 한 줄·등급·총운 점수, 영역별 점수(돈·연애·일·건강·공부)와 문장, 한눈에 보는 오늘, '오늘이 이런 이유', 사주 근거, 행운 색·숫자·방향·물건·시간, 공유 문구. 아래에 이번 주 흐름(월~일 7칸), 인피드 광고 자리(`home_infeed`, [ads-analytics.md](ads-analytics.md)), 공유 버튼, 신년운세·입력 바로가기, 전체 운세 메뉴가 있다.
-5. 이번 주 흐름은 화면이 같은 주 7일을 각각 요청해 만든다(`weekDates` + `useQueries`, 10분 캐시). 칸을 누르면 그날 운세로 바뀐다.
-6. 토스 미니앱에서는 내일 이후 날짜를 보상형 광고로 열게 한다(`useFutureDayGate`, 보류 상태, [toss-miniapp.md](toss-miniapp.md)). 웹·앱에서는 그대로 통과한다.
-7. PC(1024px 이상) 배치([decisions/2026-12-pc-layout.md](../decisions/2026-12-pc-layout.md)):
+4. 화면 구성: 한 줄·등급·총운 점수, 영역별 점수(돈·연애·일·건강·공부)와 문장, 한눈에 보는 오늘, '오늘이 이런 이유', 사주 근거, 행운 색·숫자·방향·물건·시간, 공유 문구. 아래에 이번 주 흐름(월~일 7칸), 이달의 흐름(한 달 달력), 인피드 광고 자리(`home_infeed`, [ads-analytics.md](ads-analytics.md)), 공유 버튼, 신년운세·입력 바로가기, 전체 운세 메뉴가 있다.
+5. 이번 주 흐름과 이달의 흐름은 한 달 치 점수·등급을 한 번에 받는 `POST /fortune/month` 로 채운다(쿼리 키 `['fortuneMonth', 프로필 ID 또는 'draft:<생년월일>', 'YYYY-MM', 사용자]`, 10분 캐시. 비회원 입력은 생년월일까지 키에 넣어 입력을 바꾸면 새로 받는다). 이번 주가 두 달에 걸치면 두 달을 받고, 달력이 같은 달을 보면 캐시를 함께 쓴다. 칸을 누르면 그날 운세로 바뀌고, 그날 본문만 `/fortune/daily` 로 받는다.
+6. **이달의 흐름**(`FortuneMonthCalendar`): 일요일부터 시작하는 한 달 달력이다. 날짜 칸마다 등급을 색과 기호(◎ 아주 좋은 날 · ○ 좋은 날 · · 무난한 날 · △ 조심할 날 · ▽ 쉬어 가는 날)로 함께 보여 주고 총운 점수를 적는다. PC 칸에는 등급 이름도 쓴다. 아래에 기호 범례가 있다. 오늘은 날짜 숫자를 진한 원으로 감싸 표시하고, 고른 날은 테두리를 두른다(`aria-pressed`). 칸의 `title` 은 그날의 한 줄이다. 칸을 누르면 이번 주 흐름 칸과 같이 그날 운세로 바꾸고(토스 미니앱은 `useFutureDayGate` 를 거친다), 본문이 달력 위에 있으므로 화면 맨 위로 올린다. 이전·다음 달 버튼은 지난달~다음 달 안에서만 움직인다. 비회원 입력(`birthDraft`)도 같은 방식으로 동작한다.
+7. **출석 체크**: 이 화면을 열면 하루에 한 번 자동으로 출석하고(`POST /attendance/check`, 버튼 없음), 운세 본문이 보이면 출석 카드(7칸 도장·연속 일수·보상 안내)를 모바일은 운세 카드 아래·이번 주 흐름 위에, PC 는 오른쪽 보조 영역의 총운 점수 카드 아래에 둔다. 7일 연속이면 무상 질문권 1회다. 규칙은 [attendance.md](attendance.md).
+8. 토스 미니앱에서는 내일 이후 날짜를 보상형 광고로 열게 한다(`useFutureDayGate`, 보류 상태, [toss-miniapp.md](toss-miniapp.md)). 웹·앱에서는 그대로 통과한다.
+9. PC(1024px 이상) 배치([decisions/2026-12-pc-layout.md](../decisions/2026-12-pc-layout.md)):
    - 프로필이 없을 때: 빈 상태 대신 남색 배너 안에서 양력 생년월일·시간·성별을 바로 받는다. 기존 `BirthForm`(`variant="banner"`, `mode="create"`, `next="/today"`)을 그대로 써서 프로필을 저장한 뒤 이 화면으로 돌아온다. 음력·출생지는 '내 사주 입력하기'로 전체 입력 화면에 간다. 옆에 오늘의 일진(`api.manse`), 아래에 띠별 오늘의 운세 12개(`api.zodiacOverview`)와 오늘의 타로·신년운세·꿈해몽 카드를 둔다. 모바일과 구성이 달라 `useDesktop()` 으로 하나만 그린다.
-   - 프로필이 있을 때: 운세 본문은 왼쪽 8칸, 총운 점수 요약·행운·근거·다른 날과 다른 운세 링크는 오른쪽 4칸이다.
+   - 프로필이 있을 때(비회원 입력 포함): 운세 본문(이번 주 흐름·이달의 흐름 포함)은 왼쪽 8칸, 총운 점수 요약·출석 체크·행운·근거·다른 날과 다른 운세 링크는 오른쪽 4칸이다.
 
 ### 신년운세 화면 (`/yearly`, `/yearly/:profileId`)
 
@@ -38,14 +40,14 @@
 | 구분 | 경로 |
 |---|---|
 | 화면 | `apps/web/src/pages/TodayPage.tsx`, `apps/web/src/pages/YearlyPage.tsx`(`YearlyEntryPage`, `YearlyPage`) |
-| 컴포넌트 | `apps/web/src/components/KeyPointsCard.tsx`, `apps/web/src/components/ReadingSection.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/OpenReportCard.tsx`, `apps/web/src/components/ShareSheet.tsx`, `apps/web/src/components/AdSlot.tsx`, `apps/web/src/components/MoreMenu.tsx` |
+| 컴포넌트 | `apps/web/src/components/AttendanceCard.tsx`(출석 카드·자동 출석, [attendance.md](attendance.md)), `apps/web/src/components/FortuneMonthCalendar.tsx`(이달의 흐름 달력, 날짜 계산은 `lib/taekil.ts` 의 `monthGrid`·`shiftMonth` 를 함께 쓴다), `apps/web/src/components/KeyPointsCard.tsx`, `apps/web/src/components/ReadingSection.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/OpenReportCard.tsx`, `apps/web/src/components/ShareSheet.tsx`, `apps/web/src/components/AdSlot.tsx`, `apps/web/src/components/MoreMenu.tsx` |
 | 웹 로직 | `apps/web/src/lib/format.ts`(`targetFortuneYear` 다시 내보내기, `todayKst`, `weekdayOf`), `packages/shared/src/fortuneYear.ts`(`targetFortuneYear`·`kstYear` 정의), `apps/web/src/lib/tossBridge.ts`(`useFutureDayGate`) |
-| API | `apps/api/src/modules/fortune/routes.ts`, `apps/api/src/modules/saju/routes.ts`(`dateQuery`, `todayInSeoul`) |
+| API | `apps/api/src/modules/fortune/routes.ts`, `apps/api/src/modules/fortune/service.ts`(`buildFortuneMonth`, `assertMonthInRange`), `packages/shared/src/index.ts`(`fortuneMonthRequestSchema`, `FORTUNE_MONTH_SPAN`, `FortuneMonthDto`), `apps/api/src/modules/saju/routes.ts`(`dateQuery`, `todayInSeoul`) |
 | 생성기 | `apps/api/src/modules/interpretation/reading.ts`(`buildDailyFortune`, `buildYearlyFortune`, `monthSummaries`, `targetFortuneYear`), `apps/api/src/modules/interpretation/content/fortuneTemplates.ts`, `apps/api/src/modules/interpretation/content/plainFortune.ts`, `apps/api/src/modules/interpretation/content/luck.ts` |
 | 권한 | `apps/api/src/modules/reports/service.ts`(`yearlyUnlocked`) |
 | 계산 엔진 | `packages/saju-core/src/fortune.ts`(운 평가), `packages/saju-core/src/luck.ts`(세운·월운·일진) |
 | 푸시 | `apps/api/src/jobs/dailyPush.ts` |
-| 테스트 | `apps/api/test/profile-report-fixes.test.ts`(상품 없는 연도), `apps/web/src/lib/__tests__/core.test.ts`(대상 연도 경계), `apps/api/test/plain-daily-yearly.test.ts`, `apps/api/test/plain-fortune.test.ts`, `apps/api/test/api.test.ts`('오늘의 운세'), `e2e/today.spec.ts`, `e2e/content.spec.ts`(신년운세) |
+| 테스트 | `apps/api/test/profile-report-fixes.test.ts`(상품 없는 연도), `apps/web/src/lib/__tests__/core.test.ts`(대상 연도 경계), `apps/api/test/plain-daily-yearly.test.ts`, `apps/api/test/plain-fortune.test.ts`, `apps/api/test/api.test.ts`('오늘의 운세'), `apps/api/test/fortune-month.test.ts`(이달의 흐름), `apps/web/src/pages/__tests__/TodayMonthFlow.test.tsx`, `e2e/today.spec.ts`, `e2e/content.spec.ts`(신년운세) |
 
 ## API / 데이터 모델
 
@@ -53,6 +55,7 @@
 |---|---|---|
 | `GET /fortune/daily?profileId&date` | ✓ | `profileId` 가 없으면 대표 프로필. 프로필이 하나도 없으면 `{ needsProfile: true }` |
 | `POST /fortune/daily` | - | 비회원 `{ birth, date?, name? }`. `name` 이 있으면 "서윤님," 하고 부른다 |
+| `POST /fortune/month` | 선택 | 이달의 흐름 `{ profileId \| birth, year, month }`. `profileId` 는 로그인 필요(없으면 401, 남의 프로필은 404). 날마다 `{ date, score, grade, gradeLabel, headline }` |
 | `GET /fortune/yearly?profileId&year` | ✓ | `year` 가 없으면 `targetFortuneYear()` |
 
 요청·응답 형식은 [API.md 「사주 · 운세 · 궁합」](../API.md), 운 평가 방법(용신 적합도·12운성·합충·신살로 점수 10~98)은 [SAJU_ENGINE.md §3](../SAJU_ENGINE.md)을 본다. 저장하는 테이블은 없다.
@@ -66,6 +69,13 @@
 - **무료 범위**: 전부 무료다. 잠금 섹션이 없다.
 - AI 비용은 0원이다([COSTS.md §2](../COSTS.md)).
 - 화면 제목의 요일은 `weekdayOf()` 로 구해 브라우저 시간대와 무관하다(QA BUG-04 해결).
+
+### 이달의 흐름
+
+- **계산**: 새 해석 규칙이 없다. 서버가 그달 1일~말일에 `buildDailyFortune` 을 날마다 불러 총운 점수(`evaluation.scores.total`)·등급(`evaluation.grade`, 오늘의 운세 등급 5단계)·등급 이름·한 줄(`headline`)만 남긴다. 그래서 같은 날의 `/fortune/daily` 와 값이 항상 같다(회귀 테스트 `fortune-month.test.ts`). AI 는 쓰지 않는다.
+- **볼 수 있는 달**: KST 오늘이 속한 달의 앞뒤 `FORTUNE_MONTH_SPAN`(1)달, 곧 지난달~다음 달이다. 그 밖은 400 "이달의 흐름은 지난달부터 다음 달까지 볼 수 있어요."다. 한 요청이 하는 계산을 31일로 묶어 두려는 제한이다. 웹은 같은 상수로 이전·다음 버튼을 막는다.
+- **무료 범위**: 오늘의 운세와 같이 전부 무료다. 저장하지 않고, 요청 수 제한은 일반 API 한도(IP 60초 120회)를 함께 쓴다.
+- 한 달 요청의 서버 처리 시간은 하루 요청과 비슷하다(로컬 측정 약 0.2초, 대부분 요청 처리 공통 비용).
 
 ### 신년운세 화면의 무료 범위
 
@@ -90,7 +100,7 @@
 1. **2028 상품 준비 기한**(FEATURES §22 #10, 남김: 운영 일정): 신년운세 상품은 2027년분만 있다. 대상 연도가 2027-10-01 에 2028 로 넘어가므로 **2027-09-30 까지** `report_newyear_2028`·`bundle_newyear_2028` 을 카탈로그(`apps/api/src/modules/commerce/catalog.ts`)에 넣고 그로블 결제창도 만들어야 한다. 화면의 결제 시트는 연도에서 상품 ID 를 만들므로 카탈로그만 넣으면 된다(웹의 `bundle_newyear_2027` 고정 값은 없앴다). 상품을 넣기 전까지 2028 화면은 무료 미리보기와 "아직 판매를 시작하지 않았어요" 안내만 보인다.
 2. 해결(2026-11-26): **상품이 없는 연도 열람**. 웹과 서버는 여전히 `?year=`·`year` 를 1900~2100 안에서 받고 무료 미리보기를 연다. 다만 그해 신년운세·패키지 상품이 모두 없으면 신년운세 화면이 잠금을 눌러도 결제 시트를 열지 않고 "판매하지 않아요" 안내와 판매 중인 해로 가는 링크를 보여 준다. 서버는 그 연도의 `POST /reports { type: 'yearly' }` 에 없는 상품 ID 가 담긴 402 대신 400("2030년 신년운세는 판매하지 않아요.")을 준다. 회귀 테스트: `profile-report-fixes.test.ts`.
 3. 해결(2026-11-26): **연도 규칙이 두 곳에 있던 문제**. `targetFortuneYear()` 와 `kstYear()` 를 `packages/shared/src/fortuneYear.ts`(`@saju/shared/fortune-year`, zod 없음) 한 곳에 두고, 웹 `lib/format.ts` 와 서버 `interpretation/reading.ts`·`report.ts` 는 그것을 다시 내보낸다. 경계 테스트: `apps/web/src/lib/__tests__/core.test.ts`.
-4. 의도된 동작으로 유지: **이번 주 흐름은 요청 7번**. 오늘 화면 하나를 열면 같은 주 7일의 운세를 하루씩 따로 요청한다(오늘 칸은 본문 요청과 캐시를 함께 쓴다). 칸을 누르면 그날 운세 전체를 바로 보여 줘야 하므로 날마다 전체 응답을 받아 10분 동안 캐시해 두는 편이 낫다고 판단했다. 주간 점수만 주는 API 를 따로 두면 칸을 누를 때마다 요청이 한 번 더 생긴다. 모두 IP 기준 요청 수 제한(60초 120회)에 함께 잡히지만 화면 하나에 8번 안팎이라 한도에 닿지 않는다.
+4. 바꿈(2026-12-03): **이번 주 흐름은 요청 7번**이던 것을 이달의 흐름과 같은 `POST /fortune/month` 로 바꿨다. 예전에는 같은 주 7일의 전체 응답을 하루씩 따로 받아, 칸을 누르면 요청 없이 그날 운세를 보여 줬다. 지금은 화면을 열 때 오늘 본문 1번 + 한 달 1~2번(주가 두 달에 걸칠 때 2번)만 요청하고, 다른 날 칸을 누를 때 그날 본문을 1번 더 받는다. 한 달 달력을 같이 보여 주면서 날마다 요청하면 화면 하나에 30번이 넘게 되므로 이렇게 정했다.
 5. 문서만 고침(2026-11-26): 옛 FEATURES §4.3 은 "`/yearly` 는 대표 프로필로 넘긴다"고 적었다. FEATURES.md 를 기능 문서로 나누면서 그 설명은 없어졌고, 이 문서 「신년운세 화면」 1번이 코드와 같다(마지막으로 고른 프로필 → 대표 → 첫 번째).
 6. 남김(다른 영역): **푸시는 꺼져 있다**. 같은 오늘의 운세를 매일 08:00 KST 에 보내는 푸시는 FCM 키가 없어 동작하지 않는다(앱 전용). 자세한 내용은 [push.md](push.md).
 7. QA 이력(모두 해결, [QA.md §3](../QA.md)): BUG-04(미주 시간대에서 요일이 하루 밀림), BUG-05(1월부터 신년운세 진입로가 다음 해로 넘어감), BUG-02(프로필 수정 뒤 오늘·신년 캐시가 남음).

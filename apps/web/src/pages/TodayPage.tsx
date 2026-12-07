@@ -1,12 +1,14 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import type { DailyFortuneDto, ProfileDto } from '@saju/shared';
+import { FORTUNE_MONTH_SPAN, type DailyFortuneDto, type FortuneMonthDto, type ProfileDto } from '@saju/shared';
 import { ChevronRight, Share2, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useDesktop } from '@/lib/useDesktop';
 import { Link, useNavigate } from 'react-router';
 import { AdSlot } from '@/components/AdSlot';
+import { AttendanceCard, useAttendance } from '@/components/AttendanceCard';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
+import { FortuneMonthCalendar } from '@/components/FortuneMonthCalendar';
 import { ToneBadge } from '@/components/FreeFortune';
 import { ShareSheet } from '@/components/ShareSheet';
 import { KeyPointsCard } from '@/components/KeyPointsCard';
@@ -25,6 +27,7 @@ import { ganzhiKo } from '@/lib/ganzhi';
 import { IS_TOSS } from '@/lib/platform';
 import { useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
+import { monthKey, monthOf, shiftMonth, type MonthRef } from '@/lib/taekil';
 import { useFutureDayGate } from '@/lib/tossBridge';
 import { BirthForm } from './BirthFormPage';
 
@@ -48,6 +51,8 @@ export function TodayPage() {
   const [date, setDate] = useState(today.iso);
   const [pickProfile, setPickProfile] = useState(false);
   const gate = useSessionGate();
+  // 출석 체크 — 이 화면을 열면 하루에 한 번 자동으로 출석한다(사주 입력 전이어도 센다). 카드는 운세 본문과 함께 보인다
+  const attendance = useAttendance(gate.ready);
   const profiles = useProfiles();
   const draft = storage.getJSON<BirthDraft>(STORAGE_KEYS.birthDraft);
   const list = profiles.data ?? [];
@@ -60,8 +65,21 @@ export function TodayPage() {
     profile ? (api.dailyByProfile(profile.id, d) as Promise<DailyFortuneDto>) : api.dailyByBirth(draft!.dto, d, draft?.form.name);
   const enabled = Boolean(profile) || useBirth;
   const daily = useQuery({ queryKey: ['daily', profile?.id ?? 'draft', date, user?.id], queryFn: () => fetchDay(date), enabled });
+
+  // 이달의 흐름·이번 주 흐름 — 한 달 치 점수·등급을 요청 1번으로 받는다(POST /fortune/month, 10분 캐시). 주가 두 달에 걸치면 두 달을 받는다
+  const fetchMonth = (m: MonthRef): Promise<FortuneMonthDto> =>
+    api.fortuneMonth(profile ? { profileId: profile.id, year: m.year, month: m.month } : { birth: draft!.dto, year: m.year, month: m.month });
+  // 비회원 입력은 생년월일까지 키에 넣는다 — 10분 캐시 동안 입력을 바꿔도 이전 사람의 달력이 남지 않게
+  const monthWho = profile?.id ?? `draft:${draft ? JSON.stringify(draft.dto) : ''}`;
+  const monthQuery = (m: MonthRef) => ({ queryKey: ['fortuneMonth', monthWho, monthKey(m), user?.id], queryFn: () => fetchMonth(m), enabled, staleTime: 10 * 60_000 });
+  const thisMonth = monthOf(today.iso);
+  const monthRange = { min: shiftMonth(thisMonth, -FORTUNE_MONTH_SPAN), max: shiftMonth(thisMonth, FORTUNE_MONTH_SPAN) };
+  const [calMonth, setCalMonth] = useState<MonthRef>(thisMonth);
+  const calendar = useQuery(monthQuery(calMonth));
   const dates = useMemo(() => weekDates(today.iso), [today.iso]);
-  const week = useQueries({ queries: dates.map((d) => ({ queryKey: ['daily', profile?.id ?? 'draft', d, user?.id], queryFn: () => fetchDay(d), enabled, staleTime: 10 * 60_000 })) });
+  const weekMonths = useMemo(() => [...new Set(dates.map((iso) => iso.slice(0, 7)))].map((k) => monthOf(`${k}-01`)), [dates]);
+  const weekQueries = useQueries({ queries: weekMonths.map(monthQuery) });
+  const weekDays = new Map(weekQueries.flatMap((q) => q.data?.days ?? []).map((x) => [x.date, x]));
 
   useEffect(() => {
     if (daily.data) track('daily_viewed', { grade: daily.data.evaluation.grade });
@@ -74,6 +92,16 @@ export function TodayPage() {
   const [shareOpen, setShareOpen] = useState(false);
   // 토스 미니앱: 내일부터의 운세는 보상형 광고로 미리 본다 (웹·앱에서는 그대로 통과)
   const futureGate = useFutureDayGate(today.iso);
+  /** 달력에서 고른 날 — 본문이 달력 위에 있으므로 고른 뒤 맨 위로 올린다 */
+  const pickFromCalendar = (iso: string) =>
+    futureGate.select(iso, (picked) => {
+      setDate(picked);
+      try {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch {
+        // 스크롤을 지원하지 않는 환경(테스트 등)
+      }
+    });
 
   const top = d ? [...d.categories].sort((a, b) => b.score - a.score) : [];
   const [ty, tm, td] = today.iso.split('-').map(Number) as [number, number, number];
@@ -147,13 +175,16 @@ export function TodayPage() {
                 </div>
               )}
 
+              {/* 출석 체크 — 모바일은 운세 카드 아래, PC 는 오른쪽 보조 영역(한 곳에만 그린다) */}
+              {!desktop && attendance.data && <AttendanceCard data={attendance.data} className="mt-6" />}
+
               <Card className="mt-6 lg:p-8">
                 <h3 className="font-semibold lg:text-xl lg:font-bold">{t('today.weekFlowTitle')}</h3>
                 <p className="mt-1 text-sm text-ink-3">원이 클수록 총운 점수가 높은 날이에요. 요일을 누르면 그날의 운세를 볼 수 있어요.</p>
                 <ol className="mt-4 grid grid-cols-7 gap-1 text-center">
                   {dates.map((iso, i) => {
-                    const w = week[i]?.data;
-                    const score = w?.evaluation.scores.total ?? 0;
+                    const w = weekDays.get(iso);
+                    const score = w?.score ?? 0;
                     return (
                       <li key={iso}>
                         <button type="button" onClick={() => futureGate.select(iso, setDate)} className={cx('flex w-full flex-col items-center gap-1.5 rounded-xl py-2', iso === date && 'bg-subtle')} aria-label={`${WEEK[i]}요일 ${score}점`}>
@@ -168,6 +199,26 @@ export function TodayPage() {
                     );
                   })}
                 </ol>
+              </Card>
+
+              <Card as="section" className="mt-4 lg:mt-6 lg:p-8">
+                <h3 className="font-semibold lg:text-xl lg:font-bold">{t('today.monthFlow.title')}</h3>
+                <p className="mt-1 text-sm text-ink-3">{t('today.monthFlow.body')}</p>
+                <div className="mt-4">
+                  <FortuneMonthCalendar
+                    month={calMonth}
+                    onMonthChange={setCalMonth}
+                    min={monthRange.min}
+                    max={monthRange.max}
+                    data={calendar.data}
+                    loading={calendar.isLoading}
+                    error={calendar.isError}
+                    onRetry={() => calendar.refetch()}
+                    today={today.iso}
+                    selected={date}
+                    onSelect={pickFromCalendar}
+                  />
+                </div>
               </Card>
 
               <Card className="mt-4 lg:mt-6 lg:p-8">
@@ -217,6 +268,8 @@ export function TodayPage() {
                   </dl>
                 )}
               </Card>
+
+              {desktop && attendance.data && <AttendanceCard data={attendance.data} className="mt-4" />}
 
               <Card className="mt-4 lg:p-7">
                 <h3 className="flex items-center gap-2 font-semibold">

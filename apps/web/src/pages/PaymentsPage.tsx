@@ -80,7 +80,10 @@ export function PaymentsPage() {
                     // PC: 상품·주문번호 | 결제일·금액·수단 | 상태 — 넓은 목록
                     <li key={o.id} className="px-5 py-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_6rem] lg:items-center lg:gap-x-8 lg:px-7 lg:py-5">
                       <div className="flex items-center justify-between lg:contents">
-                        <p className="font-medium lg:col-start-1 lg:row-start-1 lg:text-[17px]">{o.orderName}</p>
+                        <p className="font-medium lg:col-start-1 lg:row-start-1 lg:text-[17px]">
+                          {o.orderName}
+                          {o.gift && <span className="ml-2 text-sm font-normal text-gold">{t('gift.paymentTag')}</span>}
+                        </p>
                         <span className="flex lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:justify-self-end">
                           <Badge tone={o.status === 'paid' ? 'success' : 'default'}>{STATUS_LABEL[o.status]}</Badge>
                         </span>

@@ -28,10 +28,13 @@ import { commerceRoutes } from './modules/commerce/routes.js';
 import { pushRoutes } from './modules/push/routes.js';
 import { configRoutes } from './modules/config/routes.js';
 import { rewardRoutes } from './modules/rewards/routes.js';
+import { attendanceRoutes } from './modules/attendance/routes.js';
 import { tojeongRoutes } from './modules/tojeong/routes.js';
 import { dreamRoutes } from './modules/dream/routes.js';
 import { zodiacRoutes } from './modules/zodiac/routes.js';
 import { taekilRoutes } from './modules/taekil/routes.js';
+import { giftRoutes } from './modules/gifts/routes.js';
+import { compatInviteRoutes } from './modules/compatInvites/routes.js';
 
 export type { AppContext, AuthUser } from './lib/http.js';
 
@@ -100,6 +103,9 @@ export function buildApp(opts: { config: AppConfig; db: Db; deps?: ServiceDeps; 
     authLimit: rateLimit(limits.auth, 'auth'),
     sessionLimit: rateLimit(limits.session, 'session'),
     adminLimit: rateLimit(limits.admin, 'admin'),
+    // 같은 인증 제한 바인딩을 'gift' 키로 따로 센다 — 로그인 시도와 한도를 나눠 쓰지 않게
+    giftLimit: rateLimit(limits.auth, 'gift'),
+    inviteLimit: rateLimit(limits.auth, 'invite'),
   };
 
   const app = new Hono<AppEnv>();
@@ -172,10 +178,13 @@ export function buildApp(opts: { config: AppConfig; db: Db; deps?: ServiceDeps; 
   api.route('/', commerceRoutes(kit));
   api.route('/push', pushRoutes(kit));
   api.route('/rewards', rewardRoutes(kit));
+  api.route('/attendance', attendanceRoutes(kit));
   api.route('/tojeong', tojeongRoutes(kit));
   api.route('/dream', dreamRoutes(kit));
   api.route('/', zodiacRoutes(kit));
   api.route('/taekil', taekilRoutes(kit));
+  api.route('/gifts', giftRoutes(kit));
+  api.route('/compat-invites', compatInviteRoutes(kit));
   app.route('/api/v1', api);
 
   return {

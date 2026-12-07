@@ -1,7 +1,7 @@
 import type { PillarDetail } from '@saju/core';
 import type { ReadingDto } from '@saju/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Copy } from 'lucide-react';
+import { ArrowLeft, Copy, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
@@ -14,7 +14,7 @@ import { api } from '@/lib/api';
 import type { BirthDraft } from '@/lib/birth';
 import { honorOf, t } from '@/lib/copy';
 import { ELEMENT_META } from '@/lib/format';
-import { buildSajuSummary, summaryToText, type SajuSummary, type SummaryRow } from '@/lib/sajuSummary';
+import { buildSajuSummary, chartToAiPrompt, summaryToText, type SajuSummary, type SummaryRow } from '@/lib/sajuSummary';
 import { copyText } from '@/lib/share';
 import { useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
@@ -64,6 +64,12 @@ function SummaryShell({ back, name, q, gateError }: { back: string; name?: strin
     const ok = await copyText(summaryToText(summary));
     toast(ok ? '사주 요약을 복사했어요' : '복사하지 못했어요. 화면을 길게 눌러 직접 복사해 주세요');
   };
+  // 다른 AI 에 붙여 넣을 구조화된 데이터 — 이름·생년월일은 넣지 않는다
+  const copyForAi = async () => {
+    if (!q.data) return;
+    const ok = await copyText(chartToAiPrompt(q.data.chart));
+    toast(ok ? 'AI에 물어볼 글을 복사했어요. AI 대화창에 붙여 넣어 주세요' : '복사하지 못했어요. 화면을 길게 눌러 직접 복사해 주세요');
+  };
 
   return (
     <div className="paper min-h-dvh pb-16">
@@ -88,7 +94,7 @@ function SummaryShell({ back, name, q, gateError }: { back: string; name?: strin
         {gateError}
         {q.isLoading && <Spinner />}
         {Boolean(q.error) && <ErrorState title={t('error.server.title')} onRetry={() => q.refetch()} />}
-        {summary && <SummaryBody s={summary} onCopy={copy} />}
+        {summary && <SummaryBody s={summary} onCopy={copy} onCopyForAi={copyForAi} />}
       </Page>
     </div>
   );
@@ -169,7 +175,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function SummaryBody({ s, onCopy }: { s: SajuSummary; onCopy: () => void }) {
+function SummaryBody({ s, onCopy, onCopyForAi }: { s: SajuSummary; onCopy: () => void; onCopyForAi: () => void }) {
   return (
     <article className="pt-4 lg:mt-4 lg:rounded-3xl lg:border lg:border-line lg:px-14 lg:py-12 lg:shadow-[0_1px_3px_rgba(14,21,56,0.06)] print:border-0 print:p-0 print:shadow-none">
       <h1 className="font-serif text-2xl font-semibold lg:text-[28px]">{honorOf(s.name)} 사주 요약</h1>
@@ -210,10 +216,19 @@ function SummaryBody({ s, onCopy }: { s: SajuSummary; onCopy: () => void }) {
         </Block>
       )}
 
-      <Button block size="lg" className="mt-10 lg:mx-auto lg:flex lg:h-15 lg:max-w-sm" onClick={onCopy}>
-        텍스트로 복사
-      </Button>
-      <p className="mt-2 text-center text-xs text-ink-3">메모장이나 다른 AI 대화창에 붙여 넣어 볼 수 있어요.</p>
+      {/* 복사 버튼은 인쇄에 찍히지 않게 */}
+      <div className="mt-10 print:hidden">
+        <div className="grid gap-2 lg:mx-auto lg:max-w-2xl lg:grid-cols-2 lg:gap-3">
+          <Button block size="lg" className="lg:h-15" onClick={onCopy}>
+            텍스트로 복사
+          </Button>
+          <Button block size="lg" variant="secondary" className="lg:h-15" onClick={onCopyForAi}>
+            <Sparkles className="size-5" aria-hidden />
+            AI에 물어볼 글로 복사
+          </Button>
+        </div>
+        <p className="mt-2 text-center text-xs leading-relaxed text-ink-3">텍스트는 메모장에 붙여 넣기 좋은 요약이에요. AI에 물어볼 글은 간지를 다시 계산하지 말라는 안내와 계산 기준을 담고, 이름과 생년월일은 넣지 않아요.</p>
+      </div>
     </article>
   );
 }
