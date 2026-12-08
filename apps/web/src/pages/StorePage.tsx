@@ -224,7 +224,11 @@ export function StorePage() {
               <li key={p.id}>
                 <button
                   type="button"
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-line px-4 py-3.5 text-left transition-colors hover:border-gold hover:bg-subtle disabled:opacity-40"
+                  className={cx(
+                    'flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors hover:border-gold hover:bg-subtle',
+                    // 누른 카드는 강조해 로딩 표시가 잘 보이게 하고, 나머지 카드만 흐리게 한다
+                    picked === p.id ? 'border-gold bg-subtle' : 'border-line disabled:opacity-40',
+                  )}
                   disabled={openReport.isPending || busy !== null}
                   onClick={() => (has && topic ? openReport.mutate({ type: topic.type, profileId: p.id }) : target && buy(target, p.id))}
                 >
