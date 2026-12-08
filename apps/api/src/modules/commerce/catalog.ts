@@ -112,7 +112,7 @@ export const CATALOG: CatalogItem[] = [
   {
     id: 'chat_pack_10',
     name: 'AI 상담 질문권 10회',
-    description: '내 사주를 아는 AI 상담가에게 궁금한 걸 물어보세요. 기한 없이 쓸 수 있어요.',
+    description: '내 사주를 아는 AI 상담가에게 궁금한 걸 바로 물어보세요. 기한 없이 쓸 수 있어요.',
     type: 'credit_pack',
     price: 3900,
     credits: 10,
@@ -122,7 +122,7 @@ export const CATALOG: CatalogItem[] = [
   {
     id: 'chat_pack_30',
     name: 'AI 상담 질문권 30회',
-    description: '한 번에 330원꼴이에요. 기한 없이 쓸 수 있어요.',
+    description: '연애·직업·재물 고민을 끝까지 이어서 물어볼 수 있어요. 기한 없이 쓸 수 있어요.',
     type: 'credit_pack',
     price: 9900,
     credits: 30,
