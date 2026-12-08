@@ -16,7 +16,7 @@ vi.mock('../../api', async (importOriginal) => {
 
 const product = { id: 'chat_pack_10', name: 'AI 상담 질문권 10회', price: 3900 } as ProductDto;
 const checkout = (redirectUrl?: string): CheckoutDto => ({
-  order: { id: 'ORD-20261015-GROBLE0002', productId: product.id, orderName: product.name, amount: 3900, status: 'pending', provider: 'groble', createdAt: '2026-10-15T00:00:00.000Z', paidAt: null },
+  order: { id: 'ORD-20261015-GROBLE0002', productId: product.id, orderName: product.name, amount: 3900, status: 'pending', provider: 'groble', createdAt: '2026-10-15T00:00:00.000Z', paidAt: null, refundRequestedAt: null },
   provider: 'groble',
   checkout: {
     customerKey: 'u1',

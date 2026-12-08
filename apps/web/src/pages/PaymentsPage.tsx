@@ -1,11 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { REFUND_REASONS, REFUND_REASON_LABEL, type OrderDto, type RefundReason } from '@saju/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Page } from '@/components/AppShell';
+import { BottomSheet } from '@/components/BottomSheet';
+import { toast } from '@/components/Toast';
 import { Badge, Button, Card, EmptyState, IconButton, PageHeader, Spinner, cx } from '@/components/ui';
 import { qk, useConfig, useWallet } from '@/hooks/queries';
 import { BUSINESS } from '@/lib/legal';
-import { api } from '@/lib/api';
+import { api, friendlyMessage } from '@/lib/api';
 import { t } from '@/lib/copy';
 import { formatDateKo, won } from '@/lib/format';
 import { IS_TOSS } from '@/lib/platform';
@@ -13,9 +17,77 @@ import { IS_TOSS } from '@/lib/platform';
 const STATUS_LABEL = { pending: '결제 대기', paid: '결제 완료', failed: '실패', canceled: '취소', refunded: '환불' } as const;
 const REASON_LABEL: Record<string, string> = { purchase: '구매', consume: '사용', refund: '환불', bonus: '지급', admin: '운영' };
 
+/** 결제 내역에서 환불을 요청할 수 있는 주문 — 결제 완료이고, 스토어(인앱결제·토스)에서 환불하는 주문이 아닐 때 */
+const canRequestRefund = (o: OrderDto) => !IS_TOSS && o.status === 'paid' && !o.provider.startsWith('iap');
+
+/** 환불 요청 창 — 사유를 고르면 운영자에게 알림이 가고, 실제 환불은 운영자가 결제사에서 한다 */
+function RefundRequestSheet({ order, supportEmail, onClose }: { order: OrderDto | null; supportEmail: string | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [reason, setReason] = useState<RefundReason | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const send = useMutation({
+    mutationFn: () => api.requestRefund(order!.id, reason!),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.orders });
+      toast('환불 요청을 보냈어요');
+      close();
+    },
+    onError: (e) => setError(friendlyMessage(e, '환불 요청을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.')),
+  });
+  const close = () => {
+    setReason(null);
+    setError(null);
+    onClose();
+  };
+  return (
+    <BottomSheet open={order !== null} onClose={close} title="환불 요청">
+      {order && (
+        <>
+          <div className="rounded-xl bg-subtle px-4 py-3">
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="font-semibold">{order.orderName}</span>
+              <span className="tabular shrink-0 font-semibold">{won(order.amount)}</span>
+            </p>
+            <p className="mt-1 text-sm text-ink-3">
+              {formatDateKo(order.paidAt ?? order.createdAt)} 결제 · 주문번호 {order.id}
+            </p>
+          </div>
+          <fieldset className="mt-5">
+            <legend className="text-sm font-semibold">환불을 요청하는 이유</legend>
+            <div className="mt-2 space-y-2">
+              {REFUND_REASONS.map((r) => (
+                <label
+                  key={r}
+                  className={cx('flex items-center gap-3 rounded-xl border px-4 py-3 text-[15px] transition-colors', reason === r ? 'border-gold bg-subtle' : 'border-line hover:bg-subtle')}
+                >
+                  <input type="radio" name="refund-reason" value={r} checked={reason === r} onChange={() => setReason(r)} className="size-4 accent-[var(--gold)]" />
+                  {REFUND_REASON_LABEL[r]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <p className="mt-4 text-xs leading-relaxed text-ink-3">
+            요청을 확인한 뒤 결제한 수단으로 환불해 드리고, 환불이 끝나면 이 화면에 '환불'로 표시돼요. 열어 본 리포트나 이미 쓴 질문권은 청약철회가 제한될 수 있어요(이용약관 제5조).
+            {supportEmail ? ` 궁금한 점은 ${supportEmail}로 문의해 주세요.` : ''}
+          </p>
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <Button block className="mt-5" disabled={reason === null} loading={send.isPending} onClick={() => send.mutate()}>
+            환불 요청하기
+          </Button>
+        </>
+      )}
+    </BottomSheet>
+  );
+}
+
 export function PaymentsPage() {
   const navigate = useNavigate();
   const orders = useQuery({ queryKey: qk.orders, queryFn: api.orders });
+  const [refunding, setRefunding] = useState<OrderDto | null>(null);
   const wallet = useWallet();
   const config = useConfig();
   // 문의처: 서버 설정(SUPPORT_EMAIL)이 우선, 없으면 약관에 적은 사업자 이메일(VITE_BIZ_EMAIL)
@@ -80,14 +152,21 @@ export function PaymentsPage() {
                       <div className="flex items-center justify-between lg:contents">
                         <p className="font-medium lg:col-start-1 lg:row-start-1 lg:text-[17px]">{o.orderName}</p>
                         <span className="flex lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:justify-self-end">
-                          <Badge tone={o.status === 'paid' ? 'success' : 'default'}>{STATUS_LABEL[o.status]}</Badge>
+                          <Badge tone={o.status === 'paid' && !o.refundRequestedAt ? 'success' : 'default'}>{o.status === 'paid' && o.refundRequestedAt ? '환불 요청됨' : STATUS_LABEL[o.status]}</Badge>
                         </span>
                       </div>
                       <p className="tabular mt-1 text-sm text-ink-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:text-[15px] lg:text-ink-2">
                         {/* 결제 대행사 이름(그로블 등)은 구매자에게 의미가 없어 보여 주지 않는다 */}
                         {formatDateKo(o.paidAt ?? o.createdAt)} · {won(o.amount)}
                       </p>
-                      <p className="mt-0.5 text-xs text-ink-3 lg:col-start-1 lg:row-start-2 lg:mt-1">주문번호 {o.id}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-ink-3 lg:col-start-1 lg:row-start-2 lg:mt-1">
+                        주문번호 {o.id}
+                        {canRequestRefund(o) && !o.refundRequestedAt && (
+                          <button type="button" className="font-semibold text-ink-2 underline underline-offset-2 hover:text-gold" onClick={() => setRefunding(o)}>
+                            환불 요청
+                          </button>
+                        )}
+                      </p>
                     </li>
                   ))}
                 </ul>
@@ -122,6 +201,7 @@ export function PaymentsPage() {
           </p>
         )}
       </Page>
+      <RefundRequestSheet order={refunding} supportEmail={supportEmail} onClose={() => setRefunding(null)} />
     </div>
   );
 }

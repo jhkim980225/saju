@@ -121,7 +121,8 @@
 |---|---|---|---|
 | GET | `/products` | opt | 상품 카탈로그(판매가·계정당 구매 가능 여부. 가격은 고정이라 `listPrice`·`saleEndsAt` 은 모든 상품에서 `null`) |
 | POST | `/orders` | ✓(회원) | `{ productId, profileId?, partnerProfileId?, readingId?, resumeOrderId? }` → 결제창 파라미터(`CheckoutDto`). 409 `details.reason`: `PAYMENT_IN_PROGRESS`(같은 상품·대상의 결제를 30분 안에 시작함, `orderId` 를 `resumeOrderId` 로 보내면 같은 주문의 결제창), `ALREADY_OWNED`(이미 가진 리포트·풀이), `ALREADY_PAID`(이어서 결제하려던 주문이 결제 확인됨). 결제창 링크형 결제사(그로블)만 진행 중 확인을 한다 |
-| GET | `/orders`, `/orders/:id` | ✓ | 주문 내역. 그로블 미결 주문을 `/orders/:id` 로 조회하면 첫 조회 시각을 남기고, 20초 넘게 지나 다시 조회하면 결제 확인 대기 표시(`awaitingAt`)를 남긴다(결제 확인 지연 알림 대상) |
+| POST | `/orders/:id/refund-request { reason }` | ✓ | 고객 환불 요청. `reason` 은 `not_opened`·`unsatisfied`·`duplicate`·`error`·`other`. 주문 `metadata` 에 `refundRequestedAt`·`refundReason` 을 남기고 운영 알림을 한 번 보낸다(다시 요청하면 알림 없이 같은 응답). 실제 환불은 하지 않는다. 남의 주문 404, 결제 완료가 아니면 409, 인앱결제 400 |
+| GET | `/orders`, `/orders/:id` | ✓ | 주문 내역(`refundRequestedAt` 포함). 그로블 미결 주문을 `/orders/:id` 로 조회하면 첫 조회 시각을 남기고, 20초 넘게 지나 다시 조회하면 결제 확인 대기 표시(`awaitingAt`)를 남긴다(결제 확인 지연 알림 대상) |
 | POST | `/payments/confirm` | ✓ | `{ provider, orderId, amount, paymentKey? }` 서버 승인 + 금액 검증 + 지급 (멱등). 계정당 한도 초과는 409 `PER_USER_LIMIT`(결제사 취소에 성공하면 주문 `canceled`, 실패하면 `failed` + 운영 알림) |
 | POST | `/payments/fail` | ✓ | `{ orderId, code?, message? }` 결제창 취소/실패 기록(미결 주문만 `failed`). 그로블 결제 확인 화면의 '결제하지 않고 돌아가기'도 `code: USER_CANCEL` 로 부른다. 그 뒤 결제 알림이 오면 그대로 지급된다 |
 | POST | `/payments/iap/check` | ✓(회원) | `{ platform, productId, profileId?, readingId? }` → `{ ok: true }`. 스토어 결제창을 띄우기 전 확인. 판매 중지·출시 예정 409 `NOT_FOR_SALE`, 한도 초과 409 `PER_USER_LIMIT`, 이미 가진 콘텐츠 409 `ALREADY_OWNED`, 대상 오류 400 |

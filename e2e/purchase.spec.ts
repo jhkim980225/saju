@@ -73,6 +73,16 @@ test('비회원 결제 → 가입 → 같은 프로필로 복귀 → 목업 결�
   await page.goto('/my/payments');
   await expect(page.getByText(/평생 사주분석서/).first()).toBeVisible();
   await expect(page.getByText(/· 9,900원$/)).toBeVisible();
+
+  // 환불 요청 — 사유를 골라야 보낼 수 있고, 보내면 상태가 '환불 요청됨'으로 바뀌고 버튼이 사라진다
+  await page.getByRole('button', { name: '환불 요청', exact: true }).click();
+  const refundSheet = page.getByRole('dialog', { name: '환불 요청' });
+  await expect(refundSheet.getByRole('button', { name: '환불 요청하기' })).toBeDisabled();
+  await refundSheet.getByLabel('아직 열어 보지 않았어요').check();
+  await refundSheet.getByRole('button', { name: '환불 요청하기' }).click();
+  await expect(page.getByText('환불 요청을 보냈어요')).toBeVisible();
+  await expect(page.getByText('환불 요청됨')).toBeVisible();
+  await expect(page.getByRole('button', { name: '환불 요청', exact: true })).toHaveCount(0);
 });
 
 test('비회원 결제 → 기존 회원 로그인 → 게스트 사주를 이어받아 같은 프로필로 복귀 → 결제', async ({ page, api }) => {

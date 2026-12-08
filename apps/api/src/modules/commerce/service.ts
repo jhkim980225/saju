@@ -3,8 +3,8 @@
  * 결제사 연동은 providers/* 게이트웨이가 담당하고, 여기서는 금액 검증과 지급의 원자성을 보장한다.
  */
 import { and, asc, count, desc, eq, gte, inArray, like, ne, notInArray, sql } from 'drizzle-orm';
-import type { CheckoutDto, IapRejectDetails, OrderCreateDto, OrderDto, PaymentProvider, PaymentResultDto, ProductDto, WalletDto } from '@saju/shared';
-import { ERROR_CODES } from '@saju/shared';
+import type { CheckoutDto, IapRejectDetails, OrderCreateDto, OrderDto, PaymentProvider, PaymentResultDto, ProductDto, RefundReason, WalletDto } from '@saju/shared';
+import { ERROR_CODES, REFUND_REASON_LABEL } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import { safeErrorText } from '../../lib/log.js';
 import { atomic, type Unit } from '../../db/atomic.js';
@@ -159,6 +159,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     provider: o.provider as PaymentProvider,
     createdAt: new Date(o.createdAt).toISOString(),
     paidAt: o.paidAt ? new Date(o.paidAt).toISOString() : null,
+    refundRequestedAt: typeof o.metadata?.refundRequestedAt === 'number' ? new Date(o.metadata.refundRequestedAt).toISOString() : null,
   });
 
   const getOwnedOrder = async (userId: string, orderId: string): Promise<Order> => {
@@ -696,6 +697,29 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
         }
       }
       return checkoutFor(user, await getOwnedOrder(userId, order.id));
+    },
+
+    /**
+     * 환불 요청 — 결제 내역의 '환불 요청' 버튼. 그로블은 환불 API 가 없어 바로 환불하지 않고, 주문에 요청 시각·사유를 적고 운영자에게 알린다.
+     * 운영자가 결제사 화면(그로블)이나 관리자 환불 API 로 환불하면 기존 환불 처리(revokeOrder)가 주문을 refunded 로 바꾼다.
+     * 같은 주문에 다시 요청하면 알림 없이 그대로 응답한다. 인앱결제는 스토어에서만 환불할 수 있어 400 이다
+     */
+    async requestRefund(userId: string, orderId: string, reason: RefundReason): Promise<OrderDto> {
+      const order = await getOwnedOrder(userId, orderId);
+      if (order.provider.startsWith('iap')) throw badRequest('앱에서 결제한 상품은 App Store나 Google Play의 구매 내역에서 환불을 요청해 주세요.');
+      if (order.status !== 'paid') throw conflict('결제가 완료된 주문만 환불을 요청할 수 있어요.');
+      if (typeof order.metadata?.refundRequestedAt === 'number') return orderDto(order);
+      const now = Date.now();
+      const updated = await db
+        .update(orders)
+        .set({ metadata: sql`json_set(coalesce(${orders.metadata}, '{}'), '$.refundRequestedAt', ${now}, '$.refundReason', ${reason})` })
+        .where(and(eq(orders.id, order.id), eq(orders.status, 'paid'), sql`json_extract(coalesce(${orders.metadata}, '{}'), '$.refundRequestedAt') is null`))
+        .returning({ id: orders.id });
+      if (updated.length > 0) {
+        const where = order.provider === 'groble' ? '그로블 판매자 화면에서 환불해 주세요' : '관리자 환불 API 로 환불해 주세요';
+        await alert(`🙋 환불 요청 · ${order.orderName} ${order.amount.toLocaleString('ko-KR')}원 · 사유: ${REFUND_REASON_LABEL[reason]} · ${where} · 주문 ${order.id}`);
+      }
+      return orderDto(await getOwnedOrder(userId, orderId));
     },
 
     async listOrders(userId: string): Promise<OrderDto[]> {

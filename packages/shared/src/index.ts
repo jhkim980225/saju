@@ -512,6 +512,18 @@ export interface ProductDto {
 export const PAYMENT_PROVIDERS = ['mock', 'toss', 'portone', 'groble', 'iap_apple', 'iap_google', 'iap_toss'] as const;
 export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
 
+/** 환불 요청 사유 — 자유 글은 받지 않는다(운영 알림에 개인정보가 섞이지 않게) */
+export const REFUND_REASONS = ['not_opened', 'unsatisfied', 'duplicate', 'error', 'other'] as const;
+export type RefundReason = (typeof REFUND_REASONS)[number];
+export const REFUND_REASON_LABEL: Record<RefundReason, string> = {
+  not_opened: '아직 열어 보지 않았어요',
+  unsatisfied: '내용이 기대와 달라요',
+  duplicate: '실수로 두 번 결제했어요',
+  error: '오류로 내용을 볼 수 없어요',
+  other: '그 밖의 이유',
+};
+export const refundRequestSchema = z.object({ reason: z.enum(REFUND_REASONS) });
+
 export const orderCreateSchema = z.object({
   productId: idString,
   /** 단건 상품이 적용될 프로필(리포트 대상) */
@@ -539,6 +551,8 @@ export interface OrderDto {
   provider: PaymentProvider;
   createdAt: string;
   paidAt: string | null;
+  /** 고객이 결제 내역에서 환불을 요청한 시각(없으면 null). 환불이 끝나면 status 가 refunded 가 된다 */
+  refundRequestedAt: string | null;
 }
 
 /** 주문 생성 결과 — 클라이언트는 provider 에 맞는 결제창을 띄운다 */

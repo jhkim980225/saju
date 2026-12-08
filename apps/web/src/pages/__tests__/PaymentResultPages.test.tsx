@@ -33,6 +33,7 @@ const order = (status: OrderDto['status']): OrderDto => ({
   provider: 'groble',
   createdAt: '2026-10-15T00:00:00.000Z',
   paidAt: status === 'paid' ? '2026-10-15T00:00:05.000Z' : null,
+  refundRequestedAt: null,
 });
 
 function renderPage(url = '/payments/success?provider=groble') {
