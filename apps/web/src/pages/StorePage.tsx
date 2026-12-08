@@ -1,5 +1,5 @@
 import type { ProductDto } from '@saju/shared';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Loader2, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { TermsConsent } from '@/components/TermsConsent';
@@ -193,33 +193,56 @@ export function StorePage() {
         <TermsConsent className="text-xs leading-relaxed text-ink-3"> 결제 금액은 부가세 포함이에요.</TermsConsent>
       </Page>
 
-      <BottomSheet open={target !== null} onClose={() => setTarget(null)} title="누구의 리포트를 볼까요?">
+      <BottomSheet open={target !== null} onClose={() => setTarget(null)} title="누구의 사주로 볼까요?">
+        {target && (
+          <div className="rounded-xl bg-subtle px-4 py-3">
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="font-semibold">{target.name}</span>
+              <span className="tabular shrink-0 font-semibold">{won(target.price)}</span>
+            </p>
+            <p className="mt-1 text-sm text-ink-2">고른 사람의 사주로 리포트를 만들어요. 결제한 뒤에는 사람을 바꿀 수 없어요.</p>
+          </div>
+        )}
         {profiles.data && profiles.data.length === 0 && (
-          <Button block onClick={() => navigate('/profiles/new?save=1&relation=self&next=/store')}>
+          <Button block className="mt-4" onClick={() => navigate('/profiles/new?save=1&relation=self&next=/store')}>
             {t('my.addProfile')}
           </Button>
         )}
-        <ul className="divide-y divide-line">
+        <ul className="mt-4 space-y-2">
           {profiles.data?.map((p) => {
             const has = topic !== undefined && owned.owns(topic.type, p.id);
             return (
               <li key={p.id}>
                 <button
                   type="button"
-                  className="flex w-full items-center justify-between gap-3 py-3.5 text-left disabled:opacity-40"
-                  disabled={openReport.isPending}
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-line px-4 py-3.5 text-left transition-colors hover:border-gold hover:bg-subtle disabled:opacity-40"
+                  disabled={openReport.isPending || busy !== null}
                   onClick={() => (has && topic ? openReport.mutate({ type: topic.type, profileId: p.id }) : target && buy(target, p.id))}
                 >
-                  <span>
-                    {p.name}
-                    {has && <span className="ml-2 text-sm text-ink-3">구매함</span>}
+                  <span className="min-w-0">
+                    <span className="block font-semibold">
+                      {p.name}
+                      {p.relation === 'self' && p.name !== t('common.me') && <span className="ml-1.5 text-sm font-normal text-ink-3">(나)</span>}
+                    </span>
+                    <span className="mt-0.5 block text-sm text-ink-3">
+                      {p.birth.year}.{p.birth.month}.{p.birth.day}생 · {p.zodiac}띠
+                    </span>
                   </span>
-                  {has ? <span className="text-sm font-semibold text-gold">리포트 열기</span> : <span className="text-sm text-ink-3">{p.birth.year}.{p.birth.month}.{p.birth.day}생 · {p.zodiac}띠</span>}
+                  <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-gold">
+                    {has ? '구매함 · 리포트 열기' : busy === target?.id ? <Loader2 className="size-4 animate-spin" aria-label="결제 창을 여는 중이에요" /> : '이 사람으로 결제'}
+                    <ChevronRight className="size-4" aria-hidden />
+                  </span>
                 </button>
               </li>
             );
           })}
         </ul>
+        {profiles.data && profiles.data.length > 0 && (
+          <Link to="/profiles/new?save=1&relation=family&next=/store" className="mt-4 flex items-center justify-center gap-1 py-2 text-sm font-semibold text-ink-2 hover:text-gold">
+            <Plus className="size-4" aria-hidden />
+            다른 사람 사주 추가하기
+          </Link>
+        )}
       </BottomSheet>
     </div>
   );
