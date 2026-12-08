@@ -12,8 +12,6 @@ import { IS_TOSS } from '@/lib/platform';
 
 const STATUS_LABEL = { pending: '결제 대기', paid: '결제 완료', failed: '실패', canceled: '취소', refunded: '환불' } as const;
 const REASON_LABEL: Record<string, string> = { purchase: '구매', consume: '사용', refund: '환불', bonus: '지급', admin: '운영' };
-/** 결제 수단 표시 — 웹은 그로블, 앱은 인앱결제 */
-const PROVIDER_LABEL: Record<string, string> = { groble: '그로블', toss: '토스페이먼츠', portone: '포트원', mock: '테스트 결제' };
 
 export function PaymentsPage() {
   const navigate = useNavigate();
@@ -86,7 +84,8 @@ export function PaymentsPage() {
                         </span>
                       </div>
                       <p className="tabular mt-1 text-sm text-ink-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:text-[15px] lg:text-ink-2">
-                        {formatDateKo(o.paidAt ?? o.createdAt)} · {won(o.amount)} · {o.provider.startsWith('iap') ? '인앱결제' : (PROVIDER_LABEL[o.provider] ?? o.provider)}
+                        {/* 결제 대행사 이름(그로블 등)은 구매자에게 의미가 없어 보여 주지 않는다 */}
+                        {formatDateKo(o.paidAt ?? o.createdAt)} · {won(o.amount)}
                       </p>
                       <p className="mt-0.5 text-xs text-ink-3 lg:col-start-1 lg:row-start-2 lg:mt-1">주문번호 {o.id}</p>
                     </li>
@@ -118,7 +117,7 @@ export function PaymentsPage() {
             로 보내 주세요. 자세한 기준은{' '}
             <Link to="/legal/terms" className="underline">
               이용약관
-            </Link>
+            </Link>{' '}
             제5·6조에 있어요.
           </p>
         )}

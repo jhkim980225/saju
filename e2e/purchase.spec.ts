@@ -72,7 +72,7 @@ test('비회원 결제 → 가입 → 같은 프로필로 복귀 → 목업 결�
   // 결제 내역 화면
   await page.goto('/my/payments');
   await expect(page.getByText(/평생 사주분석서/).first()).toBeVisible();
-  await expect(page.getByText(/9,900원 · 테스트 결제/)).toBeVisible();
+  await expect(page.getByText(/· 9,900원$/)).toBeVisible();
 });
 
 test('비회원 결제 → 기존 회원 로그인 → 게스트 사주를 이어받아 같은 프로필로 복귀 → 결제', async ({ page, api }) => {
