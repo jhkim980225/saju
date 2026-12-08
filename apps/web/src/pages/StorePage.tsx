@@ -1,6 +1,6 @@
 import type { ProductDto } from '@saju/shared';
 import { ArrowLeft, ChevronRight, Loader2, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { TermsConsent } from '@/components/TermsConsent';
 import { Page } from '@/components/AppShell';
@@ -71,7 +71,14 @@ export function StorePage() {
   const purchase = usePurchase();
   const [target, setTarget] = useState<ProductDto | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /** 사람 고르기 창에서 누른 프로필 — 로딩 표시는 이 카드에만 보인다 */
+  const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 아래쪽 상품을 사다 실패해도 오류 안내가 보이도록 안내 위치로 화면을 옮긴다
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [error]);
   const owned = useOwnedTopicReports();
   const openReport = useOpenReport();
   /** 프로필을 고르는 중인 상품이 주제별 리포트면 — 이미 산 프로필은 다시 사지 않고 바로 연다 */
@@ -85,6 +92,7 @@ export function StorePage() {
 
   const buy = async (p: ProductDto, profileId?: string) => {
     setBusy(p.id);
+    setPicked(profileId ?? null);
     setError(null);
     try {
       // 주제별 리포트는 결제 뒤 내 사주 화면의 리포트 카드('보고서 열기')로 바로 내려온다
@@ -94,6 +102,7 @@ export function StorePage() {
       setError(friendlyMessage(e, t('payment.failBody')));
     } finally {
       setBusy(null);
+      setPicked(null);
       setTarget(null);
     }
   };
@@ -117,7 +126,7 @@ export function StorePage() {
       <Page width="wide" className="space-y-8 pb-10 lg:space-y-12 lg:pt-4">
         {isLoading && <Spinner />}
         {error && (
-          <p role="alert" className="rounded-xl bg-subtle p-3 text-sm text-danger">
+          <p ref={errorRef} role="alert" className="scroll-mt-24 rounded-xl bg-subtle p-3 text-sm text-danger">
             {error}
           </p>
         )}
@@ -229,7 +238,7 @@ export function StorePage() {
                     </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-gold">
-                    {has ? '구매함 · 리포트 열기' : busy === target?.id ? <Loader2 className="size-4 animate-spin" aria-label="결제 창을 여는 중이에요" /> : '이 사람으로 결제'}
+                    {has ? '구매함 · 리포트 열기' : picked === p.id ? <Loader2 className="size-4 animate-spin" aria-label="결제 창을 여는 중이에요" /> : '이 사람으로 결제'}
                     <ChevronRight className="size-4" aria-hidden />
                   </span>
                 </button>
