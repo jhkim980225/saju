@@ -360,7 +360,15 @@ export function createReportService(db: Db, profiles: ProfileService, commerce: 
     const [r] = await db.select().from(reports).where(and(eq(reports.id, id), eq(reports.userId, userId)));
     if (!r) throw notFound('리포트를 찾을 수 없어요.');
     if (!(await canView(userId, r))) throw paymentRequired('환불되었거나 열람 권한이 없는 리포트예요.');
+    await commerce.markOpened(userId, viewKeys(r));
     return toDto(await prepare(r));
+  };
+
+  /** 사용자가 리포트를 여는 요청(POST /reports) — 만들고(또는 저장본을 찾고) 그 권한을 준 주문을 '열어 봄'으로 표시한다. 결제 직후 미리 만들기(prewarm)는 create 를 바로 부르므로 표시하지 않는다 */
+  const open = async (userId: string, dto: CreateInput): Promise<ReportDto> => {
+    const r = await create(userId, dto);
+    await commerce.markOpened(userId, viewKeys(r));
+    return r;
   };
 
   return {
@@ -369,6 +377,7 @@ export function createReportService(db: Db, profiles: ProfileService, commerce: 
     compatUnlocked,
     topicUnlocked,
     create,
+    open,
     get,
     runPolish,
 

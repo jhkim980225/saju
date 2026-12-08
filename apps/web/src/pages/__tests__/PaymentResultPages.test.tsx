@@ -34,6 +34,7 @@ const order = (status: OrderDto['status']): OrderDto => ({
   createdAt: '2026-10-15T00:00:00.000Z',
   paidAt: status === 'paid' ? '2026-10-15T00:00:05.000Z' : null,
   refundRequestedAt: null,
+  refundReasons: [],
 });
 
 function renderPage(url = '/payments/success?provider=groble') {

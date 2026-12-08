@@ -1,4 +1,4 @@
-import { REFUND_REASONS, REFUND_REASON_LABEL, type OrderDto, type RefundReason } from '@saju/shared';
+import { REFUND_REASON_LABEL, REFUND_UNOPENED_DAYS, type OrderDto, type RefundReason } from '@saju/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
@@ -17,8 +17,8 @@ import { IS_TOSS } from '@/lib/platform';
 const STATUS_LABEL = { pending: '결제 대기', paid: '결제 완료', failed: '실패', canceled: '취소', refunded: '환불' } as const;
 const REASON_LABEL: Record<string, string> = { purchase: '구매', consume: '사용', refund: '환불', bonus: '지급', admin: '운영' };
 
-/** 결제 내역에서 환불을 요청할 수 있는 주문 — 결제 완료이고, 스토어(인앱결제·토스)에서 환불하는 주문이 아닐 때 */
-const canRequestRefund = (o: OrderDto) => !IS_TOSS && o.status === 'paid' && !o.provider.startsWith('iap');
+/** 결제 내역에서 환불을 요청할 수 있는 주문 — 서버가 정한 사유가 하나라도 있을 때(열어 보지 않음·두 번 결제). 토스 미니앱은 토스에서 환불한다 */
+const canRequestRefund = (o: OrderDto) => !IS_TOSS && o.refundReasons.length > 0;
 
 /** 환불 요청 창 — 사유를 고르면 운영자에게 알림이 가고, 실제 환불은 운영자가 결제사에서 한다 */
 function RefundRequestSheet({ order, supportEmail, onClose }: { order: OrderDto | null; supportEmail: string | null; onClose: () => void }) {
@@ -55,7 +55,7 @@ function RefundRequestSheet({ order, supportEmail, onClose }: { order: OrderDto 
           <fieldset className="mt-5">
             <legend className="text-sm font-semibold">환불을 요청하는 이유</legend>
             <div className="mt-2 space-y-2">
-              {REFUND_REASONS.map((r) => (
+              {order.refundReasons.map((r) => (
                 <label
                   key={r}
                   className={cx('flex items-center gap-3 rounded-xl border px-4 py-3 text-[15px] transition-colors', reason === r ? 'border-gold bg-subtle' : 'border-line hover:bg-subtle')}
@@ -67,8 +67,7 @@ function RefundRequestSheet({ order, supportEmail, onClose }: { order: OrderDto 
             </div>
           </fieldset>
           <p className="mt-4 text-xs leading-relaxed text-ink-3">
-            요청을 확인한 뒤 결제한 수단으로 환불해 드리고, 환불이 끝나면 이 화면에 '환불'로 표시돼요. 열어 본 리포트나 이미 쓴 질문권은 청약철회가 제한될 수 있어요(이용약관 제5조).
-            {supportEmail ? ` 궁금한 점은 ${supportEmail}로 문의해 주세요.` : ''}
+            요청을 확인한 뒤 결제한 수단으로 환불해 드리고, 환불이 끝나면 이 화면에 '환불'로 표시돼요. 환불 요청은 구매한 지 {REFUND_UNOPENED_DAYS}일이 지나지 않았고 아직 열어 보지 않은 상품, 쓰지 않은 질문권, 실수로 두 번 결제한 상품만 할 수 있어요(이용약관 제5조).
           </p>
           {error && (
             <p role="alert" className="mt-3 text-sm text-danger">
@@ -185,7 +184,7 @@ export function PaymentsPage() {
           </p>
         ) : (
           <p className={cx('text-xs leading-relaxed text-ink-3 lg:col-span-4 lg:col-start-9 lg:px-1 lg:text-[13px]', hasWallet ? 'lg:row-start-2' : 'lg:row-start-1')}>
-            디지털 콘텐츠 특성상 열람한 리포트는 청약철회가 제한될 수 있어요. 환불 문의는{' '}
+            아직 열어 보지 않은 상품(구매 {REFUND_UNOPENED_DAYS}일 안), 쓰지 않은 질문권, 실수로 두 번 결제한 상품은 '환불 요청'으로 환불을 요청할 수 있어요. 열어 본 디지털 콘텐츠는 청약철회가 제한돼요. 결제했는데 열리지 않거나 내용이 안내와 다르면{' '}
             {supportEmail ? (
               <a href={`mailto:${supportEmail}`} className="underline">
                 {supportEmail}
@@ -193,7 +192,7 @@ export function PaymentsPage() {
             ) : (
               '고객센터'
             )}
-            로 보내 주세요. 자세한 기준은{' '}
+            로 알려 주세요. 자세한 기준은{' '}
             <Link to="/legal/terms" className="underline">
               이용약관
             </Link>{' '}

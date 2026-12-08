@@ -54,6 +54,10 @@ export function sajuRoutes({ ctx, optionalAuth }: RouteKit) {
     const user = c.get('user');
     const { chart, profileId, name } = await resolveChart(ctx, user, body);
     const access: ReadingAccess = user && profileId ? await ctx.services.reports.access(user.id, profileId) : 'none';
+    // 잠금 섹션을 열어 보여 주는 순간 — 그 권한을 준 주문을 '열어 봄'으로 표시한다(환불 요청 판정). 평생 권한은 미니 섹션도 함께 연다
+    if (user && profileId && access !== 'none') {
+      await ctx.services.commerce.markOpened(user.id, access === 'full' ? [`report:lifetime:${profileId}`, `report:mini:${profileId}`] : [`report:mini:${profileId}`]);
+    }
     return c.json(buildBasicReading(chart, { access, name }));
   });
 

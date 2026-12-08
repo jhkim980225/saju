@@ -78,6 +78,13 @@
       "when": 1796609511848,
       "tag": "0010_drop_gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796705571329,
+      "tag": "0011_orders_opened_backfill",
+      "breakpoints": true
     }
   ]
 }

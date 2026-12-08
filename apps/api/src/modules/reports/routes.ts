@@ -17,7 +17,7 @@ export function reportRoutes({ ctx, authenticate }: RouteKit) {
    */
   app.post('/', async (c) => {
     const body = parse(reportCreateSchema, await readJson(c));
-    return c.json(await reports.create(requireUser(c).id, body), 201);
+    return c.json(await reports.open(requireUser(c).id, body), 201);
   });
 
   app.get('/:id', async (c) => {

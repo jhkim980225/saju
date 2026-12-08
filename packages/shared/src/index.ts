@@ -512,16 +512,19 @@ export interface ProductDto {
 export const PAYMENT_PROVIDERS = ['mock', 'toss', 'portone', 'groble', 'iap_apple', 'iap_google', 'iap_toss'] as const;
 export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
 
-/** 환불 요청 사유 — 자유 글은 받지 않는다(운영 알림에 개인정보가 섞이지 않게) */
-export const REFUND_REASONS = ['not_opened', 'unsatisfied', 'duplicate', 'error', 'other'] as const;
+/**
+ * 환불 요청 사유 — 결제 내역의 '환불 요청'으로 받는 경우는 두 가지뿐이다(이용약관 제5조 ①·③).
+ * 열어 본 콘텐츠·쓴 질문권은 요청할 수 없고, 콘텐츠 오류·표시와 다른 내용(제5조 ④)은 고객센터 이메일로 받는다.
+ * 자유 글은 받지 않는다(운영 알림에 개인정보가 섞이지 않게)
+ */
+export const REFUND_REASONS = ['not_opened', 'duplicate'] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
 export const REFUND_REASON_LABEL: Record<RefundReason, string> = {
   not_opened: '아직 열어 보지 않았어요',
-  unsatisfied: '내용이 기대와 달라요',
   duplicate: '실수로 두 번 결제했어요',
-  error: '오류로 내용을 볼 수 없어요',
-  other: '그 밖의 이유',
 };
+/** 열어 보지 않은 콘텐츠를 환불 요청할 수 있는 기간(구매한 날부터, 이용약관 제5조 ①) */
+export const REFUND_UNOPENED_DAYS = 7;
 export const refundRequestSchema = z.object({ reason: z.enum(REFUND_REASONS) });
 
 export const orderCreateSchema = z.object({
@@ -553,6 +556,8 @@ export interface OrderDto {
   paidAt: string | null;
   /** 고객이 결제 내역에서 환불을 요청한 시각(없으면 null). 환불이 끝나면 status 가 refunded 가 된다 */
   refundRequestedAt: string | null;
+  /** 지금 이 주문으로 요청할 수 있는 환불 사유(없으면 빈 배열 — 버튼을 숨긴다). 목록(GET /orders)에서만 채우고 단건 조회는 빈 배열이다 */
+  refundReasons: RefundReason[];
 }
 
 /** 주문 생성 결과 — 클라이언트는 provider 에 맞는 결제창을 띄운다 */

@@ -239,6 +239,8 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
     const spread = r.spread as TarotSpread;
     const topic = (r.topic as TarotTopic | null) ?? null;
     const isUnlocked = await unlocked(userId, r);
+    // 유료 풀이를 열어 보여 주는 순간 — 결제 주문을 '열어 봄'으로 표시한다(무료 펼침은 권한이 없어 아무 일도 없다)
+    if (isUnlocked) await commerce.markOpened(userId, [tarotKey(r.id)]);
     const owner = await personAt(await chartFor(userId, r.profileId, false), r.sajuSnapshot?.owner);
     const partner = spread === 'compat' ? await personAt(await partnerFor(userId, r.partnerProfileId), r.sajuSnapshot?.partner) : null;
     const people = owner && partner ? { me: owner, partner } : null;

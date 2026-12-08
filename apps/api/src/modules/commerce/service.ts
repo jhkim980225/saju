@@ -4,7 +4,7 @@
  */
 import { and, asc, count, desc, eq, gte, inArray, like, ne, notInArray, sql } from 'drizzle-orm';
 import type { CheckoutDto, IapRejectDetails, OrderCreateDto, OrderDto, PaymentProvider, PaymentResultDto, ProductDto, RefundReason, WalletDto } from '@saju/shared';
-import { ERROR_CODES, REFUND_REASON_LABEL } from '@saju/shared';
+import { ERROR_CODES, REFUND_REASON_LABEL, REFUND_UNOPENED_DAYS } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import { safeErrorText } from '../../lib/log.js';
 import { atomic, type Unit } from '../../db/atomic.js';
@@ -150,7 +150,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     };
   };
 
-  const orderDto = (o: Order): OrderDto => ({
+  const orderDto = (o: Order, refundReasons: RefundReason[] = []): OrderDto => ({
     id: o.id,
     productId: o.productId,
     orderName: o.orderName,
@@ -160,7 +160,35 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     createdAt: new Date(o.createdAt).toISOString(),
     paidAt: o.paidAt ? new Date(o.paidAt).toISOString() : null,
     refundRequestedAt: typeof o.metadata?.refundRequestedAt === 'number' ? new Date(o.metadata.refundRequestedAt).toISOString() : null,
+    refundReasons,
   });
+
+  /** 같은 상품을 두 번 샀는지 볼 때 쓰는 주문 대상(프로필·상대·결과·연도) */
+  const targetOf = (o: Order) => {
+    const m = (o.metadata ?? {}) as Record<string, unknown>;
+    return JSON.stringify([o.productId, m.profileId ?? null, m.partnerProfileId ?? null, m.readingId ?? null, m.year ?? null]);
+  };
+  /**
+   * 이 주문으로 지금 요청할 수 있는 환불 사유 — 이용약관 제5조.
+   * - not_opened: 구매 7일 안이고 콘텐츠를 열지 않았으며(openedAt 없음) 함께 받은 유상 질문권도 쓰지 않았다.
+   *   질문권만 든 상품(질문권 팩)은 기간 없이 쓰지 않았으면 된다(제5조 ③). 유상 질문권은 계정 합계로 보므로 남은 유상분이 이 상품의 질문권 수 이상이면 쓰지 않은 것으로 본다
+   * - duplicate: 같은 대상으로 같은 상품을 먼저 결제한 다른 주문이 있다(나중 주문만 요청할 수 있다)
+   */
+  const refundReasonsFor = (o: Order, mine: Order[], paidCredits: number): RefundReason[] => {
+    if (o.status !== 'paid' || o.provider.startsWith('iap') || typeof o.metadata?.refundRequestedAt === 'number') return [];
+    const product = CATALOG.find((p) => p.id === o.productId);
+    const credits = product?.credits ?? 0;
+    const creditsOnly = product?.type === 'credit_pack';
+    const paidAt = o.paidAt ?? o.createdAt;
+    const creditsUnused = credits === 0 || paidCredits >= credits;
+    const contentUnopened = creditsOnly || (o.metadata?.openedAt == null && Date.now() - paidAt <= REFUND_UNOPENED_DAYS * 86_400_000);
+    const reasons: RefundReason[] = [];
+    if (creditsUnused && contentUnopened) reasons.push('not_opened');
+    const key = targetOf(o);
+    if (mine.some((x) => x.id !== o.id && x.status === 'paid' && targetOf(x) === key && (x.paidAt ?? x.createdAt) < paidAt)) reasons.push('duplicate');
+    return reasons;
+  };
+  const paidCreditsOf = async (userId: string) => (await db.select({ paidCredits: users.paidCredits }).from(users).where(eq(users.id, userId)))[0]?.paidCredits ?? 0;
 
   const getOwnedOrder = async (userId: string, orderId: string): Promise<Order> => {
     const [o] = await db.select().from(orders).where(and(eq(orders.id, orderId), eq(orders.userId, userId)));
@@ -709,6 +737,14 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       if (order.provider.startsWith('iap')) throw badRequest('앱에서 결제한 상품은 App Store나 Google Play의 구매 내역에서 환불을 요청해 주세요.');
       if (order.status !== 'paid') throw conflict('결제가 완료된 주문만 환불을 요청할 수 있어요.');
       if (typeof order.metadata?.refundRequestedAt === 'number') return orderDto(order);
+      const mine = await db.select().from(orders).where(eq(orders.userId, userId));
+      if (!refundReasonsFor(order, mine, await paidCreditsOf(userId)).includes(reason)) {
+        throw conflict(
+          reason === 'duplicate'
+            ? '같은 상품을 먼저 결제한 내역이 없어요. 다른 문제라면 고객센터로 알려 주세요.'
+            : `이미 열어 봤거나 질문권을 쓴 상품, 구매한 지 ${REFUND_UNOPENED_DAYS}일이 지난 상품은 환불을 요청할 수 없어요.`,
+        );
+      }
       const now = Date.now();
       const updated = await db
         .update(orders)
@@ -722,8 +758,24 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       return orderDto(await getOwnedOrder(userId, orderId));
     },
 
+    /**
+     * 산 콘텐츠를 처음 열었다는 표시 — 이 권한 키들을 준 주문에 openedAt 을 남긴다(환불 요청 판정, 이용약관 제5조 ①).
+     * 결과 화면의 잠금 섹션·리포트·타로·택일 상세를 사용자가 실제로 받을 때 부른다(결제 직후 미리 만들기는 열람이 아니다). 이미 있으면 그대로 둔다
+     */
+    async markOpened(userId: string, keys: string[]): Promise<void> {
+      if (keys.length === 0) return;
+      const rows = await db.select({ orderId: entitlements.orderId }).from(entitlements).where(and(eq(entitlements.userId, userId), inArray(entitlements.key, keys)));
+      const ids = [...new Set(rows.map((r) => r.orderId).filter((id): id is string => Boolean(id)))];
+      if (ids.length === 0) return;
+      await db
+        .update(orders)
+        .set({ metadata: sql`json_set(coalesce(${orders.metadata}, '{}'), '$.openedAt', ${Date.now()})` })
+        .where(and(inArray(orders.id, ids), eq(orders.userId, userId), sql`json_extract(coalesce(${orders.metadata}, '{}'), '$.openedAt') is null`));
+    },
+
     async listOrders(userId: string): Promise<OrderDto[]> {
-      return (await db.select().from(orders).where(eq(orders.userId, userId)).orderBy(desc(orders.createdAt))).map(orderDto);
+      const [mine, paidCredits] = await Promise.all([db.select().from(orders).where(eq(orders.userId, userId)).orderBy(desc(orders.createdAt)), paidCreditsOf(userId)]);
+      return mine.map((o) => orderDto(o, refundReasonsFor(o, mine, paidCredits)));
     },
 
     /**

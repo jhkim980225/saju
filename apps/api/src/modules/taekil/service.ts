@@ -152,6 +152,8 @@ export function createTaekilService(db: Db, profiles: ProfileService, commerce: 
     const s = stored(r);
     const ctx = ctxOf(s);
     const isUnlocked = await unlocked(userId, r);
+    // 상세 풀이를 열어 보여 주는 순간 — 결제 주문을 '열어 봄'으로 표시한다
+    if (isUnlocked) await commerce.markOpened(userId, [taekilKey(r.id)]);
     let sections: ReadingSection[];
     let generator: 'rule' | 'ai' = 'rule';
     if (isUnlocked) {

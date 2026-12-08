@@ -74,9 +74,19 @@ test('비회원 결제 → 가입 → 같은 프로필로 복귀 → 목업 결�
   await expect(page.getByText(/평생 사주분석서/).first()).toBeVisible();
   await expect(page.getByText(/· 9,900원$/)).toBeVisible();
 
-  // 환불 요청 — 사유를 골라야 보낼 수 있고, 보내면 상태가 '환불 요청됨'으로 바뀌고 버튼이 사라진다
+  // 결제 뒤 결과 화면에서 풀이를 열어 봤으므로 환불 요청 버튼이 없다
+  await expect(page.getByRole('button', { name: '환불 요청', exact: true })).toHaveCount(0);
+});
+
+test('환불 요청 — 쓰지 않은 질문권 팩은 사유를 골라 요청하고, 보내면 환불 요청됨으로 바뀐다', async ({ page, api }) => {
+  const { tokens } = await signupViaApi(api, { nickname: '환불' });
+  await buyViaApi(api, tokens.accessToken, 'chat_pack_10');
+  await injectSession(page, tokens);
+  await page.goto('/my/payments');
   await page.getByRole('button', { name: '환불 요청', exact: true }).click();
   const refundSheet = page.getByRole('dialog', { name: '환불 요청' });
+  // 두 번 결제한 주문이 아니므로 사유는 하나뿐이다
+  await expect(refundSheet.getByRole('radio')).toHaveCount(1);
   await expect(refundSheet.getByRole('button', { name: '환불 요청하기' })).toBeDisabled();
   await refundSheet.getByLabel('아직 열어 보지 않았어요').check();
   await refundSheet.getByRole('button', { name: '환불 요청하기' }).click();
