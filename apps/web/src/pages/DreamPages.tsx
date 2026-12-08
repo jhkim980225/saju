@@ -217,7 +217,7 @@ export function DreamHomePage() {
   const total = DREAM_ENTRIES.length;
 
   usePageMeta({
-    title: isCategory(raw) ? `${meta.label} 꿈해몽 — ${meta.description} | ${SITE}` : `꿈해몽 사전 — 자주 꾸는 꿈 ${total}가지 풀이 | ${SITE}`,
+    title: isCategory(raw) ? `${SITE} | ${meta.label} 꿈해몽 — ${meta.description}` : `${SITE} | 꿈해몽 사전 — 자주 꾸는 꿈 ${total}가지 풀이`,
     description: isCategory(raw)
       ? `${list
           .slice(0, 8)
@@ -332,7 +332,7 @@ export function DreamEntryPage() {
 }
 
 function DreamNotFound({ slug }: { slug: string }) {
-  usePageMeta({ title: `꿈해몽 | ${SITE}` });
+  usePageMeta({ title: `${SITE} | 꿈해몽` });
   return (
     <div className="min-h-page pb-16">
       <DreamHeader title="꿈해몽" fallback="/dream" width="medium" />
@@ -359,7 +359,7 @@ function DreamEntryView({ entry }: { entry: DreamEntry }) {
   }, [entry]);
 
   usePageMeta({
-    title: `${title} 해몽 — 뜻과 상황별 풀이 | ${SITE}`,
+    title: `${SITE} | ${title} 해몽 — 뜻과 상황별 풀이`,
     description: `${entry.summary} ${entry.variations.map((v) => v.title).join(', ')} 등 상황별 풀이를 정리했어요.`.slice(0, 160),
     canonicalPath: dreamPath(entry),
   });
@@ -498,7 +498,7 @@ export function DreamAskPage() {
   const resultRef = useRef<HTMLElement>(null);
 
   usePageMeta({
-    title: `AI 꿈풀이 — 내 꿈 이야기로 풀어 보기 | ${SITE}`,
+    title: `${SITE} | AI 꿈풀이 — 내 꿈 이야기로 풀어 보기`,
     description: '꿈 내용을 적으면 꿈해몽 사전의 전통 해석을 바탕으로 AI가 맞춤 풀이를 써 드려요.',
     canonicalPath: '/dream/ask',
   });

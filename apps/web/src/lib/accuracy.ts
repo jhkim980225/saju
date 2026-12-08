@@ -7,7 +7,7 @@
 export const ACCURACY_PATH = '/accuracy';
 
 export const ACCURACY_META = {
-  title: '달달사주는 이렇게 계산해요 — 만세력 계산 방법과 검증 결과 | 달달사주',
+  title: '달달사주 | 만세력 계산 방법과 검증 결과',
   description: '절기 시각, 한국천문연구원 음력 자료, 표준시 변경과 서머타임, 출생지 경도 보정까지 달달사주가 사주를 계산하는 방법과 독립 천문 계산으로 확인한 검증 결과를 공개해요.',
 } as const;
 
