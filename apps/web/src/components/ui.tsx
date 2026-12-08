@@ -22,14 +22,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
         ref={ref}
         disabled={disabled || loading}
         className={cx(
-          'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[opacity,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100',
+          'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[opacity,transform,background-color] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100',
           size === 'lg' && 'h-14 px-6 text-[17px]',
           size === 'md' && 'h-12 px-5 text-base',
           size === 'sm' && 'h-10 px-4 text-sm',
-          variant === 'primary' && 'bg-action text-on-action disabled:bg-subtle disabled:text-ink-3',
-          variant === 'secondary' && 'bg-action-2 text-ink disabled:bg-subtle disabled:text-ink-3',
+          variant === 'primary' && 'bg-action text-on-action enabled:hover:opacity-85 disabled:bg-subtle disabled:text-ink-3',
+          variant === 'secondary' && 'bg-action-2 text-ink enabled:hover:opacity-85 disabled:bg-subtle disabled:text-ink-3',
           variant === 'ghost' && 'bg-transparent text-ink-2 underline-offset-4 hover:underline disabled:text-ink-3 disabled:no-underline',
-          variant === 'gold' && 'border border-gold bg-surface text-gold disabled:border-line disabled:text-ink-3',
+          variant === 'gold' && 'border border-gold bg-surface text-gold enabled:hover:bg-subtle disabled:border-line disabled:text-ink-3',
           block && 'w-full',
           className,
         )}
