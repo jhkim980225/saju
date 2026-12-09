@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 test('가입 화면: 네이버 버튼과 동의 안내가 먼저 보이고, 이메일 가입은 버튼을 눌러야 열린다', async ({ page }) => {
   await page.goto('/signup');
   await expect(page.getByRole('button', { name: '네이버로 계속하기' })).toBeVisible();
-  await expect(page.getByText('처음이면 바로 가입되며,')).toBeVisible();
+  await expect(page.getByText('소셜 계정으로 처음 계속하면 바로 가입되며,')).toBeVisible();
   // 키가 없는 제공자 버튼은 그리지 않는다
   await expect(page.getByRole('button', { name: '카카오로 계속하기' })).toHaveCount(0);
   await expect(page.getByLabel('이메일')).toHaveCount(0);

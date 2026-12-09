@@ -84,18 +84,6 @@ function SocialButtons({ next }: { next: string }) {
         </button>
       ))}
       {error && <p className="text-sm text-danger">{error}</p>}
-      {/* 소셜 로그인은 처음이면 바로 가입된다 — 동의 체크 칸이 없으므로 버튼 아래에 알린다 */}
-      <p className="pt-1 text-center text-xs leading-relaxed text-ink-3">
-        처음이면 바로 가입되며,{' '}
-        <Link to="/legal/terms" className="underline">
-          이용약관
-        </Link>
-        과{' '}
-        <Link to="/legal/privacy" className="underline">
-          개인정보 처리방침
-        </Link>
-        에 동의하는 것으로 봐요.
-      </p>
     </div>
   );
 }
@@ -458,6 +446,20 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
               </>
             )}
           </p>
+          {socialCount > 0 && (
+            // 소셜 로그인은 처음이면 동의 체크 칸 없이 바로 가입된다 — 화면 맨 아래에 작게 알린다
+            <p className="mt-6 border-t border-line pt-4 text-center text-xs leading-relaxed text-ink-3">
+              소셜 계정으로 처음 계속하면 바로 가입되며,{' '}
+              <Link to="/legal/terms" className="underline">
+                이용약관
+              </Link>
+              과{' '}
+              <Link to="/legal/privacy" className="underline">
+                개인정보 처리방침
+              </Link>
+              에 동의하는 것으로 봐요.
+            </p>
+          )}
         </div>
       </Page>
     </div>
