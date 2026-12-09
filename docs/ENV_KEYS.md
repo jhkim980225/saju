@@ -101,7 +101,7 @@
 | `VITE_GA4_MEASUREMENT_ID` | web | 방문·전환 분석 | Google Analytics 4 |
 | `VITE_META_PIXEL_ID` | web | 메타 광고 전환 | Meta 이벤트 관리자 |
 | `VITE_KAKAO_PIXEL_ID` | web | 카카오 광고 전환 | 카카오모먼트 |
-| `VITE_KAKAO_JS_KEY` | web | 카카오톡 공유 | 카카오 디벨로퍼스 > 앱 키 > JavaScript 키 (+ 플랫폼 > Web 사이트 도메인 등록) |
+| `VITE_KAKAO_JS_KEY` | web | 카카오톡 공유 | 카카오 디벨로퍼스 > 앱 > 플랫폼 키 > JavaScript 키 (+ 그 키의 JavaScript SDK 도메인 등록). CSP `form-action` 에 `https://*.kakao.com` 이 있어야 공유 창이 열린다(`public/_headers`) |
 | `VITE_BIZ_NAME`·`VITE_BIZ_REPRESENTATIVE`·`VITE_BIZ_REG_NO`·`VITE_BIZ_MAIL_ORDER_NO`·`VITE_BIZ_ADDRESS`·`VITE_BIZ_EMAIL`·`VITE_BIZ_PHONE`·`VITE_BIZ_PRIVACY_OFFICER`·`VITE_BIZ_EFFECTIVE_DATE` | web | 약관·처리방침·첫 화면 하단의 사업자 정보와 문의처(`src/lib/legal.ts`). 비어 있는 항목은 빼고 보인다. 문의처는 서버 `SUPPORT_EMAIL` 이 있으면 그 값이 먼저다(약관 본문 포함). 토스 빌드도 같은 값을 쓰고, 토스에서만 다른 항목은 `.env.toss` 의 `VITE_TOSS_BIZ_*` 로 덮어쓴다 | 운영자가 직접 적는다. 공개 저장소에 올리지 않는 `apps/web/.env` 에만 둔다 |
 
 광고 정책(노출 위치·금지 위치·프리미엄 제외): [`docs/ADS_ANALYTICS.md`](./ADS_ANALYTICS.md)

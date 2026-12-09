@@ -19,7 +19,7 @@
 | GA4·메타 픽셀·카카오 픽셀 | 키 없어 꺼짐(웹 빌드에 `apps/web/.env` 없음) |
 | 링크 복사·시스템 공유 | 운영 중 |
 | 결과 이미지 저장·공유(사주·궁합) | 웹 운영 중. 앱은 웹뷰가 파일 공유를 지원할 때만(Android 는 숨김) |
-| 카카오톡 공유 | 키 없어 꺼짐(`VITE_KAKAO_JS_KEY` 없음) |
+| 카카오톡 공유 | 켜짐(2026-12-09, 카카오 앱 '달달사주' ID 1685745 의 JavaScript 키, SDK 도메인 daldalsaju.com·www·localhost:5173). 키는 gitignore 된 `apps/web/.env` 에 있다 |
 
 ## 사용자 흐름
 
