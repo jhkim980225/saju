@@ -103,6 +103,7 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 | 문서 | 내용 |
 |---|---|
 | [PRD.md](docs/PRD.md) | 제품 범위, 상품·가격, 광고 정책, UX 원칙, 출시 체크리스트 |
+| [LAUNCH_TODO.md](docs/LAUNCH_TODO.md) | 개발 외 출시 준비: 운영자가 직접 할 일(키 발급·검수·신고·검색 등록)과 결정할 항목, 현재 상태 |
 | [API.md](docs/API.md) | REST API 레퍼런스(`/api/v1`) |
 | [SAJU_ENGINE.md](docs/SAJU_ENGINE.md) | 계산 방법론과 검증, 토정비결·띠·별자리·택일 공식 |
 | [PLAIN_KOREAN.md](docs/PLAIN_KOREAN.md) | 콘텐츠 문체 기준 |
