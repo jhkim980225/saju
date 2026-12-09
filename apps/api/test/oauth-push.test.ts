@@ -118,7 +118,7 @@ describe('카카오 로그인', () => {
     expect(url.searchParams.get('client_id')).toBe('k');
     expect(url.searchParams.get('redirect_uri')).toBe(redirectUri);
     expect(url.searchParams.get('state')).toBe('state-12345');
-    expect(url.searchParams.get('scope')).toContain('account_email');
+    expect(url.searchParams.get('scope')).toBe('profile_nickname');
   });
 
   it('코드 교환 → 프로필 매핑 (client_secret 미설정 시 미전송)', async () => {

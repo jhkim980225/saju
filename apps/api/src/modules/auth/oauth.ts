@@ -67,8 +67,11 @@ const ENDPOINTS = {
   apple: { authorize: 'https://appleid.apple.com/auth/authorize', token: 'https://appleid.apple.com/auth/token', jwks: 'https://appleid.apple.com/auth/keys' },
 } as const;
 
-/** 카카오 동의항목 ID (콘솔 [동의항목]에서 둘 다 설정돼 있어야 함 — 미설정 시 KOE205) */
-const KAKAO_SCOPE = 'profile_nickname,account_email';
+/**
+ * 카카오 동의항목 ID — 콘솔 [동의항목]에 설정한 항목만 요청한다(설정 안 된 항목을 요청하면 KOE205).
+ * 비즈 앱이 아니면 이메일(account_email)은 '권한 없음'이라 닉네임만 받는다. 비즈 앱으로 바꾸고 이메일을 켜면 ',account_email' 을 더한다
+ */
+const KAKAO_SCOPE = 'profile_nickname';
 const GOOGLE_SCOPE = 'openid email profile';
 const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 const APPLE_SCOPE = 'name email';

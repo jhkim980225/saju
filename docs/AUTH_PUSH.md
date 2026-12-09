@@ -82,8 +82,8 @@ iOS의 Sign in with Apple이나 Android/iOS의 Google Sign-In SDK가 `idToken`�
 4. **Redirect URI**에 웹 콜백(운영과 로컬)을 등록합니다. 콘솔 개편 후에는 [플랫폼 키 → REST API 키] 상세 화면에 있습니다.
 5. **동의항목**
    - 닉네임(`profile_nickname`)은 필수 동의로 둡니다.
-   - 카카오계정(이메일)(`account_email`)은 선택 동의로 둡니다. 이메일 항목은 **비즈 앱 전환**이 필요할 수 있습니다.
-   - 서버는 `scope=profile_nickname,account_email`을 요청합니다. **두 항목이 모두 설정돼 있지 않으면 `KOE205` 오류**가 납니다. 이메일을 받을 수 없는 상황이면 `oauth.ts`의 `KAKAO_SCOPE`에서 `account_email`을 빼세요.
+   - 카카오계정(이메일)(`account_email`)은 **비즈 앱**에서만 켤 수 있습니다(비즈 앱이 아니면 '권한 없음'). 운영 앱(달달사주, 앱 ID 1685745)은 2026-12-09 기준 비즈 앱이 아니라 이메일을 받지 않습니다.
+   - 서버는 `scope=profile_nickname` 만 요청합니다. 콘솔에 설정하지 않은 항목을 요청하면 `KOE205` 오류가 나므로, 비즈 앱으로 바꿔 이메일을 켠 뒤에만 `oauth.ts` 의 `KAKAO_SCOPE` 에 `,account_email` 을 더하세요.
 6. **보안 → Client Secret**
    - 코드를 생성하고 활성화 상태를 "사용함"으로 둔 경우에만 `KAKAO_CLIENT_SECRET`을 설정합니다.
    - "사용함"인데 env가 비어 있으면 토큰 발급이 실패합니다(`KOE010`).
