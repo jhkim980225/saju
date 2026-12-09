@@ -6,7 +6,7 @@ import { createElement as h } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, friendlyMessage, request } from '../api';
-import { isChunkLoadError, RouteErrorPage } from '../../pages/RouteErrorPage';
+import { isChunkLoadError, refreshChunkCache, RouteErrorPage } from '../../pages/RouteErrorPage';
 import { PaymentFailPage } from '../../pages/PaymentResultPages';
 
 afterEach(() => {
@@ -83,5 +83,24 @@ describe('RouteErrorPage', () => {
     expect(isChunkLoadError(new TypeError('Failed to fetch dynamically imported module: https://daldalsaju.com/assets/AskPage-abc.js'))).toBe(true);
     expect(isChunkLoadError(new TypeError('Importing a module script failed.'))).toBe(true);
     expect(isChunkLoadError(new TypeError("Cannot read properties of undefined (reading 'x')"))).toBe(false);
+  });
+
+  it('HTML 로 저장된 코드 조각은 캐시를 건너뛰고 다시 받는다(실패한 조각이 불러오는 조각까지)', async () => {
+    const o = window.location.origin;
+    const js = (body: string) => new Response(body, { status: 200, headers: { 'content-type': 'text/javascript' } });
+    const html = () => new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } });
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (u: string, init?: RequestInit) => {
+      calls.push(`${u.replace(o, '')}${init?.cache ? ` ${init.cache}` : ''}`);
+      if (u.endsWith('/TodayPage-a.js')) return js('import{x}from"./env-b.js";import"./ui-c.js"');
+      if (u.endsWith('/env-b.js')) return init?.cache === 'reload' ? js('export const x=1') : html();
+      return js('');
+    });
+    const n = await refreshChunkCache(new TypeError(`Failed to fetch dynamically imported module: ${o}/assets/TodayPage-a.js`), fetchMock as unknown as typeof fetch);
+    expect(n).toBe(1);
+    expect(calls).toEqual(['/assets/TodayPage-a.js', '/assets/env-b.js', '/assets/env-b.js reload', '/assets/ui-c.js']);
+    // 주소가 없는 오류(사파리)나 다른 사이트 주소는 건드리지 않는다
+    expect(await refreshChunkCache(new TypeError('Importing a module script failed.'), fetchMock as unknown as typeof fetch)).toBe(0);
+    expect(await refreshChunkCache(new TypeError('Failed to fetch dynamically imported module: https://evil.example/a.js'), fetchMock as unknown as typeof fetch)).toBe(0);
   });
 });

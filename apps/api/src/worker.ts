@@ -1,6 +1,7 @@
 /**
  * Cloudflare Worker 진입점 — 웹(정적 파일)과 API 를 한 Worker 로 낸다(wrangler.jsonc).
- *  - fetch: /api/*·/health 만 이 코드가 받는다(assets.run_worker_first). 나머지 주소는 정적 파일(apps/web/dist)
+ *  - fetch: /api/*·/health 는 이 코드가 먼저 받는다(assets.run_worker_first). 나머지 주소는 정적 파일(apps/web/dist)이고,
+ *    정적 파일에 없을 때만 이 코드로 와서 화면 주소는 index.html, 파일 주소는 404 를 낸다(assetFallback)
  *  - scheduled: 매일 08:00 KST 오늘의 운세 푸시·운영 하루 요약, 10분마다 결제 확인 지연·묶음 알림 정리
  *  - queue: 리포트 AI 다듬기(응답 뒤 작업)
  */
@@ -23,6 +24,27 @@ export interface Env {
   TOSS_MTLS?: Fetcher;
   /** wrangler.jsonc vars(운영 'production'), 로컬은 .env 의 값 */
   NODE_ENV?: string;
+  /** 웹 정적 파일(apps/web/dist). 테스트처럼 바인딩이 없으면 API 만 낸다 */
+  ASSETS?: Fetcher;
+}
+
+/** 확장자가 있는 주소(파일 요청) — 없는 파일이면 화면 HTML 이 아니라 404 를 낸다 */
+const FILE_PATH = /\/[^/]+\.[a-z0-9]{1,8}$/i;
+
+/**
+ * 정적 파일에 없는 주소 — wrangler.jsonc 의 not_found_handling 이 none 이라 이 코드로 온다.
+ * 코드 조각(/assets/*)이나 파일 주소면 캐시하지 않는 404 를 낸다. 예전처럼 첫 화면 HTML 을 200 으로 내면
+ * _headers 의 /assets/* 1년 캐시가 붙어, 배포 도중 아직 퍼지지 않은 조각을 요청한 브라우저가 HTML 을 1년 동안 JS 자리에 저장했다.
+ * 화면 주소(사전 렌더링하지 않은 /my, /result 등)는 첫 화면 index.html 을 내 SPA 라우터가 그리게 한다
+ */
+async function assetFallback(request: Request, assets: Fetcher, url: URL): Promise<Response> {
+  if (url.pathname.startsWith('/assets/') || FILE_PATH.test(url.pathname) || (request.method !== 'GET' && request.method !== 'HEAD')) {
+    return new Response('Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  const index = await assets.fetch(new Request(new URL('/', url), { method: request.method, headers: request.headers }));
+  const res = new Response(index.body, index);
+  res.headers.set('cache-control', 'no-cache');
+  return res;
 }
 
 /** 매일 08:00 KST(23:00 UTC) 예약 실행 — wrangler.jsonc triggers.crons 와 같은 글이어야 한다 */
@@ -77,6 +99,8 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 308);
     }
+    // run_worker_first(/api/*, /health) 밖의 요청은 정적 파일에 없을 때만 여기로 온다
+    if (env.ASSETS && !url.pathname.startsWith('/api/') && url.pathname !== '/health') return assetFallback(request, env.ASSETS, url);
     const { app, ready } = boot(env);
     await ready;
     return app.fetch(request, env, ctx);

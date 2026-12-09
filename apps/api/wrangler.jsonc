@@ -23,8 +23,9 @@
     "directory": "../web/dist",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*", "/health"],
-    // 없는 주소는 index.html(SPA 라우팅)
-    "not_found_handling": "single-page-application",
+    // 없는 주소는 Worker 로 보낸다(src/worker.ts assetFallback): 화면 주소는 index.html, /assets/* 같은 파일 주소는 캐시하지 않는 404.
+    // single-page-application 으로 두면 없는 JS 요청에도 index.html 이 200 + /assets/* 1년 캐시로 나가 브라우저에 HTML 이 JS 로 저장됐다
+    "not_found_handling": "none",
     // 사전 렌더링한 <경로>/index.html 을 끝 슬래시 없는 대표 주소(/today)로 낸다
     "html_handling": "drop-trailing-slash"
   },
