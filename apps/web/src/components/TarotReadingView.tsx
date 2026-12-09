@@ -1,5 +1,5 @@
 import type { ReadingSection, TarotPlacedCardDto, TarotReadingDto } from '@saju/shared';
-import { Check, Lock } from 'lucide-react';
+import { Check, ChevronRight, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useDesktop } from '@/lib/useDesktop';
 import { useConfig, useProducts } from '@/hooks/queries';
@@ -19,7 +19,7 @@ const dateLabel = (iso: string) => {
   return `${m}월 ${d}일`;
 };
 
-function Paragraphs({ section }: { section: ReadingSection }) {
+function Paragraphs({ section, onUnlock }: { section: ReadingSection; onUnlock?: () => void }) {
   return (
     <>
       <div className={cx('prose-reading', section.locked && 'fade-out-bottom max-h-32 overflow-hidden')}>
@@ -27,18 +27,25 @@ function Paragraphs({ section }: { section: ReadingSection }) {
           <p key={i}>{p}</p>
         ))}
       </div>
-      {section.locked && (
-        // 자리마다 붙는 표시라 짧고 차분하게 (큰 안내는 위쪽 결제 카드 한 번)
-        <p className="flex items-center gap-1.5 text-sm text-ink-3">
-          <Lock className="size-3.5 text-gold" aria-hidden />
-          {t('tarot.paywall.lockInline')}
-        </p>
-      )}
+      {section.locked &&
+        // 자리마다 붙는 표시라 짧고 차분하게 (큰 안내는 위쪽 결제 카드 한 번). 결제할 수 있는 화면이면 눌러서 결제 창을 연다
+        (onUnlock ? (
+          <button type="button" className="group flex items-center gap-1.5 text-sm font-semibold text-gold" onClick={onUnlock}>
+            <Lock className="size-3.5" aria-hidden />
+            <span className="underline underline-offset-4 group-hover:no-underline">{t('tarot.paywall.lockInline')}</span>
+            <ChevronRight className="size-4" aria-hidden />
+          </button>
+        ) : (
+          <p className="flex items-center gap-1.5 text-sm text-ink-3">
+            <Lock className="size-3.5 text-gold" aria-hidden />
+            {t('tarot.paywall.lockInline')}
+          </p>
+        ))}
     </>
   );
 }
 
-function CardBlock({ card, section, id }: { card: TarotPlacedCardDto; section: ReadingSection | undefined; id: string }) {
+function CardBlock({ card, section, id, onUnlock }: { card: TarotPlacedCardDto; section: ReadingSection | undefined; id: string; onUnlock?: () => void }) {
   const heavy = HEAVY[card.id];
   return (
     <section id={id} className="scroll-mt-28 border-t border-line py-8">
@@ -69,7 +76,7 @@ function CardBlock({ card, section, id }: { card: TarotPlacedCardDto; section: R
       {section && (
         <div className="mt-5">
           <h4 className="mb-2 text-sm font-semibold text-ink-3">{t('tarot.result.inPositionTitle')}</h4>
-          <Paragraphs section={section} />
+          <Paragraphs section={section} onUnlock={onUnlock} />
         </div>
       )}
     </section>
@@ -208,7 +215,7 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
                   {reading.profileName ? t('tarot.result.yesno.note', { name: reading.profileName }) : t('tarot.result.yesno.noteNoName')}
                 </p>
               </section>
-              <CardBlock id="card-0" card={reading.cards[0]!} section={sec('card')} />
+              <CardBlock id="card-0" card={reading.cards[0]!} section={sec('card')} onUnlock={onUnlock} />
             </>
           ) : daily ? (
             <>
@@ -242,7 +249,7 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
               {reading.locked && !desktop && lockCard}
 
               {reading.cards.map((c, i) => (
-                <CardBlock key={c.id} id={`card-${i}`} card={c} section={sec(`pos-${c.position.key}`)} />
+                <CardBlock key={c.id} id={`card-${i}`} card={c} section={sec(`pos-${c.position.key}`)} onUnlock={onUnlock} />
               ))}
 
               {story && (
@@ -254,7 +261,7 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
                     </div>
                   )}
                   <div className="mt-3">
-                    <Paragraphs section={story} />
+                    <Paragraphs section={story} onUnlock={onUnlock} />
                   </div>
                 </section>
               )}
@@ -263,7 +270,7 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
                   <h2 className="font-serif text-[22px] font-semibold">{t('tarot.result.adviceTitle')}</h2>
                   {actions.locked ? (
                     <div className="mt-3">
-                      <Paragraphs section={actions} />
+                      <Paragraphs section={actions} onUnlock={onUnlock} />
                     </div>
                   ) : (
                     <ol className="mt-3 space-y-3">
