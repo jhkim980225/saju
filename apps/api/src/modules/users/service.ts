@@ -1,10 +1,10 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
-import type { UserDto } from '@saju/shared';
+import { SOCIAL_PROVIDER_LABEL, type LoginMethodsDto, type SocialProvider, type UserDto } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import { atomic, type Unit } from '../../db/atomic.js';
 import { isUniqueViolation, type Db } from '../../db/client.js';
-import { attendance, chatMessages, compatInvites, creditLedger, entitlements, passwordResets, profiles, pushTokens, refreshTokens, reports, tarotReadings, users, webhookEvents, type User } from '../../db/schema.js';
-import { conflict, notFound } from '../../lib/errors.js';
+import { attendance, chatMessages, compatInvites, creditLedger, entitlements, passwordResets, profiles, pushTokens, refreshTokens, reports, tarotReadings, userIdentities, users, webhookEvents, type User } from '../../db/schema.js';
+import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { userEventsWhere } from '../../lib/requestClaim.js';
 import { newId } from '../../lib/ids.js';
 import { balanceNow } from '../commerce/service.js';
@@ -64,10 +64,36 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
         .returning({ id: users.id })
     ).length === 1;
 
-  /** 소셜 계정(제공자 + 제공자 사용자 ID)으로 이미 있는 회원 */
+  /** 소셜 계정(제공자 + 제공자 사용자 ID)으로 이미 있는 회원 — 처음 가입한 방법(users)과 나중에 연결한 방법(user_identities)을 모두 본다 */
   const findSocial = async (provider: string, providerUserId: string) => {
     const [u] = await db.select().from(users).where(and(eq(users.provider, provider), eq(users.providerUserId, providerUserId)));
-    return u && !u.deletedAt ? u : undefined;
+    if (u && !u.deletedAt) return u;
+    const [link] = await db
+      .select({ user: users })
+      .from(userIdentities)
+      .innerJoin(users, eq(users.id, userIdentities.userId))
+      .where(and(eq(userIdentities.provider, provider), eq(userIdentities.providerUserId, providerUserId), isNull(users.deletedAt)));
+    return link?.user;
+  };
+
+  /** 로그인 방법 이름 — 안내 문구용 */
+  const methodLabel = (provider: string) => (provider === 'email' ? '이메일' : (SOCIAL_PROVIDER_LABEL[provider as SocialProvider] ?? provider));
+
+  /**
+   * 소셜 로그인으로 받은 이메일이 이미 다른 방법으로 가입한 회원의 것이면 새 계정을 만들지 않고 막는다.
+   * 같은 사람의 계정이 로그인 방법마다 갈라지면 산 콘텐츠가 다른 계정에 남아 보이지 않기 때문이다.
+   * 자동으로 합치지는 않는다(남이 내 이메일을 적은 소셜 계정으로 들어오는 것을 막는다) — 기존 방법으로 로그인한 뒤 마이에서 연결하게 안내한다
+   */
+  const assertEmailFree = async (email: string | null, provider: string) => {
+    if (!email) return;
+    const [owner] = await db.select({ provider: users.provider }).from(users).where(and(eq(users.email, email), isNull(users.deletedAt)));
+    if (!owner) return;
+    const existing = methodLabel(owner.provider);
+    // 이메일·카카오·네이버·구글·Apple 은 모두 '로'가 붙는다
+    throw conflict(`이 이메일은 이미 ${existing}로 가입돼 있어요. ${existing}로 로그인한 뒤 마이 > 로그인 방법에서 ${methodLabel(provider)} 연결을 눌러 주세요.`, {
+      reason: 'EMAIL_REGISTERED',
+      provider: owner.provider,
+    });
   };
 
   return {
@@ -186,7 +212,9 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
         return { user: found, created: false };
       }
       const email = input.email?.toLowerCase() ?? null;
-      // 같은 이메일의 다른 계정이 있으면 이메일은 비워 둔다(계정 병합은 정책 결정 필요)
+      // 같은 이메일로 가입한 회원이 있으면 새 계정을 만들지 않고 그 방법으로 로그인하게 안내한다(assertEmailFree).
+      // 탈퇴한 회원 행은 이메일을 비우므로 걸리지 않는다. 확인 뒤 겹쳐 들어온 가입이 있으면 이메일만 비우고 만든다(유니크 충돌 방지)
+      await assertEmailFree(email, input.provider);
       const emailTaken = email ? (await db.select({ id: users.id }).from(users).where(eq(users.email, email))).length > 0 : false;
       const nickname = (input.nickname ?? email?.split('@')[0] ?? '사용자').slice(0, 20);
       if (input.guestUserId) {
@@ -219,6 +247,57 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
       await grantSignupBonus(id);
       ops?.signup({ provider: input.provider, converted: false });
       return { user: await get(id), created: true };
+    },
+    /** 로그인 방법 목록 — 가입한 방법 + 연결한 소셜 로그인 */
+    async loginMethods(userId: string): Promise<LoginMethodsDto> {
+      const u = await get(userId);
+      const links = await db.select().from(userIdentities).where(eq(userIdentities.userId, userId)).orderBy(asc(userIdentities.createdAt));
+      const methods: LoginMethodsDto['methods'] = [];
+      if (u.provider === 'email' || u.provider in SOCIAL_PROVIDER_LABEL) methods.push({ provider: u.provider as 'email' | SocialProvider, primary: true, linkedAt: null });
+      for (const l of links) methods.push({ provider: l.provider as SocialProvider, primary: false, linkedAt: new Date(l.createdAt).toISOString() });
+      return { methods };
+    },
+    /**
+     * 로그인한 회원에게 소셜 로그인을 하나 더 연결한다 — 그다음부터 그 소셜 로그인으로 들어와도 이 계정이 열린다.
+     * 본인이 로그인한 상태에서 그 소셜 계정의 동의까지 마쳐야 하므로 안전하다. 다른 회원이 쓰는 소셜 계정은 연결하지 않는다
+     */
+    async linkIdentity(userId: string, input: { provider: SocialProvider; providerUserId: string; refreshToken?: string | null }): Promise<LoginMethodsDto> {
+      const me = await get(userId);
+      if (me.provider === 'guest' || me.provider === 'toss') throw badRequest('로그인한 회원만 로그인 방법을 연결할 수 있어요.');
+      const label = methodLabel(input.provider);
+      const owner = await findSocial(input.provider, input.providerUserId);
+      if (owner && owner.id !== userId) {
+        throw conflict(`이 ${label} 계정은 다른 달달사주 계정에서 쓰고 있어요. 그 계정으로 로그인해 확인해 주세요.`, { reason: 'IDENTITY_IN_USE', provider: input.provider });
+      }
+      if (!owner) {
+        if (me.provider === input.provider) throw conflict(`이미 다른 ${label} 계정으로 가입했어요.`);
+        const [mine] = await db.select({ id: userIdentities.id }).from(userIdentities).where(and(eq(userIdentities.userId, userId), eq(userIdentities.provider, input.provider)));
+        if (mine) throw conflict(`이미 다른 ${label} 계정을 연결했어요. 연결을 해제한 뒤 다시 연결해 주세요.`);
+        try {
+          await db.insert(userIdentities).values({ id: newId(), userId, provider: input.provider, providerUserId: input.providerUserId, providerRefreshToken: input.refreshToken ?? null });
+        } catch (e) {
+          if (!isUniqueViolation(e)) throw e;
+          // 같은 연결이 겹쳐 들어왔거나 그사이 다른 회원이 그 소셜 계정으로 가입했다 — 다시 확인한다
+          const again = await findSocial(input.provider, input.providerUserId);
+          if (again?.id !== userId) throw conflict(`이 ${label} 계정은 다른 달달사주 계정에서 쓰고 있어요. 그 계정으로 로그인해 확인해 주세요.`, { reason: 'IDENTITY_IN_USE', provider: input.provider });
+        }
+      }
+      return this.loginMethods(userId);
+    },
+    /** 연결한 소셜 로그인 해제 — 처음 가입한 방법은 해제할 수 없다 */
+    async unlinkIdentity(userId: string, provider: SocialProvider): Promise<LoginMethodsDto> {
+      const removed = await db.delete(userIdentities).where(and(eq(userIdentities.userId, userId), eq(userIdentities.provider, provider))).returning({ id: userIdentities.id });
+      if (removed.length === 0) {
+        const me = await get(userId);
+        if (me.provider === provider) throw badRequest('처음 가입한 로그인 방법은 해제할 수 없어요.');
+        throw notFound('연결한 로그인 방법이 아니에요.');
+      }
+      return this.loginMethods(userId);
+    },
+    /** 연결한 소셜 로그인의 철회용 토큰(Apple) — 탈퇴 때 함께 철회한다 */
+    async linkedRefreshTokens(userId: string): Promise<{ provider: string; token: string }[]> {
+      const rows = await db.select({ provider: userIdentities.provider, token: userIdentities.providerRefreshToken }).from(userIdentities).where(eq(userIdentities.userId, userId));
+      return rows.filter((r): r is { provider: string; token: string } => Boolean(r.token));
     },
     /**
      * 게스트 데이터(프로필·리포트·상담·타로 기록)를 기존 회원 계정으로 옮기고 게스트를 정리한다.
@@ -296,6 +375,8 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
         db.delete(entitlements).where(eq(entitlements.userId, id)),
         db.delete(passwordResets).where(eq(passwordResets.userId, id)),
         db.delete(refreshTokens).where(eq(refreshTokens.userId, id)),
+        // 연결한 소셜 로그인 — 남겨 두면 탈퇴한 뒤에도 그 소셜 계정으로 새로 가입할 수 없다
+        db.delete(userIdentities).where(eq(userIdentities.userId, id)),
         db.delete(pushTokens).where(eq(pushTokens.userId, id)),
         db.delete(attendance).where(eq(attendance.userId, id)),
         // 요청 ID 선점 기록(꿈풀이 결과·프로필 이름이 담긴다)과 토스 날짜 열기 기록 — lib/requestClaim.ts

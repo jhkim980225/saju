@@ -53,6 +53,27 @@ export const users = sqliteTable(
   ],
 );
 
+/**
+ * 나중에 연결한 소셜 로그인(계정 연결) — 처음 가입한 방법은 users.provider·providerUserId 에 있다.
+ * 소셜 로그인은 두 곳을 모두 보고 계정을 찾는다(users.findSocial). 한 회원은 제공자마다 하나만 연결한다.
+ * 탈퇴하면 지운다(users.deleteAccount). 회원 행은 지우지 않고 남기므로 cascade 에 기대지 않는다
+ */
+export const userIdentities = sqliteTable(
+  'user_identities',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    /** kakao | naver | google | apple */
+    provider: text('provider').notNull(),
+    providerUserId: text('provider_user_id').notNull(),
+    /** Apple refresh_token (탈퇴 시 철회용) */
+    providerRefreshToken: text('provider_refresh_token'),
+    createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [uniqueIndex('user_identities_provider_uq').on(t.provider, t.providerUserId), uniqueIndex('user_identities_user_provider_uq').on(t.userId, t.provider)],
+);
+export type UserIdentity = typeof userIdentities.$inferSelect;
+
 export const refreshTokens = sqliteTable(
   'refresh_tokens',
   {

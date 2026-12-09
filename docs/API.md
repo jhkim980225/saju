@@ -25,8 +25,11 @@
 | POST | `/auth/password/reset` | - | 메일 링크 토큰으로 새 비밀번호 `{ token, password }` → 그 사용자의 refresh token 전부 폐기. 만료·사용됨은 400 |
 | POST | `/auth/password/change` | ✓ | `{ currentPassword, newPassword }` → `{ ok, accessToken, refreshToken, … }` (이메일 계정만. 다른 기기의 로그인은 모두 끊기고 지금 기기는 응답의 새 토큰으로 이어간다) |
 | GET | `/auth/oauth/:provider/authorize?redirectUri&state` | - | 소셜 로그인 URL (kakao·naver·google·apple) |
-| POST | `/auth/oauth/:provider/callback` | opt | `{ code, state, redirectUri?, idToken?, name? }` → 토큰 + `isNewUser`(이번에 처음 가입했으면 true, 게스트 전환 포함. 웹의 가입 전환 집계용) (게스트 전환 지원) |
+| POST | `/auth/oauth/:provider/callback` | opt | `{ code, state, redirectUri?, idToken?, name? }` → 토큰 + `isNewUser`(이번에 처음 가입했으면 true, 게스트 전환 포함. 웹의 가입 전환 집계용) (게스트 전환 지원). 받은 이메일로 이미 가입한 회원이 있으면 새 계정을 만들지 않고 409 `EMAIL_REGISTERED`(`details.provider`) |
 | POST | `/auth/oauth/apple/form-post` | - | Apple form_post 수신 → 웹 콜백으로 302 |
+| POST | `/auth/oauth/:provider/link` | ✓ | 계정 연결: `{ code, state, redirectUri?, idToken?, name? }` → 지금 계정에 그 소셜 로그인을 붙이고 `LoginMethodsDto`. 게스트·토스 400, 다른 회원이 쓰는 소셜 계정 409 `IDENTITY_IN_USE`, 같은 제공자의 두 번째 계정 409 |
+| GET | `/auth/identities` | ✓ | 로그인 방법 목록 `{ methods: [{ provider, primary, linkedAt }] }` (가입한 방법 + 연결한 소셜 로그인) |
+| DELETE | `/auth/identities/:provider` | ✓ | 연결한 소셜 로그인 해제 → `LoginMethodsDto`. 가입한 방법은 400, 연결하지 않은 방법은 404 |
 | GET / PATCH / DELETE | `/auth/me` | ✓ | 내 정보 / 닉네임·마케팅 동의·푸시 수신 / **회원 탈퇴** |
 
 ## 프로필(저장한 사주)

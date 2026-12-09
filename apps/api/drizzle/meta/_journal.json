@@ -85,6 +85,13 @@
       "when": 1796705571329,
       "tag": "0011_orders_opened_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796793280603,
+      "tag": "0012_remarkable_red_wolf",
+      "breakpoints": true
     }
   ]
 }

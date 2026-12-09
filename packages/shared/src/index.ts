@@ -171,6 +171,24 @@ export type ChangePasswordDto = z.input<typeof changePasswordSchema>;
 
 export const SOCIAL_PROVIDERS = ['kakao', 'naver', 'google', 'apple'] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
+export const SOCIAL_PROVIDER_LABEL: Record<SocialProvider, string> = { kakao: '카카오', naver: '네이버', google: '구글', apple: 'Apple' };
+
+/**
+ * 로그인 방법 하나 — 처음 가입한 방법(primary)과 마이에서 나중에 연결한 소셜 로그인.
+ * 연결한 소셜 로그인으로 들어와도 같은 계정이 열린다(docs/features/auth.md 「계정 연결」)
+ */
+export interface LoginMethodDto {
+  provider: 'email' | SocialProvider;
+  /** 처음 가입한 방법 — 해제할 수 없다 */
+  primary: boolean;
+  /** 나중에 연결한 시각(ISO). 가입한 방법은 null */
+  linkedAt: string | null;
+}
+export interface LoginMethodsDto {
+  methods: LoginMethodDto[];
+}
+/** 소셜 로그인 409 의 details.reason — 같은 이메일의 계정이 이미 있음 / 그 소셜 계정을 다른 회원이 쓰고 있음 */
+export type SocialConflictReason = 'EMAIL_REGISTERED' | 'IDENTITY_IN_USE';
 export const oauthCallbackSchema = z.object({
   code: z.string().min(1).max(4096),
   state: z.string().max(512).optional(),

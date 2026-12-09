@@ -38,6 +38,8 @@ export interface ServiceDeps {
   tossFetch?: TossFetch;
   /** 테스트용 — 토스 클라이언트 통째로 교체 */
   tossClient?: TossClient;
+  /** 테스트용 — 소셜 로그인 외부 호출(토큰 교환·사용자 조회) 교체 */
+  oauthFetch?: typeof fetch;
 }
 
 export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}) {
@@ -48,7 +50,7 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const auth = createAuthService(config, db, users, mail);
   // 가입 이메일 인증번호 — 메일이 켜져 있을 때만 이메일 가입에 필수
   const emailVerification = createEmailVerificationService(config, db, users, mail);
-  const oauth = createOAuthService(config);
+  const oauth = createOAuthService(config, deps.oauthFetch ? { fetch: deps.oauthFetch } : {});
   const profiles = createProfileService(db);
   const gateways = createGateways(config, deps.gateways);
   const commerce = createCommerceService(config, db, gateways, ops);

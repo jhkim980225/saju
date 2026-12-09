@@ -156,6 +156,25 @@ export function authRoutes({ ctx, authenticate, optionalAuth, authLimit: strict,
     return c.json({ ...(await auth.issue(user, c.req.header('user-agent'))), isNewUser: created });
   });
 
+  // ── 계정 연결: 로그인한 회원이 소셜 로그인을 더 붙인다(docs/features/auth.md 「계정 연결」) ──
+  /** 로그인 방법 목록 */
+  app.get('/identities', authenticate, async (c) => c.json(await users.loginMethods(requireUser(c).id)));
+
+  /** 소셜 동의를 마친 code 로 이 계정에 연결한다 — 로그인 콜백과 같은 교환을 거치고, 새 계정은 만들지 않는다 */
+  app.post('/oauth/:provider/link', strict, authenticate, async (c) => {
+    const { provider } = parse(providerParam, c.req.param());
+    const body = parse(oauthCallbackSchema, await readJson(c));
+    const redirectUri = body.redirectUri ?? `${ctx.config.PUBLIC_WEB_URL}/auth/callback/${provider}`;
+    const profile = await oauth.exchangeCode(provider, { code: body.code, redirectUri, state: body.state, idToken: body.idToken, name: body.name });
+    return c.json(await users.linkIdentity(requireUser(c).id, { provider, providerUserId: profile.providerUserId, refreshToken: profile.refreshToken }));
+  });
+
+  /** 연결한 소셜 로그인 해제(처음 가입한 방법은 해제할 수 없다) */
+  app.delete('/identities/:provider', authenticate, async (c) => {
+    const { provider } = parse(providerParam, c.req.param());
+    return c.json(await users.unlinkIdentity(requireUser(c).id, provider));
+  });
+
   /** 토스 미니앱 로그인 — SDK 가 준 일회용 코드로 들어온다. 게스트 토큰이 있으면 그 계정을 이어 쓴다 */
   app.post('/toss', strict, optionalAuth, async (c) => {
     const body = parse(tossAuthSchema, await readJson(c));
@@ -176,6 +195,7 @@ export function authRoutes({ ctx, authenticate, optionalAuth, authLimit: strict,
     const me = await users.get(requireUser(c).id);
     // Apple 로그인 회원은 탈퇴 시 토큰 철회 요청(App Store 심사 요건). 실패해도 탈퇴는 진행
     if (me.providerRefreshToken) await oauth.revoke(me.provider, me.providerRefreshToken);
+    for (const l of await users.linkedRefreshTokens(me.id)) await oauth.revoke(l.provider, l.token);
     await users.deleteAccount(me.id);
     return noContent(c);
   });

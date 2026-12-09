@@ -1,15 +1,16 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { RELATION_LABEL, type AuthTokensDto } from '@saju/shared';
+import { RELATION_LABEL, SOCIAL_PROVIDER_LABEL, SOCIAL_PROVIDERS, type AuthTokensDto, type SocialProvider } from '@saju/shared';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
 import { toast } from '@/components/Toast';
 import { Badge, Button, Card, Field, PageHeader, Segmented, TextInput, Toggle, cx } from '@/components/ui';
-import { qk, useProfiles, useWallet } from '@/hooks/queries';
+import { qk, useConfig, useProfiles, useWallet } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
-import { ApiError, api } from '@/lib/api';
+import { ApiError, api, friendlyMessage } from '@/lib/api';
+import { startSocial } from '@/lib/socialLogin';
 import { honorOf, t } from '@/lib/copy';
 import { IS_TOSS, native, nativePlatform } from '@/lib/platform';
 import { storage } from '@/lib/storage';
@@ -259,6 +260,8 @@ export function MyPage() {
             )}
           </Card>
 
+          {member && !IS_TOSS && user?.provider !== 'toss' && <LoginMethodsCard />}
+
           <Card className="divide-y divide-line p-0 text-[15px]">
             <Link to="/legal/terms" className="block px-5 py-4 lg:px-7">
               {t('my.terms')}
@@ -334,6 +337,76 @@ export function MyPage() {
         </BottomSheet>
       )}
     </div>
+  );
+}
+
+/**
+ * 로그인 방법 — 처음 가입한 방법과 연결한 소셜 로그인. 연결해 두면 어느 버튼으로 들어와도 같은 계정이 열린다(docs/features/auth.md 「계정 연결」).
+ * 연결하기는 그 소셜 동의 화면을 거쳐 콜백(/auth/callback/:provider, mode=link)에서 붙인다. 처음 가입한 방법은 해제할 수 없다
+ */
+function LoginMethodsCard() {
+  const qc = useQueryClient();
+  const config = useConfig();
+  const methods = useQuery({ queryKey: qk.loginMethods, queryFn: api.loginMethods });
+  const [busy, setBusy] = useState<string | null>(null);
+  const list = methods.data?.methods ?? [];
+  const byProvider = new Map(list.map((m) => [m.provider, m]));
+  // 가입한 방법 → 켜진 소셜 로그인 순서. 운영에서 꺼졌어도 이미 연결한 것은 보여 준다(해제할 수 있게)
+  const rows: ('email' | SocialProvider)[] = [
+    ...list.filter((m) => m.primary).map((m) => m.provider),
+    ...SOCIAL_PROVIDERS.filter((p) => !byProvider.get(p)?.primary && (config.data?.socialLogin[p] || byProvider.has(p))),
+  ];
+  const label = (p: 'email' | SocialProvider) => (p === 'email' ? '이메일' : SOCIAL_PROVIDER_LABEL[p]);
+  const link = async (p: SocialProvider) => {
+    setBusy(p);
+    try {
+      await startSocial(p, '/my', 'link');
+    } catch (e) {
+      toast(friendlyMessage(e, '연결을 시작하지 못했어요'));
+      setBusy(null);
+    }
+  };
+  const unlink = async (p: SocialProvider) => {
+    setBusy(p);
+    try {
+      qc.setQueryData(qk.loginMethods, await api.unlinkIdentity(p));
+      toast(`${label(p)} 연결을 해제했어요`);
+    } catch (e) {
+      toast(friendlyMessage(e, '해제하지 못했어요'));
+    } finally {
+      setBusy(null);
+    }
+  };
+  if (methods.isError) return null;
+  return (
+    <Card className="space-y-4 lg:p-7">
+      <div>
+        <p className="font-medium">로그인 방법</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-3">연결해 두면 어느 방법으로 로그인해도 같은 계정이 열려요. 산 리포트와 저장한 사주도 그대로 보여요.</p>
+      </div>
+      <ul className="divide-y divide-line">
+        {rows.map((p) => {
+          const m = byProvider.get(p);
+          return (
+            <li key={p} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div>
+                <p className="text-[15px]">{label(p)}</p>
+                {m && <p className="text-xs text-ink-3">{m.primary ? '가입한 방법' : '연결됨'}</p>}
+              </div>
+              {m?.primary ? null : m ? (
+                <button type="button" disabled={busy !== null} onClick={() => void unlink(p as SocialProvider)} className="text-sm text-ink-3 underline underline-offset-4 disabled:opacity-40">
+                  해제
+                </button>
+              ) : (
+                <Button variant="secondary" size="sm" loading={busy === p} disabled={busy !== null && busy !== p} onClick={() => void link(p as SocialProvider)}>
+                  연결하기
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 

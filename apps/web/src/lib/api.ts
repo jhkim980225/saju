@@ -4,6 +4,7 @@
  */
 import type {
   AuthTokensDto,
+  LoginMethodsDto,
   ChatMessageDto,
   ChatReplyDto,
   CheckoutDto,
@@ -188,6 +189,11 @@ export const api = {
     get<{ url: string }>(`/auth/oauth/${provider}/authorize?redirectUri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`, 'none'),
   oauthCallback: (provider: string, body: { code: string; state?: string; redirectUri?: string; idToken?: string; name?: string }) =>
     post<AuthTokensDto>(`/auth/oauth/${provider}/callback`, body),
+  /** 계정 연결 — 로그인 방법 목록 / 소셜 로그인 연결(동의를 마친 code) / 연결 해제 */
+  loginMethods: () => get<LoginMethodsDto>('/auth/identities', 'required'),
+  linkOauth: (provider: string, body: { code: string; state?: string; redirectUri?: string; idToken?: string; name?: string }) =>
+    post<LoginMethodsDto>(`/auth/oauth/${provider}/link`, body, 'required'),
+  unlinkIdentity: (provider: string) => request<LoginMethodsDto>('DELETE', `/auth/identities/${provider}`, { auth: 'required' }),
   me: () => get<UserDto>('/auth/me', 'required'),
   updateMe: (patch: { nickname?: string; marketingConsent?: boolean; pushEnabled?: boolean }) => request<UserDto>('PATCH', '/auth/me', { body: patch, auth: 'required' }),
   deleteMe: () => request<void>('DELETE', '/auth/me', { auth: 'required' }),

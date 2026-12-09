@@ -1,23 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { SOCIAL_PROVIDERS, type SocialProvider } from '@saju/shared';
+import { SOCIAL_PROVIDER_LABEL, SOCIAL_PROVIDERS, type SocialProvider } from '@saju/shared';
 import { ArrowLeft, Check, Mail } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { Wordmark } from '@/components/Seal';
-import { Button, ErrorState, Field, IconButton, PageHeader, Spinner, TextInput } from '@/components/ui';
-import { useConfig } from '@/hooks/queries';
+import { Button, Field, IconButton, PageHeader, Spinner, TextInput } from '@/components/ui';
+import { qk, useConfig } from '@/hooks/queries';
 import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/copy';
-import { appWebOrigin } from '@/native';
-import { isInAppBrowser, isNativeApp, native } from '@/lib/platform';
+import { isInAppBrowser } from '@/lib/platform';
 import { storage } from '@/lib/storage';
-import { uuid } from '@/lib/uuid';
-
-/** 소셜 로그인 콜백 주소 — 앱 웹뷰 origin(capacitor://localhost)은 제공자에 등록할 수 없으므로 앱에서는 웹 도메인(딥링크) 사용 */
-const callbackUri = (provider: string) => `${isNativeApp() ? appWebOrigin() : window.location.origin}/auth/callback/${provider}`;
-const OAUTH_KEY = 'yd.oauth';
+import { callbackUri, lastLogin, OAUTH_KEY, rememberLogin, startSocial, type SavedOAuth } from '@/lib/socialLogin';
+import { toast } from '@/components/Toast';
 import { useSession } from '@/lib/session';
 
 const SOCIAL_LABEL: Record<SocialProvider, string> = { kakao: '카카오로 계속하기', naver: '네이버로 계속하기', google: 'Google로 계속하기', apple: 'Apple로 계속하기' };
@@ -53,6 +49,11 @@ const SOCIAL_ICON: Partial<Record<SocialProvider, React.ReactNode>> = {
   ),
 };
 
+/** 이 기기에서 지난번에 쓴 로그인 방법 — 버튼 오른쪽 끝에 붙인다 */
+function RecentBadge() {
+  return <span className="absolute right-4 rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold text-surface">최근 로그인</span>;
+}
+
 /** 운영에 키가 들어간 소셜 로그인만 — 키가 없는 제공자의 버튼은 누르면 실패하므로 그리지 않는다 */
 function useSocialProviders(): SocialProvider[] {
   const config = useConfig();
@@ -63,14 +64,11 @@ function SocialButtons({ next }: { next: string }) {
   const [error, setError] = useState<string | null>(null);
   const enabled = useSocialProviders();
   if (enabled.length === 0) return null;
+  const last = lastLogin();
   const start = async (p: SocialProvider) => {
     setError(null);
     try {
-      const state = uuid();
-      storage.setJSON(OAUTH_KEY, { state, next, provider: p });
-      const { url } = await api.oauthUrl(p, callbackUri(p), state);
-      if (isNativeApp() && native.openExternal) await native.openExternal(url);
-      else window.location.assign(url);
+      await startSocial(p, next);
     } catch (e) {
       setError(friendlyMessage(e, '로그인을 시작하지 못했어요'));
     }
@@ -81,6 +79,7 @@ function SocialButtons({ next }: { next: string }) {
         <button key={p} type="button" onClick={() => start(p)} className={`relative flex h-13 w-full items-center justify-center rounded-full text-[15px] font-semibold ${SOCIAL_STYLE[p]}`}>
           {SOCIAL_ICON[p] && <span className="absolute left-6 flex items-center">{SOCIAL_ICON[p]}</span>}
           {SOCIAL_LABEL[p]}
+          {last === p && <RecentBadge />}
         </button>
       ))}
       {error && <p className="text-sm text-danger">{error}</p>}
@@ -296,6 +295,7 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
           ? await api.login({ email, password })
           : await api.signup({ email, password, nickname: nickname || undefined, marketingConsent: marketing, ...(verifyRequired && verificationToken ? { emailVerificationToken: verificationToken } : {}) });
       setTokens(tokens);
+      rememberLogin('email');
       track(mode === 'login' ? 'login' : 'signup', { method: 'email' });
       await qc.invalidateQueries();
       navigate(next, { replace: true });
@@ -361,6 +361,7 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
             <button type="button" onClick={() => setEmailOpen(true)} className="relative flex h-13 w-full items-center justify-center rounded-full border border-line-strong bg-surface text-[15px] font-semibold text-ink enabled:hover:bg-subtle">
               <Mail className="absolute left-6 size-5" aria-hidden />
               {mode === 'login' ? '이메일로 로그인' : '이메일로 가입하기'}
+              {lastLogin() === 'email' && <RecentBadge />}
             </button>
           )}
           {showEmailForm && (
@@ -476,34 +477,70 @@ export function OAuthCallbackPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const setTokens = useSession((s) => s.setTokens);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ title: string; body?: string; back: string; backLabel: string } | null>(null);
+  const [linking, setLinking] = useState(false);
   const ran = useRef(false);
   useEffect(() => {
     if (ran.current) return;
     ran.current = true;
-    const saved = storage.getJSON<{ state?: string; next?: string }>(OAUTH_KEY) ?? {};
+    const saved = storage.getJSON<SavedOAuth>(OAUTH_KEY) ?? {};
+    const link = saved.mode === 'link';
+    setLinking(link);
+    const back = link ? '/my' : '/login';
+    const backLabel = link ? '마이로 돌아가기' : '로그인 화면으로';
+    const fail = (title: string, body?: string) => setError({ title, body, back, backLabel });
     const code = params.get('code');
     const state = params.get('state') ?? undefined;
-    if (params.get('error') || !code) return setError('로그인을 취소했거나 실패했어요.');
+    if (params.get('error') || !code) return fail(link ? '연결을 취소했거나 실패했어요.' : '로그인을 취소했거나 실패했어요.');
     // 로그인 CSRF 방지: 이 기기에서 시작한 로그인(state 일치)만 처리
-    if (!saved.state || state !== saved.state) return setError('보안 검증에 실패했어요. 다시 시도해 주세요.');
+    if (!saved.state || state !== saved.state) return fail('보안 검증에 실패했어요. 다시 시도해 주세요.');
     storage.remove(OAUTH_KEY);
+    const body = { code, state, redirectUri: callbackUri(provider!), name: params.get('name') ?? undefined };
+    const label = SOCIAL_PROVIDER_LABEL[provider as SocialProvider] ?? provider;
+    if (link) {
+      // 마이 > 로그인 방법에서 시작한 연결 — 새 계정을 만들지 않고 지금 계정에 붙인다
+      api
+        .linkOauth(provider!, body)
+        .then(async () => {
+          toast(`${label} 로그인을 연결했어요`);
+          await qc.invalidateQueries({ queryKey: qk.loginMethods });
+          navigate(saved.next || '/my', { replace: true });
+        })
+        .catch((e) => fail(friendlyMessage(e, '연결하지 못했어요.')));
+      return;
+    }
     api
-      .oauthCallback(provider!, { code, state, redirectUri: callbackUri(provider!), name: params.get('name') ?? undefined })
+      .oauthCallback(provider!, body)
       .then(async (tokens) => {
         setTokens(tokens);
+        rememberLogin(provider as SocialProvider);
         // 소셜로 처음 가입했으면 가입 전환(signup)으로 센다(서버가 isNewUser 로 알려 준다)
         track(tokens.isNewUser ? 'signup' : 'login', { method: provider });
         await qc.invalidateQueries();
         navigate(saved.next || '/today', { replace: true });
       })
-      .catch((e) => setError(friendlyMessage(e, '로그인에 실패했어요.')));
+      .catch((e) => {
+        // 같은 이메일로 다른 방법에 가입돼 있으면 새 계정을 만들지 않는다 — 그 방법으로 로그인한 뒤 마이에서 연결하게 안내한다
+        const reason = e instanceof ApiError ? (e.details as { reason?: string } | undefined)?.reason : undefined;
+        if (reason === 'EMAIL_REGISTERED') return fail('이미 가입한 계정이 있어요', friendlyMessage(e));
+        fail(friendlyMessage(e, '로그인에 실패했어요.'));
+      });
   }, [navigate, params, provider, qc, setTokens]);
   return (
     <Page className="lg:pt-16">
       {/* PC: 가운데 카드 */}
       <div className="lg:rounded-3xl lg:border lg:border-line lg:bg-surface">
-        {error ? <ErrorState title={error} onRetry={() => navigate('/login', { replace: true })} /> : <Spinner label="로그인하고 있어요" />}
+        {error ? (
+          <div role="alert" className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+            <p className="text-lg font-semibold">{error.title}</p>
+            {error.body && <p className="max-w-md text-[15px] leading-relaxed text-ink-2">{error.body}</p>}
+            <Button variant="secondary" size="sm" onClick={() => navigate(error.back, { replace: true })}>
+              {error.backLabel}
+            </Button>
+          </div>
+        ) : (
+          <Spinner label={linking ? '로그인 방법을 연결하고 있어요' : '로그인하고 있어요'} />
+        )}
       </div>
     </Page>
   );
