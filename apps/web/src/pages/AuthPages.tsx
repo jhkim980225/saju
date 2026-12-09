@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@saju/shared';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check, Mail } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
@@ -53,10 +53,15 @@ const SOCIAL_ICON: Partial<Record<SocialProvider, React.ReactNode>> = {
   ),
 };
 
-function SocialButtons({ next }: { next: string }) {
+/** 운영에 키가 들어간 소셜 로그인만 — 키가 없는 제공자의 버튼은 누르면 실패하므로 그리지 않는다 */
+function useSocialProviders(): SocialProvider[] {
   const config = useConfig();
+  return SOCIAL_PROVIDERS.filter((p) => config.data?.socialLogin[p]);
+}
+
+function SocialButtons({ next }: { next: string }) {
   const [error, setError] = useState<string | null>(null);
-  const enabled = SOCIAL_PROVIDERS.filter((p) => config.data?.socialLogin[p]);
+  const enabled = useSocialProviders();
   if (enabled.length === 0) return null;
   const start = async (p: SocialProvider) => {
     setError(null);
@@ -79,9 +84,18 @@ function SocialButtons({ next }: { next: string }) {
         </button>
       ))}
       {error && <p className="text-sm text-danger">{error}</p>}
-      <div className="flex items-center gap-3 py-2 text-xs text-ink-3">
-        <span className="h-px flex-1 bg-line" /> 또는 이메일로 <span className="h-px flex-1 bg-line" />
-      </div>
+      {/* 소셜 로그인은 처음이면 바로 가입된다 — 동의 체크 칸이 없으므로 버튼 아래에 알린다 */}
+      <p className="pt-1 text-center text-xs leading-relaxed text-ink-3">
+        처음이면 바로 가입되며,{' '}
+        <Link to="/legal/terms" className="underline">
+          이용약관
+        </Link>
+        과{' '}
+        <Link to="/legal/privacy" className="underline">
+          개인정보 처리방침
+        </Link>
+        에 동의하는 것으로 봐요.
+      </p>
     </div>
   );
 }
@@ -276,6 +290,10 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   /** 인증 칸을 처음 상태로 되돌릴 때 바꾸는 값(다시 그리기) */
   const [verifyRound, setVerifyRound] = useState(0);
   const needsVerification = verifyRequired && !verificationToken;
+  // 소셜 로그인이 있으면 이메일 칸은 접어 두고 '이메일로 …' 버튼으로 연다. 소셜 로그인이 하나도 없으면(설정을 못 읽은 경우 포함) 바로 보여 준다
+  const socialCount = useSocialProviders().length;
+  const [emailOpen, setEmailOpen] = useState(false);
+  const showEmailForm = emailOpen || (config.data ? socialCount === 0 : config.isError);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -346,12 +364,24 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
           <div className="mt-8 lg:mt-0">
             <SocialButtons next={next} />
           </div>
+          {socialCount > 0 && (
+            <div className="flex items-center gap-3 py-4 text-xs text-ink-3">
+              <span className="h-px flex-1 bg-line" /> 또는 <span className="h-px flex-1 bg-line" />
+            </div>
+          )}
+          {!showEmailForm && config.data && (
+            <button type="button" onClick={() => setEmailOpen(true)} className="relative flex h-13 w-full items-center justify-center rounded-full border border-line-strong bg-surface text-[15px] font-semibold text-ink enabled:hover:bg-subtle">
+              <Mail className="absolute left-6 size-5" aria-hidden />
+              {mode === 'login' ? '이메일로 로그인' : '이메일로 가입하기'}
+            </button>
+          )}
+          {showEmailForm && (
           <form onSubmit={submit} className="space-y-5" noValidate>
             {verifyRequired ? (
               <EmailVerifyField key={verifyRound} email={email} onEmailChange={setEmail} verified={Boolean(verificationToken)} onVerified={setVerificationToken} />
             ) : (
               <Field label="이메일" htmlFor="email">
-                <TextInput id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                <TextInput id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus={emailOpen} />
               </Field>
             )}
             <Field label="비밀번호" htmlFor="password" helper={mode === 'signup' ? '8자 이상으로 입력해 주세요.' : undefined}>
@@ -410,6 +440,7 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
             </Button>
             {needsVerification && <p className="-mt-2 text-center text-sm text-ink-3">이메일 인증을 마치면 가입할 수 있어요.</p>}
           </form>
+          )}
           <p className="mt-6 text-center text-sm text-ink-2">
             {mode === 'login' ? (
               <>
