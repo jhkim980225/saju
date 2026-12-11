@@ -12,6 +12,7 @@ import { createGateways, type GatewayDeps } from './modules/commerce/providers/i
 import { createCommerceService } from './modules/commerce/service.js';
 import { createCompatInviteService } from './modules/compatInvites/service.js';
 import { createMailService } from './modules/mail/service.js';
+import { createAdminService } from './modules/admin/service.js';
 import { createOpsService } from './modules/ops/service.js';
 import { createProfileService } from './modules/profiles/service.js';
 import { createPushService } from './modules/push/service.js';
@@ -45,6 +46,7 @@ export interface ServiceDeps {
 export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}) {
   // 운영 알림·집계(가입·결제·환불·장애 알림, 하루 요약) — 다른 서비스가 사건을 알린다
   const ops = createOpsService(config, db);
+  const admin = createAdminService(db);
   const users = createUserService(config, db, ops);
   const mail = createMailService(config);
   const auth = createAuthService(config, db, users, mail);
@@ -83,7 +85,7 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const tossAuth = createTossAuthService(config, toss, users);
   const tossIap = createTossIapService(config, db, commerce, toss);
   const tossRewards = createTossRewardsService(config, db, commerce, rewards, toss);
-  return { ops, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, compatInvites, ai, reports, chat, push, rewards, attendance, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
+  return { ops, admin, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, compatInvites, ai, reports, chat, push, rewards, attendance, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
 }
 
 export type Services = ReturnType<typeof createServices>;

@@ -136,7 +136,10 @@
 | GET | `/wallet` | ✓ | 질문권(유상/무상)·원장·보유 권한 |
 | POST | `/admin/orders/:id/refund` | admin | 환불: 결제사 취소 + 권한·질문권 회수(같은 권한을 주는 다른 유효 주문이 있으면 그 권한은 남긴다) |
 | POST | `/admin/users/:id/credits` | admin | 무상 질문권 지급 |
-| GET | `/admin/stats?days=7\|14\|30` | admin | 운영 통계: 오늘을 포함한 최근 N일(KST)의 날짜별 새 계정·가입·탈퇴·결제·매출·환불·타로·상담·꿈풀이·리포트·AI 호출·예상 비용·서버 오류, 누적 합계, 상품별 판매, 가입 방식, 최근 주문 20건(회원 이메일 없음). 웹 `/admin` 화면이 쓴다 |
+| GET | `/admin/stats?days=7\|14\|30` | admin | 운영 통계: 오늘을 포함한 최근 N일(KST)의 날짜별 새 계정·가입·탈퇴·결제·매출·환불·타로·상담·꿈풀이·리포트·AI 호출·예상 비용·서버 오류, 누적 합계, 상품별 판매, 가입 방식, 최근 주문 20건(회원 ID 로만 잇는다). 웹 `/admin` 화면이 쓴다 |
+| GET | `/admin/users?q=&kind=members\|guests\|deleted\|all&page=` | admin | 회원 목록 50명씩: 회원 ID·이메일·닉네임·가입 방식·질문권(유상)·사주 수·결제 건수와 금액·가입/생성/탈퇴 시각. `q` 는 회원 ID 앞부분, 이메일·닉네임 일부 |
+| GET | `/admin/users/:id` | admin | 회원 상세: 계정 정보, 연결한 로그인, 저장한 사주(이름·관계만), 주문 100건, 질문권 원장 100건, 이용 권한, 누적 이용량. 없으면 404 |
+| GET | `/admin/orders?q=&status=all\|paid\|refund_requested\|pending\|failed\|canceled\|refunded&page=` | admin | 주문 목록 50건씩: 회원 ID·이메일, 상품, 금액, 상태, 결제 수단, 환불 요청 시각. `q` 는 주문 번호·회원 ID·이메일 일부 |
 
 ## 궁합 초대 링크
 문서: [features/compatibility.md 「궁합 초대 링크」](./features/compatibility.md#궁합-초대-링크). 토큰은 주소가 아니라 본문으로 보낸다. `/compat-invites/lookup`·`/compat-invites/accept` 는 접속 IP 당 60초 10회(운영, 인증 제한 바인딩의 `invite:` 키). 상대의 생년월일·태어난 시각·원국(일주·띠·차트)·근거 목록·프로필 ID 는 어떤 응답에도 넣지 않는다.

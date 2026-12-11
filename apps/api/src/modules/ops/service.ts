@@ -442,7 +442,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
         db.select({ n, sum: sum(orders.amount) }).from(orders).where(eq(orders.status, 'paid')),
         db.select({ n }).from(orders).where(and(inArray(orders.status, ['refunded', 'canceled']), isNotNull(orders.paidAt))),
         db
-          .select({ id: orders.id, name: orders.orderName, amount: orders.amount, status: orders.status, provider: orders.provider, createdAt: orders.createdAt, paidAt: orders.paidAt })
+          .select({ id: orders.id, userId: orders.userId, name: orders.orderName, amount: orders.amount, status: orders.status, provider: orders.provider, createdAt: orders.createdAt, paidAt: orders.paidAt })
           .from(orders)
           .orderBy(sql`${orders.createdAt} desc`)
           .limit(20),

@@ -4,6 +4,11 @@
  */
 import type {
   AdminStatsDays,
+  AdminOrderListDto,
+  AdminOrderStatusFilter,
+  AdminUserDetailDto,
+  AdminUserKind,
+  AdminUserListDto,
   AdminStatsDto,
   AuthTokensDto,
   LoginMethodsDto,
@@ -260,6 +265,11 @@ export const api = {
   orders: () => get<OrderDto[]>('/orders', 'required'),
   /** 관리자 통계(관리자 계정만) */
   adminStats: (days: AdminStatsDays) => get<AdminStatsDto>(`/admin/stats?days=${days}`, 'required'),
+  adminUsers: (q: { q?: string; kind: AdminUserKind; page: number }) => get<AdminUserListDto>(`/admin/users?${new URLSearchParams({ ...(q.q ? { q: q.q } : {}), kind: q.kind, page: String(q.page) })}`, 'required'),
+  adminUser: (id: string) => get<AdminUserDetailDto>(`/admin/users/${encodeURIComponent(id)}`, 'required'),
+  adminOrders: (q: { q?: string; status: AdminOrderStatusFilter; page: number }) => get<AdminOrderListDto>(`/admin/orders?${new URLSearchParams({ ...(q.q ? { q: q.q } : {}), status: q.status, page: String(q.page) })}`, 'required'),
+  adminGrantCredits: (id: string, amount: number, memo: string) => post<{ credits: number }>(`/admin/users/${encodeURIComponent(id)}/credits`, { amount, memo }, 'required'),
+  adminRefund: (orderId: string, reason: string) => post<OrderDto>(`/admin/orders/${encodeURIComponent(orderId)}/refund`, { reason }, 'required'),
   order: (id: string) => get<OrderDto>(`/orders/${encodeURIComponent(id)}`, 'required'),
   requestRefund: (id: string, reason: RefundReason) => post<OrderDto>(`/orders/${encodeURIComponent(id)}/refund-request`, { reason }, 'required'),
   createOrder: (dto: OrderCreateDto) => post<CheckoutDto>('/orders', dto, 'required'),

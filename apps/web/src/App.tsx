@@ -18,7 +18,11 @@ import { RouteErrorPage } from './pages/RouteErrorPage';
 
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
 const AskPage = lazyPage(() => import('./pages/AskPage'), 'AskPage');
-const AdminPage = lazyPage(() => import('./pages/AdminPage'), 'AdminPage');
+const AdminLayout = lazyPage(() => import('./pages/admin/AdminLayout'), 'AdminLayout');
+const AdminDashboardPage = lazyPage(() => import('./pages/admin/DashboardPage'), 'AdminDashboardPage');
+const AdminUsersPage = lazyPage(() => import('./pages/admin/UsersPage'), 'AdminUsersPage');
+const AdminUserDetailPage = lazyPage(() => import('./pages/admin/UserDetailPage'), 'AdminUserDetailPage');
+const AdminOrdersPage = lazyPage(() => import('./pages/admin/OrdersPage'), 'AdminOrdersPage');
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
 const LoginPage = lazyPage(() => import('./pages/AuthPages'), 'LoginPage');
 const SignupPage = lazyPage(() => import('./pages/AuthPages'), 'SignupPage');
@@ -82,6 +86,7 @@ function RootLayout() {
     track('page_view', { path: location.pathname });
   }, [location.pathname]);
   useRouteMeta(location.pathname);
+  const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
   // 앱: 끊긴 인앱결제 복구 (회원 로그인 상태에서 시작·복귀 시)
   const member = useSession((s) => isMember(s.user));
   useEffect(() => {
@@ -100,9 +105,9 @@ function RootLayout() {
   return (
     <>
       <ScrollRestoration />
-      {!IS_TOSS && <SideNav />}
-      {/* 데스크톱은 왼쪽 사이드바(--side-w)만큼 본문을 민다 */}
-      <div className={IS_TOSS ? undefined : 'lg:min-h-screen lg:bg-page lg:pl-20 xl:pl-60'}>
+      {!IS_TOSS && !isAdmin && <SideNav />}
+      {/* 데스크톱은 왼쪽 사이드바(--side-w)만큼 본문을 민다. 관리자 화면은 자체 사이드바를 쓴다 */}
+      <div className={IS_TOSS || isAdmin ? undefined : 'lg:min-h-screen lg:bg-page lg:pl-20 xl:pl-60'}>
         {/* 약관 변경 등 서비스 공지(GET /config notices) */}
         <NoticeBar />
         <Suspense fallback={<Spinner />}>
@@ -141,6 +146,17 @@ export const routes = [
       { path: '/invite', element: <InvitePage /> },
       // 화면 아래에 고정 버튼 막대가 있는 흐름(입력·확인·질문·카드 뽑기)과 한 가지 일에 집중하는 화면(로그인·결제 결과·인쇄용 요약·리포트 보기)은
       // 하단 탭 없이 두고, 나머지는 모두 하단 탭을 보여 다른 메뉴로 바로 이어지게 한다
+      // 관리자 화면 — 자체 사이드바 틀을 쓰고 서비스의 하단 탭·사이드 메뉴는 숨긴다(RootLayout)
+      {
+        path: '/admin',
+        element: <AdminLayout />,
+        children: [
+          { index: true, element: <AdminDashboardPage /> },
+          { path: 'users', element: <AdminUsersPage /> },
+          { path: 'users/:id', element: <AdminUserDetailPage /> },
+          { path: 'orders', element: <AdminOrdersPage /> },
+        ],
+      },
       { path: '/tarot/ask', element: <TarotAskPage /> },
       { path: '/tarot/draw', element: <TarotDrawPage /> },
       {
@@ -175,7 +191,6 @@ export const routes = [
           { path: '/tarot', element: <TarotHomePage /> },
           { path: '/my', element: <MyPage /> },
           // 운영 통계 — 관리자 계정만(서버가 다시 확인한다). 색인하지 않는다(pageMeta NOINDEX_PREFIXES)
-          { path: '/admin', element: <AdminPage /> },
           { path: '/menu', element: <MenuPage /> },
           // 띠별·별자리 운세 — 공개 SEO 페이지(하단 탭을 함께 보여 다른 메뉴로 이어지게)
           { path: '/zodiac', element: <ZodiacHubPage /> },

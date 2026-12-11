@@ -1,35 +1,20 @@
 /**
- * 운영 통계(/admin) — 관리자 계정(role admin)만 볼 수 있다. 서버 GET /admin/stats 가 관리자인지 다시 확인한다.
- * 운영자 혼자 보는 내부 화면이라 문구를 ko.json 에 두지 않고 이 파일에 둔다.
- * 날짜별 차트는 지표 하나씩 따로 그린다(서로 다른 단위를 한 차트의 두 축에 겹치지 않는다). 같은 값은 아래 날짜별 표에도 있다.
+ * 운영 통계(/admin) — 관리자 화면의 대시보드. 서버 GET /admin/stats 가 관리자인지 다시 확인한다.
  */
 import { ADMIN_STATS_DAYS, type AdminDailyStatDto, type AdminStatsDays, type AdminStatsDto } from '@saju/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Page } from '@/components/AppShell';
-import { Badge, Button, Card, ErrorState, Field, PageHeader, Segmented, Spinner, TextInput, cx } from '@/components/ui';
+import { Link } from 'react-router';
+import { Badge, Button, Card, ErrorState, Segmented, Spinner, cx } from '@/components/ui';
 import { qk } from '@/hooks/queries';
-import { ApiError, api } from '@/lib/api';
+import { api } from '@/lib/api';
 import { won } from '@/lib/format';
-import { isMember, useSession } from '@/lib/session';
+import { AdminTitle, Stat, StatusBadge, Table, num, when } from './ui';
 
-const STATUS_LABEL: Record<AdminStatsDto['recentOrders'][number]['status'], string> = { pending: '결제 대기', paid: '결제 완료', failed: '실패', canceled: '취소', refunded: '환불' };
-const num = (n: number) => n.toLocaleString('ko-KR');
 const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 const hhmm = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-const when = (t: number) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const sumOf = (rows: AdminDailyStatDto[], k: keyof Omit<AdminDailyStatDto, 'date'>) => rows.reduce((s, r) => s + r[k], 0);
-
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="rounded-2xl border border-line bg-surface px-4 py-3">
-      <p className="text-xs text-ink-3">{label}</p>
-      <p className="tabular mt-1 text-xl font-bold">{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-ink-3">{sub}</p>}
-    </div>
-  );
-}
 
 /** 지표 하나의 날짜별 막대 — 막대에 마우스를 올리거나 키보드로 고르면 그날 값을 보여 준다 */
 function DailyBars({ title, rows, value, format }: { title: string; rows: AdminDailyStatDto[]; value: (r: AdminDailyStatDto) => number; format: (n: number) => string }) {
@@ -73,35 +58,6 @@ function DailyBars({ title, rows, value, format }: { title: string; rows: AdminD
         <span>{md(rows.at(-1)!.date)}</span>
       </div>
     </Card>
-  );
-}
-
-function Table({ head, rows, align }: { head: string[]; rows: (string | number)[][]; align?: ('l' | 'r')[] }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="tabular w-full text-sm">
-        <thead>
-          <tr className="border-b border-line text-xs text-ink-3">
-            {head.map((h, i) => (
-              <th key={h} className={cx('whitespace-nowrap px-2 py-2 font-medium', (align?.[i] ?? (i === 0 ? 'l' : 'r')) === 'l' ? 'text-left' : 'text-right')}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, ri) => (
-            <tr key={ri} className="border-b border-line last:border-0">
-              {r.map((c, i) => (
-                <td key={i} className={cx('whitespace-nowrap px-2 py-2', (align?.[i] ?? (i === 0 ? 'l' : 'r')) === 'l' ? 'text-left' : 'text-right')}>
-                  {c}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
@@ -174,15 +130,18 @@ function Stats({ data }: { data: AdminStatsDto }) {
           <p className="mt-3 text-sm text-ink-3">아직 주문이 없어요.</p>
         ) : (
           <Table
-            head={['주문 시각', '상품', '금액', '상태', '결제 수단', '주문 번호']}
-            align={['l', 'l', 'r', 'l', 'l', 'l']}
+            head={['주문 시각', '상품', '금액', '상태', '결제 수단', '회원', '주문 번호']}
+            align={['l', 'l', 'r', 'l', 'l', 'l', 'l']}
             rows={data.recentOrders.map((o) => [
               when(o.createdAt),
               o.name,
               won(o.amount),
-              STATUS_LABEL[o.status] ?? o.status,
+              <StatusBadge key="s" status={o.status} />,
               o.providerLabel,
-              o.id,
+              <Link key="u" to={`/admin/users/${o.userId}`} className="font-mono text-xs text-ink-2 underline-offset-2 hover:underline">
+                {o.userId}
+              </Link>,
+              <span key="o" className="font-mono text-xs">{o.id}</span>,
             ])}
           />
         )}
@@ -218,87 +177,29 @@ function Stats({ data }: { data: AdminStatsDto }) {
   );
 }
 
-/** 관리자 로그인 — 일반 로그인 화면(서비스 소개·소셜 버튼) 대신 이메일·비밀번호 칸만 둔다. 관리자 계정은 이메일 계정이다 */
-function AdminLogin({ signedInAsOther }: { signedInAsOther: boolean }) {
-  const qc = useQueryClient();
-  const setTokens = useSession((s) => s.setTokens);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const tokens = await api.login({ email, password });
-      if (tokens.user.role !== 'admin') {
-        setError('관리자 계정이 아니에요. 관리자 이메일로 다시 로그인해 주세요.');
-      }
-      setTokens(tokens);
-      await qc.invalidateQueries();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : '로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Card className="mx-auto mt-6 max-w-sm p-6">
-      <h2 className="text-lg font-semibold text-ink">관리자 로그인</h2>
-      {signedInAsOther && !error && <p className="mt-1 text-sm text-ink-3">지금 계정은 관리자 계정이 아니에요.</p>}
-      <form onSubmit={submit} noValidate className="mt-5 space-y-4">
-        <Field label="이메일" htmlFor="admin-email">
-          <TextInput id="admin-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        <Field label="비밀번호" htmlFor="admin-password">
-          <TextInput id="admin-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
-        {error && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
-        <Button type="submit" className="w-full" loading={busy} disabled={!email || !password}>
-          로그인
-        </Button>
-      </form>
-    </Card>
-  );
-}
-
-export function AdminPage() {
-  const user = useSession((s) => s.user);
+export function AdminDashboardPage() {
   const [days, setDays] = useState<AdminStatsDays>(7);
-  const isAdmin = isMember(user) && user?.role === 'admin';
-  const stats = useQuery({ queryKey: qk.adminStats(days), queryFn: () => api.adminStats(days), enabled: isAdmin, staleTime: 30_000 });
-  const forbidden = stats.error instanceof ApiError && stats.error.status === 403;
-
+  const stats = useQuery({ queryKey: qk.adminStats(days), queryFn: () => api.adminStats(days), staleTime: 30_000 });
   return (
     <>
-      <PageHeader title="운영 통계" width="wide" />
-      <Page width="wide" className="space-y-4 pb-10">
-        {!isAdmin || forbidden ? (
-          <AdminLogin signedInAsOther={isMember(user)} />
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="w-56">
-                <Segmented name="admin-days" value={String(days) as `${AdminStatsDays}`} onChange={(v) => setDays(Number(v) as AdminStatsDays)} options={ADMIN_STATS_DAYS.map((n) => ({ value: String(n) as `${AdminStatsDays}`, label: `${n}일` }))} />
-              </div>
-              <div className="flex items-center gap-2 text-xs text-ink-3">
-                {stats.data && <Badge>{hhmm(stats.data.generatedAt)} 기준</Badge>}
-                <Button size="sm" variant="ghost" onClick={() => void stats.refetch()} loading={stats.isFetching} aria-label="새로 고침">
-                  <RefreshCw className="size-4" />
-                </Button>
-              </div>
-            </div>
-            {stats.isLoading && <Spinner />}
-            {stats.isError && <ErrorState title="통계를 불러오지 못했어요" body="잠시 뒤 다시 시도해 주세요." onRetry={() => void stats.refetch()} />}
-            {stats.data && <Stats data={stats.data} />}
-          </>
-        )}
-      </Page>
+      <AdminTitle
+        right={
+          <div className="flex items-center gap-2 text-xs text-ink-3">
+            {stats.data && <Badge>{hhmm(stats.data.generatedAt)} 기준</Badge>}
+            <Button size="sm" variant="ghost" onClick={() => void stats.refetch()} loading={stats.isFetching} aria-label="새로 고침">
+              <RefreshCw className="size-4" />
+            </Button>
+          </div>
+        }
+      >
+        대시보드
+      </AdminTitle>
+      <div className="mb-4 w-56">
+        <Segmented name="admin-days" value={String(days) as `${AdminStatsDays}`} onChange={(v) => setDays(Number(v) as AdminStatsDays)} options={ADMIN_STATS_DAYS.map((n) => ({ value: String(n) as `${AdminStatsDays}`, label: `${n}일` }))} />
+      </div>
+      {stats.isLoading && <Spinner />}
+      {stats.isError && <ErrorState title="통계를 불러오지 못했어요" body={stats.error.message} onRetry={() => void stats.refetch()} />}
+      {stats.data && <Stats data={stats.data} />}
     </>
   );
 }

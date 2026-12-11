@@ -49,14 +49,31 @@
 
 **고객센터 메일 알림 설치**: 고객센터 Gmail 계정으로 script.google.com 에 새 프로젝트를 만들어 `scripts/gmail-inbox-alert.gs` 를 붙여 넣고, 스크립트 속성 `DISCORD_WEBHOOK_URL` 에 Discord 웹훅 주소를 넣은 뒤 `install` 을 한 번 실행한다. 웹후크 주소는 저장소에 적지 않는다. 알림에는 보낸 사람·제목·본문을 넣지 않는다.
 
-### 관리자 통계 화면(`/admin`)
+### 관리자 화면(`/admin`)
 
-- 관리자 계정(`role` admin)으로 로그인하면 마이 메뉴 끝에 '운영 통계'가 보이고, `/admin` 에서 통계를 본다. 일반 회원과 게스트에게는 통계 대신 '관리자 로그인' 칸(이메일·비밀번호만, 서비스 소개·소셜 버튼 없음)이 보인다. 관리자 계정은 이메일 계정이며, 관리자가 아닌 계정으로 로그인하면 "관리자 계정이 아니에요"를 알린다. 서버 `GET /admin/stats` 가 관리자인지 다시 확인한다(`x-admin-token` 도 받는다, `lib/admin.ts`).
-- 기간은 7·14·30일이다. 하루 집계(`ops_counters`)를 40일 보관하므로 그보다 길게 두지 않는다.
-- 보여 주는 것: 오늘·기간 합계·누적 카드, 날짜별 매출·가입·새 방문 기기 막대(지표마다 따로), 상품별 판매, 가입 방식, 최근 주문 20건, 날짜별 표.
-- 기준은 어제 요약과 같다. 매출·결제 수는 그날 결제된 주문(나중에 환불된 주문 포함), 환불은 실제로 회수한 날의 하루 집계, 새 방문 기기는 그날 생긴 계정 행(게스트 포함), AI 비용은 토큰×단가×환율 어림값이다.
-- 회원 이메일·이름은 응답에 넣지 않는다. 최근 주문에는 상품·금액·상태·결제 수단·주문 번호만 있다.
+- 서비스의 하단 탭·사이드 메뉴 대신 자체 틀(`pages/admin/AdminLayout.tsx`)을 쓴다. PC 는 왼쪽 사이드바(대시보드·회원·주문, 아래에 로그인한 관리자 이메일과 '서비스로 돌아가기'), 모바일은 위쪽 메뉴 줄이다.
+- 관리자 계정(`role` admin)만 메뉴와 내용을 본다. 그 밖에는 '관리자 로그인' 칸(이메일·비밀번호만, 서비스 소개·소셜 버튼 없음)만 보인다. 관리자 계정은 이메일 계정이며, 관리자가 아닌 계정으로 로그인하면 "관리자 계정이 아니에요"를 알린다. 마이 메뉴 끝의 '운영 통계'도 관리자에게만 보인다.
+- 모든 `/admin` API 는 서버가 관리자인지 다시 확인한다(`x-admin-token` 도 받는다, `lib/admin.ts`). 요청 수 제한은 IP 당 60초 60회(`RATE_LIMIT_ADMIN`)다.
 - 검색에 노출하지 않는다(`NOINDEX_PREFIXES` 의 `/admin`, robots.txt Disallow).
+
+**대시보드(`/admin`, `GET /admin/stats`)**
+- 기간은 7·14·30일이다. 하루 집계(`ops_counters`)를 40일 보관하므로 그보다 길게 두지 않는다.
+- 보여 주는 것: 오늘·기간 합계·누적 카드, 날짜별 매출·가입·새 방문 기기 막대(지표마다 따로), 상품별 판매, 가입 방식, 최근 주문 20건(회원 ID 를 누르면 회원 상세), 날짜별 표.
+- 기준은 어제 요약과 같다. 매출·결제 수는 그날 결제된 주문(나중에 환불된 주문 포함), 환불은 실제로 회수한 날의 하루 집계, 새 방문 기기는 그날 생긴 계정 행(게스트 포함), AI 비용은 토큰×단가×환율 어림값이다.
+
+**회원(`/admin/users`, `GET /admin/users`)**
+- 구분(회원·게스트·탈퇴·전체)과 검색(회원 ID 앞부분, 이메일·닉네임 일부)으로 찾고 50명씩 넘긴다. 검색어·구분·쪽은 주소(`?q=&kind=&page=`)에 둔다.
+- 한 줄: 회원 ID 전체, 이메일, 닉네임, 가입 방식, 질문권(유상), 저장한 사주 수, 결제(환불 제외 건수·금액), 가입 시각(게스트는 생성 시각), 상태(회원·게스트·관리자·탈퇴).
+
+**회원 상세(`/admin/users/:id`, `GET /admin/users/:id`)**
+- 계정 정보(가입 방식, 연결한 로그인, 처음 방문·가입·이메일 인증 시각, 마케팅 동의, 앱 알림), 질문권·결제·사주·누적 이용(상담·타로·리포트) 카드, 무상 질문권 지급(`POST /admin/users/:id/credits`), 주문 100건, 질문권 원장 100건, 이용 권한, 저장한 사주(이름·관계만, 생년월일은 넣지 않는다).
+- 주문 환불: 결제 완료 주문에 '환불' 버튼이 있고 사유를 적어 `POST /admin/orders/:id/refund` 를 부른다. 그로블은 판매자 화면에서, 인앱결제는 스토어에서 환불하므로 버튼 대신 안내를 보인다(환불되면 웹훅·스토어 알림이 지급분을 회수한다).
+
+**주문(`/admin/orders`, `GET /admin/orders`)**
+- 상태(전체·결제 완료·환불 요청·결제 대기·실패·취소·환불)와 검색(주문 번호, 회원 ID, 회원 이메일 일부)으로 찾고 50건씩 넘긴다. 환불 요청은 결제 완료 주문 중 고객이 결제 내역에서 환불을 요청한 주문이다.
+
+**개인정보**
+- 고객 문의 응대(환불·질문권 지급)에 필요한 만큼 회원 이메일·ID 를 관리자에게만 보여 준다. 생년월일·질문 내용은 어떤 관리자 응답에도 넣지 않는다. 응답은 `Cache-Control: no-store` 다.
 
 ### 예약 실행
 
@@ -70,7 +87,7 @@
 | 구분 | 경로 |
 |---|---|
 | 알림·집계·요약·정리 | `apps/api/src/modules/ops/service.ts`(`createOpsService`, `once`, `bump`, `refunded`, `partialRefund`, `pushResult`, `dailySummaryText`, `checkPendingPayments`, `flushWindows`, `cleanup`, `routeOf`, `EVENT_RETENTION_MS`) |
-| 관리자 통계 | `apps/api/src/modules/ops/service.ts`(`stats`), `apps/api/src/modules/ops/routes.ts`(`GET /admin/stats`), `apps/api/src/lib/admin.ts`(`adminGuard`), `apps/web/src/pages/AdminPage.tsx`, 테스트 `apps/api/test/admin-stats.test.ts`·`e2e/admin.spec.ts` |
+| 관리자 화면 | `apps/api/src/modules/ops/service.ts`(`stats`), `apps/api/src/modules/ops/routes.ts`(`GET /admin/stats`), `apps/api/src/modules/admin/`(회원·주문 조회), `apps/api/src/lib/admin.ts`(`adminGuard`), `apps/web/src/pages/admin/`(틀·대시보드·회원·회원 상세·주문), 테스트 `apps/api/test/admin-stats.test.ts`·`e2e/admin.spec.ts` |
 | 알림 전송·응답 뒤 작업 | `apps/api/src/lib/alert.ts`(`createOpsAlert` 는 전달 여부를 돌려준다, `withBackground`, `background`, `flushBackground`) |
 | 요청 ID 선점 | `apps/api/src/lib/requestClaim.ts`(`createRequestClaims`, `userEventsWhere`, `REQUEST_CLAIM_PROVIDER`), 쓰는 곳 `apps/api/src/modules/chat/service.ts`(`send`), `apps/api/src/modules/dream/service.ts`(`interpret`), 탈퇴 때 지우는 곳 `apps/api/src/modules/users/service.ts`(`deleteAccount`) |
 | 요청 수 제한·공용 미들웨어 | `apps/api/src/lib/http.ts`(`rateLimit`, `clientIp`, `RouteKit.sessionLimit`), `apps/api/src/app.ts`(`buildApp`, `RATE_LIMIT_EXEMPT`, `onError`), `apps/api/src/modules/auth/routes.ts`(경로별 제한) |
