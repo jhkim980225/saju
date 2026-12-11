@@ -48,7 +48,7 @@ test('계산 방법 화면 — 전체 운세와 사주 기초에서 들어가고
   await page.goto('/basics');
   await page.getByRole('link', { name: /계산 방법과 검증/ }).first().click();
   await expect(page).toHaveURL(/\/accuracy$/);
-  await expect(page).toHaveTitle(/달달사주는 이렇게 계산해요/);
+  await expect(page).toHaveTitle(/만세력 계산 방법과 검증 결과/);
   await expect(page.getByRole('heading', { name: '같은 입력은 언제나 같은 결과를 내요' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '독립 검증 요약' })).toBeVisible();
   await expect(page.getByText('불일치 0건').first()).toBeVisible();

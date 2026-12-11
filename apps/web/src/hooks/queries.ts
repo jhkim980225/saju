@@ -11,6 +11,7 @@ export const qk = {
   wallet: ['wallet'] as const,
   orders: ['orders'] as const,
   loginMethods: ['loginMethods'] as const,
+  adminStats: (days: number) => ['adminStats', days] as const,
   reports: ['reports'] as const,
   reading: (key: string) => ['reading', key] as const,
   daily: (profileId: string | undefined, date: string) => ['daily', profileId ?? 'primary', date] as const,

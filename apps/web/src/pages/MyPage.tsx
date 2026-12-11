@@ -189,6 +189,8 @@ export function MyPage() {
               ['/zodiac', '띠별 운세'],
               ['/horoscope', '별자리 운세'],
               ['/taekil', t('taekil.meta.menuLabel')],
+              // 관리자 계정에만 운영 통계(/admin)를 보여 준다
+              ...(user?.role === 'admin' ? [['/admin', '운영 통계']] : []),
             ].map(([to, label], i) => (
               <Link
                 key={to}

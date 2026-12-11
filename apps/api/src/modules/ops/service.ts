@@ -9,6 +9,7 @@
  * 사용자 응답을 기다리게 하지 않도록 요청 처리 중의 알림은 응답 뒤에 보낸다(lib/alert.ts background).
  */
 import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import type { AdminDailyStatDto, AdminStatsDays, AdminStatsDto, OrderDto } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import type { Db } from '../../db/client.js';
 import { attendance, chatMessages, emailVerifications, loginFailures, opsCounters, orders, reports, tarotReadings, users, webhookEvents } from '../../db/schema.js';
@@ -109,6 +110,32 @@ export const routeOf = (path: string) =>
     .map((seg) => (UUID.test(seg) || /\d{3,}/.test(seg) || (seg.length >= 12 && /\d/.test(seg)) ? ':id' : seg))
     .join('/');
 
+/**
+ * 하루 집계의 모델별 토큰(ai.model.<모델>.<in|out|cw|cr|calls>)으로 AI 호출 수·토큰·예상 비용(달러)을 낸다.
+ * 단가를 모르는 모델은 비용에서 빼고 unpriced 로 알린다
+ */
+function aiCostOf(keys: Iterable<string>, get: (k: string) => number) {
+  const models = [...new Set([...keys].filter((k) => k.startsWith('ai.model.')).map((k) => k.slice('ai.model.'.length, k.lastIndexOf('.'))))];
+  let usd = 0;
+  let unpriced = false;
+  let calls = 0;
+  let inTok = 0;
+  let outTok = 0;
+  for (const m of models) {
+    const [inp, out, cw, cr] = ['in', 'out', 'cw', 'cr'].map((s) => get(`ai.model.${m}.${s}`)) as [number, number, number, number];
+    calls += get(`ai.model.${m}.calls`);
+    inTok += inp + cw + cr;
+    outTok += out;
+    const price = AI_PRICES.find(([prefix]) => m.startsWith(prefix));
+    if (!price) {
+      unpriced = true;
+      continue;
+    }
+    usd += ((inp + cw * 1.25 + cr * 0.1) * price[1] + out * price[2]) / 1_000_000;
+  }
+  return { calls, inTok, outTok, usd, unpriced };
+}
+
 export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL' | 'APP_NAME'>, db: Db, now: () => number = () => Date.now()) {
   const alert = createOpsAlert(config);
   /** DB 를 쓸 수 없을 때(그것 자체가 장애) 묶음 창을 이 인스턴스 메모리로 대신한다 — 끝난 창은 flushWindows 가 'N건 더'로 알린다 */
@@ -187,24 +214,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
       .join(' · ');
 
     // AI 호출·비용 — 모델별 토큰에 단가를 곱한다
-    const models = [...new Set([...c.keys()].filter((k) => k.startsWith('ai.model.')).map((k) => k.slice('ai.model.'.length, k.lastIndexOf('.'))))];
-    let usd = 0;
-    let unpriced = false;
-    let calls = 0;
-    let inTok = 0;
-    let outTok = 0;
-    for (const m of models) {
-      const [inp, out, cw, cr] = ['in', 'out', 'cw', 'cr'].map((s) => get(`ai.model.${m}.${s}`)) as [number, number, number, number];
-      calls += get(`ai.model.${m}.calls`);
-      inTok += inp + cw + cr;
-      outTok += out;
-      const price = AI_PRICES.find(([prefix]) => m.startsWith(prefix));
-      if (!price) {
-        unpriced = true;
-        continue;
-      }
-      usd += ((inp + cw * 1.25 + cr * 0.1) * price[1] + out * price[2]) / 1_000_000;
-    }
+    const { calls, inTok, outTok, usd, unpriced } = aiCostOf(c.keys(), get);
     const cost = calls === 0 ? '' : ` · 예상 비용 약 ${won(Math.round(usd * USD_KRW))} ($${usd.toFixed(2)})${unpriced ? ' · 단가를 모르는 모델 제외' : ''}`;
     const byKind = Object.keys(AI_KIND_LABELS)
       .filter((k) => get(`ai.kind.${k}`) > 0)
@@ -381,6 +391,112 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
         .set({ metadata: sql`json_set(coalesce(${orders.metadata}, '{}'), '$.delayAlerted', ${t})` })
         .where(and(inArray(orders.id, stale.map((o) => o.id)), eq(orders.status, 'pending')));
       return stale.length;
+    },
+
+    /**
+     * 관리자 통계(GET /admin/stats) — 오늘을 포함한 최근 days 일(KST)의 날짜별 지표와 누적 합계.
+     * 결제 수·매출은 그날 결제된 주문(나중에 환불된 주문 포함)이고, 환불은 그날 실제로 회수한 하루 집계(refund.*)다(어제 요약과 같은 기준).
+     * 하루 집계는 40일 보관하므로 days 는 30일까지다. 회원 이메일·이름은 돌려주지 않는다
+     */
+    async stats(days: AdminStatsDays): Promise<AdminStatsDto> {
+      const t = now();
+      const today = kstDate(t);
+      const end = kstDayStart(today) + DAY;
+      const start = end - days * DAY;
+      const dates = Array.from({ length: days }, (_, i) => kstDate(start + i * DAY));
+      const inRange = (col: Parameters<typeof gte>[0]) => and(gte(col, start), lt(col, end));
+      const n = sql<number>`count(*)`.mapWith(Number);
+      const sum = (col: Parameters<typeof gte>[0]) => sql<number>`coalesce(sum(${col}), 0)`.mapWith(Number);
+      const day = (col: Parameters<typeof gte>[0]) => sql<string>`strftime('%Y-%m-%d', (${col} + ${sql.raw(String(KST_OFFSET))}) / 1000, 'unixepoch')`;
+      const live = sql`${users.deletedAt} is null`;
+
+      const [newUsers, signups, withdrawals, paid, tarot, chat, reportRows, counters, products, providers, members, guests, paidTotal, refundedTotal, recent] = await Promise.all([
+        db.select({ d: day(users.createdAt), n }).from(users).where(inRange(users.createdAt)).groupBy(day(users.createdAt)),
+        db.select({ d: day(users.registeredAt), n }).from(users).where(inRange(users.registeredAt)).groupBy(day(users.registeredAt)),
+        db
+          .select({ d: day(users.deletedAt), n })
+          .from(users)
+          .where(and(inRange(users.deletedAt), isNotNull(users.registeredAt)))
+          .groupBy(day(users.deletedAt)),
+        db.select({ d: day(orders.paidAt), n, sum: sum(orders.amount) }).from(orders).where(inRange(orders.paidAt)).groupBy(day(orders.paidAt)),
+        db.select({ d: day(tarotReadings.createdAt), n }).from(tarotReadings).where(inRange(tarotReadings.createdAt)).groupBy(day(tarotReadings.createdAt)),
+        db
+          .select({ d: day(chatMessages.createdAt), n })
+          .from(chatMessages)
+          .where(and(inRange(chatMessages.createdAt), eq(chatMessages.role, 'assistant')))
+          .groupBy(day(chatMessages.createdAt)),
+        db.select({ d: day(reports.createdAt), n }).from(reports).where(inRange(reports.createdAt)).groupBy(day(reports.createdAt)),
+        db
+          .select({ key: opsCounters.key, value: opsCounters.value })
+          .from(opsCounters)
+          .where(and(gte(opsCounters.key, `d:${dates[0]}:`), lt(opsCounters.key, `d:${today};`))),
+        db
+          .select({ productId: orders.productId, name: orders.orderName, count: n, revenue: sum(orders.amount) })
+          .from(orders)
+          .where(inRange(orders.paidAt))
+          .groupBy(orders.productId, orders.orderName)
+          .orderBy(sql`count(*) desc`, sql`sum(${orders.amount}) desc`),
+        db.select({ provider: users.provider, count: n }).from(users).where(inRange(users.registeredAt)).groupBy(users.provider).orderBy(sql`count(*) desc`),
+        db.select({ n }).from(users).where(and(isNotNull(users.registeredAt), live)),
+        db.select({ n }).from(users).where(and(eq(users.provider, 'guest'), sql`${users.registeredAt} is null`, live)),
+        db.select({ n, sum: sum(orders.amount) }).from(orders).where(eq(orders.status, 'paid')),
+        db.select({ n }).from(orders).where(and(inArray(orders.status, ['refunded', 'canceled']), isNotNull(orders.paidAt))),
+        db
+          .select({ id: orders.id, name: orders.orderName, amount: orders.amount, status: orders.status, provider: orders.provider, createdAt: orders.createdAt, paidAt: orders.paidAt })
+          .from(orders)
+          .orderBy(sql`${orders.createdAt} desc`)
+          .limit(20),
+      ]);
+
+      const byDate = (rows: { d: string; n: number }[]) => new Map(rows.map((r) => [r.d, r.n]));
+      const [nu, su, wd, ta, ch, rp] = [newUsers, signups, withdrawals, tarot, chat, reportRows].map(byDate) as Map<string, number>[];
+      const pay = new Map(paid.map((r) => [r.d, r]));
+      const cnt = new Map<string, Map<string, number>>();
+      for (const r of counters) {
+        const date = r.key.slice(2, 12);
+        const name = r.key.slice(13);
+        if (!cnt.has(date)) cnt.set(date, new Map());
+        cnt.get(date)!.set(name, r.value);
+      }
+
+      const daily: AdminDailyStatDto[] = dates.map((date) => {
+        const c = cnt.get(date) ?? new Map<string, number>();
+        const get = (k: string) => c.get(k) ?? 0;
+        const ai = aiCostOf(c.keys(), get);
+        return {
+          date,
+          newUsers: nu!.get(date) ?? 0,
+          signups: su!.get(date) ?? 0,
+          withdrawals: wd!.get(date) ?? 0,
+          paidCount: pay.get(date)?.n ?? 0,
+          revenue: pay.get(date)?.sum ?? 0,
+          refundCount: get('refund.count'),
+          refundAmount: get('refund.amount'),
+          tarot: ta!.get(date) ?? 0,
+          chatAnswers: ch!.get(date) ?? 0,
+          dreams: get('ai.kind.dream'),
+          reports: rp!.get(date) ?? 0,
+          aiCalls: ai.calls,
+          aiCostKrw: Math.round(ai.usd * USD_KRW),
+          serverErrors: get('server.error'),
+        };
+      });
+
+      return {
+        generatedAt: t,
+        days,
+        totals: {
+          members: members[0]?.n ?? 0,
+          guests: guests[0]?.n ?? 0,
+          paidOrders: paidTotal[0]?.n ?? 0,
+          revenue: paidTotal[0]?.sum ?? 0,
+          refundedOrders: refundedTotal[0]?.n ?? 0,
+        },
+        daily,
+        products,
+        signupsByProvider: providers.map((p) => ({ ...p, label: providerLabel(p.provider) })),
+        recentOrders: recent.map((o) => ({ ...o, status: o.status as OrderDto['status'], providerLabel: paymentLabel(o.provider) })),
+      };
     },
 
     dailySummaryText,

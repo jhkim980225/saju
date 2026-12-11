@@ -3,6 +3,8 @@
  * 웹/앱 공용(쿠키에 의존하지 않음). 기본 주소는 VITE_API_BASE_URL, 없으면 같은 출처의 /api/v1.
  */
 import type {
+  AdminStatsDays,
+  AdminStatsDto,
   AuthTokensDto,
   LoginMethodsDto,
   ChatMessageDto,
@@ -256,6 +258,8 @@ export const api = {
   products: () => get<ProductDto[]>('/products'),
   wallet: () => get<WalletDto>('/wallet', 'required'),
   orders: () => get<OrderDto[]>('/orders', 'required'),
+  /** 관리자 통계(관리자 계정만) */
+  adminStats: (days: AdminStatsDays) => get<AdminStatsDto>(`/admin/stats?days=${days}`, 'required'),
   order: (id: string) => get<OrderDto>(`/orders/${encodeURIComponent(id)}`, 'required'),
   requestRefund: (id: string, reason: RefundReason) => post<OrderDto>(`/orders/${encodeURIComponent(id)}/refund-request`, { reason }, 'required'),
   createOrder: (dto: OrderCreateDto) => post<CheckoutDto>('/orders', dto, 'required'),

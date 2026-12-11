@@ -34,6 +34,7 @@ import { dreamRoutes } from './modules/dream/routes.js';
 import { zodiacRoutes } from './modules/zodiac/routes.js';
 import { taekilRoutes } from './modules/taekil/routes.js';
 import { compatInviteRoutes } from './modules/compatInvites/routes.js';
+import { opsRoutes } from './modules/ops/routes.js';
 
 export type { AppContext, AuthUser } from './lib/http.js';
 
@@ -182,6 +183,7 @@ export function buildApp(opts: { config: AppConfig; db: Db; deps?: ServiceDeps; 
   api.route('/', zodiacRoutes(kit));
   api.route('/taekil', taekilRoutes(kit));
   api.route('/compat-invites', compatInviteRoutes(kit));
+  api.route('/', opsRoutes(kit));
   app.route('/api/v1', api);
 
   return {

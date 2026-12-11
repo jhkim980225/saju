@@ -1155,3 +1155,55 @@ export interface TaekilSummaryDto {
 
 // 토스 미니앱(앱인토스) 전용 계약 — 로그인·인앱 결제·보상형 광고
 export * from './toss.js';
+
+// ── 관리자 통계(GET /admin/stats) ─────────────────────────────
+/** 관리자 통계에서 고를 수 있는 기간(일). 하루 집계(ops_counters)를 40일 보관하므로 30일까지만 둔다 */
+export const ADMIN_STATS_DAYS = [7, 14, 30] as const;
+export type AdminStatsDays = (typeof ADMIN_STATS_DAYS)[number];
+
+/** 하루(KST) 지표 */
+export interface AdminDailyStatDto {
+  /** YYYY-MM-DD (KST) */
+  date: string;
+  /** 새로 생긴 계정 행(게스트 포함) — 처음 들어온 기기 수에 가깝다 */
+  newUsers: number;
+  signups: number;
+  withdrawals: number;
+  paidCount: number;
+  revenue: number;
+  refundCount: number;
+  refundAmount: number;
+  tarot: number;
+  chatAnswers: number;
+  dreams: number;
+  reports: number;
+  aiCalls: number;
+  /** AI 예상 비용(원, 어림값) */
+  aiCostKrw: number;
+  serverErrors: number;
+}
+
+export interface AdminStatsDto {
+  generatedAt: number;
+  days: AdminStatsDays;
+  totals: {
+    /** 탈퇴하지 않은 회원 */
+    members: number;
+    /** 탈퇴하지 않은 게스트 */
+    guests: number;
+    /** 결제 완료 상태로 남아 있는 주문(누적) */
+    paidOrders: number;
+    /** 결제 완료 상태로 남아 있는 주문 금액(누적, 환불분 제외) */
+    revenue: number;
+    /** 환불·취소된 주문(누적) */
+    refundedOrders: number;
+  };
+  /** 오래된 날부터 */
+  daily: AdminDailyStatDto[];
+  /** 기간 안에 결제된 상품별 건수·금액(많이 팔린 순) */
+  products: { productId: string; name: string; count: number; revenue: number }[];
+  /** 기간 안의 가입 방식별 수 */
+  signupsByProvider: { provider: string; label: string; count: number }[];
+  /** 최근 결제 시도 주문 20건 — 회원 이메일·이름은 넣지 않는다 */
+  recentOrders: { id: string; name: string; amount: number; status: OrderDto['status']; provider: string; providerLabel: string; createdAt: number; paidAt: number | null }[];
+}

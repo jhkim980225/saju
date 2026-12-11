@@ -1,8 +1,8 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { iapCheckSchema, iapVerifySchema, idString, orderCreateSchema, paymentConfirmSchema, refundRequestSchema, tossIapIntentSchema, tossIapVerifySchema } from '@saju/shared';
-import { AppError, forbidden } from '../../lib/errors.js';
+import { adminGuard } from '../../lib/admin.js';
+import { AppError } from '../../lib/errors.js';
 import { headersOf, readJson, requireUser, type AppEnv, type Ctx, type RouteKit } from '../../lib/http.js';
 import { parse } from '../../lib/validate.js';
 
@@ -11,13 +11,7 @@ export function commerceRoutes({ ctx, authenticate, optionalAuth, adminLimit }: 
   const app = new Hono<AppEnv>();
   const idParam = z.object({ id: idString });
 
-  const requireAdmin = (c: Ctx) => {
-    const token = c.req.header('x-admin-token');
-    const expected = ctx.config.ADMIN_API_TOKEN;
-    const digest = (v: string) => createHash('sha256').update(v).digest();
-    const byToken = Boolean(expected) && typeof token === 'string' && timingSafeEqual(digest(token), digest(expected!));
-    if (!byToken && c.get('user')?.role !== 'admin') throw forbidden('관리자만 사용할 수 있어요.');
-  };
+  const requireAdmin = adminGuard(ctx);
 
   /** 상품 목록 — 로그인 시 계정당 구매 제한 반영 */
   app.get('/products', optionalAuth, async (c) => c.json(await commerce.listProducts(c.get('user')?.id)));

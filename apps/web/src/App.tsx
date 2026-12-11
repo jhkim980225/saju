@@ -18,6 +18,7 @@ import { RouteErrorPage } from './pages/RouteErrorPage';
 
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
 const AskPage = lazyPage(() => import('./pages/AskPage'), 'AskPage');
+const AdminPage = lazyPage(() => import('./pages/AdminPage'), 'AdminPage');
 const LoginPage = lazyPage(() => import('./pages/AuthPages'), 'LoginPage');
 const SignupPage = lazyPage(() => import('./pages/AuthPages'), 'SignupPage');
 const OAuthCallbackPage = lazyPage(() => import('./pages/AuthPages'), 'OAuthCallbackPage');
@@ -171,6 +172,8 @@ export const routes = [
           { path: '/ask', element: <AskPage /> },
           { path: '/tarot', element: <TarotHomePage /> },
           { path: '/my', element: <MyPage /> },
+          // 운영 통계 — 관리자 계정만(서버가 다시 확인한다). 색인하지 않는다(pageMeta NOINDEX_PREFIXES)
+          { path: '/admin', element: <AdminPage /> },
           { path: '/menu', element: <MenuPage /> },
           // 띠별·별자리 운세 — 공개 SEO 페이지(하단 탭을 함께 보여 다른 메뉴로 이어지게)
           { path: '/zodiac', element: <ZodiacHubPage /> },
