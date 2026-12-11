@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CalendarRange, FileText, Plus } from 'lucide-react';
+import { useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { ReadingView } from '@/components/ReadingView';
-import { Chip, EmptyState, ErrorState, IconButton, PageHeader, Spinner, Button } from '@/components/ui';
+import { Chip, ErrorState, IconButton, PageHeader, Spinner, Button } from '@/components/ui';
 import { useProfiles } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { api } from '@/lib/api';
@@ -35,6 +36,13 @@ export function MySajuPage() {
     navigate(`/saju/${id}`, { replace: true });
   };
 
+  // 저장한 사주가 하나도 없으면 빈 안내를 보여 주지 않고 바로 사주 입력으로 보낸다(뒤로 가면 이 화면 전으로 돌아가게 replace)
+  // 저장 직후처럼 예전 빈 목록이 남아 있을 수 있으므로, 특정 사주 주소로 들어왔거나 목록을 다시 받는 중에는 넘기지 않는다
+  const noProfile = Boolean(profiles.data) && list.length === 0 && !profiles.isFetching && !params.profileId && !gate.failed;
+  useEffect(() => {
+    if (noProfile) navigate('/profiles/new?save=1&relation=self&next=/saju', { replace: true });
+  }, [noProfile, navigate]);
+
   const isDetail = Boolean(params.profileId);
   return (
     <div className="min-h-page pb-10">
@@ -57,12 +65,7 @@ export function MySajuPage() {
       <Page width="wide">
         {gate.failed && <SessionGateError onRetry={gate.retry} />}
         {(profiles.isLoading || (!token && !profiles.data)) && <Spinner />}
-        {profiles.data && list.length === 0 && (
-          // PC(lg↑)에서는 회색 바탕 가운데의 흰 카드로
-          <div className="lg:mx-auto lg:mt-6 lg:max-w-[560px] lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6">
-            <EmptyState title={t('today.noProfileTitle')} body={t('today.noProfileBody')} action={<Button onClick={() => navigate('/profiles/new?save=1&relation=self&next=/saju')}>{t('today.noProfileCta')}</Button>} />
-          </div>
-        )}
+        {(noProfile || (profiles.data && list.length === 0 && profiles.isFetching)) && <Spinner />}
         {list.length > 1 && (
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pt-2 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
             {list.map((p) => (

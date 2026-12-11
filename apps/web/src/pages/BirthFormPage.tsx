@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { PROFILE_RELATIONS, RELATION_LABEL, type ProfileRelation } from '@saju/shared/profile';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
+import { BirthDateButton } from '@/components/BirthDatePicker';
 import { BasicsLink } from '@/components/MoreMenu';
 import { Button, Chip, Field, IconButton, PageHeader, Segmented, TextInput, cx } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -70,6 +71,11 @@ export function BirthForm({
   }, [editing]);
 
   const set = <K extends keyof BirthFormState>(k: K, v: BirthFormState[K]) => setForm((f) => ({ ...f, [k]: v }));
+  /** 달력에서 고른 날짜 — 숫자 8자리로 넣고 날짜 오류 안내를 지운다 */
+  const pickDate = (digits: string) => {
+    set('date', digits);
+    setErrors((p) => ({ ...p, date: undefined }));
+  };
   const progress = requiredProgress(form);
   const city = cityById(form.cityId);
   const page = variant === 'page';
@@ -155,17 +161,22 @@ export function BirthForm({
             { value: 'lunar', label: t('form.calendar.lunar') },
           ]}
         />
-        <TextInput
-          id="birthDate"
-          inputMode="numeric"
-          pattern="[0-9.]*"
-          autoComplete="bday"
-          placeholder={t('form.birthDate.placeholder')}
-          value={formatDateDigits(form.date)}
-          onChange={(e) => set('date', e.target.value.replace(/\D/g, '').slice(0, 8))}
-          onBlur={() => onBlurValidate('date')}
-          invalid={Boolean(errors.date)}
-        />
+        <div className="relative">
+          <TextInput
+            id="birthDate"
+            inputMode="numeric"
+            pattern="[0-9.]*"
+            autoComplete="bday"
+            placeholder={t('form.birthDate.placeholder')}
+            value={formatDateDigits(form.date)}
+            onChange={(e) => set('date', e.target.value.replace(/\D/g, '').slice(0, 8))}
+            onBlur={() => onBlurValidate('date')}
+            invalid={Boolean(errors.date)}
+            className="pr-14"
+          />
+          {/* 숫자를 입력하거나 달력에서 고른다 */}
+          <BirthDateButton className="absolute right-1 top-1" value={form.date} calendar={form.calendar} onPick={pickDate} />
+        </div>
         {form.calendar === 'lunar' && (
           <label className="flex items-center gap-2 text-[15px]">
             <input type="checkbox" className="size-5 accent-[var(--action)]" checked={form.isLeapMonth} onChange={(e) => set('isLeapMonth', e.target.checked)} />
@@ -304,17 +315,20 @@ export function BirthForm({
           <label htmlFor={`${bannerId}-date`} className="block text-[13px] font-medium text-ink-2">
             {t('form.calendar.label')} ({t('form.calendar.solar')})
           </label>
-          <input
-            id={`${bannerId}-date`}
-            inputMode="numeric"
-            autoComplete="bday"
-            placeholder={t('form.birthDate.placeholder')}
-            value={formatDateDigits(form.date)}
-            onChange={(e) => set('date', e.target.value.replace(/\D/g, '').slice(0, 8))}
-            onBlur={() => onBlurValidate('date')}
-            aria-invalid={Boolean(errors.date) || undefined}
-            className={input(Boolean(errors.date))}
-          />
+          <div className="relative">
+            <input
+              id={`${bannerId}-date`}
+              inputMode="numeric"
+              autoComplete="bday"
+              placeholder={t('form.birthDate.placeholder')}
+              value={formatDateDigits(form.date)}
+              onChange={(e) => set('date', e.target.value.replace(/\D/g, '').slice(0, 8))}
+              onBlur={() => onBlurValidate('date')}
+              aria-invalid={Boolean(errors.date) || undefined}
+              className={cx(input(Boolean(errors.date)), 'pr-14')}
+            />
+            <BirthDateButton className="absolute bottom-1 right-1" value={form.date} calendar="solar" onPick={pickDate} />
+          </div>
           {err(errors.date)}
         </div>
         <div className="min-w-0 flex-[1_1_140px]">
@@ -398,7 +412,7 @@ export function BirthForm({
     <div className="min-h-page pb-32 lg:pb-16">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={() => ((((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0 ? navigate(-1) : navigate('/today', { replace: true })))}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

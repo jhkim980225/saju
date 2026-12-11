@@ -12,6 +12,7 @@ import { toast } from '@/components/Toast';
 import { TopicReportCards } from '@/components/TopicReportCards';
 import { Badge, Button, Card, Chip, EmptyState, ErrorState, IconButton, PageHeader, Spinner, cx } from '@/components/ui';
 import { qk, useProfiles } from '@/hooks/queries';
+import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { api } from '@/lib/api';
 import { honorOf, t } from '@/lib/copy';
 import { formatDateKo } from '@/lib/format';
@@ -23,13 +24,15 @@ const TYPE_LABEL: Record<ReportType, string> = { lifetime: '사주분석서', ye
 
 export function ReportsPage() {
   const navigate = useNavigate();
-  const q = useQuery({ queryKey: qk.reports, queryFn: api.reports });
+  // 처음 들어온 방문자는 세션이 없으므로 게스트 세션을 만든 뒤에 목록을 부른다(다른 탭 화면과 같은 방식)
+  const gate = useSessionGate();
+  const q = useQuery({ queryKey: qk.reports, queryFn: api.reports, enabled: gate.ready });
   const profiles = useProfiles();
   const [pickedId, setPickedId] = useState<string | null>(null);
   const profileList = profiles.data ?? [];
   const target = profileList.find((p) => p.id === (pickedId ?? storage.get(STORAGE_KEYS.activeProfile))) ?? profileList[0];
   // 결제로 연 택일 결과도 보관함에 함께 보여 준다 (잠긴 미리보기는 택일 화면의 '최근에 본 택일'에)
-  const taekil = useQuery({ queryKey: ['taekil', 'list'], queryFn: api.taekilList });
+  const taekil = useQuery({ queryKey: ['taekil', 'list'], queryFn: api.taekilList, enabled: gate.ready });
   const items = [
     ...(q.data ?? []).map((r) => ({ id: r.id, to: `/reports/${r.id}`, label: TYPE_LABEL[r.type] as string, title: r.title, createdAt: r.createdAt })),
     ...(taekil.data ?? []).filter((r) => !r.locked).map((r) => ({ id: r.id, to: `/taekil/r/${r.id}`, label: t('taekil.result.libraryBadge'), title: r.title, createdAt: r.createdAt })),
@@ -48,12 +51,20 @@ export function ReportsPage() {
       {/* PC: 왼쪽 8칸 보관함 목록·주제별 리포트 + 오른쪽 4칸 바로 가기 */}
       <Page width="wide" className="pb-10 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="lg:col-span-8">
-          {q.isLoading && <Spinner />}
+          {gate.failed && <SessionGateError onRetry={gate.retry} />}
+          {(q.isLoading || (!gate.ready && !gate.failed)) && <Spinner />}
           {/* 목록을 못 불러오면(연결 끊김·세션 없음) 빈 화면 대신 다시 시도 안내를 보인다 */}
           {q.isError && <ErrorState title={t('error.server.title')} body={t('error.server.body')} onRetry={() => q.refetch()} />}
           {q.data && !taekil.isLoading && items.length === 0 && (
             <div className="lg:rounded-3xl lg:border lg:border-line lg:bg-surface">
-              <EmptyState title={IS_TOSS ? '아직 구매한 리포트가 없어요' : t('empty.history.title')} body="구매한 리포트는 여기에 보관돼요." action={<Button onClick={() => navigate('/saju')}>{t('empty.history.cta')}</Button>} />
+              <EmptyState title={IS_TOSS ? '아직 구매한 리포트가 없어요' : t('empty.history.title')} body="구매한 리포트는 여기에 보관돼요." action={
+                  // 저장한 사주가 없으면 내 사주 화면을 거치지 않고 바로 입력으로
+                  (profiles.data?.length ?? 0) === 0 ? (
+                    <Button onClick={() => navigate('/profiles/new?save=1&relation=self&next=/saju')}>{t('today.noProfileCta')}</Button>
+                  ) : (
+                    <Button onClick={() => navigate('/saju')}>{t('empty.history.cta')}</Button>
+                  )
+                } />
             </div>
           )}
           <ul className={cx('mt-2 space-y-2 lg:mt-0', items.length > 0 && 'lg:space-y-0 lg:divide-y lg:divide-line lg:overflow-hidden lg:rounded-3xl lg:border lg:border-line lg:bg-surface')}>
