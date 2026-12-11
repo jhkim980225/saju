@@ -1,10 +1,13 @@
 /**
- * 시나리오 8 — 마이: 화면 테마(밤하늘·밝은 화면·기기 설정, data-theme), 글자 크기, 로그아웃, 회원 탈퇴 후 재로그인 불가
+ * 시나리오 8 — 마이·설정(/my/settings): 화면 테마(밤하늘·밝은 화면·기기 설정, data-theme), 글자 크기, 로그아웃, 회원 탈퇴 후 재로그인 불가
  */
 import { apiCall, createProfileViaApi, expect, injectSession, signupViaApi, test } from './support/fixtures';
 
 test('화면 테마·글자 크기 설정이 적용되고 새로고침 후에도 유지된다', async ({ page }) => {
+  // 마이 오른쪽 위 설정 버튼으로 들어간다
   await page.goto('/my');
+  await page.getByRole('button', { name: '설정' }).click();
+  await expect(page).toHaveURL(/\/my\/settings$/);
   const html = page.locator('html');
   const themeGroup = page.getByRole('radiogroup', { name: '화면 테마' });
   // 기본은 흰 바탕의 밝은 화면
@@ -52,6 +55,7 @@ test('로그아웃하면 세션이 지워지고 랜딩으로 돌아간다', asyn
   await page.goto('/my');
   await expect(page.getByText('로그아웃님')).toBeVisible();
   await expect(page.getByRole('heading', { name: '저장한 사주 (1)' })).toBeVisible();
+  await page.getByRole('navigation', { name: '내 활동' }).getByRole('link', { name: '설정' }).click();
   await page.getByRole('button', { name: '로그아웃' }).click();
 
   await expect(page).toHaveURL(/\/$/);
@@ -64,6 +68,8 @@ test('로그아웃하면 세션이 지워지고 랜딩으로 돌아간다', asyn
   // 마이로 다시 가면 비회원(로그인 유도) 상태
   await page.goto('/my');
   await expect(page.getByText('로그인하면 저장한 사주와 구매 내역을 안전하게 보관해요')).toBeVisible();
+  await page.goto('/my/settings');
+  await expect(page.getByRole('radiogroup', { name: '화면 테마' })).toBeVisible();
   await expect(page.getByRole('button', { name: '로그아웃' })).toHaveCount(0);
 });
 
@@ -77,6 +83,7 @@ test('회원 탈퇴 후에는 같은 계정으로 다시 로그인할 수 없다
 
   await page.goto('/my');
   await expect(page.getByText('탈퇴님')).toBeVisible();
+  await page.goto('/my/settings');
   await page.getByRole('button', { name: '탈퇴하기' }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByText('탈퇴할까요?')).toBeVisible();

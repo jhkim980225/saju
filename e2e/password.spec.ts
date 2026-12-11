@@ -43,13 +43,14 @@ test('잘못된 재설정 링크는 안내와 다시 요청하기 링크를 보�
   await expect(page.getByRole('link', { name: '다시 요청하기' })).toBeVisible();
 });
 
-test('마이에서 비밀번호를 바꾸면 새 비밀번호로만 로그인된다', async ({ page, api }) => {
+test('설정에서 비밀번호를 바꾸면 새 비밀번호로만 로그인된다', async ({ page, api }) => {
   const { email, password, tokens } = await signupViaApi(api, { nickname: '비번변경' });
   await injectSession(page, tokens);
   const newPassword = 'changed-pass-22';
 
   await page.goto('/my');
   await expect(page.getByText('비번변경님')).toBeVisible();
+  await page.goto('/my/settings');
   await page.getByRole('button', { name: '비밀번호 변경' }).click();
   const sheet = page.getByRole('dialog', { name: '비밀번호 변경' });
   await expect(sheet).toBeVisible();
@@ -90,7 +91,7 @@ test('마이에서 비밀번호를 바꾸면 새 비밀번호로만 로그인된
 test('게스트에게는 비밀번호 변경 항목이 보이지 않는다', async ({ page, api }) => {
   const guest = await guestViaApi(api);
   await injectSession(page, guest);
-  await page.goto('/my');
+  await page.goto('/my/settings');
   await expect(page.getByRole('radiogroup', { name: '화면 테마' })).toBeVisible();
   await expect(page.getByRole('button', { name: '비밀번호 변경' })).toHaveCount(0);
 });

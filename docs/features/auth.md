@@ -10,7 +10,7 @@
 |---|---|
 | 게스트 · 이메일 가입·로그인 · 비밀번호 변경 · 탈퇴 · 로그인 실패 잠금 | 운영 중 |
 | 소셜 로그인 4종(카카오·네이버·구글·Apple) | 운영은 카카오·네이버·구글 켜짐(2026-12-09). Apple 은 키가 없어 버튼이 보이지 않음 |
-| 계정 연결(마이 > 로그인 방법) · 같은 이메일 안내 · 최근 로그인 표시 | 운영 중(2026-12-09). 아래 「계정 연결」 |
+| 계정 연결(마이 > 설정 > 로그인 방법) · 같은 이메일 안내 · 최근 로그인 표시 | 운영 중(2026-12-09). 아래 「계정 연결」 |
 | 비밀번호 재설정 메일(Resend) | 키 없어 꺼짐. 웹은 문의 안내로 대체하는데 문의 이메일도 비어 있다 |
 | 가입 이메일 인증(인증번호 6자리, Resend) | 코드 완료(2026-12-03). 메일 키가 없어 꺼져 있고, 그동안 이메일 가입은 인증 없이 된다. 키를 넣으면 바로 필수가 된다 |
 | 앱의 토큰 보안 저장(Keychain·Keystore) · 앱 id_token 로그인 | 앱 전용(앱 출시 전) |
@@ -23,7 +23,8 @@
 | 로그인 · 가입 | `/login`, `/signup` | 첫 화면 오른쪽 위, 마이, 결제 시도(`?next=…&reason=purchase`) |
 | 비밀번호 찾기 · 재설정 | `/password/forgot`, `/password/reset?token=` | 로그인 화면 링크, 메일 링크 |
 | 소셜 로그인 복귀 | `/auth/callback/:provider` | 제공자 동의 화면 |
-| 마이 | `/my` | 비밀번호 변경(이메일 계정만 보임)·로그아웃·탈퇴·글자 크기·화면 테마 |
+| 마이 | `/my` | 계정 요약·저장한 사주·내 활동 |
+| 설정 | `/my/settings` | 마이 오른쪽 위 톱니바퀴 또는 내 활동의 '설정'. 로그인 방법·비밀번호 변경(이메일 계정만 보임)·로그아웃·탈퇴 |
 
 1. **게스트 시작**: 탭 화면에 들어오거나 저장·오늘의 운세처럼 서버 데이터가 필요해지면 웹의 `ensureSession()` 이 기기 ID(`crypto.randomUUID`, 저장소에 보관)로 `POST /auth/guest` 를 부른다. 같은 기기 ID 는 같은 게스트를 돌려받는다. 동시에 여러 곳에서 불러도 요청은 하나로 합치고, 서버도 같은 기기의 첫 요청이 겹쳐 게스트가 둘 생기면 먼저 만든 하나만 남긴다(「게스트 시작이 겹칠 때」).
 2. **가입**: 게스트 토큰을 붙인 채 가입하면 그 게스트 행을 회원으로 바꾼다. 사용자 ID 가 그대로라 저장한 사주와 기록이 남는다. 메일이 켜져 있으면(`/config` 의 `auth.emailVerification`) 가입 화면에서 이메일을 넣고 "인증번호 받기" → 메일로 온 6자리 입력 → "확인" 으로 인증해야 가입 버튼이 켜진다(「가입 이메일 인증」). 소셜 로그인은 제공자가 검증한 이메일만 저장하므로 따로 인증하지 않는다.
@@ -33,10 +34,15 @@
 6. **소셜 로그인(앱, id_token 방식)**: iOS Sign in with Apple 이나 Google Sign-In SDK 가 받은 `idToken` 을 콜백 본문에 넣으면 서버는 코드 교환 없이 서명·`iss`·`aud`·`exp` 만 검증한다. 공용 스키마에서 `code` 가 필수라 SDK 의 authorizationCode 나 아무 문자열을 넣는다. 카카오·네이버 SDK 의 access token 방식은 서버가 받지 않는다. 이 방식의 Apple 로그인은 Apple refresh_token 을 받지 못한다(알려진 이슈 6번).
 7. **Apple 웹 로그인**: 이름·이메일을 요청하면 Apple 이 결과를 form_post 로 보내므로 서버의 `POST /auth/oauth/apple/form-post` 가 받아 웹 콜백으로 302 한다. 이름은 최초 로그인 때 한 번만 온다.
 8. **비밀번호 찾기·재설정**: 메일이 켜져 있으면 이메일을 받아 30분짜리 일회용 링크를 보낸다. 메일이 꺼져 있으면 웹은 폼 대신 문의 안내를 보여 준다. 문의처는 `SUPPORT_EMAIL` 다음 `VITE_BIZ_EMAIL` 순서로 고른다.
-9. **비밀번호 변경**: 마이에서 현재 비밀번호를 확인한 뒤 바꾼다. 다른 기기의 로그인은 끊기고, 지금 기기는 응답으로 받은 새 토큰으로 이어진다.
+9. **비밀번호 변경**: 설정에서 현재 비밀번호를 확인한 뒤 바꾼다. 다른 기기의 로그인은 끊기고, 지금 기기는 응답으로 받은 새 토큰으로 이어진다.
 10. **로그아웃·탈퇴**: 로그아웃은 푸시 토큰 해제와 refresh token 폐기 뒤 세션을 지운다. 탈퇴는 마이 하단에서 한다(앱 심사 요건: [../APP_PORTING.md](../APP_PORTING.md) §11.2).
 
 키 발급·콘솔 등록·Redirect URI 설정 절차는 옮기지 않는다. [../AUTH_PUSH.md](../AUTH_PUSH.md) §1~§4 와 [../ENV_KEYS.md](../ENV_KEYS.md) §4·§6 을 본다.
+
+### 마이·설정 화면(2026-12-11 정리)
+
+- 마이(`/my`): 계정 요약(이름·로그인 방법·질문권·출석 안내), 저장한 사주, 내 활동(보관함·결제 내역·구매·타로 기록·전체 운세·관리자는 운영 통계·설정)만 둔다. 사주 기초·만세력·꿈해몽 같은 콘텐츠 메뉴는 전체 운세(`/menu`)에 있으므로 마이에서 뺐다.
+- 설정(`/my/settings`, 마이 오른쪽 위 톱니바퀴): 화면 테마·글자 크기, 알림(앱만), 계정(로그인 방법·비밀번호 변경), 고객센터 이메일, 약관·정책 네 문서, 로그아웃·탈퇴. 토스 미니앱에는 화면 테마·알림·로그인 방법·로그아웃·고객센터가 없다.
 
 ## 관련 파일
 
@@ -47,7 +53,7 @@
 - 인증 미들웨어와 요청 수 제한: `apps/api/src/app.ts`(`authenticate`, `optionalAuth`, `authLimit`), `apps/api/src/lib/http.ts`, `apps/api/wrangler.jsonc`(`ratelimits`)
 - 스키마·마이그레이션: `apps/api/src/db/schema.ts`, `apps/api/drizzle/0001_login_failures.sql`, `apps/api/drizzle/0003_refresh_token_replaced_by.sql`, `apps/api/drizzle/0004_ops_alerts.sql`, `apps/api/drizzle/0006_email_verifications.sql`
 - 토스 로그인(보류): `apps/api/src/modules/toss/auth.ts`
-- 웹: `apps/web/src/lib/session.ts`, `apps/web/src/lib/api.ts`(401 재시도·refresh), `apps/web/src/pages/AuthPages.tsx`, `apps/web/src/pages/PasswordPages.tsx`, `apps/web/src/pages/MyPage.tsx`, `apps/web/src/hooks/usePurchase.ts`
+- 웹: `apps/web/src/lib/session.ts`, `apps/web/src/lib/api.ts`(401 재시도·refresh), `apps/web/src/pages/AuthPages.tsx`, `apps/web/src/pages/PasswordPages.tsx`, `apps/web/src/pages/MyPage.tsx`(계정 요약·저장한 사주·내 활동), `apps/web/src/pages/SettingsPage.tsx`(로그인 방법·비밀번호 변경·로그아웃·탈퇴), `apps/web/src/hooks/usePurchase.ts`
 - 앱: `apps/web/src/native/storage.ts`(세션 보안 저장)
 - 테스트: `apps/api/test/login-throttle.test.ts`, `password.test.ts`, `email-verification.test.ts`, `oauth-push.test.ts`, `security.test.ts`, `idempotency.test.ts`, `concurrency.test.ts`(게스트 시작 경쟁 포함), `rate-limit.test.ts`, `apps/web/src/native/__tests__/storage.test.ts`, `apps/web/src/pages/__tests__/AuthPages.test.tsx`(가입 화면 인증 흐름)
 
@@ -84,13 +90,13 @@
 
 **게스트 전환은 한 번만 일어난다**: `convertGuest` 는 "아직 게스트이고 삭제되지 않았을 때만" 조건부로 바꾸고, 바꿨을 때만 가입 보너스(`SIGNUP_BONUS_CREDITS`, 운영 0)를 준다. 가입 버튼을 두 번 눌러 요청이 겹치면 한쪽은 201, 다른 쪽은 409 다.
 
-**소셜 계정과 이메일**: 같은 제공자·같은 사용자 ID 의 회원이 있으면 그 계정으로 로그인한다(처음 가입한 방법 `users` 와 연결한 방법 `user_identities` 를 모두 본다). 처음 보는 소셜 계정인데 받은 이메일로 이미 가입한 회원이 있으면 새 계정을 만들지 않고 409 `EMAIL_REGISTERED`(`details.provider` = 그 회원이 가입한 방법)로 "이 이메일은 이미 카카오로 가입돼 있어요. 카카오로 로그인한 뒤 마이 > 로그인 방법에서 네이버 연결을 눌러 주세요" 같은 안내를 준다. 자동으로 합치지는 않는다: 남이 내 이메일을 적은 소셜 계정으로 내 계정에 들어오는 것을 막기 위해서다. 2026-12-09 전에는 이메일을 비운 새 계정을 만들어 같은 사람의 계정이 로그인 방법마다 갈라졌다. 이메일은 검증된 것만 저장한다(구글 `email_verified`, 카카오 `is_email_valid`·`is_email_verified`). 같은 소셜 계정의 첫 로그인이 동시에 두 번 오면 유니크 충돌이 난 쪽이 먼저 만든 계정으로 로그인한다. 소셜 로그인 실패는 401 "카카오 로그인에 실패했어요…" 형태이고 원인은 서버 로그에만 남긴다. 외부 호출 제한 시간은 10초다.
+**소셜 계정과 이메일**: 같은 제공자·같은 사용자 ID 의 회원이 있으면 그 계정으로 로그인한다(처음 가입한 방법 `users` 와 연결한 방법 `user_identities` 를 모두 본다). 처음 보는 소셜 계정인데 받은 이메일로 이미 가입한 회원이 있으면 새 계정을 만들지 않고 409 `EMAIL_REGISTERED`(`details.provider` = 그 회원이 가입한 방법)로 "이 이메일은 이미 카카오로 가입돼 있어요. 카카오로 로그인한 뒤 마이 > 설정 > 로그인 방법에서 네이버 연결을 눌러 주세요" 같은 안내를 준다. 자동으로 합치지는 않는다: 남이 내 이메일을 적은 소셜 계정으로 내 계정에 들어오는 것을 막기 위해서다. 2026-12-09 전에는 이메일을 비운 새 계정을 만들어 같은 사람의 계정이 로그인 방법마다 갈라졌다. 이메일은 검증된 것만 저장한다(구글 `email_verified`, 카카오 `is_email_valid`·`is_email_verified`). 같은 소셜 계정의 첫 로그인이 동시에 두 번 오면 유니크 충돌이 난 쪽이 먼저 만든 계정으로 로그인한다. 소셜 로그인 실패는 401 "카카오 로그인에 실패했어요…" 형태이고 원인은 서버 로그에만 남긴다. 외부 호출 제한 시간은 10초다.
 
 **계정 연결**(2026-12-09): 한 사람이 카카오·네이버·구글로 따로 들어와 계정이 갈라지면 산 콘텐츠가 다른 계정에 남아 보이지 않는다. 국내 서비스에서 흔한 방식대로 세 장치를 겹쳐 쓴다.
 
 - 최근 로그인 표시: 웹이 이 기기에서 마지막으로 로그인한 방법(`yd.lastLogin`, `src/lib/socialLogin.ts`)을 기억해 로그인·가입 화면의 그 버튼에 '최근 로그인' 배지를 붙인다.
 - 같은 이메일 안내: 위 「소셜 계정과 이메일」의 409 `EMAIL_REGISTERED`. 콜백 화면은 '이미 가입한 계정이 있어요'와 서버 안내, '로그인 화면으로' 버튼을 보여 준다. 카카오는 이메일을 받지 않으므로(비즈 앱 아님) 이 확인이 걸리지 않는다.
-- 로그인 방법 연결: 마이 > 로그인 방법에서 로그인한 회원이 켜진 소셜 로그인을 '연결하기'로 붙인다. 그 소셜 동의를 거친 콜백(`yd.oauth` 의 `mode: 'link'`)이 `POST /auth/oauth/:provider/link` 를 부르고, 서버는 코드를 교환해 `user_identities` 에 넣는다. 그다음부터 그 소셜 로그인으로 들어와도 같은 계정이 열린다. 본인이 로그인한 상태에서 그 소셜 동의까지 마쳐야 하므로 이메일 자동 병합보다 안전하다.
+- 로그인 방법 연결: 마이 > 설정 > 로그인 방법에서 로그인한 회원이 켜진 소셜 로그인을 '연결하기'로 붙인다. 그 소셜 동의를 거친 콜백(`yd.oauth` 의 `mode: 'link'`)이 `POST /auth/oauth/:provider/link` 를 부르고, 서버는 코드를 교환해 `user_identities` 에 넣는다. 그다음부터 그 소셜 로그인으로 들어와도 같은 계정이 열린다. 본인이 로그인한 상태에서 그 소셜 동의까지 마쳐야 하므로 이메일 자동 병합보다 안전하다.
 - 규칙: 게스트·토스 계정은 연결할 수 없다(400). 다른 회원이 쓰는 소셜 계정은 409 `IDENTITY_IN_USE`, 같은 제공자의 두 번째 계정은 409 다(제공자마다 하나, `user_identities_user_provider_uq`). 같은 연결을 다시 하면 그대로 200 이다. 처음 가입한 방법은 해제할 수 없고(400), 연결한 방법은 '해제'(`DELETE /auth/identities/:provider`)로 뗀다. 탈퇴하면 연결도 지워 그 소셜 계정으로 새로 가입할 수 있다.
 - 이미 갈라진 두 계정을 합치는 기능은 없다. 생기면 고객센터에서 수동으로 옮긴다.
 

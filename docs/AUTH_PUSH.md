@@ -188,7 +188,7 @@ VITE_FIREBASE_VAPID_KEY=        # 클라우드 메시징 → 웹 푸시 인증�
 
 1. **찾기** — 로그인 화면의 "비밀번호를 잊으셨나요?" → `/password/forgot` 에서 이메일 입력 → `POST /auth/password/forgot { email }`. 서버는 **가입 여부와 관계없이 200** 을 돌려주고(계정 유무 비노출), 이메일 계정일 때만 32바이트 난수 토큰을 만들어 sha256 해시를 `password_resets` 에 저장(만료 30분, 같은 사용자의 이전 미사용 토큰은 삭제)한 뒤 `{PUBLIC_WEB_URL}/password/reset?token=…` 링크를 메일로 보냅니다. 제목은 "달달사주 비밀번호 재설정"이고, 본문은 30분 안에 링크를 누르라는 안내와 본인이 요청하지 않았으면 무시하라는 문장을 담습니다.
 2. **재설정** — `/password/reset?token=` 에서 새 비밀번호 입력 → `POST /auth/password/reset { token, password }`. 유효·미만료·미사용 토큰이면 비밀번호 해시를 바꾸고 토큰에 `usedAt` 을 기록하며, **그 사용자의 refresh token 을 모두 폐기**해 다른 기기의 로그인도 끊습니다(이미 발급된 access token 은 만료까지 유효). 그 밖에는 400 "링크가 만료됐거나 이미 사용됐습니다. 다시 요청해 주세요."
-3. **변경** — 마이 > 비밀번호 변경(이메일 계정에만 보임) → `POST /auth/password/change { currentPassword, newPassword }`(로그인 필요). 현재 비밀번호를 확인한 뒤 바꾸고, 그 사용자의 refresh token 을 모두 폐기해 다른 기기의 로그인을 끊습니다. 지금 기기는 응답으로 받은 새 토큰(`accessToken`, `refreshToken`)으로 이어집니다.
+3. **변경** — 마이 > 설정 > 비밀번호 변경(이메일 계정에만 보임) → `POST /auth/password/change { currentPassword, newPassword }`(로그인 필요). 현재 비밀번호를 확인한 뒤 바꾸고, 그 사용자의 refresh token 을 모두 폐기해 다른 기기의 로그인을 끊습니다. 지금 기기는 응답으로 받은 새 토큰(`accessToken`, `refreshToken`)으로 이어집니다.
 
 세 경로 모두 인증 경로의 엄격한 요청 수 제한(운영 모드에서 접속 IP 당 60초에 10회, `apps/api/wrangler.jsonc` 의 `RATE_LIMIT_AUTH`)을 받습니다. 테스트 환경(`NODE_ENV=test`)에서는 메일을 보내지 않고 `mail.outbox` 에 쌓아 두므로 테스트가 본문에서 토큰을 읽습니다(`apps/api/test/password.test.ts`).
 
@@ -208,7 +208,7 @@ VITE_FIREBASE_VAPID_KEY=        # 클라우드 메시징 → 웹 푸시 인증�
    - **웹**: 웹 푸시는 **미구현**입니다(2026-11-26). 웹 코드는 `VITE_FIREBASE_*` 를 읽지 않고 `public/firebase-messaging-sw.js` 서비스 워커도 없어서, 지금은 웹 앱을 등록하지 않아도 됩니다. 웹 푸시를 만들 때 웹 앱의 `firebaseConfig` 값을 `VITE_FIREBASE_*`에, **클라우드 메시징 → 웹 푸시 인증서 → 키 쌍 생성**으로 만든 값을 `VITE_FIREBASE_VAPID_KEY`에 넣습니다.
    - **Android**: 패키지명을 등록하고 `google-services.json`을 `android/app/`에 둡니다.
    - **iOS**: 번들 ID를 등록하고 `GoogleService-Info.plist`를 `ios/App/App/`에 둔 뒤, 6-2의 APNs 키를 업로드합니다.
-6. 앱(iOS·Android)은 세션(게스트 포함)이 생긴 뒤 받은 FCM 토큰을 `POST /api/v1/push/tokens { token, platform }`으로 등록하고, 로그아웃하거나 마이 화면에서 알림을 끌 때 `DELETE /api/v1/push/tokens`를 호출합니다. 웹은 토큰을 등록하지 않습니다.
+6. 앱(iOS·Android)은 세션(게스트 포함)이 생긴 뒤 받은 FCM 토큰을 `POST /api/v1/push/tokens { token, platform }`으로 등록하고, 로그아웃하거나 설정 화면에서 알림을 끌 때 `DELETE /api/v1/push/tokens`를 호출합니다. 웹은 토큰을 등록하지 않습니다.
 
 ### 6-2. iOS — APNs 인증 키 업로드
 

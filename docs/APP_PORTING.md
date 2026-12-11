@@ -508,10 +508,10 @@ finishPurchase(receipt)           iOS finishTransaction / Android consumePurchas
 3. JS 동작 (`src/native/push.ts`)
    - `native.requestPush()` — 권한 요청 → (Android) 채널 `yd_default` 생성 → **FCM 토큰** 반환. OS 권한 팝업 전에 프리프롬프트(무엇을·언제·얼마나 자주)를 화면에서 먼저 보여 주세요(UX §7.14-13). 첫 결과를 본 뒤에 요청합니다.
    - 시작 시 권한이 이미 있으면 토큰을 가져와 `api.registerPush(token, 'ios'|'android')` 로 등록. 토큰 갱신(`tokenReceived`)·로그인 계정 변경 시 재등록, 같은 사용자·토큰은 중복 등록하지 않습니다. 등록한 값은 `yd.native.pushToken` 에 남습니다.
-   - 마이 화면 알림 토글은 `native.setPush(on)`(`setPushEnabled`)을 부릅니다. 켜면 권한을 받고 토큰을 등록하며, 끄면 이 기기 토큰을 해제하고 `yd.native.pushOff` 표시를 남겨 다음 세션에도 등록하지 않습니다. 수신 동의는 게스트도 `PATCH /auth/me { pushEnabled }` 로 저장합니다.
+   - 설정 화면(`/my/settings`) 알림 토글은 `native.setPush(on)`(`setPushEnabled`)을 부릅니다. 켜면 권한을 받고 토큰을 등록하며, 끄면 이 기기 토큰을 해제하고 `yd.native.pushOff` 표시를 남겨 다음 세션에도 등록하지 않습니다. 수신 동의는 게스트도 `PATCH /auth/me { pushEnabled }` 로 저장합니다.
    - 알림 탭(`notificationActionPerformed`) → `data.link` 로 라우팅(§5).
 4. **확인된 동작**(2026-11-26)
-   - 마이 화면은 `nativePlatform()` 값으로 플랫폼을 보냅니다(iOS 토큰이 android 로 등록되던 문제 없음).
+   - 설정 화면은 `nativePlatform()` 값으로 플랫폼을 보냅니다(iOS 토큰이 android 로 등록되던 문제 없음).
    - 로그아웃은 `yd.native.pushToken` 의 토큰을 `DELETE /api/v1/push/tokens` 로 먼저 해제합니다(`api.unregisterPush`).
    - Android 는 앱이 **포그라운드일 때 알림을 자동 표시하지 않습니다**. 필요하면 `notificationReceived` 에서 앱 내 토스트로 보여 주세요(iOS 는 `presentationOptions` 로 표시됨).
 5. 광고성 푸시는 별도 동의·야간 동의·"(광고)" 표기(정보통신망법 제50조, AUTH_PUSH §6-3).
@@ -612,7 +612,7 @@ rm -rf .assets
 
 ### 11.2 계정 삭제 (Apple 5.1.1(v), Google Play 정책)
 
-- 앱 안에서 찾기 쉬운 위치: **마이 탭 → 하단 "회원 탈퇴"** (`MyPage` 의 `deleteAccount` → `DELETE /auth/me`). 설정 깊숙이 숨기지 말고, 탈퇴 전 데이터 삭제 범위·구매 내역 처리 안내를 보여 주세요.
+- 앱 안에서 찾기 쉬운 위치: **마이 탭 → 설정(오른쪽 위 톱니바퀴, 내 활동 목록의 '설정') → 하단 "탈퇴하기"** (`SettingsPage` 의 `deleteAccount` → `DELETE /auth/me`). 설정 깊숙이 숨기지 말고, 탈퇴 전 데이터 삭제 범위·구매 내역 처리 안내를 보여 주세요.
 - Apple 로그인 회원 탈퇴 시 **토큰 철회(revoke)** 가 필요합니다. 웹 code 방식으로 로그인한 회원은 서버가 저장한 refresh_token 으로 철회합니다. 앱 id_token 방식은 아직 refresh_token 을 받지 않아 iOS 출시 전에 authorizationCode 교환을 넣어야 합니다(AUTH_PUSH §3-4-7, [features/auth.md](./features/auth.md) 알려진 이슈 6번).
 - Google Play 는 앱 내 삭제 경로와 **별도로 웹에서 삭제를 요청할 수 있는 URL**(데이터 보안 양식)을 요구합니다(예: `https://daldalsaju.com/legal/delete-account`).
 

@@ -90,7 +90,7 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
     if (!owner) return;
     const existing = methodLabel(owner.provider);
     // 이메일·카카오·네이버·구글·Apple 은 모두 '로'가 붙는다
-    throw conflict(`이 이메일은 이미 ${existing}로 가입돼 있어요. ${existing}로 로그인한 뒤 마이 > 로그인 방법에서 ${methodLabel(provider)} 연결을 눌러 주세요.`, {
+    throw conflict(`이 이메일은 이미 ${existing}로 가입돼 있어요. ${existing}로 로그인한 뒤 마이 > 설정 > 로그인 방법에서 ${methodLabel(provider)} 연결을 눌러 주세요.`, {
       reason: 'EMAIL_REGISTERED',
       provider: owner.provider,
     });

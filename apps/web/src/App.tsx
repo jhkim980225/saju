@@ -19,6 +19,7 @@ import { RouteErrorPage } from './pages/RouteErrorPage';
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
 const AskPage = lazyPage(() => import('./pages/AskPage'), 'AskPage');
 const AdminPage = lazyPage(() => import('./pages/AdminPage'), 'AdminPage');
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
 const LoginPage = lazyPage(() => import('./pages/AuthPages'), 'LoginPage');
 const SignupPage = lazyPage(() => import('./pages/AuthPages'), 'SignupPage');
 const OAuthCallbackPage = lazyPage(() => import('./pages/AuthPages'), 'OAuthCallbackPage');
@@ -151,6 +152,7 @@ export const routes = [
           { path: '/yearly/:profileId', element: <YearlyPage /> },
           { path: '/my/payments', element: <PaymentsPage /> },
           { path: '/my/reports', element: <ReportsPage /> },
+          { path: '/my/settings', element: <SettingsPage /> },
           { path: '/store', element: <StorePage /> },
           { path: '/manse', element: <MansePage /> },
           { path: '/basics', element: <BasicsPage /> },

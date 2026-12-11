@@ -486,8 +486,8 @@ export function OAuthCallbackPage() {
     const saved = storage.getJSON<SavedOAuth>(OAUTH_KEY) ?? {};
     const link = saved.mode === 'link';
     setLinking(link);
-    const back = link ? '/my' : '/login';
-    const backLabel = link ? '마이로 돌아가기' : '로그인 화면으로';
+    const back = link ? saved.next || '/my/settings' : '/login';
+    const backLabel = link ? '설정으로 돌아가기' : '로그인 화면으로';
     const fail = (title: string, body?: string) => setError({ title, body, back, backLabel });
     const code = params.get('code');
     const state = params.get('state') ?? undefined;
@@ -498,13 +498,13 @@ export function OAuthCallbackPage() {
     const body = { code, state, redirectUri: callbackUri(provider!), name: params.get('name') ?? undefined };
     const label = SOCIAL_PROVIDER_LABEL[provider as SocialProvider] ?? provider;
     if (link) {
-      // 마이 > 로그인 방법에서 시작한 연결 — 새 계정을 만들지 않고 지금 계정에 붙인다
+      // 마이 > 설정 > 로그인 방법에서 시작한 연결 — 새 계정을 만들지 않고 지금 계정에 붙인다
       api
         .linkOauth(provider!, body)
         .then(async () => {
           toast(`${label} 로그인을 연결했어요`);
           await qc.invalidateQueries({ queryKey: qk.loginMethods });
-          navigate(saved.next || '/my', { replace: true });
+          navigate(saved.next || '/my/settings', { replace: true });
         })
         .catch((e) => fail(friendlyMessage(e, '연결하지 못했어요.')));
       return;

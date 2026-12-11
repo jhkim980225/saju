@@ -62,7 +62,7 @@ describe('계정 연결', () => {
     const r = await login('naver', '1:same@example.com');
     expect(r.status).toBe(409);
     expect(r.body.error.details).toEqual({ reason: 'EMAIL_REGISTERED', provider: 'email' });
-    expect(r.body.error.message).toContain('이메일로 로그인한 뒤 마이 > 로그인 방법에서 네이버 연결');
+    expect(r.body.error.message).toContain('이메일로 로그인한 뒤 마이 > 설정 > 로그인 방법에서 네이버 연결');
   });
 
   it('로그인한 회원이 네이버를 연결하면, 그다음 네이버 로그인으로 같은 계정이 열린다', async () => {
