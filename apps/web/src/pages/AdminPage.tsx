@@ -4,12 +4,11 @@
  * 날짜별 차트는 지표 하나씩 따로 그린다(서로 다른 단위를 한 차트의 두 축에 겹치지 않는다). 같은 값은 아래 날짜별 표에도 있다.
  */
 import { ADMIN_STATS_DAYS, type AdminDailyStatDto, type AdminStatsDays, type AdminStatsDto } from '@saju/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
 import { Page } from '@/components/AppShell';
-import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Segmented, Spinner, cx } from '@/components/ui';
+import { Badge, Button, Card, ErrorState, Field, PageHeader, Segmented, Spinner, TextInput, cx } from '@/components/ui';
 import { qk } from '@/hooks/queries';
 import { ApiError, api } from '@/lib/api';
 import { won } from '@/lib/format';
@@ -219,6 +218,55 @@ function Stats({ data }: { data: AdminStatsDto }) {
   );
 }
 
+/** 관리자 로그인 — 일반 로그인 화면(서비스 소개·소셜 버튼) 대신 이메일·비밀번호 칸만 둔다. 관리자 계정은 이메일 계정이다 */
+function AdminLogin({ signedInAsOther }: { signedInAsOther: boolean }) {
+  const qc = useQueryClient();
+  const setTokens = useSession((s) => s.setTokens);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const tokens = await api.login({ email, password });
+      if (tokens.user.role !== 'admin') {
+        setError('관리자 계정이 아니에요. 관리자 이메일로 다시 로그인해 주세요.');
+      }
+      setTokens(tokens);
+      await qc.invalidateQueries();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : '로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="mx-auto mt-6 max-w-sm p-6">
+      <h2 className="text-lg font-semibold text-ink">관리자 로그인</h2>
+      {signedInAsOther && !error && <p className="mt-1 text-sm text-ink-3">지금 계정은 관리자 계정이 아니에요.</p>}
+      <form onSubmit={submit} noValidate className="mt-5 space-y-4">
+        <Field label="이메일" htmlFor="admin-email">
+          <TextInput id="admin-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field label="비밀번호" htmlFor="admin-password">
+          <TextInput id="admin-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <Button type="submit" className="w-full" loading={busy} disabled={!email || !password}>
+          로그인
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
 export function AdminPage() {
   const user = useSession((s) => s.user);
   const [days, setDays] = useState<AdminStatsDays>(7);
@@ -231,15 +279,7 @@ export function AdminPage() {
       <PageHeader title="운영 통계" width="wide" />
       <Page width="wide" className="space-y-4 pb-10">
         {!isAdmin || forbidden ? (
-          <EmptyState
-            title="관리자만 볼 수 있어요"
-            body="관리자 계정으로 로그인해 주세요."
-            action={
-              <Link to="/login?next=/admin">
-                <Button>로그인</Button>
-              </Link>
-            }
-          />
+          <AdminLogin signedInAsOther={isMember(user)} />
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">

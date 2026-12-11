@@ -34,12 +34,19 @@ const STATS = {
   recentOrders: [{ id: 'order-1', name: '평생 사주분석서', amount: 9900, status: 'paid', provider: 'groble', providerLabel: '웹(그로블)', createdAt: Date.now(), paidAt: Date.now() }],
 };
 
-test('일반 회원은 운영 통계를 볼 수 없다', async ({ page, api }) => {
-  const { tokens } = await signupViaApi(api);
+test('일반 회원은 운영 통계 대신 관리자 로그인 칸만 본다', async ({ page, api }) => {
+  const { tokens, email, password } = await signupViaApi(api);
   await injectSession(page, tokens);
   await page.goto('/admin');
-  await expect(page.getByText('관리자만 볼 수 있어요')).toBeVisible();
-  await expect(page.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login?next=/admin');
+  await expect(page.getByRole('heading', { name: '관리자 로그인' })).toBeVisible();
+  await expect(page.getByText('지금 계정은 관리자 계정이 아니에요.')).toBeVisible();
+  // 서비스 소개·소셜 로그인 버튼 없이 이메일·비밀번호만
+  await expect(page.getByRole('button', { name: /카카오|네이버|Google/ })).toHaveCount(0);
+  await page.getByLabel('이메일').fill(email);
+  await page.getByLabel('비밀번호').fill(password);
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('관리자 계정이 아니에요. 관리자 이메일로 다시 로그인해 주세요.');
+  await expect(page.getByRole('region', { name: '오늘' })).toHaveCount(0);
 });
 
 test('관리자는 오늘·기간 합계·누적·상품별 판매·최근 주문을 본다', async ({ page, api }) => {
