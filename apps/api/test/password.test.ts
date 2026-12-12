@@ -229,7 +229,7 @@ describe('메일 미설정', () => {
     const r = await call(bare)('POST', '/auth/password/forgot', { body: { email: 'anyone@example.com' } });
     expect(r.status).toBe(501);
     expect(r.body.error.code).toBe('NOT_CONFIGURED');
-    expect(r.body.error.details.envKeys).toEqual(['RESEND_API_KEY', 'MAIL_FROM']);
+    expect(r.body.error.details.envKeys).toEqual(['MAIL_FROM', 'EMAIL', 'RESEND_API_KEY']);
     expect(bare.ctx.services.mail.outbox).toHaveLength(0);
   });
 

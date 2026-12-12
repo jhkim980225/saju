@@ -4,7 +4,7 @@
  *  2) verify-code: 가장 최근 번호와 비교한다(5번 틀리면 그 번호는 끝). 맞으면 가입용 일회 토큰(30분)을 준다
  *  3) signup: 토큰을 확인하고, 토큰 소비와 사용자 생성을 한 묶음(db/atomic.ts)으로 해서 동시 요청에도 한 번만 가입된다
  *
- * 메일(Resend)이 꺼져 있으면 인증을 요구하지 않는다 — 키가 없는 운영에서 아무도 가입하지 못하는 일을 막는다(/config 의 auth.emailVerification).
+ * 메일(Cloudflare 메일 바인딩 또는 Resend)이 꺼져 있으면 인증을 요구하지 않는다 — 키가 없는 운영에서 아무도 가입하지 못하는 일을 막는다(/config 의 auth.emailVerification).
  * 이메일 원문·인증번호 원문은 저장하지 않고 로그에도 남기지 않는다: 이메일은 SHA-256, 인증번호는 서버 비밀(JWT_ACCESS_SECRET)로 만든 HMAC, 토큰은 SHA-256.
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -14,11 +14,11 @@ import type { AppConfig } from '../../config/env.js';
 import { atomic, type Unit } from '../../db/atomic.js';
 import type { Db } from '../../db/client.js';
 import { emailVerifications as ev } from '../../db/schema.js';
-import { AppError, badRequest, conflict, notConfigured } from '../../lib/errors.js';
+import { AppError, badRequest, conflict } from '../../lib/errors.js';
 import { newId, randomToken } from '../../lib/ids.js';
 import { safeErrorText } from '../../lib/log.js';
 import { hashToken } from '../../lib/tokens.js';
-import { MAIL_ENV_KEYS, type MailService } from '../mail/service.js';
+import { mailNotConfigured, type MailService } from '../mail/service.js';
 import type { UserService } from '../users/service.js';
 
 /** 인증번호 유효 시간 */
@@ -89,7 +89,7 @@ export function createEmailVerificationService(config: AppConfig, db: Db, users:
   /** 인증번호 HMAC — 행 ID 를 섞어 같은 번호라도 행마다 다르게 저장한다 */
   const codeHash = (rowId: string, code: string) => createHmac('sha256', config.JWT_ACCESS_SECRET).update(`email-code:${rowId}:${code}`).digest('hex');
   const assertEnabled = () => {
-    if (!mail.enabled) throw notConfigured('가입 이메일 인증 메일(Resend)', MAIL_ENV_KEYS);
+    if (!mail.enabled) throw mailNotConfigured('가입 이메일 인증 메일');
   };
   /** 이 이메일의 가장 최근 인증번호 행 */
   const latest = async (key: string) => (await db.select().from(ev).where(eq(ev.emailHash, key)).orderBy(desc(ev.id)).limit(1))[0];

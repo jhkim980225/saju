@@ -22,6 +22,11 @@ export interface Env {
   RATE_LIMIT_ADMIN?: RateLimit;
   /** 토스 파트너 API 용 mTLS 인증서 바인딩(wrangler.jsonc mtls_certificates). 없으면 토스 기능은 꺼진다 */
   TOSS_MTLS?: Fetcher;
+  /**
+   * Cloudflare Email Service 발송 바인딩(wrangler.jsonc send_email). MAIL_FROM 도 있어야 메일이 켜진다 —
+   * 발신 도메인을 Email Sending 에 등록하기 전에는 MAIL_FROM 을 넣지 않아 꺼진 채로 둔다(docs/ENV_KEYS.md)
+   */
+  EMAIL?: SendEmail;
   /** wrangler.jsonc vars(운영 'production'), 로컬은 .env 의 값 */
   NODE_ENV?: string;
   /** 웹 정적 파일(apps/web/dist). 테스트처럼 바인딩이 없으면 API 만 낸다 */
@@ -76,6 +81,7 @@ function boot(env: Env) {
         await env.JOBS.send(job);
       },
       tossFetch: env.TOSS_MTLS ? (input, init) => env.TOSS_MTLS!.fetch(input, init) : undefined,
+      sendEmail: env.EMAIL ? (message) => env.EMAIL!.send(message) : undefined,
     },
     // 요청 수 제한은 운영에서만 — 로컬(wrangler dev)·E2E 는 한 IP 에서 계정을 잔뜩 만든다
     rateLimiters: config.isProd ? { general: env.RATE_LIMIT_API, auth: env.RATE_LIMIT_AUTH, session: env.RATE_LIMIT_SESSION, admin: env.RATE_LIMIT_ADMIN } : {},

@@ -403,7 +403,7 @@ describe('메일이 꺼져 있으면', () => {
       const r = await c('POST', url, { body });
       expect(r.status).toBe(501);
       expect(r.body.error.code).toBe('NOT_CONFIGURED');
-      expect(r.body.error.details.envKeys).toEqual(['RESEND_API_KEY', 'MAIL_FROM']);
+      expect(r.body.error.details.envKeys).toEqual(['MAIL_FROM', 'EMAIL', 'RESEND_API_KEY']);
     }
   });
 

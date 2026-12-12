@@ -72,17 +72,33 @@
 | `DAILY_PUSH_ENABLED` | api·vars | 매일 08:00 KST 오늘의 운세 발송 — Cron Trigger(`0 23 * * *`)가 이 값이 true 이고 FCM 키가 있을 때만 보낸다 | — |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_VAPID_KEY` | web | 웹 푸시 토큰 발급 | Firebase 콘솔 > 웹 앱 / Cloud Messaging > 웹 푸시 인증서 |
 
-## 6. 메일 — 비밀번호 재설정 · 가입 이메일 인증 (Resend)
+## 6. 메일 — 비밀번호 재설정 · 가입 이메일 인증 (Cloudflare Email Service 또는 Resend)
+
+보내는 길은 둘이다(`apps/api/src/modules/mail/service.ts`). **`MAIL_FROM` 이 있어야 켜지고**, 그다음 아래 순서로 고른다.
+
+1. **Cloudflare Email Service(Email Sending)** — Worker 의 `send_email` 바인딩 `EMAIL`(`apps/api/wrangler.jsonc` 에 들어 있다). 바인딩 + `MAIL_FROM` 이면 켜지고 이 길로 보낸다. Workers 유료 요금제라 손님 주소로 보낼 수 있다(월 3,000통 포함).
+2. **Resend HTTPS API** — 바인딩이 없고 `RESEND_API_KEY` + `MAIL_FROM` 이 있을 때.
+
+바인딩은 이미 배포 설정에 있으므로 **운영에서 메일을 켜고 끄는 스위치는 `MAIL_FROM` 하나다**. 발신 도메인 등록 전에는 `MAIL_FROM` 을 넣지 않는다(메일이 켜지면 이메일 가입에 인증이 필수가 되는데, 메일이 가지 않으면 아무도 이메일로 가입하지 못한다).
 
 | 키 | 위치 | 용도 | 발급처 | 없으면 |
 |---|---|---|---|---|
-| `RESEND_API_KEY` | api·secret | 비밀번호 재설정 링크 메일과 **가입 이메일 인증번호** 메일 발송(`POST https://api.resend.com/emails`, 새 의존성 없이 fetch). **키를 넣으면 이메일 가입에 인증번호 확인이 필수가 된다**(`GET /config` 의 `auth.emailVerification=true`) | [Resend](https://resend.com) > API Keys | `POST /auth/password/forgot`·`/auth/email/send-code`·`/auth/email/verify-code` 501, 웹 "비밀번호 찾기"는 **문의 안내**로 대체, 이메일 가입은 **인증 없이** 바로 된다 |
-| `MAIL_FROM` | api·secret | 발신자. 예: `달달사주 <no-reply@daldalsaju.com>` | Resend > Domains 에서 **발신 도메인 인증(DNS: SPF·DKIM)** 뒤 그 도메인의 주소. 인증 전에는 `onboarding@resend.dev` 로 본인 계정 메일에만 시험 발송 가능 | 위와 동일 (두 키가 모두 있어야 `features.mail=true`) |
+| `MAIL_FROM` | api·secret(또는 vars) | 발신자. 예: `달달사주 <no-reply@daldalsaju.com>`. Cloudflare 길에서는 `{ email, name }` 으로 바꿔 보낸다(주소만 적으면 주소만). **넣으면 비밀번호 재설정 링크 메일과 가입 이메일 인증번호 메일이 켜지고, 이메일 가입에 인증번호 확인이 필수가 된다**(`GET /config` 의 `features.mail=true`, `auth.emailVerification=true`) | Cloudflare Email Sending(또는 Resend > Domains)에 **등록·인증한 발신 도메인**의 주소 | `POST /auth/password/forgot`·`/auth/email/send-code`·`/auth/email/verify-code` 501 `NOT_CONFIGURED`(`details.envKeys=['MAIL_FROM','EMAIL','RESEND_API_KEY']`), 웹 "비밀번호 찾기"는 **문의 안내**로 대체, 이메일 가입은 **인증 없이** 바로 된다 |
+| `EMAIL` (바인딩) | api·wrangler.jsonc `send_email` | Cloudflare Email Service 발송(`env.EMAIL.send({ to, from, subject, text, html })`). 비밀 값이 아니라 배포 설정이다. 보낼 수 있는 발신 주소를 묶으려면 `allowed_sender_addresses` 를 더한다(지금은 묶지 않음) | Cloudflare 대시보드 > Compute > Email Service > Email Sending 에서 발신 도메인 등록 | Resend 길로 넘어간다(키가 없으면 위와 같이 꺼짐) |
+| `RESEND_API_KEY` | api·secret | Resend 로 보낼 때만(`POST https://api.resend.com/emails`, 새 의존성 없이 fetch). `EMAIL` 바인딩이 있으면 쓰지 않는다 | [Resend](https://resend.com) > API Keys. Resend > Domains 에서 발신 도메인 인증(DNS: SPF·DKIM) | 바인딩이 없으면 메일 꺼짐 |
 | `OPS_ALERT_WEBHOOK_URL` | api·secret | 운영 알림 웹훅(Discord 웹훅 주소 등, `{"content": "..."}` POST). 회원 가입, 결제 완료, 환불, **환불이 필요한 결제**(중복 결제·이미 가진 콘텐츠 재결제·금액 불일치·구매 한도 초과), 결제 확인 지연, AI 장애, 서버 오류, 웹훅 검증 실패를 바로 알리고 매일 08:00 KST 에 어제 요약을 보낸다(DEPLOY.md §4 운영 알림). 개인정보는 넣지 않는다. `https://` 로 시작하지 않는 값이면 서버를 멈추지 않고 알림만 끄며 `[config]` 오류 로그를 남긴다(주소는 로그에 적지 않는다) | Discord 채널 설정 → 연동 → 웹후크 → 새 웹후크 → URL 복사 | 로그(`[ops-alert]`)만 남김. 운영 모드면 기동 때 `[config]` 경고 로그 |
 | `SUPPORT_EMAIL` | api·secret | 고객 문의 주소 — 메일 연동이 없을 때 "비밀번호 찾기" 화면에 "{주소}로 가입한 이메일을 적어 문의해 주세요" 안내, 결제 내역 화면과 약관·처리방침 본문의 문의처(사업자 이메일보다 먼저). `GET /config` 의 `supportEmail` | — | 주소 없이 '문의하기' 문구만, 약관은 `VITE_BIZ_EMAIL` 또는 "서비스 안의 문의 안내" |
 | `SERVICE_NOTICES` | api·vars 또는 secret | 서비스 공지(약관·처리방침 변경 안내 등). JSON 배열 `[{"id":"…","title":"…","body":"…"}]`, 최대 5개. `GET /config` 의 `notices` 로 나가고 웹·앱 화면 위쪽에 뜬다(닫으면 그 기기에서 다시 안 뜸). 형식이 틀리면 공지 없이 기동하고 `[config]` 오류 로그 | 운영자가 직접 적는다 | 공지 없음 |
 
-가입 인증 동작: 가입 화면에서 "인증번호 받기" → 6자리 숫자 메일(제목 `[달달사주] 가입 인증번호`, 10분 유효) → 확인하면 30분짜리 일회용 토큰 → 가입 요청에 토큰을 넣어야 가입된다. 키를 넣기 전에 발신 도메인 인증을 끝내 두어야 한다(인증 메일이 가지 않으면 아무도 이메일로 가입하지 못한다). 규칙: [`docs/features/auth.md`](./features/auth.md) 「가입 이메일 인증」.
+### Cloudflare Email Service 로 메일 켜기 (운영자)
+
+1. Cloudflare 대시보드 > **Compute > Email Service > Email Sending > Onboard Domain** 에서 `daldalsaju.com` 을 고른다. 같은 계정의 DNS 존이라 발송에 필요한 DNS 레코드(SPF·DKIM 등)가 자동으로 추가된다. 화면에서 도메인 상태가 발송 가능으로 바뀌는지 본다.
+2. DNS 에 기존 DMARC 레코드(`_dmarc` TXT)가 있으면 확인한다. DMARC 레코드는 하나만 있어야 하고, 정책(`p=`)이 새 발송을 막지 않는지 본다.
+3. `MAIL_FROM` 을 넣는다. 끄고 켜기 쉬운 비밀 값을 권한다: `apps/api` 에서 `npx wrangler secret put MAIL_FROM` → `달달사주 <no-reply@daldalsaju.com>` 입력(넣으면 바로 새 버전이 배포된다). `wrangler.jsonc` 의 `vars` 에 적어도 되지만 그때는 커밋하고 `npm run deploy` 로 배포해야 한다.
+4. 확인: `GET https://daldalsaju.com/api/v1/config` 의 `features.mail`·`auth.emailVerification` 이 `true` → 가입 화면에서 본인 메일로 인증번호를 받아 본다 → 비밀번호 찾기 메일도 받아 본다.
+5. 메일이 오지 않으면 `npx wrangler tail dalbit-saju` 에서 `메일 발송 실패 (Cloudflare E_…)` 의 code 를 본다(받는 사람 주소는 로그에 남기지 않는다). `E_SENDER_NOT_VERIFIED`(발신 도메인 미등록·`MAIL_FROM` 도메인 불일치), `E_EMAIL_SENDING_NOT_READY`(도메인 준비 중), `E_RECIPIENT_PLAN_RESTRICTED`(요금제가 손님 주소 발송을 막음), `E_DAILY_LIMIT_EXCEEDED`(하루 한도). 바로 고칠 수 없으면 `npx wrangler secret delete MAIL_FROM` 으로 메일을 끈다(이메일 가입은 인증 없이, 비밀번호 찾기는 문의 안내로 돌아간다).
+
+가입 인증 동작: 가입 화면에서 "인증번호 받기" → 6자리 숫자 메일(제목 `[달달사주] 가입 인증번호`, 10분 유효) → 확인하면 30분짜리 일회용 토큰 → 가입 요청에 토큰을 넣어야 가입된다. `MAIL_FROM` 을 넣기 전에 발신 도메인 등록·인증을 끝내 두어야 한다(인증 메일이 가지 않으면 아무도 이메일로 가입하지 못한다). 규칙: [`docs/features/auth.md`](./features/auth.md) 「가입 이메일 인증」.
 
 재설정 동작: 가입 여부와 관계없이 200(계정 유무 비노출) → 이메일 계정이면 32바이트 토큰을 만들어 sha256 해시만 `password_resets` 에 저장(30분 만료, 1회 사용, 이전 미사용 링크는 무효화) → `{PUBLIC_WEB_URL}/password/reset?token=…` 링크 발송. 재설정에 성공하면 그 사용자의 refresh token 을 모두 폐기한다. 흐름 설명: [`docs/AUTH_PUSH.md`](./AUTH_PUSH.md) 5절.
 
