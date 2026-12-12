@@ -203,15 +203,22 @@ export function ScoreBar({ score, label }: { score: number; label?: string }) {
   );
 }
 
-/** 모바일: 상단 고정 앱바(가운데 제목) / 데스크톱: 본문 위의 왼쪽 정렬 페이지 제목(메뉴는 왼쪽 사이드바) */
-export function PageHeader({ title, left, right, width = 'narrow' }: { title?: ReactNode; left?: ReactNode; right?: ReactNode; width?: PageWidth }) {
+/**
+ * 상단 고정 앱바(가운데 제목). actions(머리말 버튼 묶음 HeaderActions)를 주면 하단 탭 첫 화면용 배치가 된다:
+ * 제목을 왼쪽에 붙이고(왼쪽 칸이 비면 자리를 두지 않는다) 오른쪽은 [right][actions] 차례다
+ */
+export function PageHeader({ title, left, right, actions, width = 'narrow' }: { title?: ReactNode; left?: ReactNode; right?: ReactNode; actions?: ReactNode; width?: PageWidth }) {
+  // 토스 미니앱은 토스 내비게이션 바가 뒤로가기를 맡는다 — 자체 뒤로가기(왼쪽 칸)를 그리지 않는다
+  const leftSlot = IS_TOSS ? null : left;
   return (
     <header className="safe-top sticky top-0 z-30 bg-canvas/95 backdrop-blur lg:static lg:bg-transparent lg:backdrop-blur-none print:hidden">
       <div className={cx('mx-auto flex h-14 items-center gap-2 px-4 lg:h-auto lg:pb-2 lg:pt-10', PAGE_WIDTH[width])}>
-        {/* 토스 미니앱은 토스 내비게이션 바가 뒤로가기를 맡는다 — 자체 뒤로가기(왼쪽 칸)를 그리지 않는다 */}
-        <div className={cx('flex min-w-10 items-center lg:min-w-0', !left && 'lg:hidden')}>{IS_TOSS ? null : left}</div>
-        <h1 className="flex-1 truncate text-center text-[17px] font-semibold lg:text-left lg:font-serif lg:text-[2rem] lg:font-bold lg:tracking-tight">{title}</h1>
-        <div className="flex min-w-10 items-center justify-end gap-1">{right}</div>
+        {!(actions && !leftSlot) && <div className={cx('flex min-w-10 items-center lg:min-w-0', !left && 'lg:hidden')}>{leftSlot}</div>}
+        <h1 className={cx('flex-1 truncate text-[17px] font-semibold lg:text-left lg:font-serif lg:text-[2rem] lg:font-bold lg:tracking-tight', actions ? 'pl-1 text-left' : 'text-center')}>{title}</h1>
+        <div className="flex min-w-10 items-center justify-end gap-1">
+          {right}
+          {actions}
+        </div>
       </div>
     </header>
   );

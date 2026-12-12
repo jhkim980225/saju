@@ -5,12 +5,12 @@ import { Page } from '@/components/AppShell';
 import { BasicsDialog } from '@/components/BasicsDialog';
 import { MoreMenu } from '@/components/MoreMenu';
 import { FreeBanners, ProductCardGrid } from '@/components/ProductCardGrid';
+import { HeaderActions } from '@/components/HeaderActions';
 import { HERO_IMAGE } from '@/components/productCards';
 import { MoonEmblem, Wordmark } from '@/components/Seal';
 import { cx } from '@/components/ui';
 import { t } from '@/lib/copy';
 import { bizInfoCheckUrl, businessLine } from '@/lib/legal';
-import { isMember, useSession } from '@/lib/session';
 import { BirthForm } from './BirthFormPage';
 
 const BIZ_LINE = businessLine();
@@ -38,7 +38,8 @@ export function LandingPage() {
         <header className="safe-top relative">
           <div className="mx-auto flex h-14 max-w-xl items-center justify-between px-5">
             <Wordmark night />
-            <AuthButtons />
+            {/* 로그인·회원가입(회원은 내 운세)은 ☰ 마이페이지 패널 안으로 옮겼다 */}
+            <HeaderActions variant="night" />
           </div>
         </header>
         <Hero className={cx('relative mx-auto max-w-xl px-5 text-center', HERO_IMAGE && 'pt-[250px]')} />
@@ -191,28 +192,5 @@ function Faq() {
         ))}
       </div>
     </section>
-  );
-}
-
-/** 첫 화면 위쪽 버튼 — 회원이면 내 운세로, 아니면 로그인·회원가입. 늘 밤하늘 위라 색을 고정한다 */
-function AuthButtons() {
-  const user = useSession((s) => s.user);
-  const pill = 'inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold';
-  if (isMember(user)) {
-    return (
-      <Link to="/today" className={cx(pill, 'border border-[#e8c47c]/60 bg-[#060b24]/55 text-[#f4ecd9] backdrop-blur-sm')}>
-        내 운세
-      </Link>
-    );
-  }
-  return (
-    <div className="flex items-center gap-1.5">
-      <Link to="/login" className={cx(pill, 'bg-[#060b24]/55 px-3.5 text-[#f4ecd9] backdrop-blur-sm')}>
-        로그인
-      </Link>
-      <Link to="/signup" className={cx(pill, 'bg-[#e8c47c] text-[#060b24]')}>
-        회원가입
-      </Link>
-    </div>
   );
 }

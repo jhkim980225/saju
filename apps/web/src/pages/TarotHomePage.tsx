@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AskSegment } from '@/components/AskSegment';
 import { Page } from '@/components/AppShell';
+import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
 import { TarotCardBack, TarotCardFace } from '@/components/TarotCard';
 import { Button, Card, IconButton, PageHeader } from '@/components/ui';
@@ -79,6 +80,7 @@ export function TarotHomePage() {
             <History className="size-6" />
           </IconButton>
         }
+        actions={<HeaderActions />}
       />
       <Page width="wide" className="pb-12">
         <div className="lg:hidden">

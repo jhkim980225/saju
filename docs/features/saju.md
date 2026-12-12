@@ -18,7 +18,7 @@
 4. **저장·결제**: 결과 화면에서 저장 버튼이나 결제를 누르면 게스트 세션을 만들고(`ensureSession`) 지금 계정의 프로필 목록을 받는다. 같은 출생 정보(이름을 넣었으면 이름까지)의 사주가 있으면 그 사주를 쓰고, 없으면 입력값을 새 프로필로 저장한 뒤 `/saju/:id` 로 옮긴다(`ResultPage` 의 `ensureProfile`). 새로 저장할 때 대표이거나 관계가 '본인'인 사주가 이미 있으면 관계 '기타'로, 없으면 '본인'으로 저장한다. 이름을 비웠으면 '나'(본인) 또는 '기타'가 이름이 된다. 결제는 회원만 가능하므로 게스트는 로그인 화면을 거쳐 돌아온다([payments.md](payments.md), [auth.md](auth.md)).
 5. **내 사주**(`/saju`, `/saju/:profileId`): 하단 탭 '내 사주'. 마지막으로 고른 프로필(`STORAGE_KEYS.activeProfile`) → 목록 첫 번째 순서로 보여 주고, 프로필이 둘 이상이면 칩으로 바꾼다. 위에 신년운세 바로가기와 리포트 보관함 링크, 본문 아래에 '보고서 열기'·주제별 리포트 카드가 붙는다([reports.md](reports.md)). 저장한 사주가 하나도 없으면 빈 안내 대신 바로 사주 입력(`/profiles/new?save=1&relation=self&next=/saju`)으로 보낸다(replace 라 뒤로 가면 그 전 화면). 저장 직후 예전 빈 목록이 남아 있는 동안이나 `/saju/:profileId` 로 들어왔을 때는 보내지 않는다. 리포트 보관함의 빈 안내 버튼도 사주가 없으면 '내 사주 입력하기'로 바로 입력에 간다.
 6. **사주 요약**(`/result/summary`, `/saju/:profileId/summary`): 결과·내 사주 화면의 '사주 요약' 카드에서 들어간다. 원국·분석(오행·강약·용신·십성·신살·합충·공망)·대운·분야별 한 줄·한눈에 보는 나를 한 장에 모으고 '텍스트로 복사'와 'AI에 물어볼 글로 복사'를 준다(아래 「AI에 물어볼 글」). 두 버튼은 인쇄에 찍히지 않는다(`print:hidden`). 풀이 화면과 같은 query key 를 써서 다시 계산하지 않는다.
-7. **프로필 추가·수정**(`/profiles/new`, `/profiles/:id/edit`): 내 사주·마이·오늘·궁합의 추가 버튼에서 들어간다. 저장하면 쿼리 캐시 전체를 무효화한다(아래 QA BUG-02).
+7. **프로필 추가·수정**(`/profiles/new`, `/profiles/:id/edit`): 내 사주·마이·오늘·궁합의 추가 버튼과, 저장한 사주가 없을 때 마이페이지 패널의 '내 사주 등록하기'에서 들어간다. 저장하면 쿼리 캐시 전체를 무효화한다(아래 QA BUG-02).
 8. **만세력**(`/manse`): 전체 운세 메뉴·마이에서 들어간다. 날짜를 고르면 양력·음력, 연주·월주·일주, 입춘 전이면 "아직 지난해 간지" 안내, 그해 24절기 시각(KST)을 보여 준다. 아래에 택일 바로가기 카드가 있고, 고른 날이 오늘 뒤면 그 날짜를 넘긴다([taekil.md](taekil.md)).
 9. **사주 기초**(`/basics`): 천간·지지·일간·오행·십성·용신·대운 설명. 첫 화면 '사주 기초부터 보기', 마이, 전체 운세 메뉴, 풀이 화면의 용어 시트(`TermSheet`)에서 들어간다. 이 화면이 문체 기준의 기준 예시다([PLAIN_KOREAN.md](../PLAIN_KOREAN.md)). 본문 아래에 계산 방법 화면 바로가기(`AccuracyLink`)가 있다.
 10. **계산 방법과 검증**(`/accuracy`, 제목 「달달사주는 이렇게 계산해요」): 계산 원칙(규칙 기반·결정론적, AI 는 간지를 계산하지 않음), 절기 기준 년·월주, 일주·시주, KASI 음력, 표준시 변경(1908~1911·1954~1961 UTC+8:30)과 서머타임, 출생지 경도 보정, 자시·시간 모름, 2026-12-02 독립 검증 결과, 다른 서비스와 결과가 다른 이유와 고급 설정에서 바꾸는 법, 계산 범위와 한계를 열 개 카드로 보여 준다. 검증 요약은 본문 위에 그린다(PC 도 같은 모바일 화면). 하단 탭이 있고 로그인 없이 보며, 사전 렌더링·sitemap 대상이다([seo.md](seo.md)). 들어오는 곳: 전체 운세의 사주 기초 바로가기 아래, 사주 기초 본문 아래. 검증 수치는 `apps/web/src/lib/accuracy.ts` 에 있고 [SAJU_ENGINE.md §4.1](../SAJU_ENGINE.md)과 같아야 한다.
@@ -27,6 +27,7 @@
 
 | 구분 | 경로 |
 |---|---|
+| 머리말·마이페이지 패널 | `apps/web/src/components/HeaderActions.tsx`(질문권 알약·문의하기·☰), `apps/web/src/components/MyDrawer.tsx`(패널, `CREDITS_ANCHOR`), `apps/web/src/components/ui.tsx`(`PageHeader` 의 `actions`), `apps/web/src/hooks/useLogout.ts` |
 | 화면 | `apps/web/src/pages/BirthFormPage.tsx`(`BirthForm`: 입력·추가·수정 공용), `apps/web/src/pages/ConfirmPage.tsx`, `apps/web/src/pages/ResultPage.tsx`, `apps/web/src/pages/MySajuPage.tsx`, `apps/web/src/pages/SummaryPage.tsx`, `apps/web/src/pages/BasicsPage.tsx`, `apps/web/src/pages/AccuracyPage.tsx`, `apps/web/src/pages/MiscPages.tsx`(`MansePage`), `apps/web/src/pages/LandingPage.tsx` |
 | 공통 본문 | `apps/web/src/components/ReadingView.tsx`(결과·내 사주 공용, 결제 시트 선택), `apps/web/src/components/ReadingSection.tsx`(`navLabel`, 잠금 카드), `apps/web/src/components/PillarTable.tsx`, `apps/web/src/components/ElementBars.tsx`, `apps/web/src/components/DaeunTimeline.tsx`, `apps/web/src/components/TermSheet.tsx`, `apps/web/src/components/BasicsDialog.tsx` |
 | 웹 로직 | `apps/web/src/lib/birth.ts`(폼 검증·변환, 도시 목록, `sameBirth`·`draftProfileFields`), `apps/web/src/lib/sajuSummary.ts`(`buildSajuSummary`, `summaryToText`, `chartToAiPrompt`), `apps/web/src/lib/sajuBasics.ts`, `apps/web/src/lib/accuracy.ts`(계산 방법 화면 메타·검증 수치), `apps/web/src/lib/storage.ts` |
@@ -35,7 +36,7 @@
 | 권한 판정 | `apps/api/src/modules/reports/service.ts`(`access`) |
 | 계산 엔진 | `packages/saju-core/src/chart.ts`, `packages/saju-core/src/calendar.ts`, `packages/saju-core/src/basics.ts`, `packages/saju-core/src/elements.ts`, `packages/saju-core/src/shinsal.ts`, `packages/saju-core/src/relations.ts`, `packages/saju-core/src/luck.ts` |
 | 계약 | `packages/shared/src/index.ts`(`birthInputSchema`, `chartRequestSchema`, `profileCreateSchema`), `packages/shared/src/profile.ts`(관계 목록) |
-| 테스트 | `packages/saju-core/test/pillars.test.ts`, `packages/saju-core/test/analysis.test.ts`, `packages/saju-core/test/astro-crosscheck.test.ts`(astronomy-engine 독립 검증), `apps/web/src/lib/__tests__/aiPrompt.test.ts`(AI에 물어볼 글), `apps/api/test/api.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/plain-reading.test.ts`, `apps/web/src/pages/__tests__/ResultPage.test.tsx`, `apps/web/src/lib/__tests__/core.test.ts`, `apps/api/test/plain-tone.test.ts`, `e2e/onboarding.spec.ts`, `e2e/input-validation.spec.ts`, `e2e/profile-edit.spec.ts`, `e2e/summary.spec.ts`, `e2e/basics.spec.ts`, `e2e/content.spec.ts`(만세력) |
+| 테스트 | `packages/saju-core/test/pillars.test.ts`, `packages/saju-core/test/analysis.test.ts`, `packages/saju-core/test/astro-crosscheck.test.ts`(astronomy-engine 독립 검증), `apps/web/src/lib/__tests__/aiPrompt.test.ts`(AI에 물어볼 글), `apps/api/test/api.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/plain-reading.test.ts`, `apps/web/src/pages/__tests__/ResultPage.test.tsx`, `apps/web/src/lib/__tests__/core.test.ts`, `apps/api/test/plain-tone.test.ts`, `e2e/onboarding.spec.ts`, `e2e/input-validation.spec.ts`, `e2e/profile-edit.spec.ts`, `e2e/summary.spec.ts`, `e2e/basics.spec.ts`, `e2e/content.spec.ts`(만세력), `apps/web/src/components/__tests__/HeaderActions.test.tsx`, `e2e/header-actions.spec.ts`(머리말 버튼·마이페이지 패널) |
 
 ## API / 데이터 모델
 
@@ -82,6 +83,16 @@
 - **수정(PATCH)**: 보낸 필드만 바꾼다. 관계를 빼고 이름만 보내면 관계는 그대로다.
 - **구매 뒤 출생 정보 수정 금지**: 그 프로필에 묶인 구매가 있으면 출생 정보를 바꾸는 PATCH 는 409 다. 묶인 구매는 `report:` 로 시작하고 그 프로필 ID 가 들어간 권한(궁합 `report:compatibility:<A>:<B>` 는 두 사람 모두), 그리고 상세를 연 택일 결과(`taekil:reading:<결과 ID>`, 그 결과의 본인이나 상대가 이 프로필)다. 권한이 프로필 ID 에 묶여 있으므로, 출생 정보를 바꿔 다른 사람 풀이에 재사용하는 것을 막으려는 규칙이다. 이름·관계 수정과 삭제는 막지 않는다.
 - **삭제**: 구매 여부로 막지 않는다. 지우기 전에 이 프로필로 산 리포트 중 아직 만들지 않은 것을 먼저 만들고, 리포트는 보관함에 '삭제된 프로필'로 남는다([reports.md](reports.md)).
+
+### 마이페이지 패널
+
+머리말 ☰(`HeaderActions`)로 여는 패널(`MyDrawer`)이다. 첫 화면(`/`)과 하단 탭 첫 화면들(`/today`, `/saju`, `/compatibility`, `/ask`, `/tarot`, `/my`, `/menu`)의 머리말에 같은 버튼 묶음이 있다. 사주 상세(`/saju/:profileId`)처럼 뒤로가기가 있는 하위 화면과 관리자 화면에는 없다. `PageHeader` 에 `actions` 를 주면 제목이 왼쪽으로 가고 오른쪽이 [기존 버튼][버튼 묶음] 차례가 된다. 기존 오른쪽 버튼은 그대로 둔다: 오늘의 사주 고르기(`서윤 ▾`), 내 사주의 사주 추가(+), 타로의 기록, 마이의 설정(톱니바퀴), 물어보기의 질문권 버튼(누르면 그 자리에서 사는 창. 그래서 물어보기는 머리말 알약을 그리지 않는다).
+
+- **모양**: 모바일 틀(가운데 480px) 안에서 오른쪽에 붙어 밀려 나오고(폭 `min(88%, 380px)`, 280ms, 움직임 줄이기 설정이면 나타나기만), 왼쪽은 어두운 배경(`--scrim`)이다. 틀 안에 그리는 것은 `.fixed.inset-0` 틀 규칙 그대로다([결정 기록](../decisions/2026-12-mobile-frame.md)). 위에 제목 '마이페이지'와 닫기 버튼.
+- **접근성**: `role="dialog"` `aria-modal`, 제목으로 이름을 붙인다. ☰ 버튼은 '마이페이지 열기', `aria-haspopup="dialog"`·`aria-expanded`·열렸을 때 `aria-controls`. Esc·배경 누르기·닫기 버튼으로 닫고, 열린 동안 본문 스크롤을 잠근다. Tab 은 패널 안에서만 돈다. 같은 화면에서 닫으면 ☰ 버튼으로 포커스가 돌아온다. 앱 뒤로가기(`yd:back`)·토스 뒤로가기(`useSheetHistory`)로도 닫힌다. 경로가 바뀌면 닫히고, 패널 안 링크는 지금 화면과 같은 주소여도 누르면 닫힌다.
+- **내용(위에서부터)**: ① 로그인 상태 — 회원은 로그인 방법('카카오 로그인' 등)·이름·이메일, 게스트·로그아웃 상태는 로그인·회원가입 버튼(예전 첫 화면 머리말 버튼, `?next=` 지금 화면), 토스는 토스 계정 안내([auth.md](auth.md#로그인-진입점--머리말-버튼과-마이페이지-패널2026-12-13)). ② 저장한 사주 — 대표 사주(없으면 첫 사주) 바로 가기(`/saju/:id`)와 '관리'(`/my`), 하나도 없으면 등록 안내와 '내 사주 등록하기'(`/profiles/new?save=1&relation=self&next=/saju`). 세션이 있으면 목록을 받은 뒤에 그린다. ③ AI 상담 질문권 — 지갑 잔액(마이와 같은 `useWallet`, 게스트 세션도 지갑이 있으면 보인다)과 '질문권 사러 가기'(`/store#credits`). 지갑이 없거나 토스 미니앱이면 칸이 없다. ④ 메뉴 — 오늘의 운세(웹 하단 탭 첫 칸이 홈이라 여기에도 둔다), 문의하기(`/support`), 결제 내역, 내 리포트 보관함, 타로 기록(토스 제외), 이용권 · 리포트 구매(토스는 '리포트 구매'), 전체 운세, 설정. ⑤ 회원이면 로그아웃(토스 제외)·회원탈퇴(설정의 탈퇴 확인 창). ⑥ 남색 바닥글(테마와 관계없이 밤하늘 남색) — 이용약관·개인정보 처리방침·청약 철회·환불 규정, 값이 있으면 사업자정보 확인 링크와 사업자 정보 한 줄(첫 화면 바닥글과 같은 `VITE_BIZ_*`).
+- **질문권 알약**: 회원(게스트 아님)이고 지갑을 받았고 토스 미니앱이 아닐 때만 보인다. 글자는 숫자만, 접근 가능한 이름은 '질문권 n회, 질문권 사러 가기'. 이용권 화면은 `#credits` 로 들어오면 상품 목록을 받은 뒤 'AI 상담 질문권' 묶음으로 스크롤한다.
+- 우리에게 없는 기능(선물하기·쿠폰 등록·재화 교환)과 가짜 숫자는 두지 않는다.
 
 ### 풀이의 결정성
 

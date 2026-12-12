@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Page } from '@/components/AppShell';
+import { HeaderActions } from '@/components/HeaderActions';
 import { AccuracyLink, BasicsLink, FortuneDirectory, MoreMenu, RelatedLinks } from '@/components/MoreMenu';
 import { ProductCardGrid } from '@/components/ProductCardGrid';
 import { TaekilEntryCard } from '@/components/TaekilEntryCard';
@@ -38,7 +39,7 @@ function BackHeader({ title, width = 'medium' }: { title: string; width?: PageWi
 export function MenuPage() {
   return (
     <div className="min-h-page pb-10 lg:pb-16">
-      <PageHeader title="전체 운세" width="wide" />
+      <PageHeader title="전체 운세" width="wide" actions={<HeaderActions />} />
       <Page width="wide">
         <div className="lg:hidden">
           <ProductCardGrid className="mt-4" />

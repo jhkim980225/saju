@@ -59,7 +59,9 @@ test('로그아웃하면 세션이 지워지고 랜딩으로 돌아간다', asyn
   await page.getByRole('button', { name: '로그아웃' }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('link', { name: '로그인' })).toBeVisible();
+  // 첫 화면의 로그인·회원가입은 머리말 ☰ 마이페이지 패널 안에 있다
+  await page.getByRole('button', { name: '마이페이지 열기' }).click();
+  await expect(page.getByRole('dialog', { name: '마이페이지' }).getByRole('link', { name: '로그인', exact: true })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('yd.session'))).toBeNull();
 
   // 폐기된 refresh token 은 더 이상 쓸 수 없다

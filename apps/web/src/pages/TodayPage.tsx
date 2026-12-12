@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router';
 import { AdSlot } from '@/components/AdSlot';
 import { AttendanceCard, useAttendance } from '@/components/AttendanceCard';
 import { Page } from '@/components/AppShell';
+import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
 import { FortuneMonthCalendar } from '@/components/FortuneMonthCalendar';
 import { ToneBadge } from '@/components/FreeFortune';
@@ -123,6 +124,7 @@ export function TodayPage() {
               </button>
             ) : undefined
           }
+          actions={<HeaderActions />}
           width="wide"
         />
       )}

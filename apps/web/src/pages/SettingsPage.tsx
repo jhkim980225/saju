@@ -5,21 +5,21 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
-import { useCallback, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { SOCIAL_PROVIDER_LABEL, SOCIAL_PROVIDERS, type AuthTokensDto, type SocialProvider } from '@saju/shared';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
 import { toast } from '@/components/Toast';
 import { Button, Card, Field, IconButton, PageHeader, Segmented, TextInput, Toggle } from '@/components/ui';
 import { qk, useConfig } from '@/hooks/queries';
+import { useLogout } from '@/hooks/useLogout';
 import { ApiError, api, friendlyMessage } from '@/lib/api';
 import { t } from '@/lib/copy';
 import { BUSINESS } from '@/lib/legal';
 import { IS_TOSS, native, nativePlatform } from '@/lib/platform';
 import { isMember, useSession } from '@/lib/session';
 import { startSocial } from '@/lib/socialLogin';
-import { storage } from '@/lib/storage';
 import { useTheme, type ThemeMode } from '@/lib/theme';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -35,14 +35,19 @@ export function SettingsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const user = useSession((s) => s.user);
-  const refreshToken = useSession((s) => s.refreshToken);
   const clear = useSession((s) => s.clear);
   const setUser = useSession((s) => s.setUser);
   const theme = useTheme();
   const config = useConfig();
   const member = isMember(user);
   const supportEmail = config.data?.supportEmail || BUSINESS.EMAIL || null;
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  // 마이페이지 패널의 '회원탈퇴'는 이 화면으로 오면서 탈퇴 확인 창을 바로 연다(state.confirmDelete)
+  const location = useLocation();
+  const [confirmDelete, setConfirmDelete] = useState(() => member && Boolean((location.state as { confirmDelete?: boolean } | null)?.confirmDelete));
+  useEffect(() => {
+    // 새로고침·뒤로가기로 다시 들어왔을 때 확인 창이 또 열리지 않게 기록의 state 를 비운다
+    if ((location.state as { confirmDelete?: boolean } | null)?.confirmDelete) navigate('.', { replace: true, state: null });
+  }, [location.state, navigate]);
   const [changePassword, setChangePassword] = useState(false);
   const closeChangePassword = useCallback(() => setChangePassword(false), []);
   // 서버에 저장된 값(게스트 포함, 값이 없는 예전 응답은 켜짐)으로 시작하고, 이 기기에서 끈 적이 있으면 꺼짐이다
@@ -50,19 +55,7 @@ export function SettingsPage() {
   // 푸시는 앱에서만 받는다 — 웹에는 푸시 토큰을 등록하는 경로가 없어서 토글을 보이지 않는다
   const canPush = !IS_TOSS && nativePlatform() !== 'web';
 
-  const logout = async () => {
-    // 이 기기의 푸시 토큰을 계정에서 해제 (앱 계층이 저장한 "userId|platform|token")
-    const mark = storage.get('yd.native.pushToken');
-    const token = mark?.split('|').slice(2).join('|');
-    if (token) {
-      await api.unregisterPush(token).catch(() => undefined);
-      storage.remove('yd.native.pushToken');
-    }
-    if (refreshToken) await api.logout(refreshToken).catch(() => undefined);
-    clear();
-    qc.clear();
-    navigate('/', { replace: true });
-  };
+  const logout = useLogout();
   const deleteAccount = useMutation({
     mutationFn: () => api.deleteMe(),
     onSuccess: () => {

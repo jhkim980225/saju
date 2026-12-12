@@ -1,8 +1,9 @@
 import type { ProductDto } from '@saju/shared';
 import { ArrowLeft, ChevronRight, Loader2, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { TermsConsent } from '@/components/TermsConsent';
+import { CREDITS_ANCHOR } from '@/components/MyDrawer';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
 import { useOpenReport } from '@/components/OpenReportCard';
@@ -15,11 +16,12 @@ import { IS_TOSS } from '@/lib/platform';
 import { won } from '@/lib/format';
 import { friendlyMessage } from '@/lib/api';
 
-const GROUPS: { title: string; match: (p: ProductDto) => boolean }[] = [
+const GROUPS: { title: string; match: (p: ProductDto) => boolean; anchor?: string }[] = [
   { title: '사주 리포트', match: (p) => p.type === 'one_time' && !isTopicReportProduct(p) },
   // 연애·결혼운 · 재물·직업운 — 프로필 하나에 대한 주제별 리포트
   { title: '주제별 리포트', match: isTopicReportProduct },
-  { title: 'AI 상담 질문권', match: (p) => p.type === 'credit_pack' },
+  // 머리말 질문권 알약·마이페이지 패널의 '질문권 사러 가기'가 /store#credits 로 이 묶음에 바로 온다
+  { title: 'AI 상담 질문권', match: (p) => p.type === 'credit_pack', anchor: CREDITS_ANCHOR },
 ];
 
 const isYearly = (p: ProductDto) => p.grants.some((g) => g.startsWith('report:yearly'));
@@ -79,6 +81,12 @@ export function StorePage() {
   useEffect(() => {
     if (error) errorRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [error]);
+  // /store#credits — 상품 목록을 받은 뒤 질문권 묶음으로 옮긴다
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!data || hash !== `#${CREDITS_ANCHOR}`) return;
+    document.getElementById(CREDITS_ANCHOR)?.scrollIntoView?.({ block: 'start' });
+  }, [data, hash]);
   const owned = useOwnedTopicReports();
   const openReport = useOpenReport();
   /** 프로필을 고르는 중인 상품이 주제별 리포트면 — 이미 산 프로필은 다시 사지 않고 바로 연다 */
@@ -137,7 +145,7 @@ export function StorePage() {
             const items = (data ?? []).filter((p) => g.match(p) && !p.requiresReading);
             if (items.length === 0) return null;
             return (
-              <section key={g.title}>
+              <section key={g.title} id={g.anchor} className="scroll-mt-20">
                 <h2 className="text-lg font-semibold">{g.title}</h2>
                 <ul className="mt-3 space-y-3">
                   {items.map((p) => (
