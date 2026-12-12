@@ -8,7 +8,8 @@ import { won } from '@/lib/format';
 import { isNativeApp } from '@/lib/platform';
 import { BottomSheet } from './BottomSheet';
 import { TermsConsent } from './TermsConsent';
-import { Badge, Button, cx } from './ui';
+import { ProductPicker, useEnsureSelection } from './ProductPicker';
+import { Button } from './ui';
 import { friendlyMessage } from '@/lib/api';
 
 /**
@@ -47,9 +48,8 @@ export function PaywallSheet({
       setError(null);
     }
   }, [open, productIds]);
-  useEffect(() => {
-    if (candidates.length && (!selected || !candidates.some((c) => c.id === selected))) setSelected(candidates[0]!.id);
-  }, [candidates, selected]);
+  // 첫 후보를 골라 둔다 — 화면이 넘긴 productIds 차례가 곧 권하는 차례다(예: 잠긴 풀이에서는 평생 사주분석서가 먼저)
+  useEnsureSelection(candidates, selected, setSelected);
 
   const product = candidates.find((c) => c.id === selected);
   const pay = async () => {
@@ -89,28 +89,9 @@ export function PaywallSheet({
         ))}
       </ul>
 
-      <div className="mt-5 space-y-2" role="radiogroup" aria-label="상품 선택">
-        {candidates.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="radio"
-            aria-checked={selected === p.id}
-            onClick={() => setSelected(p.id)}
-            className={cx('w-full rounded-2xl border p-4 text-left transition-colors', selected === p.id ? 'border-focus bg-surface' : 'border-line bg-canvas')}
-          >
-            <div className="flex items-center gap-2">
-              <span className="font-semibold">{p.name}</span>
-              {p.badge && <Badge tone="gold">{p.badge}</Badge>}
-            </div>
-            <p className="mt-1 text-sm text-ink-2">{p.description}</p>
-            <p className="mt-2 flex items-baseline gap-2">
-              <span className="tabular text-lg font-bold">{won(p.price)}</span>
-            </p>
-          </button>
-        ))}
-        {products && candidates.length === 0 && <p className="text-sm text-ink-3">지금 구매할 수 있는 상품이 없어요.</p>}
-      </div>
+      {/* 후보가 여럿이면(단품·패키지, 질문권 10회·30회) 라디오로 골라 아래 버튼 하나로 결제한다 — 상점과 같은 목록 */}
+      <ProductPicker products={candidates} value={selected} onChange={setSelected} label={t('store.pickLabel')} art={false} className="mt-5" />
+      {products && candidates.length === 0 && <p className="mt-5 text-sm text-ink-3">지금 구매할 수 있는 상품이 없어요.</p>}
 
       {error && (
         <p role="alert" className="mt-4 rounded-xl bg-subtle p-3 text-sm text-danger">
