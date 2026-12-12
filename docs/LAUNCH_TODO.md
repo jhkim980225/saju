@@ -29,7 +29,7 @@
 | 구글 로그인 | 2026-12-09 연결(Cloud 프로젝트 `daldalsaju`, 동의 화면 프로덕션 게시) | 없음. 로고를 넣으려면 구글 브랜드 인증이 필요하다 |
 | 카카오톡 공유 | 2026-12-09 켬 | 없음 |
 | 검색 등록 | Google Search Console 소유 확인·sitemap 제출 완료(2026-12-09, 478개 발견) | 네이버 서치어드바이저 등록 |
-| 메일 발송(Resend) | 없음 | 키·DNS 설정. 없으면 이메일 회원이 비밀번호를 되찾을 수 없다 |
+| 메일 발송(Cloudflare Email Service) | 코드·바인딩(`EMAIL`) 준비(2026-12-12). 발신 도메인 미등록이라 꺼짐 | 대시보드에서 `daldalsaju.com` 발신 도메인 등록 → `MAIL_FROM` 설정(6절). 없으면 이메일 회원이 비밀번호를 스스로 되찾을 수 없다 |
 | 고객센터 이메일 | 2026-12-11 설정(`SUPPORT_EMAIL` 운영 비밀 값, `VITE_BIZ_EMAIL`) | 없음 |
 | 사업자 정보 | 2026-12-11 입력(상호·대표자·사업자등록번호·주소·전화, `apps/web/.env`) | 통신판매업 신고번호는 2027년 거래 50회를 넘으면 신고 뒤 추가 |
 | 분석(GA4 등) | 없음 | 측정 ID 발급 |
@@ -58,7 +58,7 @@
 - [x] **구글**(2026-12-09): Cloud 프로젝트 `daldalsaju` 에 OAuth 동의 화면(앱 이름 '달달사주', 외부, 홈페이지·처리방침·약관 링크)과 웹 클라이언트 '달달사주 웹'을 만들고 프로덕션으로 게시했다. 리디렉션 URI 는 `daldalsaju.com`·`www`·`localhost:5173` 의 `/auth/callback/google`.
 - [ ] (선택) **카카오 비즈 앱 전환**: 카카오 디벨로퍼스 앱 '달달사주'(ID 1685745)를 비즈 앱으로 바꾸면 이메일 동의항목을 켤 수 있다. 사업자 번호가 없으면 본인 인증과 카카오비즈니스 약관 동의가 필요하다. 바꾼 뒤에는 서버 요청 범위에 이메일을 더해야 한다([AUTH_PUSH.md](./AUTH_PUSH.md) 3-1).
 - [ ] (선택) 카카오 '연결 해제 웹훅' 설정: 카카오 쪽에서 연결을 끊은 회원 정보를 받는다. 지금은 설정하지 않았다.
-- [ ] **이메일 가입 유지 여부 결정**: 메일 발송과 고객센터 이메일이 모두 없어서 이메일 회원은 비밀번호를 잊으면 되찾을 수 없다. 이메일 가입을 닫고 소셜 로그인만 받을지, Resend 키나 고객센터 이메일을 넣고 유지할지 정한다.
+- [ ] **이메일 가입 유지 여부 결정**: 메일 발송과 고객센터 이메일이 모두 없어서 이메일 회원은 비밀번호를 잊으면 되찾을 수 없다. 이메일 가입을 닫고 소셜 로그인만 받을지, 메일(6절)을 켜고 유지할지 정한다.
 
 ## 5. 검색·유입
 
@@ -70,7 +70,12 @@
 
 ## 6. 메일
 
-- [ ] Resend 가입 → 발송 도메인(`daldalsaju.com`) DNS 레코드 추가 → API 키를 운영 비밀 값으로 넣는다. 켜지면 가입 이메일 인증과 비밀번호 재설정 메일이 동작한다.
+Cloudflare Email Service(Workers 유료 요금제, 월 3,000통 포함)로 보낸다. Worker 의 메일 바인딩(`EMAIL`)은 `wrangler.jsonc` 에 들어 있고, `MAIL_FROM` 을 넣어야 켜진다. 켜지면 가입 이메일 인증이 필수가 되고 비밀번호 재설정 메일이 동작한다. 자세한 절차와 오류 code: [ENV_KEYS.md](./ENV_KEYS.md) §6.
+
+- [ ] Cloudflare 대시보드 > Compute > Email Service > Email Sending > **Onboard Domain** 에서 `daldalsaju.com` 등록. 발송용 DNS 레코드는 자동으로 추가된다. 도메인 상태가 발송 가능으로 바뀌는지 확인한다.
+- [ ] DNS 에 기존 DMARC 레코드(`_dmarc` TXT)가 있으면 하나만 남았는지, 정책(`p=`)이 발송을 막지 않는지 확인한다.
+- [ ] `apps/api` 에서 `npx wrangler secret put MAIL_FROM` → `달달사주 <no-reply@daldalsaju.com>` (또는 `wrangler.jsonc` vars 에 적고 배포). 메일 바인딩이 들어간 코드가 먼저 배포돼 있어야 한다.
+- [ ] `/api/v1/config` 의 `features.mail`·`auth.emailVerification` 이 `true` 인지 보고, 본인 메일로 가입 인증번호와 비밀번호 찾기 메일을 받아 본다. 오지 않으면 `npx wrangler tail dalbit-saju` 의 `E_…` code 를 보고, 바로 못 고치면 `npx wrangler secret delete MAIL_FROM` 으로 끈다.
 
 ## 7. 앱 출시(보류 중)
 

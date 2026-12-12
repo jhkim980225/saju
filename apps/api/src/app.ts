@@ -10,7 +10,7 @@ import { safeErrorText } from './lib/log.js';
 import { withBackground } from './lib/alert.js';
 import { ERROR_CODES } from '@saju/shared';
 import { SajuInputError } from '@saju/core';
-import type { AppConfig } from './config/env.js';
+import { withBindings, type AppConfig } from './config/env.js';
 import type { Db } from './db/client.js';
 import { AppError, unauthorized } from './lib/errors.js';
 import { rateLimit, type AppContext, type AppEnv, type AuthUser, type RateLimiter, type RouteKit } from './lib/http.js';
@@ -73,7 +73,8 @@ export interface App {
 }
 
 export function buildApp(opts: { config: AppConfig; db: Db; deps?: ServiceDeps; rateLimiters?: RateLimiters }): App {
-  const { config } = opts;
+  // 바인딩으로 켜지는 기능(Cloudflare 메일)을 설정에 반영한다 — 라우트·서비스는 모두 이 config.features 를 본다
+  const config = withBindings(opts.config, { mail: Boolean(opts.deps?.sendEmail) });
   const services = createServices(config, opts.db, opts.deps);
   const ctx: AppContext = { config, db: opts.db, services };
   const limits = opts.rateLimiters ?? {};

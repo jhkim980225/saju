@@ -25,7 +25,7 @@ export function configRoutes({ ctx }: RouteKit) {
         push: cfg.features.push,
         iapApple: cfg.features.appleIap || (cfg.PAYMENT_PROVIDER === 'mock' && !cfg.isProd),
         iapGoogle: cfg.features.googleIap || (cfg.PAYMENT_PROVIDER === 'mock' && !cfg.isProd),
-        /** 비밀번호 재설정 메일(Resend) — false 면 웹이 문의 안내로 대체 */
+        /** 비밀번호 재설정 메일(Cloudflare 메일 바인딩 또는 Resend) — false 면 웹이 문의 안내로 대체 */
         mail: cfg.features.mail,
         /** 토스 미니앱 — 서버에 mTLS 바인딩과 상품 SKU 가 있을 때만 켜진다 */
         tossAuth: ctx.services.tossAuth.enabled(),

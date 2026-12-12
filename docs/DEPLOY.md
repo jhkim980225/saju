@@ -6,9 +6,9 @@
 
 | 항목 | 내용 |
 |---|---|
-| 계정 | Cloudflare 계정 + **Workers Paid 플랜**(계정당 월 $5). 이 Worker 와 D1·Queues·Cron 은 기본 포함 사용량 안에서 이 플랜으로 충분하다. 같은 계정의 다른 프로젝트도 이 플랜을 같이 쓴다 |
+| 계정 | Cloudflare 계정 + **Workers Paid 플랜**(계정당 월 $5). 이 Worker 와 D1·Queues·Cron·Email Sending(손님 주소 발송, 월 3,000통 포함)은 기본 포함 사용량 안에서 이 플랜으로 충분하다. 같은 계정의 다른 프로젝트도 이 플랜을 같이 쓴다 |
 | 도메인 | Cloudflare DNS 에 올라간 도메인(네임서버가 Cloudflare). Custom Domain 연결에 필요하다 |
-| 키 | 필수: JWT 시크릿 2개, 관리자 토큰, 그로블 웹훅 시크릿·결제창 링크. 선택: Anthropic, Resend(메일: 비밀번호 재설정과 이메일 가입 인증번호. 넣으면 이메일 가입에 인증이 필수가 되므로 발신 도메인 인증과 실제 수신 확인을 먼저 한다), 소셜 로그인, FCM. 목록과 secret·vars 구분은 [`ENV_KEYS.md`](./ENV_KEYS.md) |
+| 키 | 필수: JWT 시크릿 2개, 관리자 토큰, 그로블 웹훅 시크릿·결제창 링크. 선택: Anthropic, 메일 발신자 `MAIL_FROM`(비밀번호 재설정과 이메일 가입 인증번호. Cloudflare Email Service 바인딩 `EMAIL` 로 보낸다. 넣으면 이메일 가입에 인증이 필수가 되므로 Email Sending 에 발신 도메인을 먼저 등록하고 넣은 바로 뒤 실제 수신을 확인한다. 절차는 [`ENV_KEYS.md`](./ENV_KEYS.md) §6), 소셜 로그인, FCM. 목록과 secret·vars 구분은 [`ENV_KEYS.md`](./ENV_KEYS.md) |
 | 작업 PC | Node 22.13+ · npm. 저장소를 받고 `npm install` (wrangler 는 개발 의존성으로 함께 설치된다). 서버·Docker·DB 설치는 필요 없다 |
 
 ## 1. 처음 한 번
@@ -34,7 +34,8 @@ npx wrangler secret put JWT_REFRESH_SECRET
 npx wrangler secret put ADMIN_API_TOKEN
 npx wrangler secret put GROBLE_WEBHOOK_SECRET
 npx wrangler secret put GROBLE_PRODUCT_LINKS
-# 선택: ANTHROPIC_API_KEY, RESEND_API_KEY, MAIL_FROM, SUPPORT_EMAIL, FCM_*, 소셜 로그인 키 …
+# 선택: ANTHROPIC_API_KEY, MAIL_FROM(발신 도메인 등록 뒤, ENV_KEYS.md §6), SUPPORT_EMAIL, FCM_*, 소셜 로그인 키 …
+# RESEND_API_KEY 는 Cloudflare 메일 바인딩(EMAIL) 대신 Resend 로 보낼 때만
 ```
 
 비밀이 아닌 설정은 `wrangler.jsonc` 의 `vars` 에서 고친다. 최소한 아래 세 값을 운영 도메인에 맞춘다.
@@ -74,6 +75,7 @@ Custom Domain 은 `wrangler.jsonc` 의 `routes`(`custom_domain: true`)에 적혀
 - [ ] `https://도메인` 첫 화면. `www` 를 쓰면 `www` 도 Custom Domain 으로 붙이거나 본 도메인으로 보내는 리디렉션을 둔다
 - [ ] 비회원 사주 입력 → 결과, 오늘의 운세, 띠별·별자리·꿈해몽 페이지 열림(사전 렌더링한 `/zodiac/…` 같은 주소를 새로고침해도 열리는지)
 - [ ] 이메일 가입·로그인, (키 있으면) 카카오 로그인
+- [ ] (`MAIL_FROM` 있으면) 본인 메일로 가입 인증번호·비밀번호 찾기 메일 수신. 바인딩 목록에 `env.EMAIL (Send Email)` 이 보이는지는 `npx wrangler deploy --dry-run` 으로도 확인된다([`ENV_KEYS.md`](./ENV_KEYS.md) §6)
 - [ ] 그로블 결제 1건: 결제창 → 결제 → 웹훅 수신 → 상품 열림 ([`PAYMENTS.md`](./PAYMENTS.md) §3.5). 환불 1건까지
 - [ ] (AI 키 있으면) 유료 리포트 열기 → 'AI가 문장을 다듬고 있어요 n/전체' → 최종본. Queue 가 도는지 확인하는 항목이다
 - [ ] `https://도메인/sitemap.xml`, `/robots.txt` 열림 → 네이버 서치어드바이저·구글 서치콘솔에 등록

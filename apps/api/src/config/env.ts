@@ -101,9 +101,9 @@ const schema = z.object({
   /** 매일 08:00 KST 오늘의 운세 푸시 발송 — Worker 예약 실행(wrangler.jsonc triggers.crons)이 이 값이 true 일 때만 보낸다 */
   DAILY_PUSH_ENABLED: bool,
 
-  // 메일 (Resend HTTPS API) — 비밀번호 재설정 링크·가입 인증번호 발송
+  // 메일 — 비밀번호 재설정 링크·가입 인증번호 발송. Cloudflare Email Service 바인딩(EMAIL, wrangler.jsonc send_email)이 있으면 그쪽, 없으면 Resend HTTPS API
   RESEND_API_KEY: opt,
-  /** 발신자. 예: `달달사주 <no-reply@daldalsaju.com>` (Resend 에 도메인 인증 필요) */
+  /** 발신자. 예: `달달사주 <no-reply@daldalsaju.com>` (Cloudflare Email Sending 또는 Resend 에 발신 도메인 등록 필요). 없으면 메일이 꺼진다 */
   MAIL_FROM: opt,
   /** 고객 문의 주소 — 결제 내역·비밀번호 찾기 화면과 약관·처리방침 본문의 문의처(사업자 이메일보다 먼저) */
   SUPPORT_EMAIL: opt,
@@ -177,7 +177,10 @@ export type AppConfig = z.infer<typeof schema> & {
     google: boolean;
     apple: boolean;
     push: boolean;
-    /** 메일(Resend) — 비밀번호 재설정 링크, 가입 이메일 인증번호(켜져 있으면 이메일 가입에 인증이 필수) */
+    /**
+     * 메일 — 비밀번호 재설정 링크, 가입 이메일 인증번호(켜져 있으면 이메일 가입에 인증이 필수).
+     * MAIL_FROM 과 함께 Resend 키(RESEND_API_KEY) 또는 Cloudflare 메일 바인딩(EMAIL)이 있으면 켜진다. 바인딩 쪽은 withBindings 가 반영한다
+     */
     mail: boolean;
   };
 };
@@ -241,7 +244,24 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
       google: Boolean(c.GOOGLE_CLIENT_ID && c.GOOGLE_CLIENT_SECRET),
       apple: Boolean(c.APPLE_CLIENT_ID && c.APPLE_TEAM_ID && c.APPLE_KEY_ID && c.APPLE_PRIVATE_KEY),
       push: Boolean(c.FCM_PROJECT_ID && c.FCM_CLIENT_EMAIL && c.FCM_PRIVATE_KEY),
+      // 바인딩(Cloudflare 메일)으로 켜지는 경우는 문자열 설정만으로 알 수 없어 buildApp 이 withBindings 로 더한다
       mail: Boolean(c.RESEND_API_KEY && c.MAIL_FROM),
     },
   };
+}
+
+/** 문자열이 아닌 Worker 바인딩이 있는지 — buildApp 이 주입된 의존성(ServiceDeps)을 보고 채운다 */
+export interface BindingPresence {
+  /** Cloudflare Email Service 의 send_email 바인딩(EMAIL) */
+  mail?: boolean;
+}
+
+/**
+ * 바인딩으로 켜지는 기능을 설정에 반영한다. loadConfig 는 문자열(vars·시크릿)만 읽으므로
+ * 메일은 Resend 키가 없어도 Cloudflare 메일 바인딩 + MAIL_FROM 이 있으면 켜진다. 바뀌는 것이 없으면 같은 객체를 돌려준다
+ */
+export function withBindings(config: AppConfig, bindings: BindingPresence): AppConfig {
+  const mail = config.features.mail || Boolean(bindings.mail && config.MAIL_FROM);
+  if (mail === config.features.mail) return config;
+  return { ...config, features: { ...config.features, mail } };
 }

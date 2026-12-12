@@ -34,7 +34,7 @@
                      └──────┬───────────────────────────┬────────────────────────────────┘
                             │                           │ 외부 연동(키 없으면 목업 또는 꺼짐)
           ┌─────────────────▼──────┐   그로블(웹 결제) · 토스페이먼츠·포트원(대안) · App Store/Play
-          │ packages/saju-core      │   카카오·네이버·구글·Apple 로그인 · FCM · Anthropic · Resend
+          │ packages/saju-core      │   카카오·네이버·구글·Apple 로그인 · FCM · Anthropic · 메일
           │ 순수 TS 사주 계산 엔진   │   Discord(운영 알림) · 토스(미니앱, 보류)
           └─────────────────────────┘
           packages/shared: API 계약(zod 스키마 + DTO 타입), web 과 api 가 같이 쓴다
@@ -149,7 +149,7 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 | 토스페이먼츠·포트원 | 웹 결제 대안 | 코드만 있음 | `PAYMENT_PROVIDER` 변경 + 각 키 |
 | App Store·Google Play | 앱 인앱결제, 스토어 환불 알림 | 앱 출시 전 | Apple 키 4종, Google 키 2종 |
 | 카카오·네이버·구글·Apple | 소셜 로그인 | 꺼짐(키 없음) | 제공자별 키 |
-| Resend | 비밀번호 재설정 메일, 가입 이메일 인증번호(켜지면 이메일 가입에 인증 필수) | 꺼짐(키 없음, 가입은 인증 없이) | `RESEND_API_KEY` + `MAIL_FROM` |
+| Cloudflare Email Service(또는 Resend) | 비밀번호 재설정 메일, 가입 이메일 인증번호(켜지면 이메일 가입에 인증 필수) | 꺼짐(발신 도메인 미등록, 가입은 인증 없이) | `MAIL_FROM` + send_email 바인딩 `EMAIL`(또는 `RESEND_API_KEY`) |
 | FCM | 오늘의 운세 푸시(앱 전용) | 꺼짐(키 없음) | FCM 키 3종 + `DAILY_PUSH_ENABLED=true`(설정됨) |
 | AdSense·애드핏·AdMob | 웹 광고, 앱 보상형 광고 | 꺼짐 | 서버 `ADS_ENABLED` + 웹 빌드 `VITE_*` 키 |
 | GA4·메타·카카오 픽셀·카카오톡 공유 | 분석, 공유 | 꺼짐(웹 빌드에 키 없음) | `VITE_*` 키 |

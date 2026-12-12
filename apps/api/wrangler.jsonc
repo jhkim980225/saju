@@ -55,6 +55,10 @@
     { "name": "RATE_LIMIT_SESSION", "namespace_id": "73104", "simple": { "limit": 60, "period": 60 } }
   ],
 
+  // 메일 발송(Cloudflare Email Service · Email Sending) — 비밀번호 재설정 링크·가입 인증번호. src/modules/mail/service.ts
+  // 바인딩만으로는 켜지지 않고 MAIL_FROM 이 있어야 켜진다. 발신 도메인(daldalsaju.com)을 대시보드에서 등록한 뒤 MAIL_FROM 을 넣는다(docs/ENV_KEYS.md)
+  "send_email": [{ "name": "EMAIL" }],
+
   // 매일 23:00 UTC = 08:00 KST 오늘의 운세 푸시(DAILY_PUSH_ENABLED=true 이고 FCM 키가 있을 때만 보낸다)
   // 10분마다: 결제 확인 지연 알림·묶음 알림 정리(src/worker.ts). 08:00 KST 에는 운영 하루 요약도 보낸다
   "triggers": { "crons": ["0 23 * * *", "*/10 * * * *"] },

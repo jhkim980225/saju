@@ -4,11 +4,11 @@ import type { AppConfig } from '../../config/env.js';
 import { atomic } from '../../db/atomic.js';
 import type { Db } from '../../db/client.js';
 import { passwordResets, refreshTokens, users as usersTable, type User } from '../../db/schema.js';
-import { badRequest, notConfigured, unauthorized } from '../../lib/errors.js';
+import { badRequest, unauthorized } from '../../lib/errors.js';
 import { newId, randomToken } from '../../lib/ids.js';
 import { hashPassword, verifyPassword } from '../../lib/password.js';
 import { hashToken, signAccessToken } from '../../lib/tokens.js';
-import { MAIL_ENV_KEYS, type MailService } from '../mail/service.js';
+import { mailNotConfigured, type MailService } from '../mail/service.js';
 import { createResetMailThrottle } from './loginThrottle.js';
 import type { UserService } from '../users/service.js';
 
@@ -110,10 +110,10 @@ export function createAuthService(config: AppConfig, db: Db, users: UserService,
      * 재설정 메일 요청. 계정 유무를 응답으로 드러내지 않으므로 이메일 계정이 아니면 조용히 끝낸다.
      * 메일 연동이 없으면 501 (웹은 문의 안내로 대체).
      */
-    /** 재설정 메일을 보낼 수 있는가(Resend 설정) */
+    /** 재설정 메일을 보낼 수 있는가(Cloudflare 메일 바인딩 또는 Resend 설정) */
     mailEnabled: () => mail.enabled,
     async requestPasswordReset(email: string): Promise<void> {
-      if (!mail.enabled) throw notConfigured('비밀번호 재설정 메일(Resend)', MAIL_ENV_KEYS);
+      if (!mail.enabled) throw mailNotConfigured('비밀번호 재설정 메일');
       // 가입 여부와 관계없이 센다(응답은 항상 같다) — 한도를 넘으면 조용히 보내지 않는다
       if (!(await resetMailThrottle.take(email))) return;
       const user = await users.findByEmail(email);

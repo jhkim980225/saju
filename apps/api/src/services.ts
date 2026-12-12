@@ -11,7 +11,7 @@ import { createChatService } from './modules/chat/service.js';
 import { createGateways, type GatewayDeps } from './modules/commerce/providers/index.js';
 import { createCommerceService } from './modules/commerce/service.js';
 import { createCompatInviteService } from './modules/compatInvites/service.js';
-import { createMailService } from './modules/mail/service.js';
+import { createMailService, type SendEmail } from './modules/mail/service.js';
 import { createAdminService } from './modules/admin/service.js';
 import { createOpsService } from './modules/ops/service.js';
 import { createProfileService } from './modules/profiles/service.js';
@@ -41,6 +41,11 @@ export interface ServiceDeps {
   tossClient?: TossClient;
   /** 테스트용 — 소셜 로그인 외부 호출(토큰 교환·사용자 조회) 교체 */
   oauthFetch?: typeof fetch;
+  /**
+   * Cloudflare Email Service 발송(Worker 의 send_email 바인딩 EMAIL). 있으면 MAIL_FROM 과 함께 메일이 켜지고 Resend 대신 이 길로 보낸다.
+   * 테스트는 가짜 함수를 넣는다
+   */
+  sendEmail?: SendEmail;
 }
 
 export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}) {
@@ -48,7 +53,7 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const ops = createOpsService(config, db);
   const admin = createAdminService(db);
   const users = createUserService(config, db, ops);
-  const mail = createMailService(config);
+  const mail = createMailService(config, deps.sendEmail ? { sendEmail: deps.sendEmail } : {});
   const auth = createAuthService(config, db, users, mail);
   // 가입 이메일 인증번호 — 메일이 켜져 있을 때만 이메일 가입에 필수
   const emailVerification = createEmailVerificationService(config, db, users, mail);
