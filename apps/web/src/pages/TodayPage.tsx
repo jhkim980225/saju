@@ -9,11 +9,13 @@ import { AttendanceCard, useAttendance } from '@/components/AttendanceCard';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
+import { CategoryScores, ClosingCard, EnergyCard, MealsCard, SpotHelperCards, TipsCard } from '@/components/DailySections';
 import { FortuneMonthCalendar } from '@/components/FortuneMonthCalendar';
 import { ToneBadge } from '@/components/FreeFortune';
 import { ShareSheet } from '@/components/ShareSheet';
 import { KeyPointsCard } from '@/components/KeyPointsCard';
 import { MoreMenu } from '@/components/MoreMenu';
+import { ProductCardGrid } from '@/components/ProductCardGrid';
 import { MoonEmblem } from '@/components/Seal';
 import { BasisNote, Badge, Button, Card, EmptyState, ErrorState, PageHeader, ScoreBar, Spinner, cx } from '@/components/ui';
 import { useProducts, useProfiles } from '@/hooks/queries';
@@ -180,6 +182,13 @@ export function TodayPage() {
               {/* 출석 체크 — 모바일은 운세 카드 아래, PC 는 오른쪽 보조 영역(한 곳에만 그린다) */}
               {!desktop && attendance.data && <AttendanceCard data={attendance.data} className="mt-6" />}
 
+              {/* 하루를 길게 읽는 섹션 — 서버가 채우지 않은 선택 칸은 그리지 않는다 */}
+              {d.energy && d.energy.groups.length > 0 && <EnergyCard energy={d.energy} className="mt-6" />}
+              <CategoryScores categories={d.categories} className="mt-6" />
+              {d.tips && d.tips.length > 0 && <TipsCard tips={d.tips} className="mt-6" />}
+              {d.meals && d.meals.length > 0 && <MealsCard meals={d.meals} className="mt-6" />}
+              <SpotHelperCards spot={d.spot} helper={d.helper} className="mt-6" />
+
               <Card className="mt-6 lg:p-8">
                 <h3 className="font-semibold lg:text-xl lg:font-bold">{t('today.weekFlowTitle')}</h3>
                 <p className="mt-1 text-sm text-ink-3">원이 클수록 총운 점수가 높은 날이에요. 요일을 누르면 그날의 운세를 볼 수 있어요.</p>
@@ -223,19 +232,6 @@ export function TodayPage() {
                 </div>
               </Card>
 
-              <Card className="mt-4 lg:mt-6 lg:p-8">
-                <h3 className="font-semibold lg:text-xl lg:font-bold">분야별 운</h3>
-                <p className="mt-1 text-sm text-ink-3">100점에 가까울수록 흐름이 좋은 분야예요. 50점보다 낮은 분야는 평소보다 신중하게 다루는 게 좋아요.</p>
-                <ul className="mt-4 space-y-4 lg:mt-6 lg:space-y-6">
-                  {d.categories.map((c) => (
-                    <li key={c.key}>
-                      <div className="mb-1.5 flex items-center justify-between text-[15px] font-semibold">{c.label}</div>
-                      <ScoreBar score={c.score} label={c.label} />
-                      <p className="mt-1.5 text-sm leading-relaxed text-ink-2 lg:text-[15px]">{c.message}</p>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
             </div>
 
             <div className="lg:col-span-4">
@@ -307,6 +303,8 @@ export function TodayPage() {
                 {d.basis && <BasisNote>{d.basis}</BasisNote>}
               </Card>
 
+              {d.closing && <ClosingCard text={d.closing} className="mt-6" />}
+
               {/* PC 보조 영역 — 다른 날·다른 운세 바로가기 */}
               <Card className="mt-4 hidden lg:block lg:p-7">
                 <h3 className="font-semibold">{t('today.pc.moreTitle')}</h3>
@@ -361,6 +359,8 @@ export function TodayPage() {
         )}
 
         {!pcIntro && <MoreMenu exclude="/today" className="mt-10" />}
+        {/* 맨 아래 상품 카드 — 하단 탭 높이만큼의 여백은 AppShell 이 둔다 */}
+        {d && <ProductCardGrid title={t('today.sections.productsTitle')} limit={4} className="mt-10" />}
       </Page>
 
       {d && (
