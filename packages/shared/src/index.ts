@@ -1299,3 +1299,6 @@ export interface AdminUserDetailDto {
   /** 누적 이용량 */
   activity: { tarot: number; chatAnswers: number; reports: number };
 }
+
+// 문의하기(POST·GET /support/inquiries, 관리자 /admin/inquiries)
+export * from './support.js';

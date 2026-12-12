@@ -23,6 +23,11 @@ const AdminDashboardPage = lazyPage(() => import('./pages/admin/DashboardPage'),
 const AdminUsersPage = lazyPage(() => import('./pages/admin/UsersPage'), 'AdminUsersPage');
 const AdminUserDetailPage = lazyPage(() => import('./pages/admin/UserDetailPage'), 'AdminUserDetailPage');
 const AdminOrdersPage = lazyPage(() => import('./pages/admin/OrdersPage'), 'AdminOrdersPage');
+const AdminInquiriesPage = lazyPage(() => import('./pages/admin/InquiriesPage'), 'AdminInquiriesPage');
+const AdminInquiryDetailPage = lazyPage(() => import('./pages/admin/InquiriesPage'), 'AdminInquiryDetailPage');
+const SupportPage = lazyPage(() => import('./pages/SupportPage'), 'SupportPage');
+const SupportWritePage = lazyPage(() => import('./pages/SupportPage'), 'SupportWritePage');
+const SupportDetailPage = lazyPage(() => import('./pages/SupportPage'), 'SupportDetailPage');
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
 const LoginPage = lazyPage(() => import('./pages/AuthPages'), 'LoginPage');
 const SignupPage = lazyPage(() => import('./pages/AuthPages'), 'SignupPage');
@@ -157,6 +162,8 @@ export const routes = [
           { path: 'users', element: <AdminUsersPage /> },
           { path: 'users/:id', element: <AdminUserDetailPage /> },
           { path: 'orders', element: <AdminOrdersPage /> },
+          { path: 'inquiries', element: <AdminInquiriesPage /> },
+          { path: 'inquiries/:id', element: <AdminInquiryDetailPage /> },
         ],
       },
       { path: '/tarot/ask', element: <TarotAskPage /> },
@@ -173,6 +180,10 @@ export const routes = [
           { path: '/my/payments', element: <PaymentsPage /> },
           { path: '/my/reports', element: <ReportsPage /> },
           { path: '/my/settings', element: <SettingsPage /> },
+          // 문의하기 — 설정·결제 내역처럼 하단 탭 안에 둔다(헤더의 ? 버튼·마이에서 들어온다). 색인하지 않는다(pageMeta NOINDEX_PREFIXES)
+          { path: '/support', element: <SupportPage /> },
+          { path: '/support/write', element: <SupportWritePage /> },
+          { path: '/support/:id', element: <SupportDetailPage /> },
           { path: '/store', element: <StorePage /> },
           { path: '/manse', element: <MansePage /> },
           { path: '/basics', element: <BasicsPage /> },

@@ -141,6 +141,12 @@ export function createAdminService(db: Db) {
       ]);
       return { items: rows.map(orderDto), total: count?.n ?? 0, page, pageSize: ADMIN_PAGE_SIZE };
     },
+
+    /** 주문 한 건(관리자 표의 한 줄 모양) — 문의 상세가 이어 붙인 주문을 보여 줄 때 쓴다 */
+    async orderById(id: string): Promise<AdminOrderRowDto | null> {
+      const [row] = await db.select(orderColumns).from(orders).leftJoin(users, eq(users.id, orders.userId)).where(eq(orders.id, id));
+      return row ? orderDto(row) : null;
+    },
   };
 }
 export type AdminService = ReturnType<typeof createAdminService>;

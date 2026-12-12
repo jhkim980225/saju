@@ -69,6 +69,14 @@ import type {
   TaekilCreateDto,
   TaekilResultDto,
   TaekilSummaryDto,
+  AdminInquiryDetailDto,
+  AdminInquiryListDto,
+  AdminInquiryStatusFilter,
+  AdminInquiryTypeFilter,
+  AdminInquiryUpdateDto,
+  InquiryCreateDto,
+  InquiryDto,
+  InquirySummaryDto,
 } from '@saju/shared';
 import type { DreamInterpretDto, DreamInterpretationDto } from '@saju/shared/dream';
 import { API_BASE } from './config';
@@ -297,6 +305,15 @@ export const api = {
   registerPush: (token: string, platform: 'web' | 'ios' | 'android') => post<void>('/push/tokens', { token, platform }, 'required'),
   unregisterPush: (token: string) => request<void>('DELETE', '/push/tokens', { body: { token }, auth: 'required' }),
   rewardStatus: () => get<{ used: number; limit: number; remaining: number; creditsPerReward: number }>('/rewards/status', 'required'),
+  // 문의하기 — 게스트 토큰도 된다(남기기 전에 ensureSession)
+  createInquiry: (dto: InquiryCreateDto) => post<InquiryDto>('/support/inquiries', dto, 'required'),
+  inquiries: () => get<InquirySummaryDto[]>('/support/inquiries', 'required'),
+  inquiry: (id: string) => get<InquiryDto>(`/support/inquiries/${encodeURIComponent(id)}`, 'required'),
+  adminInquiries: (q: { q?: string; type: AdminInquiryTypeFilter; status: AdminInquiryStatusFilter; page: number }) =>
+    get<AdminInquiryListDto>(`/admin/inquiries?${new URLSearchParams({ ...(q.q ? { q: q.q } : {}), type: q.type, status: q.status, page: String(q.page) })}`, 'required'),
+  adminInquiry: (id: string) => get<AdminInquiryDetailDto>(`/admin/inquiries/${encodeURIComponent(id)}`, 'required'),
+  adminUpdateInquiry: (id: string, dto: AdminInquiryUpdateDto) => request<AdminInquiryDetailDto>('PATCH', `/admin/inquiries/${encodeURIComponent(id)}`, { body: dto, auth: 'required' }),
+
   /** 오늘(KST) 출석 — 같은 날 여러 번 불러도 한 번만 기록·지급한다 */
   attendanceCheck: () => post<AttendanceDto>('/attendance/check', {}, 'required'),
 

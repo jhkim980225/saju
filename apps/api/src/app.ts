@@ -36,6 +36,7 @@ import { taekilRoutes } from './modules/taekil/routes.js';
 import { compatInviteRoutes } from './modules/compatInvites/routes.js';
 import { adminRoutes } from './modules/admin/routes.js';
 import { opsRoutes } from './modules/ops/routes.js';
+import { supportRoutes } from './modules/support/routes.js';
 
 export type { AppContext, AuthUser } from './lib/http.js';
 
@@ -107,6 +108,8 @@ export function buildApp(opts: { config: AppConfig; db: Db; deps?: ServiceDeps; 
     adminLimit: rateLimit(limits.admin, 'admin'),
     // 같은 인증 제한 바인딩을 'invite' 키로 따로 센다 — 로그인 시도와 한도를 나눠 쓰지 않게
     inviteLimit: rateLimit(limits.auth, 'invite'),
+    // 문의 남기기도 같은 바인딩을 'support' 키로 따로 센다
+    supportLimit: rateLimit(limits.auth, 'support'),
   };
 
   const app = new Hono<AppEnv>();
@@ -187,6 +190,7 @@ export function buildApp(opts: { config: AppConfig; db: Db; deps?: ServiceDeps; 
   api.route('/compat-invites', compatInviteRoutes(kit));
   api.route('/', opsRoutes(kit));
   api.route('/', adminRoutes(kit));
+  api.route('/', supportRoutes(kit));
   app.route('/api/v1', api);
 
   return {

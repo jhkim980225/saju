@@ -6,7 +6,7 @@
 
 운영자 한 명이 관리 화면 없이 서비스를 지킬 수 있게 한다.
 
-- 돈과 장애에 관한 사건(가입, 결제, 환불, 부분 환불, 환불이 필요한 결제, 결제 확인 지연, AI 장애, 서버 오류, 결제 웹훅 검증 실패)을 Discord 채널로 바로 알린다.
+- 돈과 장애에 관한 사건(가입, 결제, 환불, 부분 환불, 환불이 필요한 결제, 결제 확인 지연, AI 장애, 서버 오류, 결제 웹훅 검증 실패)과 새 문의(유형만)를 Discord 채널로 바로 알린다.
 - 매일 08:00 KST 에 어제 하루의 수치를 한 메시지로 요약한다.
 - 모든 요청에 같은 규칙(요청 수 제한, 본문 크기, 오류 형식, 로그의 개인정보 제거, 응답 뒤 작업)을 적용하고, 같은 요청이 두 번 와도 질문권을 두 번 쓰지 않게 한다.
 - 개인정보가 담길 수 있는 처리 기록(요청 ID 선점, 광고 보상, 결제 웹훅, 로그인 실패 집계)을 보관 기간이 지나면 지운다.
@@ -44,6 +44,7 @@
 | AI 장애 | Anthropic 잔액 부족·키 오류·요청 한도·서버 장애(종류별 30분 창에 1회) | 잔액 부족이면 콘솔에서 충전 |
 | 서버 오류 | 처리하지 못한 500(같은 메서드·경로는 5분 창에 1회) | 로그에서 원인 확인 |
 | 같은 알림 N건 더 | 묶음 창이 끝난 뒤, 창 안에 같은 알림이 더 있었을 때. DB 장애 중 인스턴스 메모리로 센 창도 "DB 장애 중 이 인스턴스에서 센 수"로 보낸다 | 위와 같음 |
+| 새 문의 | 문의하기(`/support`)로 문의가 들어왔을 때(건마다). "📮 새 문의 1건 · <유형>"만 적고 본문·이메일·이름·회원 ID 는 넣지 않는다([support.md](support.md)) | 관리자 화면의 문의 메뉴에서 읽고 답변 |
 | 어제 요약 | 매일 08:00 KST | 없음 |
 | 고객센터 새 메일 | 고객센터 Gmail 에 메일이 왔을 때(5분마다 확인, 건수만). 서버가 아니라 Gmail 계정의 Apps Script(`scripts/gmail-inbox-alert.gs`)가 보낸다 | Gmail 에서 읽고 답장. 환불 요청이면 그로블에서 환불 |
 
@@ -51,7 +52,7 @@
 
 ### 관리자 화면(`/admin`)
 
-- 서비스의 하단 탭 대신 자체 틀(`pages/admin/AdminLayout.tsx`)을 쓴다. 서비스 화면은 PC 에서도 가운데 480px 모바일 틀이지만, 관리자 화면에 들어가면 `<html data-layout="wide">` 가 붙어 틀이 풀리고 화면 전체 폭을 쓴다(`App.tsx` RootLayout). 넓은 배치는 관리자 전용 폭 구간 `a-sm:`(640px)·`a-md:`(768px)·`a-lg:`(1024px)·`a-xl:`(1280px)으로만 나눈다(일반 `lg:` 등은 지워 두어 효과가 없다, [결정 기록](../decisions/2026-12-mobile-frame.md)). 1024px 이상은 왼쪽 사이드바(대시보드·회원·주문, 아래에 로그인한 관리자 이메일과 '서비스로 돌아가기'), 그보다 좁으면 위쪽 메뉴 줄이다.
+- 서비스의 하단 탭 대신 자체 틀(`pages/admin/AdminLayout.tsx`)을 쓴다. 서비스 화면은 PC 에서도 가운데 480px 모바일 틀이지만, 관리자 화면에 들어가면 `<html data-layout="wide">` 가 붙어 틀이 풀리고 화면 전체 폭을 쓴다(`App.tsx` RootLayout). 넓은 배치는 관리자 전용 폭 구간 `a-sm:`(640px)·`a-md:`(768px)·`a-lg:`(1024px)·`a-xl:`(1280px)으로만 나눈다(일반 `lg:` 등은 지워 두어 효과가 없다, [결정 기록](../decisions/2026-12-mobile-frame.md)). 1024px 이상은 왼쪽 사이드바(대시보드·회원·주문·문의, 아래에 로그인한 관리자 이메일과 '서비스로 돌아가기'), 그보다 좁으면 위쪽 메뉴 줄이다.
 - 관리자 계정(`role` admin)만 메뉴와 내용을 본다. 그 밖에는 '관리자 로그인' 칸(이메일·비밀번호만, 서비스 소개·소셜 버튼 없음)만 보인다. 관리자 계정은 이메일 계정이며, 관리자가 아닌 계정으로 로그인하면 "관리자 계정이 아니에요"를 알린다. 마이 메뉴 끝의 '운영 통계'도 관리자에게만 보인다.
 - 모든 `/admin` API 는 서버가 관리자인지 다시 확인한다(`x-admin-token` 도 받는다, `lib/admin.ts`). 요청 수 제한은 IP 당 60초 60회(`RATE_LIMIT_ADMIN`)다.
 - 검색에 노출하지 않는다(`NOINDEX_PREFIXES` 의 `/admin`, robots.txt Disallow).
@@ -72,21 +73,24 @@
 **주문(`/admin/orders`, `GET /admin/orders`)**
 - 상태(전체·결제 완료·환불 요청·결제 대기·실패·취소·환불)와 검색(주문 번호, 회원 ID, 회원 이메일 일부)으로 찾고 50건씩 넘긴다. 환불 요청은 결제 완료 주문 중 고객이 결제 내역에서 환불을 요청한 주문이다.
 
+**문의(`/admin/inquiries`, `GET·PATCH /admin/inquiries/:id`)**
+- 유형·상태로 거르고 회원 ID·이메일로 찾는다. 상세에서 본문·연락받을 이메일·관련 주문을 보고 답변을 쓰거나 상태(답변 대기·답변 완료·처리 완료)를 바꾼다. 규칙은 [support.md](support.md).
+
 **개인정보**
-- 고객 문의 응대(환불·질문권 지급)에 필요한 만큼 회원 이메일·ID 를 관리자에게만 보여 준다. 생년월일·질문 내용은 어떤 관리자 응답에도 넣지 않는다. 응답은 `Cache-Control: no-store` 다.
+- 고객 문의 응대(환불·질문권 지급)에 필요한 만큼 회원 이메일·ID 를 관리자에게만 보여 준다. 생년월일과 AI 상담·꿈·타로 질문 내용은 어떤 관리자 응답에도 넣지 않는다. 사용자가 운영자에게 보낸 문의 본문·연락받을 이메일만 문의 응답에 들어간다. 응답은 `Cache-Control: no-store` 다.
 
 ### 예약 실행
 
 | 크론(UTC) | 하는 일 |
 |---|---|
 | `*/10 * * * *` | 결제 확인 지연 확인, 끝난 묶음 창 정리('N건 더' 알림) |
-| `0 23 * * *`(08:00 KST) | 어제 요약, 오래된 기록 정리(하루 집계·요청 ID 선점·광고 보상·결제 웹훅 기록·지난 로그인 실패 집계), 오늘의 운세 푸시(조건부, [push.md](push.md)), 토스 환불 확인(조건부, [toss-miniapp.md](toss-miniapp.md)) |
+| `0 23 * * *`(08:00 KST) | 어제 요약, 오래된 기록 정리(하루 집계·요청 ID 선점·광고 보상·결제 웹훅 기록·지난 로그인 실패 집계·출석·처리를 마친 문의), 오늘의 운세 푸시(조건부, [push.md](push.md)), 토스 환불 확인(조건부, [toss-miniapp.md](toss-miniapp.md)) |
 
 ## 관련 파일
 
 | 구분 | 경로 |
 |---|---|
-| 알림·집계·요약·정리 | `apps/api/src/modules/ops/service.ts`(`createOpsService`, `once`, `bump`, `refunded`, `partialRefund`, `pushResult`, `dailySummaryText`, `checkPendingPayments`, `flushWindows`, `cleanup`, `routeOf`, `EVENT_RETENTION_MS`) |
+| 알림·집계·요약·정리 | `apps/api/src/modules/ops/service.ts`(`createOpsService`, `once`, `bump`, `refunded`, `partialRefund`, `inquiry`, `pushResult`, `dailySummaryText`, `checkPendingPayments`, `flushWindows`, `cleanup`, `routeOf`, `EVENT_RETENTION_MS`) |
 | 관리자 화면 | `apps/api/src/modules/ops/service.ts`(`stats`), `apps/api/src/modules/ops/routes.ts`(`GET /admin/stats`), `apps/api/src/modules/admin/`(회원·주문 조회), `apps/api/src/lib/admin.ts`(`adminGuard`), `apps/web/src/pages/admin/`(틀·대시보드·회원·회원 상세·주문), 테스트 `apps/api/test/admin-stats.test.ts`·`e2e/admin.spec.ts` |
 | 알림 전송·응답 뒤 작업 | `apps/api/src/lib/alert.ts`(`createOpsAlert` 는 전달 여부를 돌려준다, `withBackground`, `background`, `flushBackground`) |
 | 요청 ID 선점 | `apps/api/src/lib/requestClaim.ts`(`createRequestClaims`, `userEventsWhere`, `REQUEST_CLAIM_PROVIDER`), 쓰는 곳 `apps/api/src/modules/chat/service.ts`(`send`), `apps/api/src/modules/dream/service.ts`(`interpret`), 탈퇴 때 지우는 곳 `apps/api/src/modules/users/service.ts`(`deleteAccount`) |
@@ -146,6 +150,7 @@
 | 결제 웹훅·스토어 알림·환불 표시(그 밖의 provider) | 180일 | 늦은 재전송과 늦은 환불(카드 이의 제기 등)에도 같은 결제를 두 번 처리하지 않게 |
 | 로그인 실패 집계(`login_failures`) | 집계 창 시작 뒤 1일 | 15분 창이 지난 행은 없는 것과 같다 |
 | 출석 기록(`attendance`) | 날짜(KST)가 40일(`ATTENDANCE_RETENTION_MS`) 지난 행 | 연속 출석 판단에는 어제 행만 쓴다([attendance.md](attendance.md)) |
+| 처리를 마친 문의(`inquiries`, 상태 `answered`·`closed`) | 마지막으로 바뀐 때부터 3년(`INQUIRY_RETENTION_MS`). 답변 대기 문의는 지우지 않는다 | 전자상거래법의 소비자 불만·분쟁 처리 기록 보존 기간. 탈퇴하면 바로 지운다([support.md](support.md)) |
 
 **예약 실행**
 
@@ -170,7 +175,7 @@
 | 바인딩 | 경로 | 한도 |
 |---|---|---|
 | `RATE_LIMIT_API` | `/api/v1` 전체. 결제 웹훅(`/payments/webhooks/*`), 스토어 알림(`/payments/iap/notifications/*`), AdMob SSV(`/rewards/admob-ssv`)는 뺀다 | 60초 120회 |
-| `RATE_LIMIT_AUTH` | 가입·로그인·소셜 로그인 콜백·Apple form-post·토스 로그인·비밀번호 찾기·재설정·변경 | 60초 10회 |
+| `RATE_LIMIT_AUTH` | 가입·로그인·소셜 로그인 콜백·Apple form-post·토스 로그인·비밀번호 찾기·재설정·변경. 궁합 초대 조회·받기(`invite` 키)와 문의 남기기(`support` 키)도 같은 바인딩을 따로 센다 | 60초 10회 |
 | `RATE_LIMIT_SESSION` | 게스트 시작·토큰 갱신 | 60초 60회 |
 | `RATE_LIMIT_ADMIN` | 관리자 경로 | 60초 20회 |
 
@@ -179,6 +184,7 @@
 - 게스트 시작과 토큰 갱신은 비밀번호를 맞히는 경로가 아니라서 인증 제한(10회) 대신 세션 제한(60회)을 받는다. 한 IP 를 여럿이 쓰는 곳(회사·학교)에서 막히지 않게 하려는 것이다.
 - `namespace_id` 는 계정 안에서 겹치면 안 된다. 같은 계정의 다른 Worker 와 겹치면 횟수를 함께 센다.
 - 이메일 로그인은 따로 이메일 해시 단위로 15분에 10회 실패하면 막는다([auth.md](auth.md)).
+- 문의 남기기는 따로 계정 단위로 1시간 5건·24시간 10건을 DB 로 센다(동시 요청에도 넘지 않게 `atomic`, [support.md](support.md)).
 
 **로그·설정**
 
