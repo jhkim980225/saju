@@ -129,7 +129,6 @@ export const routes = [
     errorElement: <RouteErrorPage />,
     children: [
       // 앱(Capacitor)은 랜딩 대신 오늘 탭으로 시작
-      { path: '/', element: isNativeApp() ? <Navigate to="/today" replace /> : <LandingPage /> },
       { path: '/input', element: <BirthFormPage /> },
       { path: '/confirm', element: <ConfirmPage /> },
       { path: '/result/summary', element: <SummaryPage /> },
@@ -165,6 +164,8 @@ export const routes = [
       {
         element: <TabLayout />,
         children: [
+          // 웹 첫 화면도 하단 탭을 보여 준다(앱은 랜딩 대신 오늘 탭으로 시작)
+          { path: '/', element: isNativeApp() ? <Navigate to="/today" replace /> : <LandingPage /> },
           { path: '/result', element: <ResultPage /> },
           { path: '/saju/:profileId', element: <MySajuPage /> },
           { path: '/yearly', element: <YearlyEntryPage /> },
