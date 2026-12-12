@@ -11,12 +11,21 @@
 ## 사용자 흐름
 
 1. 하단 탭 '물어보기'(`/ask`)와 첫 화면의 무료 배너 'AI 상담'으로 들어온다. 배너는 상담 자체가 무료라고 하지 않고, '무료 질문권' 표시와 함께 오늘의 운세를 7일 연속으로 보면 질문권 1회를 무료로 받는다고 안내한다([attendance.md](./attendance.md)). 위쪽 전환(`AskSegment`)으로 타로(`/tarot`)와 오간다.
-2. 저장한 프로필이 있어야 쓸 수 있다. 프로필 칩으로 상담 대상을 바꾸고, 대화는 프로필마다 따로 쌓인다. 처음 고르는 프로필은 마지막으로 쓴 프로필(`activeProfile`) → 대표 프로필 → 첫 프로필 순서다.
-3. 추천 질문 칩을 누르거나 직접 질문(최대 500자)을 보낸다.
-4. 질문권이 모자라면 서버가 402 `INSUFFICIENT_CREDITS` 를 주고, 화면은 질문권 결제 시트(`chat_pack_30`, `chat_pack_10`)를 연다.
-5. 앱에서는 질문권이 한 번 묻는 데 드는 수(`GET /config` 의 `ai.creditCost`, 서버 `AI_CHAT_CREDIT_COST`)보다 적으면 보상형 광고 카드가 보인다. 광고를 끝까지 보면 서버 콜백을 거쳐 무상 질문권 1회가 들어온다.
-6. 마지막 사용자 질문에 자해·자살을 암시하는 말이 있으면 화면이 자살예방상담전화 109 안내를 띄운다. 판정 기준은 꿈풀이·타로 질문과 같은 공용 패턴(`CRISIS_PATTERN`)이다.
-7. 대화가 있으면 아래쪽 '대화 지우기'로 지금 고른 프로필과 나눈 대화를 모두 지울 수 있다. 확인 시트를 거쳐 `DELETE /chat` 을 부른다. 이미 쓴 질문권은 돌아오지 않는다.
+2. 저장한 프로필이 있어야 쓸 수 있다. 대화는 프로필마다 따로 쌓인다. 처음 고르는 프로필은 마지막으로 쓴 프로필(`activeProfile`) → 대표 프로필 → 첫 프로필 순서다.
+3. 화면은 메신저 대화방 형식이다(2026-12-13). 운영자가 참고로 본 다른 서비스 상담 화면의 **구조만** 따랐고 그림·문구·말투는 쓰지 않는다. 말투는 차분한 '~요' 설명체이고, 상담사 경력 같은 꾸민 설정을 두지 않으며 AI 상담이라는 점을 밝힌다.
+   - **머리말**: 상담사 동그란 사진(첫 화면 머리말 그림 `HERO_IMAGE` 를 얼굴 쪽으로 잘라 씀, 없으면 달 아이콘), 이름 '달달 상담', 부제 'AI 사주 상담 · 내 사주 풀이를 바탕으로 답해요', 오른쪽 ⋮ 상담 메뉴(맞춤 정보 바꾸기·대화 지우기). 화면 머리말의 ?·☰(`HeaderActions`)는 그대로다.
+   - **상태 알약**(AI 가 켜져 있을 때만): 회원은 '오늘 무료 n/1'(`GET /wallet` 의 `dailyFreeChat`), 게스트는 '로그인하면 매일 1회 무료'(→ `/login?next=/ask`), 그리고 '질문권 n'(누르면 질문권 결제 시트). 값이 응답에 없으면 그 알약을 숨긴다. AI 가 꺼져 있으면 알약 대신 "질문권은 차감되지 않아요" 안내를 보인다.
+   - **말풍선**: KST 날짜 구분선(예: 12월 13일 일요일), 상담사 말풍선은 왼쪽에 작은 사진과 이름, 내 말풍선은 오른쪽. 말풍선 아래에 시각(오전 3:35)이 있고, 상담사 답에는 '복사' 버튼(클립보드에 복사한 뒤 짧게 알림)이 있다.
+4. **먼저 건네는 인사**: 오늘 날짜 구분선 바로 아래에 상담사 말풍선으로 인사한다. 그 프로필의 오늘의 운세(`GET /fortune/daily`, 오늘의 운세 화면과 같은 쿼리 키라 캐시를 함께 씀)에서 분야 점수가 가장 높은 분야(재물·연애·일·건강·공부)에 맞춘 문장이다(`ask.greeting.*`). 운세를 받지 못하면 일반 인사를 보인다. 화면에서만 그리고 서버에 저장하지 않으며 질문권을 쓰지 않는다.
+5. **맞춤 질문 카드(처음 한 번)**: 인사 아래 상담사 카드가 세 가지를 차례로 묻는다(진행 막대 1/3~3/3). 요즘 곁에 있는 사람(`love`), 지금 하는 일(`work`), 요즘 가장 궁금한 것(`focus`)이고, 선택지는 `CHAT_CONTEXT_OPTIONS`·`CHAT_CONTEXT_LABEL` 이며 '말하고 싶지 않아요'(`private`)가 있다. 카드 아래에 '질문권을 쓰지 않아요 · 오른쪽 위 메뉴에서 언제든 바꿀 수 있어요'를 둔다.
+   - 답은 이 기기에만 프로필마다 저장한다(`yd.chatContext`, `{ [profileId]: { love, work, focus, done } }`). 세 가지를 끝까지 답하면 카드를 다시 띄우지 않는다. ⋮ 메뉴의 '맞춤 정보 바꾸기'로 대화 끝에 카드를 다시 열어 고칠 수 있다.
+   - 질문을 보낼 때 답한 칸만 `POST /chat` 의 `context` 로 함께 보낸다. 하나도 답하지 않았으면 보내지 않는다.
+6. **입력창 위 영역**(하단 탭 위에 고정): 추천 질문 칩 가로 스크롤(기존 추천 질문, `focus` 가 있으면 그 분야의 인기 질문을 앞에), '나 · 이름' 프로필 칩(누르면 프로필 고르기 시트), '+ 궁금한 사람 추가'(→ `/profiles/new?save=1&next=/ask`), '인기 질문'(분야별 질문 목록 시트, `ask.popular.*`). 추천 질문과 인기 질문은 누르면 바로 보낸다. 직접 질문은 최대 500자다. 입력창 아래에 '달달 상담은 AI 상담이에요. 중요한 결정은 한 번 더 확인해 주세요.'를 둔다.
+7. 답이 오면 응답의 `usedFree` 가 true 일 때 '오늘의 무료 질문을 썼어요'를 짧게 알리고, 대화와 지갑(질문권 잔액·오늘 남은 무료 질문)을 다시 받는다. `usedFree`·`freeChatLeft`·`dailyFreeChat` 이 없는 서버 응답에서도 화면은 그대로 동작한다.
+8. 질문권이 모자라면 서버가 402 `INSUFFICIENT_CREDITS` 를 주고, 화면은 질문권 결제 시트(`chat_pack_30`, `chat_pack_10`)를 연다.
+9. 앱에서는 질문권이 한 번 묻는 데 드는 수(`GET /config` 의 `ai.creditCost`, 서버 `AI_CHAT_CREDIT_COST`)보다 적고 오늘 남은 무료 질문도 없으면 보상형 광고 카드가 보인다. 광고를 끝까지 보면 서버 콜백을 거쳐 무상 질문권 1회가 들어온다.
+10. 마지막 사용자 질문에 자해·자살을 암시하는 말이 있으면 화면이 자살예방상담전화 109 안내를 띄운다. 판정 기준은 꿈풀이·타로 질문과 같은 공용 패턴(`CRISIS_PATTERN`)이다.
+11. 대화가 있으면 아래쪽 '대화 지우기'(⋮ 메뉴에도 있음)로 지금 고른 프로필과 나눈 대화를 모두 지울 수 있다. 확인 시트를 거쳐 `DELETE /chat` 을 부른다. 이미 쓴 질문권은 돌아오지 않는다.
 
 ## 관련 파일
 
@@ -31,8 +40,8 @@
 | 같은 요청 한 번만 처리 | `apps/api/src/lib/requestClaim.ts` |
 | 보상형 광고 | `apps/api/src/modules/rewards/routes.ts`, `apps/api/src/modules/rewards/service.ts`, `apps/web/src/components/RewardedAdCard.tsx` |
 | 요청 스키마 | `packages/shared/src/index.ts`(`chatSendSchema`, `chatContextSchema`, `CHAT_CONTEXT_OPTIONS`, `CHAT_CONTEXT_LABEL`, `DAILY_FREE_CHAT`, `requestIdSchema`) |
-| 화면 | `apps/web/src/pages/AskPage.tsx`, `apps/web/src/components/AskSegment.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/lib/api.ts`(`chatClear`) |
-| 테스트 | `apps/api/test/daily-free-chat.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/idempotency.test.ts`, `apps/api/test/rewards.test.ts`, `e2e/ask.spec.ts` |
+| 화면 | `apps/web/src/pages/AskPage.tsx`, `apps/web/src/components/AskChat.tsx`(상담사 사진·날짜 구분선·맞춤 질문 카드), `apps/web/src/lib/askChat.ts`(날짜·시각 표시, 맞춤 정보 저장, 가장 좋은 분야), `apps/web/src/components/AskSegment.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/lib/api.ts`(`chatSend`, `chatClear`) |
+| 테스트 | `apps/api/test/daily-free-chat.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/idempotency.test.ts`, `apps/api/test/rewards.test.ts`, `apps/web/src/pages/__tests__/AskPage.test.tsx`, `e2e/ask.spec.ts` |
 
 ## API / 데이터 모델
 

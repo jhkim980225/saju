@@ -68,4 +68,6 @@ export const STORAGE_KEYS = {
   activeProfile: 'yd.activeProfile',
   pendingCheckout: 'yd.pendingCheckout',
   pushPrompted: 'yd.pushPrompted',
+  /** AI 상담 맞춤 정보(곁에 있는 사람·하는 일·궁금한 것) — 프로필 ID 마다 이 기기에만 저장한다 */
+  chatContext: 'yd.chatContext',
 } as const;
