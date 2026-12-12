@@ -1,5 +1,6 @@
 import { TAEKIL_PRODUCT_ID } from '@saju/shared';
 import type { CSSProperties } from 'react';
+import { Moon } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { useProducts } from '@/hooks/queries';
@@ -102,7 +103,14 @@ export function ProductCardGrid({ title, className }: { title?: string; classNam
             <li key={c.key}>
               <Link to={c.to} data-card={c.key} className={cx('flex h-full flex-col rounded-3xl p-3 pb-4 transition-[filter] hover:brightness-[0.97]', TINT_CLASS)} style={tintStyle(c.tint)}>
                 <span className="relative block px-2 pt-1">
-                  <img src={PRODUCT_CARD_IMAGES[c.key]} alt="" loading="lazy" decoding="async" className="block aspect-square w-full object-cover" style={MASKS[c.shape]} />
+                  {PRODUCT_CARD_IMAGES[c.key] ? (
+                    <img src={PRODUCT_CARD_IMAGES[c.key]} alt="" loading="lazy" decoding="async" className="block aspect-square w-full object-cover" style={MASKS[c.shape]} />
+                  ) : (
+                    // 그림 파일이 아직 없으면 같은 모양 안에 남색 밤하늘과 달
+                    <span aria-hidden className="grid aspect-square w-full place-items-center bg-gradient-to-b from-[#1b2452] to-[#0e1538]" style={MASKS[c.shape]}>
+                      <Moon className="size-1/3 text-[#f2c66d]" strokeWidth={1.4} />
+                    </span>
+                  )}
                   {c.isNew && <span className="absolute left-0 top-0 rounded-full bg-action px-2 py-0.5 text-[11px] font-bold tracking-wide text-on-action">{t('productCards.new')}</span>}
                 </span>
                 <span className="mt-3 flex items-start justify-between gap-1.5">
@@ -145,7 +153,7 @@ export function FreeBanners({ className }: { className?: string }) {
         {banners.map((b) => (
           <li key={b.key}>
             <Link to={b.to} data-banner={b.key} className={cx('relative flex min-h-[8.5rem] overflow-hidden rounded-3xl transition-[filter] hover:brightness-[0.97]', TINT_CLASS)} style={tintStyle(b.tint)}>
-              <img src={FREE_BANNER_IMAGES[b.key]} alt="" loading="lazy" decoding="async" className="absolute inset-y-0 right-0 h-full w-[56%] object-cover" style={BANNER_FADE} />
+              {FREE_BANNER_IMAGES[b.key] && <img src={FREE_BANNER_IMAGES[b.key]} alt="" loading="lazy" decoding="async" className="absolute inset-y-0 right-0 h-full w-[56%] object-cover" style={BANNER_FADE} />}
               <span className="relative mt-auto block w-[58%] p-4 pr-1">
                 <span className="inline-block rounded-full bg-wood-soft px-2.5 py-0.5 text-xs font-bold text-wood-ink">{t(`productCards.free.items.${b.key}.tag`)}</span>
                 <strong className="mt-1.5 block text-[17px] font-bold leading-snug">{t(`productCards.free.items.${b.key}.name`)}</strong>

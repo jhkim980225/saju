@@ -30,3 +30,7 @@ apps/web/ios/App/App/GoogleService-Info.plist
 # 운영 서버 env (서버에만 둔다)
 .dev.vars
 .dev.vars.*
+
+# 카드 그림 원본(생성 원본, 워터마크 포함) — 변환한 webp 만 커밋
+apps/web/src/assets/cards/raw/*
+!apps/web/src/assets/cards/raw/README.md
