@@ -136,4 +136,4 @@
 6. 해결(2026-11-26): 기록 목록은 최근 100개에 더해 그보다 오래된 구매 리딩도 싣는다. 잠금 여부는 플러스 구독·권한 목록을 한 번씩만 조회해서 정한다.
 7. 해결(2026-11-26): `GET /tarot/daily` 에 `profileId` 를 주면 이미 저장된 오늘의 카드도 그 프로필로 사주 결합을 바꾼다. 카드는 바뀌지 않는다.
 8. 해결(2026-11-26): 예·아니오는 서버에서도 질문이 필수다. 빈 질문은 400 이다.
-9. 남김: TAROT_ART.md 의 카드 변환(sharp) 스크립트는 저장소에 없다. 그림 원본과 변환 조건은 이 문서 '카드 그림 출처'에 적혀 있지만 스크립트 자체는 코드로 되살릴 수 없다. 그림을 다시 만들 때 쓸 스크립트의 위치는 TODO: 확인 필요.
+9. 해결(2026-12-13): 카드 변환 스크립트 `apps/web/scripts/convert-tarot.mjs`(`npm run tarot:convert -w @saju/web`, 원본은 gitignore 된 `apps/web/tarot-raw/`)를 추가했다. 웹툰 덱 78장 프롬프트는 [TAROT_PROMPTS.md](../TAROT_PROMPTS.md), 교체 원칙은 [TAROT_ART.md](../TAROT_ART.md).
