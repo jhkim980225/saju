@@ -13,6 +13,7 @@ import type {
   AuthTokensDto,
   LoginMethodsDto,
   ChatMessageDto,
+  ChatContextDto,
   ChatReplyDto,
   CheckoutDto,
   CompatibilityDto,
@@ -251,8 +252,12 @@ export const api = {
   reportProgress: (id: string) => get<ReportProgressDto>(`/reports/${id}/progress`, 'required'),
   createReport: (dto: ReportCreateDto) => post<ReportDto>('/reports', dto, 'required'),
   chatHistory: (profileId: string) => get<ChatMessageDto[]>(`/chat?profileId=${profileId}`, 'required'),
-  /** requestId 는 보낼 때마다 새로 만든다 — 같은 요청이 두 번 도착해도 서버가 질문권을 한 번만 차감한다 */
-  chatSend: (profileId: string, message: string, requestId: string) => post<ChatReplyDto>('/chat', { profileId, message, requestId }, 'required'),
+  /**
+   * requestId 는 보낼 때마다 새로 만든다 — 같은 요청이 두 번 도착해도 서버가 질문권을 한 번만 차감한다.
+   * context: 대화방에서 받은 맞춤 정보(선택). 답한 칸이 없으면 보내지 않는다
+   */
+  chatSend: (profileId: string, message: string, requestId: string, context?: ChatContextDto) =>
+    post<ChatReplyDto>('/chat', { profileId, message, requestId, ...(context && Object.keys(context).length > 0 ? { context } : {}) }, 'required'),
   /** 이 프로필과 나눈 상담 대화를 모두 지운다 */
   chatClear: (profileId: string) => request<void>('DELETE', `/chat?profileId=${encodeURIComponent(profileId)}`, { auth: 'required' }),
 
