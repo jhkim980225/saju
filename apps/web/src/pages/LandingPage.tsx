@@ -114,17 +114,8 @@ function Hero({ className }: { className?: string }) {
   return (
     <div className={className}>
       {!HERO_IMAGE && <MoonEmblem className="mx-auto w-[150px]" />}
-      <p className="mt-1 text-sm font-semibold tracking-wide text-[#e8c47c]">{t('landing.heroEyebrow')}</p>
-      <h1 className={cx('mt-1.5 font-serif font-semibold leading-[1.3]', HERO_IMAGE ? 'text-[30px] [text-shadow:0_2px_12px_rgba(6,11,36,0.8)]' : 'text-[26px]')}>
-        {t('landing.heroTitle')
-          .split('\n')
-          .map((line) => (
-            <span key={line} className="block">
-              {line}
-            </span>
-          ))}
-      </h1>
-      <p className="sky-text-2 mt-2.5 text-[15px] leading-relaxed">{t('landing.heroSubtitle')}</p>
+      {/* 머리말 문구는 운영자 요청으로 화면에서 뺐다(2026-12-13). 제목은 화면 읽기 프로그램과 검색용으로만 남긴다 */}
+      <h1 className="sr-only">{t('landing.heroTitle')}</h1>
     </div>
   );
 }

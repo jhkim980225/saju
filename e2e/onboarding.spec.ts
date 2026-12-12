@@ -5,7 +5,7 @@ import { expect, fillBirthForm, fullReadingButton, goToResult, lockedSections, p
 
 test('랜딩(바로 입력) → 확인 → 결과: 甲辰 일주 8글자와 잠금 섹션', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('여덟 글자에 담긴');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('생년월일로 보는 나의 사주');
   await expect(page.getByRole('heading', { name: '다른 운세 보기' })).toBeVisible();
 
   // 첫 화면 폼 — 비어 있는 채로 누르면 필수 항목을 알려 준다
