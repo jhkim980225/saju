@@ -1,10 +1,14 @@
-import { CalendarDays, CircleUserRound, HeartHandshake, MessageCircleQuestion, ScrollText } from 'lucide-react';
+import { CalendarDays, CircleUserRound, HeartHandshake, House, MessageCircleQuestion, ScrollText } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { t } from '@/lib/copy';
+import { IS_TOSS, isNativeApp } from '@/lib/platform';
 import { PAGE_WIDTH, cx, type PageWidth } from './ui';
 
+// 첫 탭: 웹은 첫 화면(/)으로 간다. 앱·토스는 첫 화면이 오늘의 운세라 그대로 /today
+const FIRST_TAB = !isNativeApp() && !IS_TOSS ? { to: '/', label: t('tabs.home'), icon: House } : { to: '/today', label: t('tabs.today'), icon: CalendarDays };
+
 const TABS = [
-  { to: '/today', label: t('tabs.today'), icon: CalendarDays },
+  FIRST_TAB,
   { to: '/saju', label: t('tabs.mySaju'), icon: ScrollText },
   { to: '/compatibility', label: t('tabs.compatibility'), icon: HeartHandshake },
   { to: '/ask', label: t('tabs.ask'), icon: MessageCircleQuestion },
@@ -28,6 +32,7 @@ export function TabLayout() {
             <li key={to}>
               <NavLink
                 to={to}
+                end={to === '/'}
                 title={label}
                 className={({ isActive }) =>
                   cx('flex h-full items-center justify-center rounded-full transition-colors', isActive || (to === '/ask' && askActive) ? 'text-ink' : 'text-ink-3/60 hover:text-ink-2')

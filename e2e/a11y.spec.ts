@@ -110,11 +110,14 @@ test('탭 화면: 오늘·내 사주·궁합·물어보기·마이·신년운세
     await checkScreen(page, screen);
   }
 
-  // 주요 메뉴: 하단 탭 5개(PC 도 모바일 틀 안의 같은 하단 탭). 모두 이름이 있고 현재 탭 표시
-  await page.goto('/today');
+  // 주요 메뉴: 하단 탭 5개(PC 도 모바일 틀 안의 같은 하단 탭). 웹의 첫 탭은 홈(/). 모두 이름이 있고 현재 탭 표시
+  await page.goto('/');
   const nav = page.getByRole('navigation', { name: '주요 메뉴' });
-  await expect(nav.getByRole('link')).toHaveText(['오늘', '내 사주', '궁합', '물어보기', '마이']);
-  await expect(nav.getByRole('link', { name: '오늘' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link')).toHaveText(['홈', '내 사주', '궁합', '물어보기', '마이']);
+  await expect(nav.getByRole('link', { name: '홈' })).toHaveAttribute('aria-current', 'page');
+  // 다른 화면에서는 홈 탭이 켜지지 않는다
+  await page.goto('/today');
+  await expect(nav.getByRole('link', { name: '홈' })).not.toHaveAttribute('aria-current', 'page');
 });
 
 // BUG-01: ReadingSection.sectionLabels() 가 SECTION_COPY 에 없는 키(elements·yongsin·shinsal·tenGods)에 빈 라벨을 돌려줘

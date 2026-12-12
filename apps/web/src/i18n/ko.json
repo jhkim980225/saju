@@ -36,6 +36,7 @@
     "required": "필수"
   },
   "tabs": {
+    "home": "홈",
     "today": "오늘",
     "mySaju": "내 사주",
     "compatibility": "궁합",
