@@ -64,6 +64,8 @@ export function FortuneDraw({ className, inHero = false }: { className?: string;
   const [shortShake, setShortShake] = useState(false);
   const [failed, setFailed] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  /** 누를 때마다 늘려 달 효과(MoonBurst)를 key 로 다시 그린다. 0 이면 아직 안 누름 */
+  const [burst, setBurst] = useState(0);
   const busy = phase === 'shaking' || phase === 'rising';
   const alive = useRef(true);
   useEffect(() => {
@@ -101,6 +103,7 @@ export function FortuneDraw({ className, inHero = false }: { className?: string;
   async function draw() {
     if (busy) return;
     const calm = reducedMotion();
+    if (!calm) setBurst((n) => n + 1);
     setFailed(false);
     // 사주가 없으면 짧게 흔든 뒤 입력 카드로
     if (noSaju) {
@@ -165,7 +168,7 @@ export function FortuneDraw({ className, inHero = false }: { className?: string;
           {!inHero && <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 size-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,#2a2539_0%,#2a2539_76%,rgba(42,37,57,0)_100%)]" />}
           <span
             aria-hidden
-            className={cx('absolute inset-0 block origin-bottom', phase === 'shaking' && 'animate-draw-shake')}
+            className={cx('absolute inset-0 block origin-bottom', phase === 'shaking' ? 'animate-draw-shake' : 'draw-jar-hover')}
             style={phase === 'shaking' && shortShake ? { animationDuration: `${SHORT_SHAKE_MS}ms` } : undefined}
           >
             {DRAW_IMAGE ? (
@@ -200,6 +203,7 @@ export function FortuneDraw({ className, inHero = false }: { className?: string;
               {record && <span className="mt-1.5 font-serif text-[12px] font-bold leading-[1.15] text-[#3a2410] [writing-mode:vertical-rl]">{record.ganzhi.hanja}</span>}
             </span>
           </span>
+          {burst > 0 && <MoonBurst key={burst} />}
         </button>
 
         {noSaju && (
@@ -275,5 +279,36 @@ function DrawCard({ record, onShare }: { record: DrawRecord; onShare: () => void
       </div>
       <p className="mt-3 text-center text-xs text-[#7a7686]">{t('fortuneDraw.onceADay')}</p>
     </article>
+  );
+}
+
+/** 점대 개수만큼 사방으로 퍼지는 금빛 별가루 각도(도) */
+const SPARK_ANGLES = [0, 40, 80, 120, 160, 200, 240, 280, 320];
+
+/**
+ * 점통을 누를 때 점통 위로 떠오르는 달 효과 — 금빛 초승달이 커지며 사라지고, 둥근 빛 고리와 별가루가 퍼진다.
+ * 장식이라 화면 읽기에서는 숨기고, 움직임 줄이기 설정이면 그리지 않는다(draw 에서 burst 를 올리지 않음).
+ */
+function MoonBurst() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute left-1/2 top-[22%] z-[2] block size-0">
+      <span className="animate-moon-ring absolute left-0 top-0 block size-[150px] rounded-full border-2 border-[#e8c47c]/80 shadow-[0_0_24px_rgba(232,196,124,0.6),inset_0_0_18px_rgba(232,196,124,0.4)]" />
+      <svg viewBox="0 0 64 64" className="animate-moon-burst absolute left-0 top-0 block size-[88px] drop-shadow-[0_0_14px_rgba(255,220,150,0.95)]">
+        <defs>
+          <radialGradient id="moon-burst-fill" cx="40%" cy="40%" r="70%">
+            <stop offset="0%" stopColor="#fff6dc" />
+            <stop offset="100%" stopColor="#e8c47c" />
+          </radialGradient>
+        </defs>
+        <path d="M40 6a26 26 0 1 0 18 44A22 22 0 1 1 40 6z" fill="url(#moon-burst-fill)" />
+      </svg>
+      {SPARK_ANGLES.map((a, i) => (
+        <span
+          key={a}
+          className="animate-moon-spark absolute left-0 top-0 block size-[7px] rounded-full bg-[#ffe7b0] shadow-[0_0_10px_3px_rgba(232,196,124,0.8)]"
+          style={{ '--a': `${a}deg`, animationDelay: `${(i % 3) * 40}ms` } as React.CSSProperties}
+        />
+      ))}
+    </span>
   );
 }

@@ -541,10 +541,89 @@ h3 {
 .animate-draw-unfold {
   animation: draw-unfold 360ms var(--ease-ink) both;
 }
+
+/* 점통에 마우스를 올리면 살랑살랑 흔들린다(마우스가 있는 기기만) */
+@keyframes draw-wobble {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-4deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+}
+@media (hover: hover) {
+  .group:hover .draw-jar-hover,
+  .group:focus-visible .draw-jar-hover {
+    animation: draw-wobble 650ms ease-in-out infinite;
+  }
+}
+
+/* 점통을 누를 때 떠오르는 달·빛 고리·별가루(FortuneDraw 의 MoonBurst). 기준점은 점통 위쪽 한 점이고 각자 가운데 맞춤을 한다 */
+@keyframes moon-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3) rotate(-40deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -60%) scale(1.05) rotate(-8deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -75%) scale(1.2) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -90%) scale(1.45) rotate(4deg);
+  }
+}
+@keyframes moon-ring {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.9);
+  }
+}
+@keyframes moon-spark {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--a)) translateY(0) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--a)) translateY(-120px) scale(1);
+  }
+}
+.animate-moon-burst {
+  animation: moon-burst 1100ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.animate-moon-ring {
+  animation: moon-ring 800ms ease-out both;
+}
+.animate-moon-spark {
+  animation: moon-spark 900ms ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
   .animate-draw-shake,
   .animate-draw-rise,
-  .animate-draw-unfold {
+  .animate-draw-unfold,
+  .animate-moon-burst,
+  .animate-moon-ring,
+  .animate-moon-spark {
+    animation: none;
+  }
+  .group:hover .draw-jar-hover,
+  .group:focus-visible .draw-jar-hover {
     animation: none;
   }
 }
