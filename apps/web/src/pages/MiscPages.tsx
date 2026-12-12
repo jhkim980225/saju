@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { AccuracyLink, BasicsLink, FortuneDirectory, MoreMenu, RelatedLinks } from '@/components/MoreMenu';
+import { ProductCardGrid } from '@/components/ProductCardGrid';
 import { TaekilEntryCard } from '@/components/TaekilEntryCard';
 import { Card, IconButton, PageHeader, Spinner, TextInput, cx, type PageWidth } from '@/components/ui';
 import { useConfig } from '@/hooks/queries';
@@ -31,8 +32,8 @@ function BackHeader({ title, width = 'medium' }: { title: string; width?: PageWi
 }
 
 /**
- * 전체 운세 — PC 사이드바의 '전체 운세'.
- * 모바일은 첫 화면·오늘 탭 아래의 버튼 묶음과 같고, PC(lg↑)는 묶음별 4열 카드(한자·이름·한 줄 설명·무료/유료)로 보여 준다.
+ * 전체 운세 — 위쪽에 첫 화면과 같은 그림 상품 카드 격자, 아래에 첫 화면·오늘 탭 아래와 같은 버튼 묶음.
+ * 아래 lg: 블록(묶음별 4열 카드)은 PC 도 모바일 틀을 쓰게 된 뒤로 보이지 않는다(docs/decisions/2026-12-mobile-frame.md).
  */
 export function MenuPage() {
   return (
@@ -40,7 +41,8 @@ export function MenuPage() {
       <PageHeader title="전체 운세" width="wide" />
       <Page width="wide">
         <div className="lg:hidden">
-          <MoreMenu title="무엇을 볼까요?" className="mt-4" />
+          <ProductCardGrid className="mt-4" />
+          <MoreMenu title="무엇을 볼까요?" className="mt-9" />
           <BasicsLink className="mt-6" />
           <AccuracyLink className="mt-2" />
         </div>
