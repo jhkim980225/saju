@@ -20,10 +20,14 @@ import {
   yearNickname,
 } from './content/plainFortune.js';
 import {
+  BRANCHES,
   ELEMENTS,
   ELEMENT_INFO,
   GRADE_LABEL,
+  STEMS,
   TEN_GOD_GROUP,
+  TEN_GOD_GROUPS,
+  elementOfGroup,
   dayPillarOf,
   evaluateFortune,
   hashSeed,
@@ -58,6 +62,7 @@ import { ELEMENT_PLAIN, SHINSAL_ORDER, SHINSAL_PLAIN, STEM_PLAIN, STRENGTH_PLAIN
 import { CHILD_HINT, GROUP_PLAIN, HIGHLIGHT_PLAIN, HIGHLIGHT_TERM as HIGHLIGHT_TERM_REPORT, PAST_HINT, TEN_GOD_PLAIN as TEN_GOD_REPORT } from './content/reportPlain.js';
 import { daeunContinues, daeunEval, isLowGrade, natalShinsal, tgLabel, topTenGods, yearHeadline } from './verdicts.js';
 import { LUCK_CONTENT } from './content/luck.js';
+import { CLOSING_FOCUS, CLOSING_GRADE, ENERGY_HEADLINE, ENERGY_LABEL, GROUP_RELATION, HELPERS, MEALS, MINDSET, ONE_MINUTE, SPOTS } from './content/dailyExtras.js';
 
 /** 신년운세·"올해 운세" 대상 연도 — KST 기준 10월부터는 다음 해. 웹과 같은 정의(packages/shared/src/fortuneYear.ts)를 쓴다 */
 import { targetFortuneYear } from '@saju/shared/fortune-year';
@@ -728,6 +733,49 @@ function dailyHeadlines(ev: FortuneEvaluation): readonly string[] {
   return ok.length ? ok : bank;
 }
 
+/**
+ * 오늘의 운세 덧붙임 칸 — 오늘 들어오는 기운·실천·식사·장소·도움 되는 사람·마지막 한마디.
+ * 이달의 흐름이 날마다 buildDailyFortune 을 부르므로 글자 세기와 pick 몇 번으로 끝낸다.
+ * - energy.base: 원국 글자를 오행별로 센 값(chart.elements.count — 일간 포함, 시간 모르면 시주 제외)
+ * - energy.today: 오늘 일진의 천간 오행 +1, 지지 오행 +1(같은 오행이면 +2)
+ * - 오행은 일간 기준 십성 묶음(같은 오행 비겁 · 일간이 생하는 식상 · 일간이 극하는 재성 · 일간을 극하는 관성 · 일간을 생하는 인성)으로 바꾼다
+ */
+function dailyExtras(chart: SajuChart, ev: FortuneEvaluation, seed: string): Pick<DailyFortuneDto, 'energy' | 'tips' | 'meals' | 'spot' | 'helper' | 'closing'> {
+  const dayStem = chart.dayMaster.index;
+  const stemEl = STEMS[mod(ev.pillar.stem, 10)]!.element;
+  const branchEl = BRANCHES[mod(ev.pillar.branch, 12)]!.element;
+  const groups = TEN_GOD_GROUPS.map((key) => {
+    const element = elementOfGroup(dayStem, key);
+    return { key, label: ENERGY_LABEL[key], element, base: chart.elements.count[element], today: (stemEl === element ? 1 : 0) + (branchEl === element ? 1 : 0) };
+  });
+  const stemGroup = TEN_GOD_GROUP[ev.pillar.stemTenGod];
+  const headline = (TEN_GOD_GROUP[ev.pillar.branchTenGod] === stemGroup ? ENERGY_HEADLINE.double : ENERGY_HEADLINE.single)(ENERGY_LABEL[stemGroup]);
+  const low = ev.grade === 'caution' || ev.grade === 'bad';
+  const el = ev.lucky.element;
+  const luckyGroup = TEN_GOD_GROUPS.find((g) => elementOfGroup(dayStem, g) === el)!;
+  const lunch = pick(MEALS[el].lunch, `${seed}|lunch`);
+  const dinner = pick(MEALS[el].dinner, `${seed}|dinner`);
+  const helper = pick(HELPERS[luckyGroup], `${seed}|helper`);
+  return {
+    energy: { headline, groups },
+    tips: [
+      { label: '1분 실천', text: pick(ONE_MINUTE[stemGroup][low ? 'low' : 'up'], `${seed}|minute`) },
+      { label: '오늘의 마음가짐', text: pick(MINDSET[ev.grade], `${seed}|mind`) },
+    ],
+    meals: [
+      { label: '점심', menu: lunch.menu, reason: lunch.reason },
+      { label: '저녁', menu: dinner.menu, reason: dinner.reason },
+    ],
+    spot: pick(SPOTS[el], `${seed}|spot`),
+    helper: {
+      who: helper.who,
+      // 묶음 이름은 여기서 처음 나오므로 뜻을 붙인다(예: 관성(일간을 극하는 오행으로, '일과 책임'을 뜻해요))
+      reason: `오늘의 행운 오행인 ${josa(EL_KO[el], '은', '는')} 일간을 기준으로 ${luckyGroup}(${GROUP_RELATION[luckyGroup]}으로, '${ENERGY_LABEL[luckyGroup]}'을 뜻해요)에 해당해요. ${helper.reason}`,
+    },
+    closing: `${pick(CLOSING_GRADE[ev.grade], `${seed}|close`)} ${pick(CLOSING_FOCUS[stemGroup], `${seed}|close2`)}`,
+  };
+}
+
 /** 오늘의 운세. rawName 은 프로필(또는 비회원 입력) 이름 — 있으면 "서윤님," 하고 부른다 */
 export function buildDailyFortune(chart: SajuChart, date: { year: number; month: number; day: number }, profileId: string | null, rawName: string | null = null): DailyFortuneDto {
   const name = displayName(rawName);
@@ -778,6 +826,7 @@ export function buildDailyFortune(chart: SajuChart, date: { year: number; month:
       time: LUCKY_TIME[el],
     },
     shareText: pick(FORTUNE_TEMPLATES.shareQuotes, `${seed}|share`),
+    ...dailyExtras(chart, ev, seed),
   };
 }
 

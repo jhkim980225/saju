@@ -47,7 +47,7 @@
 | POST | `/saju/years?from&to` | opt | 연도별 세운 점수. 기본 범위는 올해(KST) −2 ~ +7, 최대 30년 |
 | GET | `/saju/manse?date=YYYY-MM-DD` | - | 만세력: 년·월·일 간지, 음력, 그 해 24절기 |
 | GET | `/fortune/daily?profileId&date` | ✓ | 오늘의 운세(대표 프로필 기본) |
-| POST | `/fortune/daily` | - | 비회원 오늘의 운세 `{ birth, date?, name? }` — `name` 이 있으면 "서윤님," 하고 부른다 |
+| POST | `/fortune/daily` | - | 비회원 오늘의 운세 `{ birth, date?, name? }` — `name` 이 있으면 "서윤님," 하고 부른다. 응답(`DailyFortuneDto`)에는 GET 과 같이 덧붙임 칸 `energy { headline, groups: [{ key, label, element, base, today }] }`(비겁·식상·재성·관성·인성 순서, `base` 원국 글자 수·`today` 일진에서 더해지는 0~2), `tips [{ label, text }]`('1분 실천'·'오늘의 마음가짐'), `meals [{ label, menu, reason }]`(점심·저녁), `spot { place, reason }`, `helper { who, reason }`, `closing` 이 들어 있다. 규칙은 [features/fortune.md](features/fortune.md) |
 | POST | `/fortune/month` | opt | 이달의 흐름 `{ profileId|birth, year, month }` → `{ year, month, profileId, days: [{ date, score, grade, gradeLabel, headline }] }`. 날마다 `/fortune/daily` 와 같은 값(총운 점수·등급·한 줄), 전부 무료. `profileId` 는 로그인 필요(없으면 401, 남의 프로필 404). 볼 수 있는 달은 KST 이번 달 앞뒤 1달(지난달~다음 달), 그 밖은 400 |
 | GET | `/fortune/yearly?profileId&year` | ✓ | 신년운세(미구매 시 총운·첫 두 달만) |
 | POST | `/compatibility` | opt | `{ profileIdA|birthA, profileIdB|birthB }` → 점수·근거(상세는 구매 시). 같은 프로필 ID 두 번은 400 |

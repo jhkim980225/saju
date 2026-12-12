@@ -20,7 +20,7 @@
 1. 하단 탭 '오늘', 앱의 시작 화면, 첫 화면(무료 배너 '오늘의 운세'와 아래 '다른 운세 보기')과 전체 운세 메뉴에서 들어온다.
 2. 보여 줄 사람은 화면에서 고른 프로필 → 마지막으로 고른 프로필(`activeProfile`) → 대표 프로필 → 목록 첫 번째 순서로 정한다. 오른쪽 위 버튼으로 바꾸면 `activeProfile` 에 기억한다.
 3. 프로필이 없고 비회원 입력값(`birthDraft`)만 있으면 그 생년월일로 `POST /fortune/daily` 를 부르고, "결과에서 저장하면 매일 바로 볼 수 있어요" 안내를 띄운다. 둘 다 없으면 프로필 추가로 안내한다.
-4. 화면 구성: 한 줄·등급·총운 점수, 영역별 점수(돈·연애·일·건강·공부)와 문장, 한눈에 보는 오늘, '오늘이 이런 이유', 사주 근거, 행운 색·숫자·방향·물건·시간, 공유 문구. 아래에 이번 주 흐름(월~일 7칸), 이달의 흐름(한 달 달력), 인피드 광고 자리(`home_infeed`, [ads-analytics.md](ads-analytics.md)), 공유 버튼, 신년운세·입력 바로가기, 전체 운세 메뉴가 있다.
+4. 화면 구성: 한 줄·등급·총운 점수, 영역별 점수(돈·연애·일·건강·공부)와 문장, 한눈에 보는 오늘, '오늘이 이런 이유', 사주 근거, 행운 색·숫자·방향·물건·시간, 공유 문구. 2026-12-13 부터 API 가 덧붙임 칸(오늘 들어오는 기운 `energy`, 오늘의 실천 `tips`, 오늘 뭐 먹지 `meals`, 오늘 가 보면 좋은 곳 `spot`, 오늘 도움이 되는 사람 `helper`, 마지막 한마디 `closing`)도 채워 보낸다(규칙은 아래 「덧붙임 칸」, 화면 반영은 별도 작업). 아래에 이번 주 흐름(월~일 7칸), 이달의 흐름(한 달 달력), 인피드 광고 자리(`home_infeed`, [ads-analytics.md](ads-analytics.md)), 공유 버튼, 신년운세·입력 바로가기, 전체 운세 메뉴가 있다.
 5. 이번 주 흐름과 이달의 흐름은 한 달 치 점수·등급을 한 번에 받는 `POST /fortune/month` 로 채운다(쿼리 키 `['fortuneMonth', 프로필 ID 또는 'draft:<생년월일>', 'YYYY-MM', 사용자]`, 10분 캐시. 비회원 입력은 생년월일까지 키에 넣어 입력을 바꾸면 새로 받는다). 이번 주가 두 달에 걸치면 두 달을 받고, 달력이 같은 달을 보면 캐시를 함께 쓴다. 칸을 누르면 그날 운세로 바뀌고, 그날 본문만 `/fortune/daily` 로 받는다.
 6. **이달의 흐름**(`FortuneMonthCalendar`): 일요일부터 시작하는 한 달 달력이다. 날짜 칸마다 등급을 색과 기호(◎ 아주 좋은 날 · ○ 좋은 날 · · 무난한 날 · △ 조심할 날 · ▽ 쉬어 가는 날)로 함께 보여 주고 총운 점수를 적는다. 아래에 기호 범례가 있다. 오늘은 날짜 숫자를 진한 원으로 감싸 표시하고, 고른 날은 테두리를 두른다(`aria-pressed`). 칸의 `title` 은 그날의 한 줄이다. 칸을 누르면 이번 주 흐름 칸과 같이 그날 운세로 바꾸고(토스 미니앱은 `useFutureDayGate` 를 거친다), 본문이 달력 위에 있으므로 화면 맨 위로 올린다. 이전·다음 달 버튼은 지난달~다음 달 안에서만 움직인다. 비회원 입력(`birthDraft`)도 같은 방식으로 동작한다.
 7. **출석 체크**: 이 화면을 열면 하루에 한 번 자동으로 출석하고(`POST /attendance/check`, 버튼 없음), 운세 본문이 보이면 출석 카드(7칸 도장·연속 일수·보상 안내)를 운세 카드 아래·이번 주 흐름 위에 둔다. 7일 연속이면 무상 질문권 1회다. 규칙은 [attendance.md](attendance.md).
@@ -64,11 +64,11 @@
 | 컴포넌트 | `apps/web/src/components/AttendanceCard.tsx`(출석 카드·자동 출석, [attendance.md](attendance.md)), `apps/web/src/components/FortuneMonthCalendar.tsx`(이달의 흐름 달력, 날짜 계산은 `lib/taekil.ts` 의 `monthGrid`·`shiftMonth` 를 함께 쓴다), `apps/web/src/components/KeyPointsCard.tsx`, `apps/web/src/components/ReadingSection.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/OpenReportCard.tsx`, `apps/web/src/components/ShareSheet.tsx`, `apps/web/src/components/AdSlot.tsx`, `apps/web/src/components/MoreMenu.tsx` |
 | 웹 로직 | `apps/web/src/lib/format.ts`(`targetFortuneYear` 다시 내보내기, `todayKst`, `weekdayOf`), `packages/shared/src/fortuneYear.ts`(`targetFortuneYear`·`kstYear` 정의), `apps/web/src/lib/tossBridge.ts`(`useFutureDayGate`) |
 | API | `apps/api/src/modules/fortune/routes.ts`, `apps/api/src/modules/fortune/service.ts`(`buildFortuneMonth`, `assertMonthInRange`), `packages/shared/src/index.ts`(`fortuneMonthRequestSchema`, `FORTUNE_MONTH_SPAN`, `FortuneMonthDto`), `apps/api/src/modules/saju/routes.ts`(`dateQuery`, `todayInSeoul`) |
-| 생성기 | `apps/api/src/modules/interpretation/reading.ts`(`buildDailyFortune`, `buildYearlyFortune`, `monthSummaries`, `targetFortuneYear`), `apps/api/src/modules/interpretation/content/fortuneTemplates.ts`, `apps/api/src/modules/interpretation/content/plainFortune.ts`, `apps/api/src/modules/interpretation/content/luck.ts` |
+| 생성기 | `apps/api/src/modules/interpretation/reading.ts`(`buildDailyFortune`, `dailyExtras`, `buildYearlyFortune`, `monthSummaries`, `targetFortuneYear`), `apps/api/src/modules/interpretation/content/dailyExtras.ts`(덧붙임 칸 문구), `apps/api/src/modules/interpretation/content/fortuneTemplates.ts`, `apps/api/src/modules/interpretation/content/plainFortune.ts`, `apps/api/src/modules/interpretation/content/luck.ts` |
 | 권한 | `apps/api/src/modules/reports/service.ts`(`yearlyUnlocked`) |
 | 계산 엔진 | `packages/saju-core/src/fortune.ts`(운 평가), `packages/saju-core/src/luck.ts`(세운·월운·일진) |
 | 푸시 | `apps/api/src/jobs/dailyPush.ts` |
-| 테스트 | `apps/api/test/profile-report-fixes.test.ts`(상품 없는 연도), `apps/web/src/lib/__tests__/core.test.ts`(대상 연도 경계), `apps/api/test/plain-daily-yearly.test.ts`, `apps/api/test/plain-fortune.test.ts`, `apps/api/test/api.test.ts`('오늘의 운세'), `apps/api/test/fortune-month.test.ts`(이달의 흐름), `apps/web/src/pages/__tests__/TodayMonthFlow.test.tsx`, `e2e/today.spec.ts`, `e2e/content.spec.ts`(신년운세) |
+| 테스트 | `apps/api/test/profile-report-fixes.test.ts`(상품 없는 연도), `apps/web/src/lib/__tests__/core.test.ts`(대상 연도 경계), `apps/api/test/plain-daily-yearly.test.ts`, `apps/api/test/daily-extras.test.ts`(덧붙임 칸), `apps/api/test/plain-fortune.test.ts`, `apps/api/test/api.test.ts`('오늘의 운세'), `apps/api/test/fortune-month.test.ts`(이달의 흐름), `apps/web/src/pages/__tests__/TodayMonthFlow.test.tsx`, `e2e/today.spec.ts`, `e2e/content.spec.ts`(신년운세) |
 
 ## API / 데이터 모델
 
@@ -88,6 +88,14 @@
 - **날짜**: KST 기준 `YYYY-MM-DD`, 1900~2100 의 실재하는 날짜만 받는다(`dateQuery`). 없으면 오늘(KST)이다.
 - **결정성**: 문장은 `날짜|출생 UTC 시각` 을 씨앗으로 고른다. 같은 사람·같은 날짜면 언제 열어도 같은 문장이 나온다. 그래서 캐시나 저장이 필요 없다.
 - **무료 범위**: 전부 무료다. 잠금 섹션이 없다.
+- **덧붙임 칸**(`buildDailyFortune` 안의 `dailyExtras`, 문구는 `content/dailyExtras.ts`). 모두 규칙 기반이고 `pick(후보, '<씨앗>|<칸>')` 로 골라 같은 사람·같은 날이면 늘 같다. 이달의 흐름이 날마다 같은 함수를 부르므로 글자 세기와 고르기만 한다.
+  - `energy`(오늘 들어오는 기운): `base` 는 원국 글자를 오행별로 센 값(`chart.elements.count` — 일간 포함, 시간을 모르면 시주를 뺀 여섯 글자), `today` 는 오늘 일진의 천간 오행 +1·지지 오행 +1(같은 오행이면 +2)이다. 오행을 일간 기준 십성 묶음으로 바꿔 비겁(같은 오행, '나의 힘')·식상(일간이 생함, '표현과 활동')·재성(일간이 극함, '재물')·관성(일간을 극함, '일과 책임')·인성(일간을 생함, '배움과 도움') 순서로 보낸다. 머리말은 일진 천간의 십성 묶음을 앞세운다("오늘은 '재물' 기운이 가장 크게 들어와요"). 천간과 지지가 같은 묶음이면 "일진 두 글자가 모두 '…' 기운이라, 이 기운이 특히 크게 들어와요"라고 쓴다. 오행 개수 집계와 같이 지장간·계절은 반영하지 않는다.
+  - `tips`: '1분 실천'(일진 천간의 십성 묶음별, 무난한 날 이상과 조심할 날·쉬어 가는 날을 나눠 1분 안에 끝나는 행동)과 '오늘의 마음가짐'(등급별).
+  - `meals`: 점심·저녁. 행운 오행(`evaluation.lucky.element`, 용신)의 전통 배속(목: 푸른색·신맛, 화: 붉은색·쓴맛, 토: 노란색·단맛, 금: 흰색·매운맛, 수: 검은색·짠맛)에 맞춘 평범한 한국 음식이고, 근거에 그 배속을 밝힌다. 건강·치료 효과는 말하지 않는다.
+  - `spot`: 행운 오행의 성질(목: 나무·숲, 화: 볕·밝음, 토: 너른 땅·흙, 금: 정돈·바위, 수: 물가)에 맞춘 장소와 이유.
+  - `helper`: 행운 오행을 일간 기준 십성 묶음으로 바꿔 그 묶음이 가리키는 사람(비겁: 오래된 친구·동료, 식상: 후배·생각을 나누는 사람, 재성: 실속을 챙기는 사람, 관성: 원칙이 분명한 사람·상사, 인성: 조언해 주는 윗사람)을 고른다. 이유의 첫 문장이 묶음 이름과 뜻을 밝힌다.
+  - `closing`: 등급별 한 문장 + 일진 천간의 십성 묶음별(오늘 조언과 이어지는) 한 문장, 모두 두 문장이다.
+  - 문구는 화면에 이름 없이 보일 수 있어 '님'을 쓰지 않는다. 문체 검사(`plain-tone.test.ts`)와 화면 글 검사(`plain-daily-yearly.test.ts`)가 이 칸도 본다.
 - AI 비용은 0원이다([COSTS.md §2](../COSTS.md)).
 - 화면 제목의 요일은 `weekdayOf()` 로 구해 브라우저 시간대와 무관하다(QA BUG-04 해결).
 

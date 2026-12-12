@@ -73,6 +73,16 @@ const dailyLines = (d: DailyFortuneDto) => [
   d.lucky.time,
   ...(d.why ?? []),
   d.shareText,
+  // 덧붙임 칸 — 오늘 들어오는 기운·실천·식사·장소·도움 되는 사람·마지막 한마디
+  d.energy?.headline ?? '',
+  ...(d.energy?.groups ?? []).map((g) => g.label),
+  ...(d.tips ?? []).flatMap((t) => [t.label, t.text]),
+  ...(d.meals ?? []).flatMap((m) => [m.label, m.menu, m.reason]),
+  d.spot?.place ?? '',
+  d.spot?.reason ?? '',
+  d.helper?.who ?? '',
+  d.helper?.reason ?? '',
+  d.closing ?? '',
 ];
 
 /** 섹션에서 보이는 글 — 잠긴 섹션은 요약·미리보기 문단·목차 */
