@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Page } from '@/components/AppShell';
 import { BasicsDialog } from '@/components/BasicsDialog';
+import { FortuneDraw } from '@/components/FortuneDraw';
 import { MoreMenu } from '@/components/MoreMenu';
 import { FreeBanners, ProductCardGrid } from '@/components/ProductCardGrid';
 import { HERO_IMAGE } from '@/components/productCards';
@@ -53,6 +54,7 @@ export function LandingPage() {
           </button>
         </div>
       </div>
+      <FortuneDraw />
 
       <Page width="wide">
         <ProductCardGrid className="mt-7" />
