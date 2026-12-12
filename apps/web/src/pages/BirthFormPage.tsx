@@ -151,7 +151,7 @@ export function BirthForm({
     <form id="birth-form" onSubmit={submit} noValidate className={page ? 'mt-6 space-y-6 lg:mt-0' : 'space-y-5'}>
       {mode !== 'anonymous' && (
         <Field label="관계">
-          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
+          <div className="flex flex-wrap gap-2">
             {PROFILE_RELATIONS.map((r) => (
               <Chip key={r} active={relation === r} onClick={() => setRelation(r)}>
                 {RELATION_LABEL[r]}
