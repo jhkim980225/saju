@@ -96,6 +96,27 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
     });
   };
 
+  /**
+   * 이미 있는 소셜 회원의 비어 있는 이메일을 제공자가 확인한 이메일로 채운다 — 카카오가 이메일 제공을 나중에 켠 경우처럼.
+   * 다른 계정(살아 있는 회원)이 그 이메일을 쓰면 채우지 않고 넘어간다: 계정을 합치지 않으며, 로그인도 막지 않는다.
+   * 확인과 저장 사이에 다른 가입이 끼어들면 이메일 유니크 위반이 나므로 그때도 넘어간다. 채웠으면 true
+   */
+  const fillEmail = async (userId: string, email: string): Promise<boolean> => {
+    const [owner] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+    if (owner) return false;
+    try {
+      const done = await db
+        .update(users)
+        .set({ email, updatedAt: Date.now() })
+        .where(and(eq(users.id, userId), isNull(users.email), isNull(users.deletedAt)))
+        .returning({ id: users.id });
+      return done.length === 1;
+    } catch (e) {
+      if (isUniqueViolation(e)) return false;
+      throw e;
+    }
+  };
+
   return {
     get,
     toDto,
@@ -206,12 +227,13 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
     },
     /** 소셜 로그인 사용자 찾기/생성 (게스트 전환 지원) */
     async upsertSocialUser(input: { provider: string; providerUserId: string; email: string | null; nickname: string | null; refreshToken?: string | null; guestUserId?: string }): Promise<{ user: User; created: boolean }> {
+      const email = input.email?.toLowerCase() ?? null;
       const found = await findSocial(input.provider, input.providerUserId);
       if (found) {
         if (input.refreshToken) await db.update(users).set({ providerRefreshToken: input.refreshToken }).where(eq(users.id, found.id));
-        return { user: found, created: false };
+        const filled = email && !found.email ? await fillEmail(found.id, email) : false;
+        return { user: filled ? await get(found.id) : found, created: false };
       }
-      const email = input.email?.toLowerCase() ?? null;
       // 같은 이메일로 가입한 회원이 있으면 새 계정을 만들지 않고 그 방법으로 로그인하게 안내한다(assertEmailFree).
       // 탈퇴한 회원 행은 이메일을 비우므로 걸리지 않는다. 확인 뒤 겹쳐 들어온 가입이 있으면 이메일만 비우고 만든다(유니크 충돌 방지)
       await assertEmailFree(email, input.provider);

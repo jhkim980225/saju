@@ -29,6 +29,20 @@ describe('처리방침', () => {
     expect(body).toContain('이름과 생년월일, 태어난 시각은 공유하지 않습니다');
   });
 
+  it('카카오 로그인으로 받는 항목과 카카오톡 채널 광고성 정보 수신·거부 방법, 2026-12-12 개정 이력을 적는다', () => {
+    const body = text(webPrivacy(EMPTY, 'help@example.com').body);
+    expect(body).toContain('카카오 회원번호, 닉네임, 카카오계정 이메일');
+    expect(body).toContain('카카오가 확인한 주소만');
+    expect(body).toContain('9. 카카오톡 채널과 광고성 정보(선택)');
+    expect(body).toContain('카카오톡에서 채널을 차단하거나 이메일(help@example.com)로 수신 거부를 요청');
+    expect(body).toContain('2026-12-12 카카오 로그인으로 받는 항목(이메일)과 카카오톡 채널 광고성 정보 수신(선택) 추가');
+    // 번호가 밀린 뒤에도 보호책임자 항목이 마지막 번호다
+    expect(text(webPrivacy({ ...EMPTY, PRIVACY_OFFICER: '홍길동' }).body)).toContain('13. 개인정보 보호책임자: 홍길동');
+    const terms = text(webTerms(EMPTY, 'help@example.com').body);
+    expect(terms).toContain('카카오톡 채널 추가를 선택한 이용자에게는 채널 메시지로');
+    expect(terms).toContain('채널을 차단하거나 이메일(help@example.com)로 요청하면 더 이상 보내지 않습니다');
+  });
+
   it('약관·처리방침 변경은 화면 위쪽 공지로 알린다고 적는다', () => {
     expect(text(webTerms(EMPTY).body)).toContain('서비스 화면 위쪽의 공지로 알립니다');
     expect(text(webPrivacy(EMPTY).body)).toContain('서비스 화면 위쪽의 공지로 알립니다');

@@ -67,11 +67,6 @@ const ENDPOINTS = {
   apple: { authorize: 'https://appleid.apple.com/auth/authorize', token: 'https://appleid.apple.com/auth/token', jwks: 'https://appleid.apple.com/auth/keys' },
 } as const;
 
-/**
- * 카카오 동의항목 ID — 콘솔 [동의항목]에 설정한 항목만 요청한다(설정 안 된 항목을 요청하면 KOE205).
- * 비즈 앱이 아니면 이메일(account_email)은 '권한 없음'이라 닉네임만 받는다. 비즈 앱으로 바꾸고 이메일을 켜면 ',account_email' 을 더한다
- */
-const KAKAO_SCOPE = 'profile_nickname';
 const GOOGLE_SCOPE = 'openid email profile';
 const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 const APPLE_SCOPE = 'name email';
@@ -195,7 +190,9 @@ export function createOAuthService(config: AppConfig, deps: OAuthDeps = {}): OAu
     const id = typeof me.id === 'number' || typeof me.id === 'string' ? String(me.id) : null;
     if (!id) throw new ProviderError('kakao: 사용자 id 없음');
     const account = obj(me.kakao_account);
-    const emailUsable = account.is_email_valid !== false && account.is_email_verified !== false;
+    // 이메일은 요청 범위에 account_email 을 넣었을 때만 받고(features.kakaoEmail), 카카오가 유효·인증됐다고 한 주소만 쓴다.
+    // 두 값이 빠졌거나 false 면 버린다 — 확인되지 않은 주소를 계정 이메일로 두면 남의 이메일을 가로챌 수 있다
+    const emailUsable = config.features.kakaoEmail && account.is_email_valid === true && account.is_email_verified === true;
     return {
       providerUserId: id,
       email: emailUsable ? str(account.email) : null,
@@ -291,7 +288,8 @@ export function createOAuthService(config: AppConfig, deps: OAuthDeps = {}): OAu
             client_id: config.KAKAO_REST_API_KEY!,
             redirect_uri: redirectUri,
             state,
-            scope: KAKAO_SCOPE,
+            // 카카오 동의항목 ID(쉼표 구분) — 콘솔 [동의항목]에 켠 항목만 넣는다(켜지 않은 항목은 KOE205). 설정은 KAKAO_SCOPES
+            scope: config.kakaoScopes.join(','),
           });
         case 'naver':
           return buildUrl(ENDPOINTS.naver.authorize, {

@@ -10,6 +10,7 @@
 |---|---|
 | 게스트 · 이메일 가입·로그인 · 비밀번호 변경 · 탈퇴 · 로그인 실패 잠금 | 운영 중 |
 | 소셜 로그인 4종(카카오·네이버·구글·Apple) | 운영은 카카오·네이버·구글 켜짐(2026-12-09). Apple 은 키가 없어 버튼이 보이지 않음 |
+| 카카오 이메일 받기(`KAKAO_SCOPES`, `features.kakaoEmail`) | 코드 완료(2026-12-12). 운영은 꺼짐(닉네임만): 콘솔에서 비즈 앱 전환·이메일 동의항목을 켠 뒤 `KAKAO_SCOPES=profile_nickname,account_email` 을 넣으면 켜진다([../AUTH_PUSH.md](../AUTH_PUSH.md) 3-1) |
 | 계정 연결(마이 > 설정 > 로그인 방법) · 같은 이메일 안내 · 최근 로그인 표시 | 운영 중(2026-12-09). 아래 「계정 연결」 |
 | 비밀번호 재설정 메일(Cloudflare Email Service 또는 Resend) | 꺼짐. 메일 바인딩(`EMAIL`)을 `wrangler.jsonc` 에 넣었고(2026-12-12, 다음 배포부터), 발신 도메인 등록 뒤 `MAIL_FROM` 을 넣으면 켜진다. 그동안 웹은 문의 안내(`SUPPORT_EMAIL`)로 대체 |
 | 가입 이메일 인증(인증번호 6자리) | 코드 완료(2026-12-03). 메일이 꺼져 있어 그동안 이메일 가입은 인증 없이 된다. `MAIL_FROM` 을 넣으면 바로 필수가 된다 |
@@ -55,7 +56,7 @@
 - 토스 로그인(보류): `apps/api/src/modules/toss/auth.ts`
 - 웹: `apps/web/src/lib/session.ts`, `apps/web/src/lib/api.ts`(401 재시도·refresh), `apps/web/src/pages/AuthPages.tsx`, `apps/web/src/pages/PasswordPages.tsx`, `apps/web/src/pages/MyPage.tsx`(계정 요약·저장한 사주·내 활동), `apps/web/src/pages/SettingsPage.tsx`(로그인 방법·비밀번호 변경·로그아웃·탈퇴), `apps/web/src/hooks/usePurchase.ts`
 - 앱: `apps/web/src/native/storage.ts`(세션 보안 저장)
-- 테스트: `apps/api/test/login-throttle.test.ts`, `password.test.ts`, `email-verification.test.ts`, `oauth-push.test.ts`, `security.test.ts`, `idempotency.test.ts`, `concurrency.test.ts`(게스트 시작 경쟁 포함), `rate-limit.test.ts`, `apps/web/src/native/__tests__/storage.test.ts`, `apps/web/src/pages/__tests__/AuthPages.test.tsx`(가입 화면 인증 흐름)
+- 테스트: `apps/api/test/login-throttle.test.ts`, `password.test.ts`, `email-verification.test.ts`, `oauth-push.test.ts`(카카오 요청 범위 파싱·이메일 확인 표시 포함), `kakao-email.test.ts`(카카오 이메일 저장·채우기·충돌·관리자 표시), `account-link.test.ts`, `security.test.ts`, `idempotency.test.ts`, `concurrency.test.ts`(게스트 시작 경쟁 포함), `rate-limit.test.ts`, `apps/web/src/native/__tests__/storage.test.ts`, `apps/web/src/pages/__tests__/AuthPages.test.tsx`(가입 화면 인증 흐름)
 
 ## API / 데이터 모델
 
@@ -92,12 +93,12 @@
 
 **게스트 전환은 한 번만 일어난다**: `convertGuest` 는 "아직 게스트이고 삭제되지 않았을 때만" 조건부로 바꾸고, 바꿨을 때만 가입 보너스(`SIGNUP_BONUS_CREDITS`, 운영 0)를 준다. 가입 버튼을 두 번 눌러 요청이 겹치면 한쪽은 201, 다른 쪽은 409 다.
 
-**소셜 계정과 이메일**: 같은 제공자·같은 사용자 ID 의 회원이 있으면 그 계정으로 로그인한다(처음 가입한 방법 `users` 와 연결한 방법 `user_identities` 를 모두 본다). 처음 보는 소셜 계정인데 받은 이메일로 이미 가입한 회원이 있으면 새 계정을 만들지 않고 409 `EMAIL_REGISTERED`(`details.provider` = 그 회원이 가입한 방법)로 "이 이메일은 이미 카카오로 가입돼 있어요. 카카오로 로그인한 뒤 마이 > 설정 > 로그인 방법에서 네이버 연결을 눌러 주세요" 같은 안내를 준다. 자동으로 합치지는 않는다: 남이 내 이메일을 적은 소셜 계정으로 내 계정에 들어오는 것을 막기 위해서다. 2026-12-09 전에는 이메일을 비운 새 계정을 만들어 같은 사람의 계정이 로그인 방법마다 갈라졌다. 이메일은 검증된 것만 저장한다(구글 `email_verified`, 카카오 `is_email_valid`·`is_email_verified`). 같은 소셜 계정의 첫 로그인이 동시에 두 번 오면 유니크 충돌이 난 쪽이 먼저 만든 계정으로 로그인한다. 소셜 로그인 실패는 401 "카카오 로그인에 실패했어요…" 형태이고 원인은 서버 로그에만 남긴다. 외부 호출 제한 시간은 10초다.
+**소셜 계정과 이메일**: 같은 제공자·같은 사용자 ID 의 회원이 있으면 그 계정으로 로그인한다(처음 가입한 방법 `users` 와 연결한 방법 `user_identities` 를 모두 본다). 처음 보는 소셜 계정인데 받은 이메일로 이미 가입한 회원이 있으면 새 계정을 만들지 않고 409 `EMAIL_REGISTERED`(`details.provider` = 그 회원이 가입한 방법)로 "이 이메일은 이미 카카오로 가입돼 있어요. 카카오로 로그인한 뒤 마이 > 설정 > 로그인 방법에서 네이버 연결을 눌러 주세요" 같은 안내를 준다. 자동으로 합치지는 않는다: 남이 내 이메일을 적은 소셜 계정으로 내 계정에 들어오는 것을 막기 위해서다. 2026-12-09 전에는 이메일을 비운 새 계정을 만들어 같은 사람의 계정이 로그인 방법마다 갈라졌다. 이메일은 검증된 것만 저장한다(구글 `email_verified`, 카카오 `is_email_valid`·`is_email_verified` 가 둘 다 `true`, 빠졌거나 `false` 면 버린다). 카카오 이메일은 요청 범위(`KAKAO_SCOPES`, 기본 `profile_nickname`)에 `account_email` 이 있을 때(`features.kakaoEmail`)만 쓴다. 콘솔에 켜지 않은 동의항목을 요청하면 카카오가 `KOE205` 로 로그인을 막기 때문에 범위는 설정값으로 두고, 기본값은 비즈 앱이 아니어도 되는 닉네임만이다. **비어 있는 이메일 채우기**(2026-12-12): 이미 있는 소셜 회원(처음 가입한 방법이든 연결한 방법이든)이 검증된 이메일과 함께 다시 로그인하고 그 회원의 이메일이 비어 있으면 채운다. 카카오 이메일을 나중에 켜면 기존 카카오 회원의 이메일이 이렇게 채워진다. 그 이메일을 다른 계정이 쓰고 있으면(확인과 저장 사이에 다른 가입이 끼어들어 유니크 위반이 나는 경우 포함) 채우지 않고 로그인만 한다. 이미 이메일이 있으면 덮어쓰지 않는다. 새 계정과 달리 409 로 막지 않는 이유는 이미 그 소셜 계정의 주인이 확인된 회원이라 로그인을 막을 까닭이 없고, 합치지 않으므로 다른 계정에 들어갈 길도 생기지 않기 때문이다. 같은 소셜 계정의 첫 로그인이 동시에 두 번 오면 유니크 충돌이 난 쪽이 먼저 만든 계정으로 로그인한다. 소셜 로그인 실패는 401 "카카오 로그인에 실패했어요…" 형태이고 원인은 서버 로그에만 남긴다. 외부 호출 제한 시간은 10초다.
 
 **계정 연결**(2026-12-09): 한 사람이 카카오·네이버·구글로 따로 들어와 계정이 갈라지면 산 콘텐츠가 다른 계정에 남아 보이지 않는다. 국내 서비스에서 흔한 방식대로 세 장치를 겹쳐 쓴다.
 
 - 최근 로그인 표시: 웹이 이 기기에서 마지막으로 로그인한 방법(`yd.lastLogin`, `src/lib/socialLogin.ts`)을 기억해 로그인·가입 화면의 그 버튼에 '최근 로그인' 배지를 붙인다.
-- 같은 이메일 안내: 위 「소셜 계정과 이메일」의 409 `EMAIL_REGISTERED`. 콜백 화면은 '이미 가입한 계정이 있어요'와 서버 안내, '로그인 화면으로' 버튼을 보여 준다. 카카오는 이메일을 받지 않으므로(비즈 앱 아님) 이 확인이 걸리지 않는다.
+- 같은 이메일 안내: 위 「소셜 계정과 이메일」의 409 `EMAIL_REGISTERED`. 콜백 화면은 '이미 가입한 계정이 있어요'와 서버 안내, '로그인 화면으로' 버튼을 보여 준다. 카카오는 운영에서 아직 이메일을 받지 않으므로(비즈 앱 아님, `KAKAO_SCOPES` 기본값) 이 확인이 걸리지 않는다. 이메일을 켜면 카카오도 같은 규칙을 따른다.
 - 로그인 방법 연결: 마이 > 설정 > 로그인 방법에서 로그인한 회원이 켜진 소셜 로그인을 '연결하기'로 붙인다. 그 소셜 동의를 거친 콜백(`yd.oauth` 의 `mode: 'link'`)이 `POST /auth/oauth/:provider/link` 를 부르고, 서버는 코드를 교환해 `user_identities` 에 넣는다. 그다음부터 그 소셜 로그인으로 들어와도 같은 계정이 열린다. 본인이 로그인한 상태에서 그 소셜 동의까지 마쳐야 하므로 이메일 자동 병합보다 안전하다.
 - 규칙: 게스트·토스 계정은 연결할 수 없다(400). 다른 회원이 쓰는 소셜 계정은 409 `IDENTITY_IN_USE`, 같은 제공자의 두 번째 계정은 409 다(제공자마다 하나, `user_identities_user_provider_uq`). 같은 연결을 다시 하면 그대로 200 이다. 처음 가입한 방법은 해제할 수 없고(400), 연결한 방법은 '해제'(`DELETE /auth/identities/:provider`)로 뗀다. 탈퇴하면 연결도 지워 그 소셜 계정으로 새로 가입할 수 있다.
 - 이미 갈라진 두 계정을 합치는 기능은 없다. 생기면 고객센터에서 수동으로 옮긴다.
@@ -169,3 +170,4 @@
 15. 운영자 할 일: Cloudflare 대시보드에서 최소 TLS 1.2 설정과 `/api/v1/auth/` IP 기준 WAF Rate limiting rule 추가를 권장했다. TODO: 확인 필요(적용 여부).
 16. `MAIL_FROM` 을 넣는 순간(운영에는 `EMAIL` 바인딩이 이미 있다) 이메일 가입에 인증이 필수가 된다. 넣기 전에 Cloudflare Email Sending 에 발신 도메인(`daldalsaju.com`)을 등록하고, 넣은 바로 뒤 실제로 인증 메일이 오는지 확인해야 한다. 오지 않으면 `MAIL_FROM` 을 지워 끈다([../ENV_KEYS.md](../ENV_KEYS.md) §6). 메일이 가지 않으면 아무도 이메일로 가입하지 못한다. 운영 D1 에 마이그레이션 `0006_email_verifications` 를 먼저 적용해야 한다.
 17. 의도된 동작: 메일이 꺼져 있던 동안 가입한 계정과 인증 기능 이전 계정은 `email_verified_at` 이 null 이다. 나중에 인증을 요구하는 기능은 없다.
+18. 운영자 할 일(2026-12-12): 카카오 이메일은 코드만 준비됐다. 카카오 콘솔에서 비즈 앱 전환 → '카카오계정(이메일)' 필수 동의 → 카카오톡 채널 연결·동의 화면 채널 추가(선택)를 마친 **뒤에** `KAKAO_SCOPES=profile_nickname,account_email` 을 넣는다. 먼저 넣으면 카카오 로그인이 `KOE205` 로 막힌다([../AUTH_PUSH.md](../AUTH_PUSH.md) 3-1). 켜면 처음 보는 카카오 계정의 이메일이 이미 이메일·네이버·구글 회원의 것일 때 409 `EMAIL_REGISTERED` 안내가 나오기 시작한다. 소셜 회원의 이메일은 `email_verified_at` 을 적지 않는다(제공자가 확인한 주소라 따로 인증하지 않음).

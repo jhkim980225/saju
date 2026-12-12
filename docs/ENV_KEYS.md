@@ -58,6 +58,7 @@
 | 키 | 위치 | 발급처 | Redirect URI |
 |---|---|---|---|
 | `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`(선택) | api·secret | [카카오 디벨로퍼스](https://developers.kakao.com) | `{PUBLIC_WEB_URL}/auth/callback/kakao` |
+| `KAKAO_SCOPES`(선택) | api·vars 또는 secret | 카카오 로그인 요청 범위(동의항목 ID, 쉼표·공백 구분). 비우면 `profile_nickname`(닉네임만). 비즈 앱 전환과 '카카오계정(이메일)' 동의항목을 켠 **뒤에만** `profile_nickname,account_email` 로 바꾼다. 콘솔에 켜지 않은 항목을 넣으면 카카오가 `KOE205` 로 로그인을 막는다. 동의항목 ID 꼴(영문 소문자·숫자·밑줄)이 아닌 값은 빼고 `[config]` 오류 로그를 남긴다. 운영은 아직 설정하지 않음 | — |
 | `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` | api·secret | [네이버 개발자센터](https://developers.naver.com) | `{PUBLIC_WEB_URL}/auth/callback/naver` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | api·secret | [Google Cloud Console](https://console.cloud.google.com) > OAuth 클라이언트 | `{PUBLIC_WEB_URL}/auth/callback/google` |
 | `APPLE_CLIENT_ID`(Services ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | api·secret | Apple Developer > Certificates, IDs & Profiles | Return URL: `{API}/api/v1/auth/oauth/apple/form-post` |
