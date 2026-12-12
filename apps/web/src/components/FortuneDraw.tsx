@@ -1,51 +1,69 @@
-import type { DailyFortuneDto, ProfileDto } from '@saju/shared';
+import type { ProfileDto } from '@saju/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight, Share2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { qk } from '@/hooks/queries';
+import { qk, useProfiles } from '@/hooks/queries';
 import { api } from '@/lib/api';
 import type { BirthDraft } from '@/lib/birth';
 import { t } from '@/lib/copy';
 import { todayKst } from '@/lib/format';
-import { draftOwner, generalFortuneOf, saveDraw, todaysDraw, type DrawRecord } from '@/lib/fortuneDraw';
+import { draftOwner, drawFromDaily, saveDraw, todaysDraw, type DrawRecord } from '@/lib/fortuneDraw';
 import { pickProfile } from '@/lib/freeFortune';
 import { useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { DRAW_IMAGE } from './productCards';
+import { ShareSheet } from './ShareSheet';
 import { cx } from './ui';
 
-/** 첫 화면 입력 카드 위치 — LandingPage 의 FORM_ANCHOR 와 같다('무료로 내 사주 보기'와 같은 이동 방식) */
-const FORM_HASH = '#saju-form';
-/** 흔들기·점대가 올라오는 시간(ms) — index.css 의 draw-shake·draw-rise 와 맞춘다 */
+/** 첫 화면 입력 카드 id — LandingPage 의 FORM_ANCHOR 와 같다 */
+const FORM_ID = 'saju-form';
+/** 흔들기·점대가 올라오는 시간(ms) — index.css 의 draw-shake·draw-rise 와 맞춘다. 사주가 없을 때는 짧게 흔든다 */
 const SHAKE_MS = 900;
+const SHORT_SHAKE_MS = 450;
 const RISE_MS = 600;
 
 type Phase = 'idle' | 'shaking' | 'rising' | 'open';
 
 const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const readDraft = () => storage.getJSON<BirthDraft>(STORAGE_KEYS.birthDraft);
 
-/** 지금 이 기기의 사람 — 저장해 둔 점괘가 같은 사람의 것인지 가릴 때 쓴다 */
+/** 지금 이 기기의 사람 — 저장해 둔 운세가 같은 사람의 것인지 가릴 때 쓴다 */
 function currentOwner() {
-  const draft = storage.getJSON<BirthDraft>(STORAGE_KEYS.birthDraft);
+  const draft = readDraft();
   return { userId: useSession.getState().user?.id ?? null, draft: draft ? draftOwner(draft.dto) : null };
 }
 
+/** 첫 화면 입력 카드로 내려간다 */
+function goToForm(calm: boolean) {
+  document.getElementById(FORM_ID)?.scrollIntoView?.({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+}
+
 /**
- * 첫 화면 '오늘의 점괘 뽑기' — 점통(버튼)을 누르면 흔들린 뒤 점대 하나가 올라오고 점괘 카드가 펼쳐진다.
- * - 저장한 사주(프로필) → 이 기기에 입력해 둔 생년월일 → 사주 없음 순서로, 오늘의 운세 한 줄 또는 일진 점괘를 보여 준다(lib/fortuneDraw.ts).
- * - 서버 API 를 새로 쓰지 않는다. 사주가 있으면 오늘의 운세 화면과 같은 /fortune/daily 를 같은 쿼리 키로 불러 캐시를 함께 쓴다.
- * - 하루에 한 번: 같은 날(KST) 다시 누르면 저장해 둔 점괘를 그대로 보여 주고, 화면을 다시 열어도 펼친 채로 보여 준다.
+ * 첫 화면 '오늘의 운세 뽑기' — 점통(버튼)을 누르면 흔들린 뒤 점대 하나가 올라오고 오늘의 운세 요약 카드가 펼쳐진다.
+ * - 저장한 사주(프로필) → 이 기기에 입력해 둔 생년월일 순서로 오늘의 운세(/fortune/daily)를 오늘의 운세 화면과 같은 쿼리 키로 불러
+ *   점수·등급·한 줄·행운의 숫자·색·물건을 보여 주고, '운세 더보기'로 /today 에 넘긴다(캐시를 함께 쓴다).
+ * - 사주가 없으면 짧게 흔든 뒤 첫 화면 입력 카드(#saju-form)로 내려간다. 이때는 서버를 부르지 않는다(로그인 전 방문자).
+ * - 하루에 한 번: 같은 날(KST) 다시 누르면 저장해 둔 결과를 그대로 보여 주고, 화면을 다시 열어도 펼친 채로 보여 준다.
  * - prefers-reduced-motion 이면 흔들기·올라오기 없이 바로 결과를 보여 준다.
  * 머리말(남색 #060b24) 바로 아래에 붙도록 같은 남색 띠로 그리고, 그림의 남보라 바탕은 뒤쪽 원형 빛과 가장자리 흐림(mask)으로 섞는다.
  */
 export function FortuneDraw({ className }: { className?: string }) {
   const titleId = useId();
+  const hintId = useId();
   const qc = useQueryClient();
   const today = todayKst();
+  const token = useSession((s) => s.accessToken);
+  const profiles = useProfiles();
+  const draft = readDraft();
+  // 사주가 없다고 확실할 때만 안내를 띄운다(로그인했으면 프로필 목록을 받은 뒤에 판단)
+  const noSaju = !draft && (!token || (profiles.isSuccess && !pickProfile(profiles.data)));
   const [record, setRecord] = useState<DrawRecord | null>(() => todaysDraw(today.iso, currentOwner()));
   const [phase, setPhase] = useState<Phase>(() => (record ? 'open' : 'idle'));
+  const [shortShake, setShortShake] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const busy = phase === 'shaking' || phase === 'rising';
   const alive = useRef(true);
   useEffect(() => {
@@ -55,55 +73,72 @@ export function FortuneDraw({ className }: { className?: string }) {
     };
   }, []);
 
-  /** 오늘의 점괘 — 같은 사람의 오늘 점괘가 저장돼 있으면 그대로, 아니면 새로 고른다 */
-  async function resolve(): Promise<DrawRecord> {
+  /** 오늘의 운세 — 같은 사람의 오늘 결과가 저장돼 있으면 그대로, 아니면 새로 받는다. 사주가 없으면 null */
+  async function resolve(): Promise<DrawRecord | null> {
     const date = today.iso;
     const { accessToken, user } = useSession.getState();
-    const draft = storage.getJSON<BirthDraft>(STORAGE_KEYS.birthDraft);
+    const birth = readDraft();
     const saved = todaysDraw(date, currentOwner());
-    const fromDaily = (d: DailyFortuneDto, kind: DrawRecord['kind'], owner: string, name: string): DrawRecord => ({ date, kind, owner, ganzhi: d.dayPillar, headline: d.headline, name });
-    try {
-      // 저장한 사주 — 오늘의 운세 화면과 같은 사람 고르기(마지막으로 고른 프로필 → 대표 → 첫 번째)
-      const list: ProfileDto[] = accessToken ? await qc.fetchQuery({ queryKey: qk.profiles, queryFn: api.profiles, staleTime: 60_000 }) : [];
-      const profile = pickProfile(list);
-      if (profile) {
-        const owner = `${user?.id ?? ''}:${profile.id}`;
-        if (saved?.kind === 'profile' && saved.owner === owner) return saved;
-        const d = await qc.fetchQuery({ queryKey: ['daily', profile.id, date, user?.id], queryFn: () => api.dailyByProfile(profile.id, date), staleTime: 10 * 60_000 });
-        if ('headline' in d) return fromDaily(d, 'profile', owner, profile.name);
-      } else if (draft) {
-        const owner = draftOwner(draft.dto);
-        if (saved?.kind === 'draft' && saved.owner === owner) return saved;
-        const d = await qc.fetchQuery({ queryKey: ['daily', 'draft', date, user?.id], queryFn: () => api.dailyByBirth(draft.dto, date, draft.form.name), staleTime: 10 * 60_000 });
-        return fromDaily(d, 'draft', owner, draft.form.name ?? '');
-      }
-    } catch {
-      // 서버에 닿지 못하면 사주 없이 보는 일진 점괘로 대신한다
+    // 저장한 사주 — 오늘의 운세 화면과 같은 사람 고르기(마지막으로 고른 프로필 → 대표 → 첫 번째)
+    const list: ProfileDto[] = accessToken ? await qc.fetchQuery({ queryKey: qk.profiles, queryFn: api.profiles, staleTime: 60_000 }) : [];
+    const profile = pickProfile(list);
+    if (profile) {
+      const owner = `${user?.id ?? ''}:${profile.id}`;
+      if (saved?.kind === 'profile' && saved.owner === owner) return saved;
+      const d = await qc.fetchQuery({ queryKey: ['daily', profile.id, date, user?.id], queryFn: () => api.dailyByProfile(profile.id, date), staleTime: 10 * 60_000 });
+      if (!('headline' in d)) return null;
+      return drawFromDaily(d, { date, kind: 'profile', owner, name: profile.name });
     }
-    if (saved?.kind === 'general') return saved;
-    const g = await generalFortuneOf(date);
-    return { date, kind: 'general', owner: 'general', ganzhi: g.ganzhi, headline: g.headline, basis: g.basis };
+    if (birth) {
+      const owner = draftOwner(birth.dto);
+      if (saved?.kind === 'draft' && saved.owner === owner) return saved;
+      const d = await qc.fetchQuery({ queryKey: ['daily', 'draft', date, user?.id], queryFn: () => api.dailyByBirth(birth.dto, date, birth.form.name), staleTime: 10 * 60_000 });
+      return drawFromDaily(d, { date, kind: 'draft', owner, name: birth.form.name ?? '' });
+    }
+    return null;
   }
 
   async function draw() {
     if (busy) return;
     const calm = reducedMotion();
-    setPhase('shaking');
-    try {
-      const [next] = await Promise.all([resolve(), calm ? Promise.resolve() : wait(SHAKE_MS)]);
-      saveDraw(next);
+    setFailed(false);
+    // 사주가 없으면 짧게 흔든 뒤 입력 카드로
+    if (noSaju) {
+      setShortShake(true);
+      setPhase('shaking');
+      if (!calm) await wait(SHORT_SHAKE_MS);
       if (!alive.current) return;
-      setRecord(next);
-      if (!calm) {
-        setPhase('rising');
-        await wait(RISE_MS);
-        if (!alive.current) return;
-      }
-      setPhase('open');
-    } catch {
-      // 만세력 엔진을 불러오지 못한 경우(오프라인) — 다시 누를 수 있게 처음 상태로
-      if (alive.current) setPhase(record ? 'open' : 'idle');
+      setPhase('idle');
+      goToForm(calm);
+      return;
     }
+    setShortShake(false);
+    setPhase('shaking');
+    let next: DrawRecord | null;
+    try {
+      [next] = await Promise.all([resolve(), calm ? Promise.resolve() : wait(SHAKE_MS)]);
+    } catch {
+      // 서버에 닿지 못하면 숫자를 지어내지 않고 다시 누를 수 있게 한다
+      if (alive.current) {
+        setFailed(true);
+        setPhase(record ? 'open' : 'idle');
+      }
+      return;
+    }
+    if (!alive.current) return;
+    if (!next) {
+      setPhase('idle');
+      goToForm(calm);
+      return;
+    }
+    saveDraw(next);
+    setRecord(next);
+    if (!calm) {
+      setPhase('rising');
+      await wait(RISE_MS);
+      if (!alive.current) return;
+    }
+    setPhase('open');
   }
 
   const stickUp = phase === 'rising' || phase === 'open';
@@ -120,13 +155,18 @@ export function FortuneDraw({ className }: { className?: string }) {
           type="button"
           onClick={draw}
           aria-label={t(record ? 'fortuneDraw.againLabel' : 'fortuneDraw.drawLabel')}
+          aria-describedby={noSaju ? hintId : undefined}
           aria-busy={busy || undefined}
           data-phase={phase}
           className="group relative mx-auto mt-10 block aspect-[600/680] w-[210px] rounded-[40%] outline-offset-8 focus-visible:outline-2 focus-visible:outline-[#e8c47c]"
         >
           {/* 그림의 남보라 바탕(#2a2539)과 같은 색의 원형 빛 — 그림 네 모서리까지 같은 색으로 덮어 사각 가장자리가 남색 띠와 어긋나 보이지 않게 */}
           <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 size-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,#2a2539_0%,#2a2539_76%,rgba(42,37,57,0)_100%)]" />
-          <span aria-hidden className={cx('absolute inset-0 block origin-bottom', phase === 'shaking' && 'animate-draw-shake')}>
+          <span
+            aria-hidden
+            className={cx('absolute inset-0 block origin-bottom', phase === 'shaking' && 'animate-draw-shake')}
+            style={phase === 'shaking' && shortShake ? { animationDuration: `${SHORT_SHAKE_MS}ms` } : undefined}
+          >
             {DRAW_IMAGE ? (
               <img
                 src={DRAW_IMAGE}
@@ -157,44 +197,77 @@ export function FortuneDraw({ className }: { className?: string }) {
           </span>
         </button>
 
+        {noSaju && (
+          <p id={hintId} className="relative z-[1] mx-auto mt-5 max-w-[300px] text-[13px] leading-relaxed text-[#c9c1ae]">
+            {t('fortuneDraw.noSajuHint')}
+          </p>
+        )}
+
         <div aria-live="polite" className="mt-5 text-left">
-          {busy && <p className="sr-only">{t('fortuneDraw.drawing')}</p>}
-          {phase === 'open' && record && <DrawCard record={record} />}
+          {busy && !shortShake && <p className="sr-only">{t('fortuneDraw.drawing')}</p>}
+          {failed && <p className="relative z-[1] text-center text-[13px] text-[#f0b8a8]">{t('fortuneDraw.error')}</p>}
+          {phase === 'open' && record && <DrawCard record={record} onShare={() => setShareOpen(true)} />}
         </div>
       </div>
+      {/* 카드는 펼치는 애니메이션(transform) 안에 있으므로, 공유 시트는 카드 밖에 둔다 */}
+      {record && (
+        <ShareSheet
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          payload={{ title: t('share.kakaoToday.title', { headline: record.headline }), text: record.shareText, url: `${window.location.origin}/` }}
+        />
+      )}
     </section>
   );
 }
 
-/** 펼쳐지는 점괘 카드 — 한지색 바탕 */
-function DrawCard({ record }: { record: DrawRecord }) {
+/** 펼쳐지는 오늘의 운세 카드 — 한지색 바탕 */
+function DrawCard({ record, onShare }: { record: DrawRecord; onShare: () => void }) {
   const [, month, day] = record.date.split('-').map(Number) as [number, number, number];
-  const personal = record.kind !== 'general';
+  const lucky = [
+    { label: t('fortuneDraw.luckyNumber'), value: String(record.lucky.number) },
+    { label: t('fortuneDraw.luckyColor'), value: record.lucky.color },
+    { label: t('fortuneDraw.luckyItem'), value: record.lucky.item },
+  ];
   return (
     <article className="animate-draw-unfold origin-top rounded-2xl bg-[#f6efdf] p-5 text-[#1b1d33] shadow-[0_14px_40px_rgba(0,0,0,0.35)]">
       <p className="text-xs font-semibold text-[#8a6a2f]">{t('fortuneDraw.dateLine', { month, day, hangul: record.ganzhi.hangul, hanja: record.ganzhi.hanja })}</p>
-      <p className="mt-3 text-sm font-semibold text-[#5b5768]">{personal ? t('fortuneDraw.personalLabel', { name: record.name ?? '' }) : t('fortuneDraw.generalLabel')}</p>
-      <p className="mt-1 font-serif text-[19px] font-semibold leading-[1.5]">{record.headline}</p>
-      {personal ? (
-        <>
-          <p className="mt-3 text-[13px] leading-relaxed text-[#5b5768]">{t('fortuneDraw.personalNote')}</p>
-          <Link to="/today" className="mt-4 flex h-12 items-center justify-center gap-1 rounded-full bg-[#060b24] px-5 text-[15px] font-semibold text-[#f4ecd9]">
-            {t('fortuneDraw.personalCta')}
-            <ChevronRight className="size-4 text-[#e8c47c]" aria-hidden />
-          </Link>
-        </>
-      ) : (
-        <>
-          <p className="mt-3 text-[13px] leading-relaxed text-[#5b5768]">
-            {t('fortuneDraw.iljinNote')} {record.basis}
+      <p className="mt-2 text-sm font-semibold text-[#5b5768]">{record.name ? t('fortuneDraw.personalLabel', { name: record.name }) : t('fortuneDraw.myLabel')}</p>
+
+      <div className="mt-3 flex items-end justify-between gap-3 border-b border-[#e2d6bb] pb-4">
+        <div>
+          <p className="text-xs font-medium text-[#7a7686]">{t('fortuneDraw.scoreLabel')}</p>
+          <p className="mt-0.5 font-serif leading-none" data-testid="draw-score">
+            <span className="text-[44px] font-bold tabular-nums text-[#1b1d33]">{record.score}</span>
+            <span className="ml-1 text-base font-semibold text-[#7a7686]">{t('fortuneDraw.scoreOutOf')}</span>
           </p>
-          <p className="mt-2 text-[13px] leading-relaxed text-[#5b5768]">{t('fortuneDraw.generalNote')}</p>
-          <a href={FORM_HASH} className="mt-4 flex min-h-12 items-center justify-center gap-1 rounded-2xl bg-[#060b24] px-4 py-3 text-center text-[14px] font-semibold leading-snug text-[#f4ecd9]">
-            {t('fortuneDraw.generalCta')}
-            <ChevronDown className="size-4 shrink-0 text-[#e8c47c]" aria-hidden />
-          </a>
-        </>
-      )}
+        </div>
+        <span className="mb-1 rounded-full bg-[#060b24] px-3.5 py-1.5 text-sm font-semibold text-[#e8c47c]">{record.gradeLabel}</span>
+      </div>
+
+      <p className="mt-4 font-serif text-[18px] font-semibold leading-[1.5]">{record.headline}</p>
+
+      <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+        {lucky.map((x) => (
+          <div key={x.label} className="rounded-xl bg-[#ece2c9] px-2 py-3">
+            <dt className="text-[11px] font-medium text-[#7a6a4a]">{x.label}</dt>
+            <dd className="mt-1 break-keep text-[15px] font-semibold leading-snug text-[#1b1d33]">{x.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <p className="mt-3 text-[12px] leading-relaxed text-[#7a7686]">{t('fortuneDraw.scoreNote')}</p>
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button type="button" onClick={onShare} className="flex h-12 items-center justify-center gap-1.5 rounded-full border border-[#c9b98f] bg-transparent px-4 text-[15px] font-semibold text-[#1b1d33]">
+          <Share2 className="size-4 text-[#8a6a2f]" aria-hidden />
+          {t('fortuneDraw.share')}
+        </button>
+        <Link to="/today" className="flex h-12 items-center justify-center gap-1 rounded-full bg-[#060b24] px-4 text-[15px] font-semibold text-[#f4ecd9]">
+          {t('fortuneDraw.more')}
+          <ChevronRight className="size-4 text-[#e8c47c]" aria-hidden />
+        </Link>
+      </div>
       <p className="mt-3 text-center text-xs text-[#7a7686]">{t('fortuneDraw.onceADay')}</p>
     </article>
   );

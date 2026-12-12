@@ -11,7 +11,7 @@
 | 오늘의 운세 | `/today` | 전부 무료 | 운영 중 |
 | 오늘의 운세 푸시(매일 08:00 KST) | 앱 알림 | 무료 | 키 없어 꺼짐(앱 전용, [push.md](push.md)) |
 | 신년운세 화면 | `/yearly`, `/yearly/:profileId` | 총운·첫 두 달 무료, 나머지는 2027 신년운세(5,900원) 구매 | 운영 중 |
-| 오늘의 점괘 뽑기 | 첫 화면 `/` 머리말 아래 | 전부 무료, 로그인 불필요 | 2026-12-13 추가 |
+| 오늘의 운세 뽑기 | 첫 화면 `/` 머리말 아래 | 전부 무료, 로그인 불필요(사주가 있어야 결과가 나옴) | 2026-12-13 추가, 같은 날 일반 점괘를 빼고 내 사주 운세 요약으로 바꿈 |
 
 ## 사용자 흐름
 
@@ -27,26 +27,18 @@
 8. 토스 미니앱에서는 내일 이후 날짜를 보상형 광고로 열게 한다(`useFutureDayGate`, 보류 상태, [toss-miniapp.md](toss-miniapp.md)). 웹·앱에서는 그대로 통과한다.
 9. PC 도 모바일 화면을 가운데 480px 틀에 그대로 보여 준다([decisions/2026-12-mobile-frame.md](../decisions/2026-12-mobile-frame.md)). 예전 PC 전용 배치(프로필이 없을 때의 입력 배너·오늘의 일진·띠별 운세 묶음, 8칸 + 4칸 2단)는 코드에 남아 있지만 그려지지 않는다(`useDesktop()` 이 늘 false).
 
-### 오늘의 점괘 뽑기 (첫 화면)
+### 오늘의 운세 뽑기 (첫 화면)
 
-첫 화면에서 손이 가게 만드는 장치다(경쟁 서비스의 Fortune Catcher 를 참고했지만 그림·문구·캐릭터는 따로 만들었다). 머리말 바로 아래, 상품 카드 격자 앞에 머리말과 같은 남색 띠로 붙는다. 앱은 `/` 가 `/today` 로 가므로 사실상 웹·토스 미니앱 전용이다.
+첫 화면에서 손이 가게 만드는 장치다(경쟁 서비스의 Fortune Catcher 를 참고했지만 그림·문구·캐릭터는 따로 만들었다). 머리말 바로 아래, 상품 카드 격자 앞에 머리말과 같은 남색 띠로 붙는다. 점통을 누르면 내 사주로 본 오늘의 운세 요약이 나오고 '운세 더보기'로 오늘의 운세 화면에 넘어간다. 앱은 `/` 가 `/today` 로 가므로 사실상 웹·토스 미니앱 전용이다.
 
-1. 제목 '오늘의 점괘 뽑기'와 안내 한 줄, 가운데 점통 그림(`assets/cards/draw.webp`, `productCards.ts` 의 `DRAW_IMAGE`)이 버튼이다. 버튼 이름은 '점통을 흔들어 오늘의 점괘 뽑기'(뽑은 뒤에는 '… 오늘 뽑은 점괘 다시 보기')다.
-2. 누르면 점통이 0.9초 흔들린 뒤 점대 하나가 0.6초 동안 위로 올라오고(점대에 일진 한자 두 글자), 점괘 카드가 펼쳐진다. 결과 영역은 `aria-live="polite"` 다. `prefers-reduced-motion` 이면 흔들기·올라오기 없이 바로 카드를 보여 준다(CSS 도 같은 조건에서 애니메이션을 끈다).
-3. 점괘 고르기(규칙 기반, AI 없음, 새 서버 API 없음):
-   - **저장한 사주(프로필)가 있으면**: 오늘의 운세 화면과 같은 사람(마지막으로 고른 프로필 → 대표 → 첫 번째)의 `GET /fortune/daily` 한 줄(`headline`)을 '서윤님의 오늘의 한 줄'로 보여 주고 '오늘의 운세 자세히 보기'(`/today`) 버튼을 둔다. 쿼리 키가 오늘 화면과 같아(`['daily', 프로필 ID, 날짜, 사용자]`) 넘어가면 캐시를 함께 쓴다.
-   - **프로필은 없고 입력해 둔 생년월일(`birthDraft`)이 있으면**: `POST /fortune/daily` 로 같은 방식이다.
-   - **사주가 없으면**(로그인 전 방문자 대부분 — 이때는 프로필 조회도, 게스트 세션 생성도 하지 않는다): 오늘(KST)의 일진을 `@saju/core` 의 `dayPillarOf` 로 구해(점통을 누를 때만 엔진을 불러온다) 문장을 고른다. 아래에 '생년월일을 넣으면 내 사주에 맞춘 점괘를 볼 수 있어요' 버튼(첫 화면 입력 카드 `#saju-form` 으로 이동)을 둔다.
-   - 서버에 닿지 못하면 사주가 있어도 일진 점괘로 대신한다.
-4. **하루에 한 번**: 뽑은 점괘를 `yd.fortuneDraw` 에 `{ date, kind, owner, ganzhi, headline, basis?, name? }` 로 저장한다. 같은 날(KST) 다시 누르거나 화면을 새로 열면 같은 점괘를 보여 준다(새로 열면 카드를 펼친 채로). 날짜가 바뀌면 새로 뽑는다. 저장한 사주의 점괘는 같은 사용자(`owner` 의 사용자 ID)에게만, 입력해 둔 생년월일의 점괘는 같은 입력일 때만 다시 보여 준다(다른 사람이 로그인한 기기에서 남의 한 줄이 보이지 않게). 사주 없이 본 점괘를 저장해 둔 뒤 사주를 저장하면, 다시 누를 때 내 사주의 한 줄로 바뀐다.
-
-**사주 없이 보는 점괘 문장 규칙**(`apps/web/src/lib/fortuneDraw.ts`):
-
-- 천간 열 개마다 문장 세 개(`STEM_LINES`)를 둔다. 십간의 성질(갑: 앞으로 나아가는 추진력, 을: 유연한 조율, 병: 밖으로 드러남, 정: 집중과 세심함, 무: 안정과 신뢰, 기: 실속과 정리, 경: 결단, 신: 세밀한 마무리, 임: 넓은 사고와 교류, 계: 차분한 사색)을 그날의 행동으로 옮긴 문장이다.
-- 그날 천간과 지지(본기 오행)의 관계로 셋 중 하나를 고른다. 같은 오행(예: 병오) → `same`(그 성질이 뚜렷한 날), 서로 생함(지지가 천간을 생하거나 천간이 지지를 생함) → `flow`(흐름이 이어지는 날), 서로 극함(어느 쪽이든) → `check`(견제하니 속도·범위를 조절하는 날). 육십갑자에서 천간마다 세 묶음이 모두 나온다(단위 테스트로 확인).
-- 카드 아래에 일진 설명(일진은 그날의 천간과 지지를 짝지은 두 글자)과 그날의 짜임 한 문장(예: '천간 경의 금(金)이 지지 인의 목(木)을 극(剋)하여 제어하는 짜임이에요.')을 붙인다. 관계 다섯 가지를 그대로 구분해 쓴다.
-- 내 사주와의 관계를 보지 않는 일반 문장이므로 '사주 정보 없이 일진의 오행 관계만으로 고른 달달사주 기준 문장'이라고 밝힌다([PLAIN_KOREAN.md §4](../PLAIN_KOREAN.md)). 길흉·등급·점수는 붙이지 않는다.
-- 문구는 해요체다(토스 미니앱 말투 검사 `toss/__tests__/haeyo-tone.test.ts` 대상). 웹 문구 문체 검사(`apps/api/test/plain-tone.test.ts` 의 '웹 화면 문구')도 이 파일을 훑는다.
+1. 제목 '오늘의 운세 뽑기'와 안내 '점통을 누르면 내 사주로 본 오늘의 운세가 나와요.', 가운데 점통 그림(`assets/cards/draw.webp`, `productCards.ts` 의 `DRAW_IMAGE`)이 버튼이다. 버튼 이름은 '점통을 흔들어 오늘의 운세 뽑기'(뽑은 뒤에는 '… 오늘 뽑은 운세 다시 보기')다.
+2. **저장한 사주(프로필)나 이 기기에 입력해 둔 생년월일(`birthDraft`)이 있으면**: 누르면 점통이 0.9초 흔들린 뒤 점대 하나가 0.6초 동안 위로 올라오고(점대에 오늘 일진 한자 두 글자), 결과 카드가 펼쳐진다. 결과 영역은 `aria-live="polite"` 다.
+   - 사람 고르기는 오늘의 운세 화면과 같다(마지막으로 고른 프로필 → 대표 → 첫 번째, 프로필이 없으면 `birthDraft`). 프로필은 `GET /fortune/daily`, 입력값은 `POST /fortune/daily` 를 오늘 화면과 같은 쿼리 키(`['daily', 프로필 ID 또는 'draft', 날짜, 사용자]`)로 불러 '운세 더보기'로 넘어가면 캐시를 함께 쓴다. 새 서버 API 는 없고 AI 도 쓰지 않는다.
+   - 결과 카드(한지색 #f6efdf): 날짜·일진 한 줄, '서윤님의 오늘'(이름이 없으면 '내 사주로 본 오늘'), 오늘의 점수(`evaluation.scores.total` 을 '72 / 100' 처럼 크게)와 등급 이름(`gradeLabel`), 한 줄(`headline`), 세 칸(행운의 숫자 `lucky.number` · 행운의 색 `lucky.color` · 행운의 물건 `lucky.item`), 점수·등급이 달달사주 자체 기준이라는 안내([PLAIN_KOREAN.md §4](../PLAIN_KOREAN.md)), 버튼 두 개('공유하기' → 공유 시트 `ShareSheet`, 문구는 `shareText` 와 사이트 주소 / '운세 더보기' → `/today`).
+   - 서버에 닿지 못하면 숫자를 만들지 않고 '오늘의 운세를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'를 띄운 채 처음 상태로 돌아간다.
+3. **사주가 없으면**(로그인 전 방문자 대부분, 또는 로그인했지만 프로필이 없음): 점통 아래에 '생년월일을 넣으면 내 사주로 본 오늘의 운세를 뽑을 수 있어요. 점통을 누르면 입력 칸으로 이동해요.' 안내를 두고(버튼의 `aria-describedby`), 누르면 0.45초 짧게 흔든 뒤 첫 화면 입력 카드(`#saju-form`)로 스크롤한다. 로그인 전이면 프로필 조회도, 게스트 세션 생성도 하지 않는다.
+4. `prefers-reduced-motion` 이면 흔들기·올라오기 없이 바로 결과를 보여 주거나 입력 카드로 이동한다(CSS 도 같은 조건에서 애니메이션을 끈다).
+5. **하루에 한 번**: 뽑은 결과를 `yd.fortuneDraw` 에 `{ v: 2, date, kind, owner, name, ganzhi, score, gradeLabel, headline, lucky: { number, color, item }, shareText }` 로 저장한다. 같은 날(KST) 다시 누르거나 화면을 새로 열면 같은 결과를 보여 준다(새로 열면 카드를 펼친 채로). 날짜가 바뀌면 새로 뽑는다. 저장한 사주의 결과는 같은 사용자(`owner` 의 사용자 ID)에게만, 입력해 둔 생년월일의 결과는 같은 입력일 때만 다시 보여 준다(다른 사람이 로그인한 기기에서 남의 운세가 보이지 않게). `v` 가 없는 예전 형식(일진 일반 점괘)은 무시하고 새로 뽑는다.
 
 ### 신년운세 화면 (`/yearly`, `/yearly/:profileId`)
 
@@ -60,7 +52,7 @@
 | 구분 | 경로 |
 |---|---|
 | 화면 | `apps/web/src/pages/TodayPage.tsx`, `apps/web/src/pages/YearlyPage.tsx`(`YearlyEntryPage`, `YearlyPage`) |
-| 오늘의 점괘 뽑기 | `apps/web/src/components/FortuneDraw.tsx`(첫 화면 `LandingPage.tsx` 에서 머리말 다음에 끼운다), `apps/web/src/lib/fortuneDraw.ts`(일진 문장·하루 한 번 저장), `apps/web/src/styles/index.css`(`draw-shake`·`draw-rise`·`draw-unfold`), 테스트 `apps/web/src/lib/__tests__/fortuneDraw.test.ts`, `apps/web/src/components/__tests__/FortuneDraw.test.tsx`, `e2e/fortune-draw.spec.ts` |
+| 오늘의 운세 뽑기 | `apps/web/src/components/FortuneDraw.tsx`(첫 화면 `LandingPage.tsx` 에서 머리말 다음에 끼운다), `apps/web/src/lib/fortuneDraw.ts`(결과 카드 값 고르기·하루 한 번 저장), `apps/web/src/styles/index.css`(`draw-shake`·`draw-rise`·`draw-unfold`), 테스트 `apps/web/src/lib/__tests__/fortuneDraw.test.ts`, `apps/web/src/components/__tests__/FortuneDraw.test.tsx`, `e2e/fortune-draw.spec.ts` |
 | 컴포넌트 | `apps/web/src/components/AttendanceCard.tsx`(출석 카드·자동 출석, [attendance.md](attendance.md)), `apps/web/src/components/FortuneMonthCalendar.tsx`(이달의 흐름 달력, 날짜 계산은 `lib/taekil.ts` 의 `monthGrid`·`shiftMonth` 를 함께 쓴다), `apps/web/src/components/KeyPointsCard.tsx`, `apps/web/src/components/ReadingSection.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/OpenReportCard.tsx`, `apps/web/src/components/ShareSheet.tsx`, `apps/web/src/components/AdSlot.tsx`, `apps/web/src/components/MoreMenu.tsx` |
 | 웹 로직 | `apps/web/src/lib/format.ts`(`targetFortuneYear` 다시 내보내기, `todayKst`, `weekdayOf`), `packages/shared/src/fortuneYear.ts`(`targetFortuneYear`·`kstYear` 정의), `apps/web/src/lib/tossBridge.ts`(`useFutureDayGate`) |
 | API | `apps/api/src/modules/fortune/routes.ts`, `apps/api/src/modules/fortune/service.ts`(`buildFortuneMonth`, `assertMonthInRange`), `packages/shared/src/index.ts`(`fortuneMonthRequestSchema`, `FORTUNE_MONTH_SPAN`, `FortuneMonthDto`), `apps/api/src/modules/saju/routes.ts`(`dateQuery`, `todayInSeoul`) |

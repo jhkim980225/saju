@@ -20,5 +20,5 @@ export const FREE_BANNER_IMAGES = byKey as Partial<Record<FreeBannerKey, string>
 /** 첫 화면 머리말 그림(정사각형 이상, 인물이 위쪽 가운데). 없으면 머리말은 달 그림을 쓴다 */
 export const HERO_IMAGE: string | undefined = byKey.hero;
 
-/** 첫 화면 '오늘의 점괘 뽑기'의 점통 그림(600×680, 짙은 남보라 단색 바탕). 없으면 점통 자리에 남색 원을 그린다 */
+/** 첫 화면 '오늘의 운세 뽑기'의 점통 그림(600×680, 짙은 남보라 단색 바탕). 없으면 점통 자리에 남색 원을 그린다 */
 export const DRAW_IMAGE: string | undefined = byKey.draw;
