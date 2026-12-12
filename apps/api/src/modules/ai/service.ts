@@ -8,7 +8,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import type { SajuChart } from '@saju/core';
-import type { ReadingSection } from '@saju/shared';
+import { CHAT_CONTEXT_LABEL, type ChatContextDto, type ReadingSection } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import { safeErrorText } from '../../lib/log.js';
 import { introducesFigurative, introducesJargon } from '../interpretation/plainGuard.js';
@@ -58,7 +58,7 @@ export interface AiService {
     interactive?: boolean;
   }): Promise<{ sections: ReadingSection[]; generator: 'ai' | 'rule'; model: string | null }>;
   /** 상담 답변. 실패하면 AiFailure — 까닭에 따라 호출부가 질문권 환급을 정한다(isRefundableAiFailure) */
-  chat(input: { chart: SajuChart; profileName: string; chartSummary: string; history: ChatTurn[]; message: string }): Promise<{ text: string; generator: 'ai' } | AiFailure>;
+  chat(input: { chart: SajuChart; profileName: string; chartSummary: string; history: ChatTurn[]; message: string; context?: ChatContextDto }): Promise<{ text: string; generator: 'ai' } | AiFailure>;
   /** 타로 — 카드끼리 이어지는 이야기 문단. 실패하거나 문체 검사(plainOutput.ts)에 걸리면 null (규칙 기반 문단 사용) */
   tarotStory(input: TarotStoryInput): Promise<string[] | null>;
   /** 꿈풀이 — 사전에서 찾은 상징을 근거로 쓴 풀이. 실패하면 AiFailure (규칙 기반 풀이 사용, 까닭에 따라 환급) */
@@ -293,8 +293,30 @@ export const CHAT_SYSTEM = `사주 상담 서비스 "달달사주"의 AI 상담�
 - 질병·법률·투자·도박 관련 질문은 일반적인 성향 이야기만 하고 전문가 상담을 권합니다.
 - 사용자가 자해·자살을 암시하면 사주 이야기를 멈추고, 공감과 함께 자살예방상담전화 109(24시간) 또는 정신건강위기상담 1577-0199 연락을 권합니다.
 - 사주와 무관한 요청(코딩, 숙제 대행 등)은 정중히 사주 상담 범위로 안내합니다.
+- [사용자가 알려 준 상황]이 있으면 답의 방향을 맞추는 데 참고합니다. 그 상황을 넘겨짚어 덧붙이지 않고, 사주 사실처럼 말하지 않습니다.
 
 ${PLAIN_VOICE}`;
+
+/** 상담 맞춤 정보에서 AI 에 넘길 항목과 이름 — 'private'(말하고 싶지 않아요)·빈 값은 넘기지 않는다 */
+const CHAT_CONTEXT_FIELDS = [
+  ['love', '곁에 있는 사람'],
+  ['work', '하는 일'],
+  ['focus', '가장 궁금한 것'],
+] as const;
+
+/**
+ * 사용자가 알려 준 상황(상담 맞춤 정보) — 상담 프롬프트에 붙이는 짧은 글. 넘길 항목이 없으면 null.
+ * 이 글은 이번 호출에만 쓰고 저장하거나 로그에 남기지 않는다
+ */
+export function chatContextText(context: ChatContextDto | undefined): string | null {
+  if (!context) return null;
+  const lines = CHAT_CONTEXT_FIELDS.flatMap(([key, label]) => {
+    const value = context[key];
+    if (!value || value === 'private') return [];
+    return [`- ${label}: ${(CHAT_CONTEXT_LABEL[key] as Record<string, string>)[value]}`];
+  });
+  return lines.length ? `[사용자가 알려 준 상황]\n${lines.join('\n')}` : null;
+}
 
 const DreamSchema = z.object({ headline: z.string(), paragraphs: z.array(z.string()) });
 
@@ -425,8 +447,10 @@ export function createAiService(config: AppConfig, hooks: AiHooks = {}): AiServi
       console.info(`[ai:report] ${result.chunks}덩어리 중 ${result.polishedChunks}개 다듬음 · ${((Date.now() - startedAt) / 1000).toFixed(1)}초 · 출력 ${outputTokens}토큰`);
       return result.polishedChunks > 0 ? { sections: result.sections, generator: 'ai', model } : { sections: draft, generator: 'rule', model: null };
     },
-    async chat({ profileName, chartSummary, history, message }) {
+    async chat({ profileName, chartSummary, history, message, context }) {
       try {
+        // 사용자가 알려 준 상황은 캐시 표시 뒤에 둔다(사주 요약까지의 캐시를 그대로 쓴다)
+        const situation = chatContextText(context);
         const messages: Anthropic.Beta.BetaMessageParam[] = [
           ...history.slice(-12).map((t) => ({ role: t.role, content: t.content })),
           { role: 'user', content: message },
@@ -441,6 +465,7 @@ export function createAiService(config: AppConfig, hooks: AiHooks = {}): AiServi
             system: [
               { type: 'text', text: CHAT_SYSTEM, cache_control: { type: 'ephemeral' } },
               { type: 'text', text: `[상담 대상: ${profileName}]\n${chartSummary}`, cache_control: { type: 'ephemeral' } },
+              ...(situation ? [{ type: 'text' as const, text: situation }] : []),
             ],
             messages,
           },

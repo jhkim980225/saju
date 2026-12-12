@@ -1,5 +1,8 @@
 /**
  * AI 사주 상담 — 질문권 1회 차감. AI 미설정 시 규칙 기반 답변(차감 없음)으로 대체한다.
+ * 회원은 하루(KST) DAILY_FREE_CHAT 번 질문권 없이 묻는다 — 오늘의 무료가 남아 있으면 질문권보다 먼저 쓴다(usedFree).
+ * 무료로 물은 질문이 장애·문체 검사 탈락으로 실패하면 질문권이 아니라 오늘의 무료를 되돌린다(commerce.restoreDailyFreeChat).
+ * 상담 맞춤 정보(context)는 이번 답변에만 쓰고 저장·기록하지 않는다.
  * AI 가 답하지 못하면 규칙 기반 답변을 주고, 질문권은 서비스 쪽 장애(unavailable)나 문체 검사 탈락(filtered, ai/plainOutput.ts)일 때만
  * 돌려준다(하루 상한 안에서, 차감한 몫 그대로 — 유상분은 유상으로).
  * 거절(refused)은 질문 내용 탓이라 차감한 채로 둔다 — 거절을 유도하는 질문으로 AI 를 공짜로 되풀이해 부르지 못하게.
@@ -7,7 +10,7 @@
  */
 import { and, asc, eq } from 'drizzle-orm';
 import type { Element, SajuChart } from '@saju/core';
-import { CRISIS_LINE, CRISIS_PATTERN, type ChatMessageDto, type ChatReplyDto } from '@saju/shared';
+import { CRISIS_LINE, CRISIS_PATTERN, type ChatContextDto, type ChatMessageDto, type ChatReplyDto } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import type { Db } from '../../db/client.js';
 import { chatMessages } from '../../db/schema.js';
@@ -44,6 +47,15 @@ export function chartSummary(chart: SajuChart, today: { year: number; month: num
   ].join('\n');
 }
 
+/** 상담 맞춤 정보의 '가장 궁금한 것' → 규칙 기반 답변에서 먼저 다룰 풀이 섹션(질문에 주제 낱말이 없을 때) */
+const FOCUS_SECTION: Record<Exclude<NonNullable<ChatContextDto['focus']>, 'private'>, string> = {
+  love: 'love',
+  work: 'career',
+  money: 'wealth',
+  health: 'health',
+  relationship: 'personality',
+};
+
 const TOPICS: { keys: string[]; section: string }[] = [
   { keys: ['돈', '재물', '재테크', '투자', '월급', '부자', '수입'], section: 'wealth' },
   { keys: ['연애', '사랑', '결혼', '애인', '남친', '여친', '인연', '배우자', '썸'], section: 'love' },
@@ -73,9 +85,11 @@ const dropPointers = (p: string) =>
  * 규칙 기반 답변 — 사용자의 열람 권한(access) 안에서 공개된 섹션만 사용한다(유료 본문 우회 노출 방지).
  * 말투는 docs/PLAIN_KOREAN.md — 결론 먼저, 이름으로 부르고, 용어는 풀이 섹션의 표현(처음 나올 때 뜻을 붙인)을 그대로 쓴다.
  */
-export function ruleBasedAnswer(chart: SajuChart, message: string, access: ReadingAccess, name: string | null): string {
+export function ruleBasedAnswer(chart: SajuChart, message: string, access: ReadingAccess, name: string | null, focus?: ChatContextDto['focus']): string {
   const reading = buildBasicReading(chart, { access, name });
-  const topic = TOPICS.find((t) => t.keys.some((k) => message.includes(k)))?.section ?? 'overview';
+  // 질문의 낱말이 먼저, 주제 낱말이 없으면 사용자가 알려 준 '가장 궁금한 것'을 먼저 다룬다
+  const focused = focus && focus !== 'private' ? FOCUS_SECTION[focus] : undefined;
+  const topic = TOPICS.find((t) => t.keys.some((k) => message.includes(k)))?.section ?? focused ?? 'overview';
   const wanted = reading.sections.find((s) => s.key === topic);
   const sec = wanted && !wanted.locked ? wanted : (reading.sections.find((s) => s.key === 'personality' && !s.locked) ?? reading.sections[0]!);
   const lockedNote = wanted?.locked ? `${wanted.title} 풀이는 전체 풀이를 열면 볼 수 있어요. 여기서는 공개된 타고난 성격 풀이를 바탕으로 답변드릴게요.` : null;
@@ -91,7 +105,12 @@ export function ruleBasedAnswer(chart: SajuChart, message: string, access: Readi
 export function createChatService(config: AppConfig, db: Db, profiles: ProfileService, commerce: CommerceService, ai: AiService, access: (userId: string, profileId: string) => Promise<ReadingAccess>) {
   const toDto = (m: typeof chatMessages.$inferSelect): ChatMessageDto => ({ id: m.id, role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content, createdAt: new Date(m.createdAt).toISOString() });
   const claims = createRequestClaims(db);
-  type ChatClaim = { replyId: string; generator: ChatReplyDto['generator'] };
+  type ChatClaim = { replyId: string; generator: ChatReplyDto['generator']; usedFree?: boolean };
+  /** 남은 질문권과 오늘 남은 무료 질문(게스트는 0) */
+  const balances = async (userId: string) => {
+    const w = await commerce.wallet(userId);
+    return { creditsLeft: w.credits, freeChatLeft: w.dailyFreeChat?.remaining ?? 0 };
+  };
   const inProgress = () => conflict('같은 질문을 처리하고 있어요. 잠시 후 대화 내용을 다시 확인해 주세요.', { reason: 'REQUEST_IN_PROGRESS' });
 
   return {
@@ -104,19 +123,20 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
      * 질문 보내기. requestId 가 있으면 같은 요청이 두 번 와도(응답 유실 뒤 재시도·두 번 누름) 한 번만 차감하고,
      * 두 번째 요청에는 처음 만든 답변을 그대로 돌려준다(처리 중이면 409)
      */
-    async send(userId: string, input: { profileId: string; message: string; requestId?: string }): Promise<ChatReplyDto> {
+    async send(userId: string, input: { profileId: string; message: string; requestId?: string; context?: ChatContextDto }): Promise<ChatReplyDto> {
       const profile = await profiles.getOwned(userId, input.profileId);
-      if (!input.requestId) return this.answer(userId, profile, input.message);
+      if (!input.requestId) return this.answer(userId, profile, input.message, input.context);
       const claim = await claims.claim<ChatClaim>('chat', userId, input.requestId);
       if (!claim.claimed) {
         if (!claim.result) throw inProgress();
         const [reply] = await db.select().from(chatMessages).where(and(eq(chatMessages.id, claim.result.replyId), eq(chatMessages.userId, userId)));
         if (!reply) throw conflict('이미 처리한 질문이에요. 대화 내용을 확인해 주세요.', { reason: 'REQUEST_DONE' });
-        return { reply: toDto(reply), creditsLeft: (await commerce.wallet(userId)).credits, generator: claim.result.generator };
+        // 처음 처리에서 쓴 것을 그대로 알려 준다 — 무료·질문권을 다시 쓰지 않는다
+        return { reply: toDto(reply), ...(await balances(userId)), generator: claim.result.generator, usedFree: claim.result.usedFree ?? false };
       }
       try {
-        const out = await this.answer(userId, profile, input.message);
-        await claims.complete(claim.key, { replyId: out.reply.id, generator: out.generator } satisfies ChatClaim);
+        const out = await this.answer(userId, profile, input.message, input.context);
+        await claims.complete(claim.key, { replyId: out.reply.id, generator: out.generator, usedFree: out.usedFree ?? false } satisfies ChatClaim);
         return out;
       } catch (e) {
         // 처리하지 못했으니 같은 요청 ID 로 다시 보낼 수 있게 선점을 푼다
@@ -125,14 +145,16 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
       }
     },
 
-    /** 차감 → 답변 생성 → 저장 (send 의 본체) */
-    async answer(userId: string, profile: Awaited<ReturnType<ProfileService['getOwned']>>, message: string): Promise<ChatReplyDto> {
+    /** (오늘의 무료 또는 질문권) 차감 → 답변 생성 → 저장 (send 의 본체) */
+    async answer(userId: string, profile: Awaited<ReturnType<ProfileService['getOwned']>>, message: string, context?: ChatContextDto): Promise<ChatReplyDto> {
       const chart = profiles.chartOf(profile);
       const cost = config.AI_CHAT_CREDIT_COST;
       const userMsgId = newId();
-      // AI 호출 전에 질문권을 먼저 차감(동시 요청으로 AI 비용을 부풀리는 것 방지) — 서비스 쪽 장애로 실패하면 무상으로 돌려준다
+      // AI 호출 전에 먼저 차감(동시 요청으로 AI 비용을 부풀리는 것 방지) — 회원의 오늘 무료가 남았으면 그것부터, 없으면 질문권.
+      // 서비스 쪽 장애로 실패하면 쓴 것을 돌려준다(무료는 무료로, 질문권은 차감한 몫 그대로)
       const charged = ai.enabled && cost > 0;
-      if (charged) await commerce.consumeCredits(userId, cost, 'AI 사주 상담', userMsgId, 'chat');
+      const usedFree = charged && (await commerce.useDailyFreeChat(userId, userMsgId));
+      if (charged && !usedFree) await commerce.consumeCredits(userId, cost, 'AI 사주 상담', userMsgId, 'chat');
       const history = (
         await db
           .select()
@@ -144,17 +166,20 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
       const now = Date.now();
       await db.insert(chatMessages).values({ id: userMsgId, userId, profileId: profile.id, role: 'user', content: message, createdAt: now });
 
-      const result = ai.enabled ? await ai.chat({ chart, profileName: profile.name, chartSummary: chartSummary(chart), history, message: message }) : null;
+      const result = ai.enabled ? await ai.chat({ chart, profileName: profile.name, chartSummary: chartSummary(chart), history, message: message, context }) : null;
       const aiReply = result && !isAiFailure(result) ? result : null;
       // 규칙 기반 답변에는 AI 지시문의 위기 대응이 없으므로, 위기 표현이 보이면 상담 전화 안내를 맨 앞에 둔다
-      const text = aiReply?.text ?? [...(CRISIS_PATTERN.test(message) ? [CRISIS_LINE] : []), ruleBasedAnswer(chart, message, await access(userId, profile.id), profile.name)].join('\n\n');
+      const text = aiReply?.text ?? [...(CRISIS_PATTERN.test(message) ? [CRISIS_LINE] : []), ruleBasedAnswer(chart, message, await access(userId, profile.id), profile.name, context?.focus)].join('\n\n');
       const generator = aiReply ? 'ai' : 'rule';
-      if (charged && isRefundableAiFailure(result)) await commerce.refundAiFailure(userId, cost, 'AI 상담 실패 환급', userMsgId);
-      const creditsLeft = (await commerce.wallet(userId)).credits;
+      if (charged && isRefundableAiFailure(result)) {
+        if (usedFree) await commerce.restoreDailyFreeChat(userId, userMsgId);
+        else await commerce.refundAiFailure(userId, cost, 'AI 상담 실패 환급', userMsgId);
+      }
+      const { creditsLeft, freeChatLeft } = await balances(userId);
 
       const replyId = newId();
       const [reply] = await db.insert(chatMessages).values({ id: replyId, userId, profileId: profile.id, role: 'assistant', content: text, createdAt: now + 1 }).returning();
-      return { reply: toDto(reply!), creditsLeft, generator };
+      return { reply: toDto(reply!), creditsLeft, generator, usedFree, freeChatLeft };
     },
 
     /** 이 프로필과 나눈 대화를 모두 지운다(화면의 '대화 지우기'). 프로필을 지울 때도 그 프로필의 대화를 함께 지운다(profiles/service.ts) */

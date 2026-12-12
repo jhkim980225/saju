@@ -61,6 +61,8 @@ async function member(opts: { free?: number; paid?: number } = {}) {
   const free = opts.free ?? 0;
   const paid = opts.paid ?? 0;
   if (free || paid) await db.update(users).set({ credits: free + paid, paidCredits: paid }).where(eq(users.id, userId));
+  // 회원의 오늘 무료 질문(DAILY_FREE_CHAT)은 미리 써 둔다 — 이 파일은 질문권 차감·환급을 본다
+  await app.ctx.services.commerce.useDailyFreeChat(userId, `pre-free-${seq}`);
   const profileId = (await api('POST', '/profiles', { token, body: { name: '서윤', relation: 'self', birth: BIRTH } })).body.id as string;
   return { token, userId, profileId };
 }

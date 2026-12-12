@@ -12,7 +12,7 @@ import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { INQUIRY_RETENTION_YEARS, INQUIRY_TYPE_LABEL, type AdminDailyStatDto, type AdminStatsDays, type AdminStatsDto, type InquiryType, type OrderDto } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import type { Db } from '../../db/client.js';
-import { attendance, chatMessages, emailVerifications, inquiries, loginFailures, opsCounters, orders, reports, tarotReadings, users, webhookEvents } from '../../db/schema.js';
+import { attendance, chatMessages, dailyFreeChats, emailVerifications, inquiries, loginFailures, opsCounters, orders, reports, tarotReadings, users, webhookEvents } from '../../db/schema.js';
 import { background, createOpsAlert } from '../../lib/alert.js';
 import { safeErrorText } from '../../lib/log.js';
 import { REQUEST_CLAIM_PROVIDER } from '../../lib/requestClaim.js';
@@ -42,6 +42,8 @@ const REWARD_PROVIDERS = ['admob', 'toss_ad'];
 const LOGIN_FAILURE_RETENTION_MS = DAY;
 /** 출석 기록 보관 기간 — 연속 출석 판단에는 어제 행만 쓴다(modules/attendance) */
 export const ATTENDANCE_RETENTION_MS = 40 * DAY;
+/** 오늘의 무료 질문 기록 보관 기간 — 남은 수·되돌린 수는 오늘 행만 센다(modules/commerce) */
+export const DAILY_FREE_CHAT_RETENTION_MS = 7 * DAY;
 /** 처리를 마친 문의 보관 기간 — 마지막으로 바뀐 때부터 3년(전자상거래법의 소비자 불만·분쟁 처리 기록). 답변 대기 문의는 지우지 않는다 */
 export const INQUIRY_RETENTION_MS = INQUIRY_RETENTION_YEARS * 365 * DAY;
 /** 웹훅 서명 실패를 기록하는 최소 간격(같은 isolate 기준) */
@@ -512,7 +514,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
     /**
      * 오래된 기록 지우기(매일 08:00 KST) — 하루 집계 40일, 요청 ID 선점 2일, 광고 보상 기록 30일, 결제 웹훅·스토어 알림 기록 180일,
      * 지난 로그인 실패 집계(1일), 가입 이메일 인증(인증번호·가입용 토큰이 모두 만료되고 하루 지난 행), 출석 기록 40일(연속 판단에는 어제 행만 쓴다),
-     * 처리를 마친 문의 3년(마지막으로 바뀐 때부터).
+     * 오늘의 무료 질문 기록 7일, 처리를 마친 문의 3년(마지막으로 바뀐 때부터).
      * 개인정보가 담길 수 있는 기록이 끝없이 쌓이지 않게 한다
      */
     async cleanup() {
@@ -528,6 +530,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
         db.delete(loginFailures).where(lt(loginFailures.windowStart, t - LOGIN_FAILURE_RETENTION_MS)),
         db.delete(emailVerifications).where(sql`max(${emailVerifications.expiresAt}, coalesce(${emailVerifications.tokenExpiresAt}, 0)) < ${t - DAY}`),
         db.delete(attendance).where(lt(attendance.date, kstDate(t - ATTENDANCE_RETENTION_MS))),
+        db.delete(dailyFreeChats).where(lt(dailyFreeChats.date, kstDate(t - DAILY_FREE_CHAT_RETENTION_MS))),
         db.delete(inquiries).where(and(inArray(inquiries.status, ['answered', 'closed']), lt(inquiries.updatedAt, t - INQUIRY_RETENTION_MS))),
       ]);
     },

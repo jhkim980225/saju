@@ -282,6 +282,29 @@ export const attendance = sqliteTable(
 );
 
 /**
+ * 오늘의 무료 질문(docs/features/ask.md) — 회원이 KST 하루에 DAILY_FREE_CHAT 번 질문권 없이 AI 상담을 쓴 기록. 쓴 질문마다 한 행.
+ * 남은 수는 그날(date) refunded_at 이 빈 행 수로 센다. AI 장애·문체 검사 탈락으로 답하지 못하면 refunded_at 을 적어 그날 무료를 되돌린다.
+ * 질문 내용은 담지 않는다(ref_id 는 질문 ID). 오래된 행은 정리 작업(ops.cleanup)이 지운다
+ */
+export const dailyFreeChats = sqliteTable(
+  'daily_free_chats',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** KST 날짜 'YYYY-MM-DD' */
+    date: text('date').notNull(),
+    /** 무료로 물은 질문(chat_messages) ID */
+    refId: text('ref_id').notNull(),
+    /** 무료를 되돌린 시각(AI 장애·문체 검사 탈락) */
+    refundedAt: integer('refunded_at'),
+    createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [index('daily_free_chats_user_date_idx').on(t.userId, t.date), uniqueIndex('daily_free_chats_ref_uq').on(t.refId), index('daily_free_chats_date_idx').on(t.date)],
+);
+
+/**
  * 문의(docs/features/support.md) — 사용자가 /support 에서 남기고 관리자가 /admin/inquiries 에서 답한다. 게스트도 남길 수 있다.
  * 본문·연락받을 이메일은 개인정보가 섞일 수 있어 로그·운영 알림에 넣지 않는다.
  * 게스트가 로그인하면 회원 계정으로 옮기고(users.mergeGuestInto), 탈퇴하면 바로 지운다(users.deleteAccount).

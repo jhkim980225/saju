@@ -58,7 +58,7 @@
 | POST | `/reports` | ✓ | `{ type: lifetime|yearly|compatibility|love|career_wealth, profileId, partnerProfileId?, year? }` — 권한 없으면 **402 + details.productId**(`love` → `report_love`, `career_wealth` → `report_career_wealth`), 궁합 1회권 자동 사용(이미 열린 조합은 차감 없음). `yearly` 에서 상품이 없는 연도는 402 대신 400. `love`·`career_wealth` 는 프로필 하나에 대한 주제별 리포트로, 권한 키는 `report:love:<profileId>`·`report:career_wealth:<profileId>`(산 프로필만 열림). 규칙 기반 본문을 바로 돌려주고, AI 가 설정돼 있으면 `status: 'polishing'` + `progress: { done, total }`(덩어리 수)로 뒤에서 다듬는다. 같은 조건은 저장본(결제 직후 미리 만든 것 포함)을 돌려준다. 궁합은 두 사람 순서와 무관하게 같은 저장본이다. 만든 때와 지금의 기준 연도가 다르거나 프로필 이름이 바뀌었으면 같은 ID 로 새 본문을 만든다(신년운세는 연도만 고정이라 이름이 바뀐 경우만) |
 | GET | `/reports`, `/reports/:id` | ✓ | 보관함. 리포트는 결제 확정(웹 승인·인앱결제·웹훅) 직후 자동으로 만들어진다(궁합 1회권·미니 리포트 제외 — 연애·결혼운·재물·직업운 포함). 환불되면 목록에서 빠지고 `/reports/:id` 는 402. `/reports/:id` 도 저장본이 낡았으면 새 본문으로 바꿔 돌려준다(`createdAt` 이 바뀐다) |
 | GET | `/reports/:id/progress` | ✓ | `{ status: polishing|ready, progress: { done, total } | null }` — 다듬는 동안 본문 없이 폴링(화면은 2초 간격). ready 가 되면 `/reports/:id` 를 다시 받는다 |
-| GET / POST / DELETE | `/chat?profileId` | ✓ | 상담 기록 / 질문 `{ profileId, message, requestId? }`(질문권 1회, 부족하면 402 INSUFFICIENT_CREDITS. 같은 `requestId` 는 한 번만 차감하고 처음 답을 돌려줌, 처리 중이면 409. AI 가 서비스 쪽 장애·문체 검사 탈락으로 답하지 못하면 차감한 몫 그대로 환급, 하루 5번까지) / 그 프로필의 대화 모두 삭제(화면의 '대화 지우기'). 프로필을 지우면 그 프로필의 대화도 지운다 |
+| GET / POST / DELETE | `/chat?profileId` | ✓ | 상담 기록 / 질문 `{ profileId, message, requestId?, context?: { love?, work?, focus? } }` → `ChatReplyDto { reply, creditsLeft, generator, usedFree, freeChatLeft }`(질문권 1회, 부족하면 402 INSUFFICIENT_CREDITS. **회원은 하루(KST) 1번 무료**(`DAILY_FREE_CHAT`) — 남아 있으면 질문권보다 먼저 쓰고 `usedFree: true`, 게스트는 늘 `usedFree: false`·`freeChatLeft: 0`. 같은 `requestId` 는 한 번만 차감하고 처음 답을 돌려줌(`usedFree` 도 처음 값), 처리 중이면 409. AI 가 서비스 쪽 장애·문체 검사 탈락으로 답하지 못하면 차감한 몫 그대로 환급(하루 5번까지), 무료로 물은 질문이면 오늘 무료를 되돌림(따로 하루 5번까지). `context` 는 상담 맞춤 정보(`CHAT_CONTEXT_OPTIONS`, `private` 은 '말하고 싶지 않아요')로 AI 프롬프트와 규칙 기반 답변이 참고하고 저장하지 않음) / 그 프로필의 대화 모두 삭제(화면의 '대화 지우기'). 프로필을 지우면 그 프로필의 대화도 지운다 |
 
 ## 타로
 | 메서드 | 경로 | 인증 | 설명 |
@@ -133,7 +133,7 @@
 | POST | `/payments/webhooks/:provider` | - | groble·toss·portone·mock 웹훅 (원문 서명 검증, 이벤트 멱등). groble: `X-Groble-Signature`(HMAC-SHA256 `"{timestamp}.{body}"`)·±5분, `payment.completed` → ref(주문 ID)·결제창·금액 대조 후 지급, `payment.refunded`(전액) → merchantUid 로 찾아 회수(완료 알림보다 먼저 오면 결제 키를 무효로 표시해, 뒤에 온 완료 알림은 지급 없이 주문을 `refunded` 로 닫음), 그 밖은 기록. 서명 실패 400 |
 | POST | `/payments/iap/notifications/apple` | - (Apple 서명) | App Store Server Notifications V2 `{ signedPayload }` — x5c 체인을 Apple Root CA - G3 까지 검증, `REFUND`·`REVOKE` → 지급분 회수, `REFUND_REVERSED` → 복구, 그 밖은 기록. notificationUUID 멱등. 위조 400, 키 없으면 501 |
 | POST | `/payments/iap/notifications/google` | - (Pub/Sub OIDC) | Google Play RTDN Pub/Sub 푸시 — `Authorization: Bearer` OIDC 토큰 검증(audience·서비스 계정), `voidedPurchaseNotification` → 지급분 회수, 그 밖은 기록. messageId 멱등. 인증 실패 401, 키 없으면 501 |
-| GET | `/wallet` | ✓ | 질문권(유상/무상)·원장·보유 권한 |
+| GET | `/wallet` | ✓ | 질문권(유상/무상)·원장·보유 권한, `dailyFreeChat`(오늘의 무료 질문: 회원은 `{ limit, remaining, resetsAt(다음 KST 0시 ISO) }`, 게스트는 null) |
 | POST | `/admin/orders/:id/refund` | admin | 환불: 결제사 취소 + 권한·질문권 회수(같은 권한을 주는 다른 유효 주문이 있으면 그 권한은 남긴다) |
 | POST | `/admin/users/:id/credits` | admin | 무상 질문권 지급 |
 | GET | `/admin/stats?days=7\|14\|30` | admin | 운영 통계: 오늘을 포함한 최근 N일(KST)의 날짜별 새 계정·가입·탈퇴·결제·매출·환불·타로·상담·꿈풀이·리포트·AI 호출·예상 비용·서버 오류, 누적 합계, 상품별 판매, 가입 방식, 최근 주문 20건(회원 ID 로만 잇는다). 웹 `/admin` 화면이 쓴다 |

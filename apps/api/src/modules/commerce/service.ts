@@ -2,16 +2,16 @@
  * 커머스 코어 — 상품 / 주문 / 결제 승인 / 지급(fulfillment) / 질문권 원장 / 권한(entitlement).
  * 결제사 연동은 providers/* 게이트웨이가 담당하고, 여기서는 금액 검증과 지급의 원자성을 보장한다.
  */
-import { and, asc, count, desc, eq, gte, inArray, like, ne, notInArray, sql } from 'drizzle-orm';
-import type { CheckoutDto, IapRejectDetails, OrderCreateDto, OrderDto, PaymentProvider, PaymentResultDto, ProductDto, RefundReason, WalletDto } from '@saju/shared';
-import { ERROR_CODES, REFUND_REASON_LABEL, REFUND_UNOPENED_DAYS } from '@saju/shared';
+import { and, asc, count, desc, eq, gte, inArray, isNull, like, ne, notInArray, sql } from 'drizzle-orm';
+import type { CheckoutDto, DailyFreeChatDto, IapRejectDetails, OrderCreateDto, OrderDto, PaymentProvider, PaymentResultDto, ProductDto, RefundReason, WalletDto } from '@saju/shared';
+import { DAILY_FREE_CHAT, ERROR_CODES, REFUND_REASON_LABEL, REFUND_UNOPENED_DAYS } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import { safeErrorText } from '../../lib/log.js';
 import { atomic, type Unit } from '../../db/atomic.js';
 import { isUniqueViolation, type Db } from '../../db/client.js';
 import { createOpsAlert } from '../../lib/alert.js';
 import type { OpsService } from '../ops/service.js';
-import { creditLedger, entitlements, orders, products, profiles, users, webhookEvents, type Order, type Product } from '../../db/schema.js';
+import { creditLedger, dailyFreeChats, entitlements, orders, products, profiles, users, webhookEvents, type Order, type Product } from '../../db/schema.js';
 import { AppError, badRequest, conflict, forbidden, insufficientCredits, notConfigured, notFound } from '../../lib/errors.js';
 import { newId, newOrderId } from '../../lib/ids.js';
 import { CATALOG } from './catalog.js';
@@ -54,6 +54,13 @@ export const AWAITING_MARK_AFTER_MS = 20_000;
 export const AI_REFUND_DAILY_LIMIT = 5;
 /** 원장(credit_ledger.ref_type)에 남기는 AI 장애 환급 표시 — 하루 환급 횟수를 이것으로 센다 */
 export const AI_REFUND_REF = 'ai_refund';
+/**
+ * 오늘의 무료 질문 되돌리기 — 사용자마다 하루(KST) 최대 횟수. 질문권 환급(AI_REFUND_DAILY_LIMIT)과 따로 센다.
+ * 무료 질문이 문체 검사 탈락을 되풀이해도 AI 호출이 끝없이 늘지 않게 한다
+ */
+export const FREE_CHAT_RESTORE_DAILY_LIMIT = 5;
+/** epoch ms → KST 날짜 'YYYY-MM-DD' */
+const seoulDate = (t: number) => new Date(t + KST_OFFSET).toISOString().slice(0, 10);
 
 type FulfilledListener = (e: FulfilledEvent) => Promise<void> | void;
 /** 결과 하나를 여는 상품(타로·택일)의 소유·상품 일치 확인 — 맞지 않으면 예외 */
@@ -119,6 +126,16 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     const [p] = await db.select().from(products).where(and(eq(products.id, id), eq(products.active, true)));
     if (!p) throw notFound('상품을 찾을 수 없어요.');
     return p;
+  };
+
+  /** 그날(KST) 쓴 무료 질문 중 되돌리지 않은 것 */
+  const activeFreeChats = (userId: string, date: string) => and(eq(dailyFreeChats.userId, userId), eq(dailyFreeChats.date, date), isNull(dailyFreeChats.refundedAt));
+  const dailyFreeChat = async (userId: string): Promise<DailyFreeChatDto | null> => {
+    const [user] = await db.select({ provider: users.provider, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId));
+    if (!user || user.provider === 'guest' || user.deletedAt) return null;
+    const t = Date.now();
+    const used = (await db.select({ n: count() }).from(dailyFreeChats).where(activeFreeChats(userId, seoulDate(t))))[0]?.n ?? 0;
+    return { limit: DAILY_FREE_CHAT, remaining: Math.max(0, DAILY_FREE_CHAT - used), resetsAt: new Date(startOfSeoulDay(t) + DAY).toISOString() };
   };
 
   const paidCount = async (userId: string, productId: string) =>
@@ -1269,6 +1286,48 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       await atomic(db, async (u) => addCredits(u, userId, amount, { reason: 'bonus', source: 'free', channel: 'system', memo }));
       return balance(userId);
     },
+    // ── 오늘의 무료 질문(회원만, docs/features/ask.md) ─────────────
+    /** 오늘 남은 무료 질문 — 게스트(·탈퇴·없는 사용자)는 null */
+    dailyFreeChat,
+    /**
+     * 오늘의 무료 질문 하나를 쓴다(refId: 질문 ID). 썼으면 true, 회원이 아니거나 오늘 다 썼으면 false(호출부가 질문권을 차감).
+     * 남은 수가 묶음 실행 시점에도 있어야 한다 — 동시 요청 두 개가 같은 무료를 함께 쓰지 못한다
+     */
+    async useDailyFreeChat(userId: string, refId: string): Promise<boolean> {
+      const t = Date.now();
+      const date = seoulDate(t);
+      return atomic(db, async (u) => {
+        const [user] = await db.select({ provider: users.provider, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId));
+        if (!user || user.provider === 'guest' || user.deletedAt) return false;
+        const active = activeFreeChats(userId, date);
+        const used = (await db.select({ n: count() }).from(dailyFreeChats).where(active))[0]?.n ?? 0;
+        if (used >= DAILY_FREE_CHAT) return false;
+        u.expect(sql`(select count(*) from ${dailyFreeChats} where ${active}) < ${DAILY_FREE_CHAT}`);
+        u.write(db.insert(dailyFreeChats).values({ id: newId(), userId, date, refId, createdAt: t }));
+        return true;
+      });
+    },
+    /**
+     * 무료로 물은 질문을 AI 장애·문체 검사 탈락으로 답하지 못했을 때 그 무료를 되돌린다(질문권을 새로 주지 않는다).
+     * 같은 질문은 한 번만, 하루(KST) FREE_CHAT_RESTORE_DAILY_LIMIT 번까지 — 질문권 환급 상한과 따로 센다. 되돌렸으면 true
+     */
+    async restoreDailyFreeChat(userId: string, refId: string): Promise<boolean> {
+      const restoredToday = and(eq(dailyFreeChats.userId, userId), gte(dailyFreeChats.refundedAt, startOfSeoulDay()));
+      return atomic(db, async (u) => {
+        const [row] = await db
+          .select({ id: dailyFreeChats.id })
+          .from(dailyFreeChats)
+          .where(and(eq(dailyFreeChats.userId, userId), eq(dailyFreeChats.refId, refId), isNull(dailyFreeChats.refundedAt)));
+        if (!row) return false;
+        const restored = (await db.select({ n: count() }).from(dailyFreeChats).where(restoredToday))[0]?.n ?? 0;
+        if (restored >= FREE_CHAT_RESTORE_DAILY_LIMIT) return false;
+        const pending = and(eq(dailyFreeChats.id, row.id), isNull(dailyFreeChats.refundedAt));
+        u.expect(sql`exists (select 1 from ${dailyFreeChats} where ${pending})`);
+        u.expect(sql`(select count(*) from ${dailyFreeChats} where ${restoredToday}) < ${FREE_CHAT_RESTORE_DAILY_LIMIT}`);
+        u.write(db.update(dailyFreeChats).set({ refundedAt: Date.now() }).where(pending));
+        return true;
+      });
+    },
     async wallet(userId: string): Promise<WalletDto> {
       const [u] = await db.select({ credits: users.credits, paidCredits: users.paidCredits }).from(users).where(eq(users.id, userId));
       if (!u) throw notFound('사용자를 찾을 수 없어요.');
@@ -1280,6 +1339,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
         freeCredits: u.credits - u.paidCredits,
         ledger: ledger.map((l) => ({ id: l.id, delta: l.delta, reason: l.reason, source: l.source === 'paid' ? 'paid' : 'free', memo: l.memo, balanceAfter: l.balanceAfter, createdAt: new Date(l.createdAt).toISOString() })),
         entitlements: ents.map((e) => ({ key: e.key, expiresAt: e.expiresAt ? new Date(e.expiresAt).toISOString() : null, createdAt: new Date(e.createdAt).toISOString() })),
+        dailyFreeChat: await dailyFreeChat(userId),
       };
     },
   };
