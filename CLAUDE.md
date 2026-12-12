@@ -93,6 +93,7 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 | [payments.md](docs/features/payments.md) | 상품·주문·결제·인앱결제·웹훅·환불·권한·질문권 원장·관리자 API |
 | [push.md](docs/features/push.md) | 오늘의 운세 푸시 |
 | [attendance.md](docs/features/attendance.md) | 출석 체크(7일 연속 방문에 무상 질문권 1회) |
+| [support.md](docs/features/support.md) | 문의하기(오류 문의·의견 보내기·환불 요청, 내 문의 내역·답변), 관리자 문의 답변 |
 | [ads-analytics.md](docs/features/ads-analytics.md) | 광고, 보상형 광고, 분석, 공유 |
 | [seo.md](docs/features/seo.md) | 사전 렌더링, sitemap, 페이지 메타 |
 | [legal.md](docs/features/legal.md) | 약관, 처리방침, 사업자 정보 |

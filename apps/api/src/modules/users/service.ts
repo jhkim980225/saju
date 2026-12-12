@@ -3,7 +3,7 @@ import { SOCIAL_PROVIDER_LABEL, type LoginMethodsDto, type SocialProvider, type 
 import type { AppConfig } from '../../config/env.js';
 import { atomic, type Unit } from '../../db/atomic.js';
 import { isUniqueViolation, type Db } from '../../db/client.js';
-import { attendance, chatMessages, compatInvites, creditLedger, entitlements, passwordResets, profiles, pushTokens, refreshTokens, reports, tarotReadings, userIdentities, users, webhookEvents, type User } from '../../db/schema.js';
+import { attendance, chatMessages, compatInvites, creditLedger, entitlements, inquiries, passwordResets, profiles, pushTokens, refreshTokens, reports, tarotReadings, userIdentities, users, webhookEvents, type User } from '../../db/schema.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { userEventsWhere } from '../../lib/requestClaim.js';
 import { newId } from '../../lib/ids.js';
@@ -327,6 +327,7 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
      * 게스트는 결제할 수 없어서(commerce: LOGIN_REQUIRED) 주문·열람 권한·유상 질문권은 옮길 것이 없다.
      * 궁합 초대(보낸 초대·받아 연결한 초대)도 회원으로 옮긴다(docs/features/compatibility.md).
      * 출석 기록도 옮긴다(회원이 같은 날 출석했으면 회원 것을 남긴다, docs/features/attendance.md).
+     * 게스트로 남긴 문의도 옮겨서 로그인한 계정의 문의 내역에서 답변을 볼 수 있게 한다(docs/features/support.md).
      * 무상 질문권(앱 보상형 광고 등)이 남아 있으면 회원 계정으로 넘기고 두 원장에 이동을 적는다.
      * 타로 기록은 (사용자, 날짜, 질문) 유니크라 회원이 같은 날 같은 질문을 이미 뽑았으면 그 한 건은 회원 것을 남긴다(OR IGNORE).
      */
@@ -374,6 +375,8 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
             .where(and(eq(attendance.userId, guestUserId), sql`exists (select 1 from ${attendance} as m where m.user_id = ${userId} and m.date = ${attendance.date})`)),
         );
         u.write(db.update(attendance).set({ userId }).where(eq(attendance.userId, guestUserId)));
+        // 문의 — 게스트로 남긴 문의를 회원 계정의 문의 내역으로 옮긴다(게스트는 결제하지 않으므로 이어 붙인 주문은 없다)
+        u.write(db.update(inquiries).set({ userId }).where(eq(inquiries.userId, guestUserId)));
         u.write(db.delete(refreshTokens).where(eq(refreshTokens.userId, guestUserId)));
         u.write(db.update(users).set({ deviceId: null, deletedAt: Date.now(), nickname: '병합된 게스트', updatedAt: Date.now() }).where(eq(users.id, guestUserId)));
         return moved;
@@ -384,7 +387,7 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
       return get(id);
     },
     /**
-     * 회원 탈퇴 — 개인정보(프로필·리포트·상담·타로 기록·열람 권한·토큰)는 즉시 삭제하고, 주문/결제 기록과
+     * 회원 탈퇴 — 개인정보(프로필·리포트·상담·타로 기록·문의·열람 권한·토큰)는 즉시 삭제하고, 주문/결제 기록과
      * 질문권 원장은 전자상거래법상 보존 의무(5년)를 위해 익명화된 사용자 행에 남긴다.
      */
     async deleteAccount(id: string) {
@@ -401,6 +404,8 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
         db.delete(userIdentities).where(eq(userIdentities.userId, id)),
         db.delete(pushTokens).where(eq(pushTokens.userId, id)),
         db.delete(attendance).where(eq(attendance.userId, id)),
+        // 문의(본문·연락받을 이메일) — 환불 요청 내역은 주문 기록(요청 시각·사유)에 남는다
+        db.delete(inquiries).where(eq(inquiries.userId, id)),
         // 요청 ID 선점 기록(꿈풀이 결과·프로필 이름이 담긴다)과 토스 날짜 열기 기록 — lib/requestClaim.ts
         db.delete(webhookEvents).where(userEventsWhere(id)),
         // 궁합 초대 — 보낸 초대는 지우고(받은 사람 쪽 결과도 사라진다), 받아 연결한 초대는 공유를 그만둔 것으로 바꾼다

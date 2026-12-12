@@ -6,7 +6,7 @@
  * - 결제는 mock, AI 키 없음(규칙 기반 답변), 외부 네트워크(폰트 CDN 등)는 테스트 픽스처에서 차단한다.
  */
 import { defineConfig } from '@playwright/test';
-import { API_ORIGIN, API_PORT, WEB_ORIGIN, WEB_PORT } from './e2e/support/env';
+import { API_ORIGIN, API_PORT, E2E_ADMIN_TOKEN, WEB_ORIGIN, WEB_PORT } from './e2e/support/env';
 
 export default defineConfig({
   testDir: 'e2e',
@@ -62,6 +62,8 @@ export default defineConfig({
         // 요청 수 제한은 운영(NODE_ENV=production)에서만 켜진다 — 테스트마다 게스트·회원을 새로 만들어도 막히지 않는다
         DAILY_PUSH_ENABLED: 'false',
         ADS_ENABLED: 'false',
+        // 관리자 API(x-admin-token) — 문의 답변 등 관리자 동작을 API 로 준비한다(e2e/support.spec.ts)
+        ADMIN_API_TOKEN: E2E_ADMIN_TOKEN,
       },
     },
     {

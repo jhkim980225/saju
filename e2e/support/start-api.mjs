@@ -19,7 +19,7 @@ mkdirSync(dirname(envFile), { recursive: true });
 console.log(`[e2e] 임시 DB 초기화: ${stateDir}`);
 
 // playwright webServer.env 로 받은 설정 — apps/api/.env(개인 키 포함)는 읽지 않는다
-const KEYS = ['NODE_ENV', 'CORS_ORIGINS', 'PUBLIC_WEB_URL', 'PAYMENT_PROVIDER', 'ANTHROPIC_API_KEY', 'RESEND_API_KEY', 'MAIL_FROM', 'SUPPORT_EMAIL', 'DAILY_PUSH_ENABLED', 'ADS_ENABLED', 'SIGNUP_BONUS_CREDITS'];
+const KEYS = ['NODE_ENV', 'CORS_ORIGINS', 'PUBLIC_WEB_URL', 'PAYMENT_PROVIDER', 'ANTHROPIC_API_KEY', 'RESEND_API_KEY', 'MAIL_FROM', 'SUPPORT_EMAIL', 'DAILY_PUSH_ENABLED', 'ADS_ENABLED', 'SIGNUP_BONUS_CREDITS', 'ADMIN_API_TOKEN'];
 writeFileSync(envFile, KEYS.map((k) => `${k}=${process.env[k] ?? ''}`).join('\n') + '\n');
 
 const child = spawn(

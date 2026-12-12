@@ -1,5 +1,5 @@
 /**
- * 설정(/my/settings) — 화면 테마·글자 크기·알림, 계정(로그인 방법·비밀번호), 고객센터, 약관·정책, 로그아웃·탈퇴.
+ * 설정(/my/settings) — 화면 테마·글자 크기·알림, 계정(로그인 방법·비밀번호), 고객센터(문의하기 /support·이메일), 약관·정책, 로그아웃·탈퇴.
  * 마이(/my)에는 계정 요약·저장한 사주·내 활동만 두고, 자주 바꾸지 않는 항목은 이 화면으로 모은다.
  * 토스 미니앱: 알림·화면 테마·로그아웃·로그인 방법이 없다(토스 계정으로 자동 로그인, 밝은 화면 고정)
  */
@@ -172,16 +172,25 @@ export function SettingsPage() {
           </Section>
         )}
 
-        {!IS_TOSS && supportEmail && (
+        {!IS_TOSS && (
           <Section title="고객센터">
-            <Card className="p-0">
-              <a href={`mailto:${supportEmail}`} className={linkRow}>
+            <Card className="divide-y divide-line p-0">
+              <Link to="/support" className={linkRow}>
                 <span>
-                  <span className="block">이메일로 문의하기</span>
-                  <span className="block text-sm text-ink-3">{supportEmail}</span>
+                  <span className="block">{t('support.title')}</span>
+                  <span className="block text-sm text-ink-3">오류 문의·의견 보내기·환불 요청</span>
                 </span>
                 <ChevronRight className="size-5 text-ink-3" aria-hidden />
-              </a>
+              </Link>
+              {supportEmail && (
+                <a href={`mailto:${supportEmail}`} className={linkRow}>
+                  <span>
+                    <span className="block">이메일로 문의하기</span>
+                    <span className="block text-sm text-ink-3">{supportEmail}</span>
+                  </span>
+                  <ChevronRight className="size-5 text-ink-3" aria-hidden />
+                </a>
+              )}
             </Card>
           </Section>
         )}

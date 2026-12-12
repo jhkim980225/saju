@@ -166,6 +166,18 @@
 |---|---|---|---|
 | POST | `/attendance/check` | ✓(게스트 포함) | 오늘(KST) 출석 → `AttendanceDto { date, streak, cycleDay, cycleDays, rewardCredits, rewardedToday, rewardSkipped, firstCheckToday, credits }`. 같은 날 여러 번 불러도 출석·지급은 한 번이고 같은 출석을 돌려준다(`firstCheckToday` 만 false). 7일 연속(7의 배수인 날)이면 무상 질문권 1회(원장 `memo='출석 보상'`, `ref_type='attendance'`). 같은 주기(최근 7일)에 한 번, 한 달(KST)에 5번까지이고 월 상한에 걸리면 `rewardSkipped: 'MONTHLY_CAP'`. 웹은 오늘의 운세 화면을 열 때 자동으로 부른다([features/attendance.md](features/attendance.md)) |
 
+## 문의하기
+| 메서드 | 경로 | 인증 | 설명 |
+|---|---|---|---|
+| POST | `/support/inquiries` | ✓(게스트 포함) | 문의 남기기 `{ type: error|feedback|refund, body, contactEmail?, orderId? }` → **201** `InquiryDto`. 본문 5~2,000자(앞뒤 빈칸·제어 문자 제거 뒤), `contactEmail` 은 답변 안내 메일을 받을 주소(선택, 빈 문자열은 없음), `orderId` 는 내 주문만(아니면 404). 계정당 1시간 5건·24시간 10건(넘으면 **429** `RATE_LIMITED`), 접속 IP 당 60초 10회(운영). 운영 알림은 유형만 보낸다 |
+| GET | `/support/inquiries` | ✓ | 내 문의 최근 100건 `InquirySummaryDto[] { id, type, status: open|answered|closed, preview, createdAt, answeredAt }` |
+| GET | `/support/inquiries/:id` | ✓ | 내 문의 `InquiryDto`(+ `body`, `answer`, `contactEmail`, `order`, `updatedAt`). 남의 문의 404 |
+| GET | `/admin/inquiries?type=&status=&q=&page=` | admin | 문의 목록 `{ items, total, page, pageSize: 50, openCount }`. `type`·`status` 는 `all` 기본, `q` 는 회원 ID 앞부분·회원 이메일·연락받을 이메일 일부 |
+| GET | `/admin/inquiries/:id` | admin | 문의 상세(본문·답변·연락받을 이메일·관련 주문) |
+| PATCH | `/admin/inquiries/:id` | admin | 답변·상태 `{ answer?, status? }`(하나는 필수). 답변만 보내면 `answered`, 답변 없이 `answered` 는 400. 답변이 바뀌고 연락받을 이메일이 있으면 안내 메일(메일이 켜져 있을 때, 답변 내용 없음) |
+
+규칙: [features/support.md](features/support.md)
+
 ## 토스 미니앱 (보류: 웹 출시 뒤)
 토스 빌드(`apps/web` build:toss)만 쓴다. 웹·앱 화면은 호출하지 않는다. 연동 키·mTLS 인증서가 없으면 꺼져 있다.
 

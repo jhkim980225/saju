@@ -42,7 +42,7 @@ const AREAS: Record<string, string[]> = {
   ],
   '타로·띠·별자리·택일': ['apps/api/src/modules/tarot', 'apps/api/src/modules/zodiac', 'apps/api/src/modules/taekil'],
   // 화면 문구 — 버튼·안내·빈 화면·사주 기초 용어 설명. 테스트 파일(__tests__)은 뺀다
-  '웹 화면 문구': ['apps/web/src/i18n/ko.json', 'apps/web/src/pages', 'apps/web/src/components', 'apps/web/src/lib', 'packages/shared/src/index.ts'],
+  '웹 화면 문구': ['apps/web/src/i18n/ko.json', 'apps/web/src/pages', 'apps/web/src/components', 'apps/web/src/lib', 'packages/shared/src/index.ts', 'packages/shared/src/support.ts'],
   '토정비결 1~4': ['apps/api/src/modules/tojeong/content/gwae1.ts', 'apps/api/src/modules/tojeong/content/gwae2.ts', 'apps/api/src/modules/tojeong/content/gwae3.ts', 'apps/api/src/modules/tojeong/content/gwae4.ts'],
   '토정비결 5~8': [
     'apps/api/src/modules/tojeong/content/gwae5.ts',

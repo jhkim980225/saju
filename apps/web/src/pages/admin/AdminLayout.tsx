@@ -2,7 +2,7 @@
  * 관리자 화면 틀(/admin/*) — PC 는 왼쪽 사이드바, 모바일은 위쪽 메뉴 줄. 서비스의 하단 탭·사이드 메뉴는 쓰지 않는다.
  * 관리자 계정(role admin)이 아니면 메뉴 대신 관리자 로그인 칸만 보인다. 서버도 모든 /admin API 에서 관리자인지 다시 확인한다.
  */
-import { ArrowLeft, LayoutDashboard, Receipt, Users } from 'lucide-react';
+import { ArrowLeft, Inbox, LayoutDashboard, Receipt, Users } from 'lucide-react';
 import { Suspense } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { Spinner, cx } from '@/components/ui';
@@ -13,6 +13,7 @@ const NAV = [
   { to: '/admin', label: '대시보드', icon: LayoutDashboard, end: true },
   { to: '/admin/users', label: '회원', icon: Users, end: false },
   { to: '/admin/orders', label: '주문', icon: Receipt, end: false },
+  { to: '/admin/inquiries', label: '문의', icon: Inbox, end: false },
 ];
 
 export function AdminLayout() {

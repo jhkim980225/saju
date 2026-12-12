@@ -279,6 +279,36 @@ export const attendance = sqliteTable(
   (t) => [uniqueIndex('attendance_user_date_uq').on(t.userId, t.date), index('attendance_date_idx').on(t.date)],
 );
 
+/**
+ * 문의(docs/features/support.md) — 사용자가 /support 에서 남기고 관리자가 /admin/inquiries 에서 답한다. 게스트도 남길 수 있다.
+ * 본문·연락받을 이메일은 개인정보가 섞일 수 있어 로그·운영 알림에 넣지 않는다.
+ * 게스트가 로그인하면 회원 계정으로 옮기고(users.mergeGuestInto), 탈퇴하면 바로 지운다(users.deleteAccount).
+ * 처리를 마친(답변 완료·처리 완료) 문의는 마지막으로 바뀐 때부터 3년이 지나면 정리 작업(ops.cleanup)이 지운다
+ */
+export const inquiries = sqliteTable(
+  'inquiries',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** error | feedback | refund */
+    type: text('type').notNull(),
+    /** 문의 본문(최대 2,000자) */
+    body: text('body').notNull(),
+    /** 답변 알림을 받을 이메일(선택) */
+    contactEmail: text('contact_email'),
+    /** 관련 주문(선택, 그 사용자의 주문만) */
+    orderId: text('order_id'),
+    /** open(답변 대기) | answered(답변 완료) | closed(처리 완료) */
+    status: text('status').notNull().default('open'),
+    answer: text('answer'),
+    answeredAt: integer('answered_at'),
+    ...timestamps,
+  },
+  (t) => [index('inquiries_user_idx').on(t.userId, t.createdAt), index('inquiries_status_idx').on(t.status, t.createdAt)],
+);
+
 export const reports = sqliteTable(
   'reports',
   {
@@ -470,5 +500,6 @@ export type Product = typeof products.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type CompatInvite = typeof compatInvites.$inferSelect;
 export type Attendance = typeof attendance.$inferSelect;
+export type Inquiry = typeof inquiries.$inferSelect;
 export type Report = typeof reports.$inferSelect;
 export type TarotReading = typeof tarotReadings.$inferSelect;

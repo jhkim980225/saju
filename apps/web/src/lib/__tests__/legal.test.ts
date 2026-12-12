@@ -43,6 +43,16 @@ describe('처리방침', () => {
     expect(terms).toContain('채널을 차단하거나 이메일(help@example.com)로 요청하면 더 이상 보내지 않습니다');
   });
 
+  it('문의하기로 받는 항목과 보관 기간, 2026-12-13 개정 이력(시행일 순서)을 적는다', () => {
+    const body = text(webPrivacy(EMPTY).body);
+    expect(body).toContain('⑦ 문의하기를 쓰면 문의 유형과 내용, 답변 알림을 받을 이메일(선택), 관련 결제(선택)');
+    expect(body).toContain('처리를 마친 날부터 3년이 지나면 삭제하고, 그 전이라도 탈퇴하면 바로 삭제합니다');
+    expect(body).toContain('문의 답변 안내 메일 발송');
+    const history = body.slice(body.indexOf('개정 이력:'));
+    expect(history.indexOf('2026-12-12')).toBeLessThan(history.indexOf('2026-12-13 문의하기로 받는 항목'));
+    expect(history.indexOf('2026-12-13 문의하기로 받는 항목')).toBeLessThan(history.indexOf('2026-12-14'));
+  });
+
   it('약관·처리방침 변경은 화면 위쪽 공지로 알린다고 적는다', () => {
     expect(text(webTerms(EMPTY).body)).toContain('서비스 화면 위쪽의 공지로 알립니다');
     expect(text(webPrivacy(EMPTY).body)).toContain('서비스 화면 위쪽의 공지로 알립니다');
