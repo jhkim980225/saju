@@ -182,7 +182,7 @@ export function AskPage() {
               </div>
               {/* 입력창 — 모바일은 하단 탭 위에 고정, 데스크톱은 대화 카드 아래쪽에 붙어 사이드바를 가리지 않는다 */}
               <form
-                className="safe-bottom fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-canvas lg:sticky lg:bottom-0 lg:rounded-b-3xl lg:bg-surface"
+                className="safe-bottom fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-canvas lg:sticky lg:bottom-0 lg:rounded-b-3xl lg:bg-surface"
                 onSubmit={(e) => {
                   e.preventDefault();
                   submit(text);

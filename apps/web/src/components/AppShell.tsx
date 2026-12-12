@@ -11,26 +11,32 @@ const TABS = [
   { to: '/my', label: t('tabs.my'), icon: CircleUserRound },
 ];
 
-/** 하단 탭 레이아웃 (탭바 49pt + safe-area). PC 도 모바일 틀 안에 같은 하단 탭을 그린다 */
+/**
+ * 하단 탭 레이아웃 — 화면 아래에 떠 있는 둥근 알약 모양 탭(높이 64px, 아래 여백 12px + safe-area).
+ * 아이콘만 보이고, 탭 이름은 화면 읽기 프로그램용으로만 둔다. PC 도 모바일 틀 안에 같은 탭을 그린다
+ */
 export function TabLayout() {
   // 타로는 물어보기 탭 안의 '타로로 묻기'
   const { pathname } = useLocation();
   const askActive = pathname.startsWith('/tarot');
   return (
-    <div className="min-h-page pb-[calc(64px+env(safe-area-inset-bottom))]">
+    <div className="min-h-page pb-[calc(96px+env(safe-area-inset-bottom))]">
       <Outlet />
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/95 backdrop-blur print:hidden" aria-label="주요 메뉴">
-        <ul className="mx-auto grid h-16 max-w-xl grid-cols-5">
+      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-5 pb-[calc(12px+env(safe-area-inset-bottom))] print:hidden" aria-label="주요 메뉴">
+        <ul className="pointer-events-auto mx-auto grid h-16 max-w-[22rem] grid-cols-5 rounded-full border border-line bg-surface/95 px-2 shadow-[0_8px_28px_rgba(31,29,26,0.14)] backdrop-blur">
           {TABS.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink
                 to={to}
-                className={({ isActive }) => cx('flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium', isActive || (to === '/ask' && askActive) ? 'text-gold' : 'text-ink-3')}
+                title={label}
+                className={({ isActive }) =>
+                  cx('flex h-full items-center justify-center rounded-full transition-colors', isActive || (to === '/ask' && askActive) ? 'text-ink' : 'text-ink-3/60 hover:text-ink-2')
+                }
               >
                 {({ isActive }) => (
                   <>
-                    <Icon className="size-6" strokeWidth={isActive || (to === '/ask' && askActive) ? 2 : 1.5} aria-hidden />
-                    {label}
+                    <Icon className="size-7" strokeWidth={isActive || (to === '/ask' && askActive) ? 2.4 : 1.8} aria-hidden />
+                    <span className="sr-only">{label}</span>
                   </>
                 )}
               </NavLink>
