@@ -51,11 +51,12 @@ const cardName = (key: ProductCardKey) => t(`productCards.items.${key}.name`, { 
  * 그림 상품 카드 2열 격자 — 첫 화면과 전체 운세 위쪽.
  * 가격은 서버 상품 목록(useProducts)에서 읽고, 아직 오지 않았거나 판매하지 않는 상품이면 가격 칸만 비운다.
  * 가격은 고정이라 정가 취소선·할인 표시가 없다. 토스 미니앱 첫 버전에는 타로가 없다.
+ * limit: 앞에서부터 이만큼만 보여 준다(오늘의 운세 맨 아래 '이런 운세는 어때요?' 등).
  */
-export function ProductCardGrid({ title, className }: { title?: string; className?: string }) {
+export function ProductCardGrid({ title, className, limit }: { title?: string; className?: string; limit?: number }) {
   const { data: products } = useProducts();
   const titleId = useId();
-  const cards = PRODUCT_CARDS.filter((c) => !(IS_TOSS && c.key === 'tarot'));
+  const cards = PRODUCT_CARDS.filter((c) => !(IS_TOSS && c.key === 'tarot')).slice(0, limit);
   return (
     <section className={className} aria-labelledby={titleId}>
       <h2 id={titleId} className="text-lg font-semibold">
