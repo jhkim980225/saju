@@ -34,3 +34,7 @@ apps/web/ios/App/App/GoogleService-Info.plist
 # 카드 그림 원본(생성 원본, 워터마크 포함) — 변환한 webp 만 커밋
 apps/web/src/assets/cards/raw/*
 !apps/web/src/assets/cards/raw/README.md
+
+# 타로 카드 앞면 원본(생성 원본) — npm run tarot:convert 로 변환한 public/tarot/cards/*.webp 만 커밋
+apps/web/tarot-raw/*
+!apps/web/tarot-raw/README.md
