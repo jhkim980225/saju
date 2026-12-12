@@ -43,7 +43,15 @@
 
 **앱(인앱결제)**: 스토어 결제창을 띄우기 전에 `POST /payments/iap/check` 로 살 수 있는지 확인한다(판매 중지·출시 예정·한도 초과·이미 가진 콘텐츠·대상 오류면 결제를 시작하지 않는다). 스토어 구매 뒤 앱이 영수증(iOS transactionId, Android purchaseToken)을 `POST /payments/iap/verify` 로 보내고, 서버 검증이 성공한 뒤에만 `finish`·`consume` 한다. 서버가 지급을 거절하면 응답의 `details.finish` 를 따른다(아래 「인앱결제」). 앱은 결제마다 대상(프로필·리딩) 기록을 한 건씩 남기고(`yd.iapPendingTargets`, 영수증을 받으면 그 건에 붙인다), 검증 전에 앱이 꺼진 거래는 다음 실행·복귀 때 `recoverInAppPurchases` 가 그 기록으로 다시 검증한다. 앱 쪽 연결: [../APP_PORTING.md](../APP_PORTING.md) §7.
 
-**상점 구성**: '사주 리포트'(미니·평생·신년운세·궁합·신년 패키지), '주제별 리포트', 'AI 상담 질문권' 세 묶음이다. 타로·택일 상품은 결과 하나를 여는 상품이라 상점에 나오지 않고 각 결과 화면의 결제 시트에서만 판다. 이미 산 주제별 리포트는 '보고서 열기'로 바뀌고, 계정당 한도를 다 쓴 상품은 '구매 완료'로 비활성화된다. 결제 시트는 "이용약관(제5조 청약 철회와 환불 포함)에 동의" 문구를 보여 준다([legal.md](./legal.md)).
+**상점 구성**: '사주 리포트'(미니·평생·신년운세·궁합·신년 패키지), '주제별 리포트', 'AI 상담 질문권' 세 묶음이다. 타로·택일 상품은 결과 하나를 여는 상품이라 상점에 나오지 않고 각 결과 화면의 결제 시트에서만 판다. 이미 산 주제별 리포트는 사람 고르기 창에서 그 프로필이 '구매함 · 리포트 열기'로 바뀌고, 계정당 한도를 다 쓴 상품은 '구매 완료'로 표시되어 고를 수 없다. 결제 시트는 "이용약관(제5조 청약 철회와 환불 포함)에 동의" 문구를 보여 준다([legal.md](./legal.md)).
+
+**상점 구매 흐름(2026-12-13 변경)**: 상품마다 '구매하기' 버튼을 두지 않고, 묶음마다 상품을 세로 목록으로 보여 주고 하나를 골라(라디오) 목록 아래 결제 버튼 하나로 결제한다. 경쟁 서비스 충전 화면의 구조만 참고했고, 보너스 수량·BEST 배지처럼 할인이나 근거 없는 표시는 두지 않는다(서버 `badge` 는 그대로 보여 준다).
+- 한 줄: 상품 그림(첫 화면 상품 카드와 같은 그림, 질문권은 AI 상담 배너 그림) · 이름 · 서버 배지 · 판매가, 오른쪽에 라디오 원. 고른 줄은 테두리가 강조되고 설명이 펼쳐진다. 가격은 판매가 하나뿐이다(정가 취소선·할인 마감 없음).
+- 기본 선택: 묶음에서 고를 수 있는 첫 상품(서버 목록 차례, 값싼 단품이 먼저). 서버 배지('가장 인기'·'인기')를 기본으로 삼지 않는다 — '계정당 1회'처럼 추천이 아닌 배지가 있고, 비싼 상품을 미리 골라 두면 모르고 더 큰 금액을 결제할 수 있어서다. 고른 상품을 살 수 없게 되면(구매 완료) 고를 수 있는 첫 상품으로 돌아간다.
+- 버튼: '<고른 상품 이름> 결제하기'. 바로 아래에 결제 전 약관 동의 문구(`TermsConsent`)를 둔다. 사주가 필요한 상품은 버튼을 누르면 사람 고르기 창(누구의 사주로 볼까요?)이 열리고, 질문권은 바로 결제창으로 간다. 고를 수 있는 상품이 없으면 버튼은 '지금 구매할 수 있는 상품이 없어요'로 비활성화된다.
+- 출시 예정(`comingSoon`)·구매 불가(`purchasable=false`) 상품은 목록에 흐리게 보이고 '준비 중'·'구매 완료'로 표시되며 고를 수 없다.
+- 접근성: `role="radiogroup"`(묶음 제목이 이름)과 `role="radio"`. Tab 은 고른 줄 하나에만 들어오고, 화살표(위·아래·왼쪽·오른쪽)·Home·End 로 고를 수 있는 줄 사이를 옮기며 바로 고른다(고를 수 없는 줄은 건너뛰고, 끝에서 처음으로 돈다). 다음 Tab 은 결제 버튼이다.
+- 공통 컴포넌트 `components/ProductPicker.tsx` — 상점 묶음과 결제 시트(`PaywallSheet`, 단품·패키지나 질문권 10회·30회처럼 후보가 여럿일 때)가 같은 목록을 쓴다. 결제 시트는 좁아서 그림을 빼고, 버튼은 시트 아래쪽의 '<가격> 결제하기' 그대로다. 주제별 리포트 카드(`TopicReportCards`)는 주제마다 다른 설명·혜택을 보여 주는 카드이고 카드에서 그 상품 하나만 담은 결제 시트를 열므로 바꾸지 않았다.
 
 ## 관련 파일
 
@@ -52,7 +60,7 @@
 - 토스 미니앱(보류): `apps/api/src/modules/commerce/tossIap.ts`, `apps/api/src/modules/commerce/tossCatalog.ts`
 - 원자적 쓰기·시드: `apps/api/src/db/atomic.ts`, `apps/api/src/db/seed.ts`, `apps/api/src/db/schema.ts`
 - 요청 ID 선점·운영 알림: `apps/api/src/lib/requestClaim.ts`, `apps/api/src/lib/alert.ts`, `apps/api/src/modules/ops/service.ts`(`checkPendingPayments`), `apps/api/src/worker.ts`(10분 예약 실행)
-- 웹: `apps/web/src/lib/payments/index.ts`(`startCheckout`, `recoverInAppPurchases`), `apps/web/src/lib/payments/iapTargets.ts`(앱 결제 복구 대상 기록), `apps/web/src/lib/payments/providers.ts`, `apps/web/src/hooks/usePurchase.ts`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/pages/StorePage.tsx`, `apps/web/src/pages/PaymentResultPages.tsx`, `apps/web/src/pages/PaymentsPage.tsx`, `apps/web/src/pages/ReportsPage.tsx`
+- 웹: `apps/web/src/lib/payments/index.ts`(`startCheckout`, `recoverInAppPurchases`), `apps/web/src/lib/payments/iapTargets.ts`(앱 결제 복구 대상 기록), `apps/web/src/lib/payments/providers.ts`, `apps/web/src/hooks/usePurchase.ts`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/ProductPicker.tsx`, `apps/web/src/pages/StorePage.tsx`, `apps/web/src/pages/PaymentResultPages.tsx`, `apps/web/src/pages/PaymentsPage.tsx`, `apps/web/src/pages/ReportsPage.tsx`
 - 앱: `apps/web/src/native/purchases.ts`, `apps/web/src/native/index.ts`
 - 테스트: `apps/api/test/commerce-rules.test.ts`(공유 권한 환불·한도 초과 상태·인앱결제 거절과 복구), `apps/api/test/groble.test.ts`, `payments.providers.test.ts`, `duplicate-payment.test.ts`, `idempotency.test.ts`, `store-notifications.test.ts`(가짜 인증서 체인 `test/helpers/appleChain.ts`), `toss-iap.test.ts`, `concurrency.test.ts`, `catalog.test.ts`, `security.test.ts`, `apps/web/src/lib/payments/__tests__/`(`iap.test.ts` 포함), `apps/web/src/pages/__tests__/PaymentResultPages.test.tsx`
 

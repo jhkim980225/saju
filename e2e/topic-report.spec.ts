@@ -73,9 +73,12 @@ test('재물·직업운 — 상점에서 프로필을 골라 결제하고, 산 �
 
   await page.goto('/store');
   await expect(page.getByRole('heading', { name: '주제별 리포트' })).toBeVisible();
-  const item = page.getByRole('listitem').filter({ hasText: '재물·직업운 리포트' });
-  await expect(item.getByText('4,900원')).toBeVisible();
-  await item.getByRole('button', { name: '구매하기' }).click();
+  const topics = page.getByRole('region', { name: '주제별 리포트' });
+  const item = topics.getByRole('radio', { name: /^재물·직업운 리포트/ });
+  await expect(item).toContainText('4,900원');
+  // 묶음 첫 상품(연애·결혼운)이 골라져 있으므로 재물·직업운을 고른 뒤 결제 버튼을 누른다
+  await item.click();
+  await topics.getByRole('button', { name: '재물·직업운 리포트 결제하기' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /도윤/ }).click();
   await expect(page.getByRole('heading', { name: '결제가 완료됐어요' })).toBeVisible();
   await page.getByRole('button', { name: '이어서 읽기' }).click();
@@ -83,7 +86,8 @@ test('재물·직업운 — 상점에서 프로필을 골라 결제하고, 산 �
 
   // 상점에서 같은 프로필을 다시 고르면 결제하지 않고 바로 연다
   await page.goto('/store');
-  await page.getByRole('listitem').filter({ hasText: '재물·직업운 리포트' }).getByRole('button', { name: '구매하기' }).click();
+  await page.getByRole('radio', { name: /^재물·직업운 리포트/ }).click();
+  await page.getByRole('button', { name: '재물·직업운 리포트 결제하기' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /도윤.*리포트 열기/ }).click();
   await expect(page).toHaveURL(/\/reports\/[\w-]+$/);
   await expect(page.getByRole('main').getByRole('heading', { level: 1, name: '도윤님의 재물·직업운 리포트' })).toBeVisible();

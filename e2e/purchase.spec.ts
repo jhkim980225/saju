@@ -148,9 +148,13 @@ test('첫 사주 미니 리포트(990원): 재물·연애·직업만 열리고, 
   for (const key of ['wealth', 'love', 'career']) await expect(locked(key)).toHaveCount(0);
   for (const key of ['health', 'daeun']) await expect(locked(key)).toHaveCount(1);
 
-  // 계정당 1회: 상점에서 구매 완료로 표시
+  // 계정당 1회: 상점에서 구매 완료로 표시하고 고를 수 없다 — 고를 수 있는 다음 상품(평생 사주분석서)이 골라져 있다
   await page.goto('/store');
-  await expect(page.getByRole('listitem').filter({ hasText: '첫 사주 미니 리포트' }).getByRole('button', { name: '구매 완료' })).toBeDisabled();
+  const mini = page.getByRole('radio', { name: /^첫 사주 미니 리포트/ });
+  await expect(mini).toBeDisabled();
+  await expect(mini).toContainText('구매 완료');
+  await expect(page.getByRole('radio', { name: /^평생 사주분석서/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: '평생 사주분석서 결제하기' })).toBeEnabled();
 
   // 서버도 두 번째 구매를 거절
   await expect(buyViaApi(api, tokens.accessToken, 'report_saju_mini', profile.id)).rejects.toThrow(/40\d/);

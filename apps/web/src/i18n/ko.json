@@ -520,7 +520,15 @@
     "yearly": "신년운세",
     "compatibility": "궁합",
     "readingTitle": "타로 · 택일",
-    "readingNote": "타로 깊은 풀이와 택일 상세 풀이는 카드를 펼치거나 날짜를 고른 뒤 결과 화면에서 열 수 있어요."
+    "readingNote": "타로 깊은 풀이와 택일 상세 풀이는 카드를 펼치거나 날짜를 고른 뒤 결과 화면에서 열 수 있어요.",
+    "payButton": "{{product}} 결제하기",
+    "payNone": "지금 구매할 수 있는 상품이 없어요",
+    "purchased": "구매 완료",
+    "comingSoon": "준비 중",
+    "comingSoonBadge": "출시 예정",
+    "pickLabel": "상품 선택",
+    "vatNote": "결제 금액은 부가세 포함이에요.",
+    "aiArt": "상품 그림은 AI로 만들었어요."
   },
   "my": {
     "savedProfiles": "저장한 사주",
