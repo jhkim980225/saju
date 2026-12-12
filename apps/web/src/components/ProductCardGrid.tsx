@@ -123,6 +123,7 @@ export function ProductCardGrid({ title, className }: { title?: string; classNam
           );
         })}
       </ul>
+      {cards.some((c) => PRODUCT_CARD_IMAGES[c.key]) && <p className="mt-2 text-right text-[11px] text-ink-3">{t('productCards.aiArt')}</p>}
     </section>
   );
 }
