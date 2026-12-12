@@ -35,7 +35,7 @@
 | 풀이 생성 | `apps/api/src/modules/interpretation/reading.ts`(`buildBasicReading`, `lock`, `targetFortuneYear`), `apps/api/src/modules/interpretation/content/`, `apps/api/src/modules/interpretation/verdicts.ts` |
 | 권한 판정 | `apps/api/src/modules/reports/service.ts`(`access`) |
 | 계산 엔진 | `packages/saju-core/src/chart.ts`, `packages/saju-core/src/calendar.ts`, `packages/saju-core/src/basics.ts`, `packages/saju-core/src/elements.ts`, `packages/saju-core/src/shinsal.ts`, `packages/saju-core/src/relations.ts`, `packages/saju-core/src/luck.ts` |
-| 계약 | `packages/shared/src/index.ts`(`birthInputSchema`, `chartRequestSchema`, `profileCreateSchema`), `packages/shared/src/profile.ts`(관계 목록) |
+| 계약 | `packages/shared/src/index.ts`(`birthInputSchema`, `chartRequestSchema`, `profileCreateSchema`), `packages/shared/src/profile.ts`(관계 목록·고를 수 있는 관계·`relationText`) |
 | 테스트 | `packages/saju-core/test/pillars.test.ts`, `packages/saju-core/test/analysis.test.ts`, `packages/saju-core/test/astro-crosscheck.test.ts`(astronomy-engine 독립 검증), `apps/web/src/lib/__tests__/aiPrompt.test.ts`(AI에 물어볼 글), `apps/api/test/api.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/plain-reading.test.ts`, `apps/web/src/pages/__tests__/ResultPage.test.tsx`, `apps/web/src/lib/__tests__/core.test.ts`, `apps/api/test/plain-tone.test.ts`, `e2e/onboarding.spec.ts`, `e2e/input-validation.spec.ts`, `e2e/profile-edit.spec.ts`, `e2e/summary.spec.ts`, `e2e/basics.spec.ts`, `e2e/content.spec.ts`(만세력), `apps/web/src/components/__tests__/HeaderActions.test.tsx`, `e2e/header-actions.spec.ts`(머리말 버튼·마이페이지 패널) |
 
 ## API / 데이터 모델
@@ -80,6 +80,7 @@
 
 - 한 계정에 50개까지 저장한다(`MAX_PROFILES`). 넘으면 400. 개수 확인과 저장은 `atomic()` 한 묶음이라 동시에 저장해도 넘지 않는다.
 - **대표 프로필**: 새로 저장할 때 관계가 '본인'이거나 첫 프로필이면 대표가 되고, 기존 대표 표시는 같은 batch 안에서 끈다. 대표를 지우거나 `isPrimary: false` 로 바꾸면 남은 사주 가운데 관계가 '본인'인 사주, 없으면 가장 먼저 저장한 사주를 같은 batch 안에서 대표로 올린다. 사주가 하나뿐이면 대표를 끄는 요청은 무시한다. 목록과 `primary()` 는 대표 → 만든 순서로 정렬한다.
+- **관계(2026-12-13)**: 사주 추가·수정 폼 맨 위에서 나 / 배우자 / 연인 / 부모 / 자녀 / 형제자매 / 친구 / 동료 / 직접 입력 가운데 하나를 고른다(`SELECTABLE_RELATIONS`). '직접 입력'(`other`)을 고르면 관계 이름을 10자까지 적고 `relationLabel`(`profiles.relation_label`, 마이그레이션 0014)에 저장한다. 서버는 관계가 `other` 일 때만 이 이름을 남기고, 다른 관계로 바꾸면 비운다. 이름 없이 저장한 예전 `other` 는 '기타'로 보인다. 예전 값 `partner`(연인·배우자)·`family`(가족)는 그대로 유효하고, 그 값으로 저장된 사주를 고칠 때만 칩이 함께 보인다. 화면의 관계 이름은 `relationText()` 로 만든다. 본인·상대를 정해 주는 진입점(`relation=self`, 궁합 상대 추가 `relation=lover`)은 칩을 미리 고르고, '다른 사람 추가'(마이·내 사주·오늘·상점, 주소에 `relation` 없음)는 칩을 비워 두어 저장할 때 고르지 않았으면 '관계를 골라 주세요.'를 보여 준다. 궁합 점수와 풀이는 관계에 따라 달라지지 않는다([compatibility.md](compatibility.md)).
 - **수정(PATCH)**: 보낸 필드만 바꾼다. 관계를 빼고 이름만 보내면 관계는 그대로다.
 - **구매 뒤 출생 정보 수정 금지**: 그 프로필에 묶인 구매가 있으면 출생 정보를 바꾸는 PATCH 는 409 다. 묶인 구매는 `report:` 로 시작하고 그 프로필 ID 가 들어간 권한(궁합 `report:compatibility:<A>:<B>` 는 두 사람 모두), 그리고 상세를 연 택일 결과(`taekil:reading:<결과 ID>`, 그 결과의 본인이나 상대가 이 프로필)다. 권한이 프로필 ID 에 묶여 있으므로, 출생 정보를 바꿔 다른 사람 풀이에 재사용하는 것을 막으려는 규칙이다. 이름·관계 수정과 삭제는 막지 않는다.
 - **삭제**: 구매 여부로 막지 않는다. 지우기 전에 이 프로필로 산 리포트 중 아직 만들지 않은 것을 먼저 만들고, 리포트는 보관함에 '삭제된 프로필'로 남는다([reports.md](reports.md)).

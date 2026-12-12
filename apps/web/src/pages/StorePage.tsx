@@ -228,7 +228,7 @@ export function StorePage() {
           })}
         </ul>
         {profiles.data && profiles.data.length > 0 && (
-          <Link to="/profiles/new?save=1&relation=family&next=/store" className="mt-4 flex items-center justify-center gap-1 py-2 text-sm font-semibold text-ink-2 hover:text-gold">
+          <Link to="/profiles/new?save=1&next=/store" className="mt-4 flex items-center justify-center gap-1 py-2 text-sm font-semibold text-ink-2 hover:text-gold">
             <Plus className="size-4" aria-hidden />
             다른 사람 사주 추가하기
           </Link>

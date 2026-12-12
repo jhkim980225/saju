@@ -111,6 +111,8 @@ export const profiles = sqliteTable(
     userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     relation: text('relation').notNull().default('self'),
+    /** 관계를 '직접 입력'(other)으로 골랐을 때 적은 이름 */
+    relationLabel: text('relation_label'),
     gender: text('gender').notNull(),
     calendar: text('calendar').notNull(),
     birthYear: integer('birth_year').notNull(),

@@ -234,7 +234,7 @@ export function CompatibilityPage() {
               </li>
             ))}
         </ul>
-        <Button variant="secondary" block className="mt-3" onClick={() => navigate(`/profiles/new?save=1&relation=partner&next=${encodeURIComponent('/compatibility')}`)}>
+        <Button variant="secondary" block className="mt-3" onClick={() => navigate(`/profiles/new?save=1&relation=lover&next=${encodeURIComponent('/compatibility')}`)}>
           {t('empty.compatibility.cta')}
         </Button>
       </BottomSheet>

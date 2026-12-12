@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BarChart3, BookOpen, ChevronRight, LayoutGrid, Layers, Pencil, Receipt, Settings, ShoppingBag, Trash2, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { RELATION_LABEL } from '@saju/shared';
+import { relationText } from '@saju/shared';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -110,7 +110,7 @@ export function MyPage() {
             <h2 className="font-semibold lg:text-[22px] lg:font-bold">
               {t('my.savedProfiles')} ({profiles.data?.length ?? 0})
             </h2>
-            <Link to="/profiles/new?save=1&relation=family&next=/my" className="text-sm font-semibold text-gold lg:text-[15px]">
+            <Link to="/profiles/new?save=1&next=/my" className="text-sm font-semibold text-gold lg:text-[15px]">
               + {t('my.addProfile')}
             </Link>
           </div>
@@ -120,7 +120,7 @@ export function MyPage() {
               <li key={p.id} className="flex items-center gap-2 py-3 lg:py-4">
                 <Link to={`/saju/${p.id}`} className="min-w-0 flex-1">
                   <p className="font-medium lg:text-[17px]">
-                    {p.name} <span className="text-xs text-ink-3">{RELATION_LABEL[p.relation]}</span>
+                    {p.name} <span className="text-xs text-ink-3">{relationText(p)}</span>
                   </p>
                   <p className="text-sm text-ink-3">
                     {p.birth.calendar === 'lunar' ? '음력' : '양력'} {p.birth.year}.{p.birth.month}.{p.birth.day} · {p.zodiac}띠

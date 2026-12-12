@@ -48,6 +48,9 @@ function birthDtoFromProfile(p: Profile): z.output<typeof birthInputSchema> {
   };
 }
 
+/** 관계가 '직접 입력'(other)일 때만 적은 이름을 저장한다. 빈 칸이면 저장하지 않는다(화면에는 '기타'로 보인다) */
+const labelFor = (relation: string, label: string | null | undefined): string | null => (relation === 'other' && label?.trim() ? label.trim() : null);
+
 export function createProfileService(db: Db) {
   const toDto = (p: Profile, chart?: SajuChart): ProfileDto => {
     const c = chart ?? calculateSaju(profileToBirth(p));
@@ -56,6 +59,7 @@ export function createProfileService(db: Db) {
       id: p.id,
       name: p.name,
       relation: p.relation as ProfileRelation,
+      relationLabel: p.relation === 'other' ? (p.relationLabel ?? null) : null,
       birth: {
         calendar: birth.calendar,
         year: birth.year,
@@ -157,7 +161,7 @@ export function createProfileService(db: Db) {
         const isPrimary = dto.isPrimary ?? (count === 0 || relation === 'self');
         // 대표 사주는 하나 — 다른 사주의 대표 표시를 끄는 것과 새 사주 저장을 한 묶음으로
         if (isPrimary) u.write(db.update(profiles).set({ isPrimary: false }).where(eq(profiles.userId, userId)));
-        u.write(db.insert(profiles).values({ id: newIdValue, userId, name: dto.name, relation, cityName: dto.cityName ?? null, isPrimary, ...values(dto.birth) }));
+        u.write(db.insert(profiles).values({ id: newIdValue, userId, name: dto.name, relation, relationLabel: labelFor(relation, dto.relationLabel), cityName: dto.cityName ?? null, isPrimary, ...values(dto.birth) }));
         return newIdValue;
       });
       return getOwned(userId, id);
@@ -179,7 +183,8 @@ export function createProfileService(db: Db) {
         .update(profiles)
         .set({
           ...(dto.name !== undefined ? { name: dto.name } : {}),
-          ...(dto.relation !== undefined ? { relation: dto.relation } : {}),
+          // 직접 입력 이름은 관계가 other 일 때만 남긴다(관계를 바꾸면 비운다)
+          ...(dto.relation !== undefined ? { relation: dto.relation, relationLabel: labelFor(dto.relation, dto.relationLabel !== undefined ? dto.relationLabel : current.relationLabel) } : dto.relationLabel !== undefined ? { relationLabel: labelFor(current.relation, dto.relationLabel) } : {}),
           ...(dto.cityName !== undefined ? { cityName: dto.cityName } : {}),
           ...(isPrimary !== undefined ? { isPrimary } : {}),
           ...(dto.birth ? values(dto.birth) : {}),

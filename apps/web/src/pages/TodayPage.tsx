@@ -397,7 +397,7 @@ export function TodayPage() {
             </li>
           ))}
         </ul>
-        <Button variant="secondary" block className="mt-3" onClick={() => navigate('/profiles/new?save=1&relation=family&next=/today')}>
+        <Button variant="secondary" block className="mt-3" onClick={() => navigate('/profiles/new?save=1&next=/today')}>
           {t('my.addProfile')}
         </Button>
       </BottomSheet>

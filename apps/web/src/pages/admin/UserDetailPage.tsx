@@ -4,7 +4,7 @@
  * 그로블·인앱결제는 서버가 환불을 받지 않으므로(그로블 판매자 화면·스토어에서 환불) 버튼 대신 안내를 보인다.
  */
 import type { AdminOrderRowDto } from '@saju/shared';
-import { RELATION_LABEL } from '@saju/shared/profile';
+import { relationText } from '@saju/shared/profile';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -178,7 +178,7 @@ export function AdminUserDetailPage() {
             head={['이름', '관계', '대표', '저장']}
             align={['l', 'l', 'l', 'l']}
             empty="저장한 사주가 없어요."
-            rows={profiles.map((p) => [p.name, RELATION_LABEL[p.relation as keyof typeof RELATION_LABEL] ?? p.relation, p.isPrimary ? '대표' : '', when(p.createdAt)])}
+            rows={profiles.map((p) => [p.name, relationText(p), p.isPrimary ? '대표' : '', when(p.createdAt)])}
           />
         </Card>
       </div>

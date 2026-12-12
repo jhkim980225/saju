@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, Loader2, Search } from 'lucide-reac
 import { Suspense, lazy, useEffect, useId, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { BirthInput } from '@saju/core';
-import { PROFILE_RELATIONS, RELATION_LABEL, type ProfileRelation } from '@saju/shared/profile';
+import { PROFILE_RELATIONS, RELATION_LABEL, RELATION_LABEL_MAX, SELECTABLE_RELATIONS, relationText, type ProfileRelation } from '@saju/shared/profile';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
 import { BirthDateButton } from '@/components/BirthDatePicker';
@@ -31,7 +31,10 @@ export function BirthFormPage() {
   const [search] = useSearchParams();
   const editId = params.id;
   const mode: Mode = editId ? 'edit' : search.get('save') ? 'create' : 'anonymous';
-  return <BirthForm variant="page" mode={mode} editId={editId} next={search.get('next')} initialRelation={(search.get('relation') as ProfileRelation) || 'self'} />;
+  // 주소로 관계를 정해 주지 않은 사주 추가(다른 사람 추가)는 관계를 비워 두고 고르게 한다
+  const param = search.get('relation');
+  const initialRelation = PROFILE_RELATIONS.includes(param as ProfileRelation) ? (param as ProfileRelation) : mode === 'create' ? null : 'self';
+  return <BirthForm variant="page" mode={mode} editId={editId} next={search.get('next')} initialRelation={initialRelation} />;
 }
 
 /**
@@ -52,11 +55,14 @@ export function BirthForm({
   mode?: Mode;
   editId?: string;
   next?: string | null;
-  initialRelation?: ProfileRelation;
+  initialRelation?: ProfileRelation | null;
 }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [relation, setRelation] = useState<ProfileRelation>(initialRelation);
+  const [relation, setRelation] = useState<ProfileRelation | null>(initialRelation);
+  /** '직접 입력'으로 적은 관계 이름 */
+  const [relationLabel, setRelationLabel] = useState('');
+  const [relationError, setRelationError] = useState<string | undefined>();
 
   const draft = storage.getJSON<BirthDraft & { remember?: boolean }>(STORAGE_KEYS.birthDraft);
   const [form, setForm] = useState<BirthFormState>(mode === 'anonymous' && draft?.remember ? draft.form : EMPTY_FORM);
@@ -81,6 +87,7 @@ export function BirthForm({
     if (editing) {
       setForm(profileToForm(editing));
       setRelation(editing.relation);
+      setRelationLabel(editing.relationLabel ?? '');
     }
   }, [editing]);
 
@@ -101,15 +108,17 @@ export function BirthForm({
 
   /** 저장(프로필 추가·수정) — 확인 창에서 '맞아요'를 누른 뒤에 부른다 */
   const save = async (dto: BirthDto) => {
+    if (!relation) return;
     setConfirming(null);
     setBusy(true);
     try {
       await ensureSession();
-      const name = form.name.trim() || (relation === 'self' ? t('common.me') : RELATION_LABEL[relation]);
+      const label = relation === 'other' ? relationLabel.trim() || null : null;
+      const name = form.name.trim() || (relation === 'self' ? t('common.me') : relationText({ relation, relationLabel: label }));
       const profile =
         mode === 'edit' && editId
-          ? await api.updateProfile(editId, { name, relation, birth: dto })
-          : await api.createProfile({ name, relation, birth: dto });
+          ? await api.updateProfile(editId, { name, relation, relationLabel: label, birth: dto })
+          : await api.createProfile({ name, relation, relationLabel: label, birth: dto });
       // 풀이·오늘·신년·궁합 등 이 프로필로 계산된 모든 화면을 다시 불러오도록 전체 무효화
       await qc.invalidateQueries();
       navigate(next ?? `/saju/${profile.id}`, { replace: true });
@@ -125,7 +134,9 @@ export function BirthForm({
     const { errors: errs, dto } = validateBirthForm(form);
     setErrors(errs);
     setServerError(null);
-    if (!dto) return;
+    const noRelation = mode !== 'anonymous' && !relation;
+    setRelationError(noRelation ? '관계를 골라 주세요.' : undefined);
+    if (!dto || noRelation) return;
     track('birth_submitted', { mode, calendar: dto.calendar, timeKnown: dto.hour !== null, from: variant });
     if (mode === 'anonymous') {
       storage.setJSON(STORAGE_KEYS.birthDraft, { form, dto, remember });
@@ -150,14 +161,32 @@ export function BirthForm({
   const fields = (
     <form id="birth-form" onSubmit={submit} noValidate className={page ? 'mt-6 space-y-6 lg:mt-0' : 'space-y-5'}>
       {mode !== 'anonymous' && (
-        <Field label="관계">
+        <Field label="관계" error={relationError}>
           <div className="flex flex-wrap gap-2">
-            {PROFILE_RELATIONS.map((r) => (
-              <Chip key={r} active={relation === r} onClick={() => setRelation(r)}>
-                {RELATION_LABEL[r]}
+            {/* 예전 값(연인·배우자, 가족)으로 저장된 사주를 고칠 때만 그 칩을 함께 보여 준다 */}
+            {[...SELECTABLE_RELATIONS, ...(relation && !(SELECTABLE_RELATIONS as readonly string[]).includes(relation) ? [relation] : [])].map((r) => (
+              <Chip
+                key={r}
+                active={relation === r}
+                onClick={() => {
+                  setRelation(r);
+                  setRelationError(undefined);
+                }}
+              >
+                {r === 'other' ? '직접 입력' : RELATION_LABEL[r]}
               </Chip>
             ))}
           </div>
+          {relation === 'other' && (
+            <TextInput
+              className="mt-3"
+              aria-label="관계 직접 입력"
+              value={relationLabel}
+              maxLength={RELATION_LABEL_MAX}
+              placeholder="예) 사촌, 선배, 직장 상사"
+              onChange={(e) => setRelationLabel(e.target.value)}
+            />
+          )}
         </Field>
       )}
 
@@ -310,7 +339,7 @@ export function BirthForm({
 
   const confirmRows = (d: BirthDto): [string, string][] => [
     ...(form.name.trim() ? [['이름', form.name.trim()] as [string, string]] : []),
-    ['관계', RELATION_LABEL[relation]],
+    ['관계', relation ? relationText({ relation, relationLabel: relation === 'other' ? relationLabel.trim() || null : null }) : ''],
     ['생년월일', `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')} (${d.calendar === 'lunar' ? (d.isLeapMonth ? '음력, 윤달' : '음력') : '양력'})`],
     ['태어난 시간', d.hour === null || d.hour === undefined ? '모름' : `${String(d.hour).padStart(2, '0')}:${String(d.minute ?? 0).padStart(2, '0')}`],
     ['성별', d.gender === 'male' ? t('form.gender.male') : t('form.gender.female')],

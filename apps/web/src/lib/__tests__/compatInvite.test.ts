@@ -31,6 +31,7 @@ const profile = (id: string, createdAt: string): ProfileDto => ({
   id,
   name: id,
   relation: 'self',
+  relationLabel: null,
   birth: { calendar: 'solar', year: 1993, month: 11, day: 27, gender: 'female', isLeapMonth: false, hour: null, minute: null, timeZone: 'Asia/Seoul', longitude: 126.978, timeCorrection: 'lmt', ziHourRule: 'nextDay' },
   cityName: null,
   isPrimary: false,

@@ -16,8 +16,8 @@ test('궁합: 상대 추가 → 점수와 잠금 → 번들 결제 → 1회권�
   // 상대 추가
   await page.getByRole('button', { name: '사람 고르기', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: '사람 추가하기' }).click();
-  await expect(page).toHaveURL(/\/profiles\/new\?save=1&relation=partner&next=%2Fcompatibility/);
-  await expect(page.getByRole('button', { name: '연인·배우자' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/\/profiles\/new\?save=1&relation=lover&next=%2Fcompatibility/);
+  await expect(page.getByRole('button', { name: '연인', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await fillBirthForm(page, { name: '지훈', date: '19920820', time: '09:15', gender: 'male' });
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' }).getByRole('button', { name: '맞아요' }).click();

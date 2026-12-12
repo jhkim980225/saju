@@ -76,6 +76,22 @@ describe('프로필', () => {
     expect(r.body).toMatchObject({ name: '지은이', relation: 'partner', isPrimary: false });
   });
 
+  it('관계를 직접 입력(other)하면 적은 이름을 저장하고, 다른 관계로 바꾸면 비운다', async () => {
+    const token = await member();
+    await profile(token, '나');
+    const c = await api('POST', '/profiles', { token, body: { name: '민지', relation: 'other', relationLabel: ' 사촌 ', birth: OTHER } });
+    expect(c.status).toBe(201);
+    expect(c.body).toMatchObject({ relation: 'other', relationLabel: '사촌' });
+    // 다른 관계에 이름을 보내도 저장하지 않는다
+    const s = await api('POST', '/profiles', { token, body: { name: '수아', relation: 'sibling', relationLabel: '언니', birth: OTHER } });
+    expect(s.body).toMatchObject({ relation: 'sibling', relationLabel: null });
+    // 관계를 바꾸면 직접 입력한 이름을 비운다
+    const u = await api('PATCH', `/profiles/${c.body.id}`, { token, body: { relation: 'friend' } });
+    expect(u.body).toMatchObject({ relation: 'friend', relationLabel: null });
+    // 너무 긴 이름은 받지 않는다
+    expect((await api('POST', '/profiles', { token, body: { name: 'x', relation: 'other', relationLabel: '가'.repeat(11), birth: OTHER } })).status).toBe(400);
+  });
+
   it('대표를 지우거나 대표를 끄면 다른 사주(본인 우선)를 대표로 올린다. 하나뿐이면 대표로 남긴다', async () => {
     const token = await member();
     const me = await profile(token, '나');

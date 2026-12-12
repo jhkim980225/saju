@@ -87,8 +87,9 @@ test('오늘의 운세: 사주 저장 → 오늘 탭 → 주간 흐름 7일 → 
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByText('다른 사람 보기')).toBeVisible();
   await sheet.getByRole('button', { name: '사주 추가하기' }).click();
-  await expect(page).toHaveURL(/\/profiles\/new\?save=1&relation=family&next=\/today/);
+  await expect(page).toHaveURL(/\/profiles\/new\?save=1&next=\/today/);
   await fillBirthForm(page, { name: '지훈', date: '19920820', time: '09:15', gender: 'male' });
+  await page.getByRole('button', { name: '친구', exact: true }).click(); // 다른 사람 추가는 관계를 직접 고른다
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' }).getByRole('button', { name: '맞아요' }).click();
   await expect(page).toHaveURL(/\/today$/);

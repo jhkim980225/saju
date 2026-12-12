@@ -10,7 +10,7 @@ import { BookOpen, CalendarDays, ChevronRight, CircleHelp, LayoutGrid, Layers, R
 import { useEffect, useId, useRef, type MouseEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router';
-import { RELATION_LABEL, SOCIAL_PROVIDER_LABEL, type SocialProvider, type UserDto } from '@saju/shared';
+import { relationText, SOCIAL_PROVIDER_LABEL, type SocialProvider, type UserDto } from '@saju/shared';
 import { useProfiles, useWallet } from '@/hooks/queries';
 import { useLogout } from '@/hooks/useLogout';
 import { honorOf, t } from '@/lib/copy';
@@ -183,7 +183,7 @@ function ProfileSection() {
       <Link to={`/saju/${main.id}`} className="flex items-center gap-2 px-4 pb-3.5 pt-1.5">
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">
-            {honorOf(main.name)} 사주 <span className="text-xs font-normal text-ink-3">{RELATION_LABEL[main.relation]}</span>
+            {honorOf(main.name)} 사주 <span className="text-xs font-normal text-ink-3">{relationText(main)}</span>
           </span>
           <span className="block text-sm text-ink-3">
             {main.birth.calendar === 'lunar' ? '음력' : '양력'} {main.birth.year}.{main.birth.month}.{main.birth.day} · {main.zodiac}띠

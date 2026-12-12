@@ -95,7 +95,7 @@ export function createAdminService(db: Db) {
         db.select({ marketingConsent: users.marketingConsent, pushEnabled: users.pushEnabled, emailVerifiedAt: users.emailVerifiedAt }).from(users).where(eq(users.id, id)),
         db.select({ provider: userIdentities.provider, createdAt: userIdentities.createdAt }).from(userIdentities).where(eq(userIdentities.userId, id)),
         db
-          .select({ id: profiles.id, name: profiles.name, relation: profiles.relation, isPrimary: profiles.isPrimary, createdAt: profiles.createdAt })
+          .select({ id: profiles.id, name: profiles.name, relation: profiles.relation, relationLabel: profiles.relationLabel, isPrimary: profiles.isPrimary, createdAt: profiles.createdAt })
           .from(profiles)
           .where(eq(profiles.userId, id))
           .orderBy(desc(profiles.isPrimary), profiles.createdAt),

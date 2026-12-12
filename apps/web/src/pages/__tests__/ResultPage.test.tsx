@@ -32,6 +32,7 @@ const profileOf = (id: string, name: string, relation: ProfileDto['relation'], i
   id,
   name,
   relation,
+  relationLabel: null,
   isPrimary,
   birth: { calendar: 'solar', year: 1990, month: 1, day: 1, gender: 'male', isLeapMonth: false, hour: null, minute: null, timeZone: 'Asia/Seoul', longitude: 126.978, timeCorrection: 'lmt', ziHourRule: 'nextDay', ...birth },
   cityName: null,

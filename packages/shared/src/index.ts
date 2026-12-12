@@ -3,7 +3,7 @@
  * 요청 바디는 zod 스키마로 정의해 서버 검증과 클라이언트 폼 검증에 함께 사용한다.
  */
 import { z } from 'zod';
-import { PROFILE_RELATIONS, type ProfileRelation } from './profile';
+import { PROFILE_RELATIONS, RELATION_LABEL_MAX, type ProfileRelation } from './profile';
 import type {
   CompatibilityResult,
   DaeunInfo,
@@ -65,12 +65,14 @@ export const birthInputSchema = z.object({
 });
 export type BirthInputDto = z.input<typeof birthInputSchema>;
 
-export { PROFILE_RELATIONS, RELATION_LABEL, type ProfileRelation } from './profile';
+export { PROFILE_RELATIONS, RELATION_LABEL, RELATION_LABEL_MAX, SELECTABLE_RELATIONS, relationText, type ProfileRelation } from './profile';
 export { kstYear, targetFortuneYear } from './fortuneYear';
 
 const profileFields = {
   name: z.string().trim().min(1, '이름을 입력해 주세요.').max(20, '이름은 20자 이내로 입력해 주세요.'),
   relation: z.enum(PROFILE_RELATIONS),
+  /** 관계를 '직접 입력'(other)으로 골랐을 때 적은 이름. 다른 관계면 서버가 비운다 */
+  relationLabel: z.string().trim().max(RELATION_LABEL_MAX, `관계는 ${RELATION_LABEL_MAX}자 이내로 입력해 주세요.`).nullable().optional(),
   birth: birthInputSchema,
   cityName: z.string().max(40).optional(),
   isPrimary: z.boolean().optional(),
@@ -85,6 +87,8 @@ export interface ProfileDto {
   id: string;
   name: string;
   relation: ProfileRelation;
+  /** 직접 입력한 관계 이름(relation 이 other 일 때만) */
+  relationLabel: string | null;
   birth: Required<Pick<BirthInputDto, 'calendar' | 'year' | 'month' | 'day' | 'gender'>> & {
     isLeapMonth: boolean;
     hour: number | null;
@@ -1291,7 +1295,7 @@ export interface AdminUserDetailDto {
     linkedProviders: { provider: string; label: string; createdAt: number }[];
   };
   /** 저장한 사주 — 생년월일은 넣지 않는다 */
-  profiles: { id: string; name: string; relation: string; isPrimary: boolean; createdAt: number }[];
+  profiles: { id: string; name: string; relation: string; relationLabel: string | null; isPrimary: boolean; createdAt: number }[];
   orders: AdminOrderRowDto[];
   /** 질문권 원장 최근 100건 */
   ledger: { id: string; delta: number; reason: string; source: string; channel: string; memo: string | null; balanceAfter: number; createdAt: number }[];

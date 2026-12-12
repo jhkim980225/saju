@@ -36,7 +36,7 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/profiles` | ✓ | 목록(대표 우선) |
-| POST | `/profiles` | ✓ | `{ name, relation?, birth, cityName?, isPrimary? }` — 날짜 유효성(음력·윤달 포함) 검증. `relation` 기본값 `self`. 관계가 `self` 이거나 첫 사주면 대표가 된다. 계정당 50개(동시 요청에도 넘지 않음, 넘으면 400) |
+| POST | `/profiles` | ✓ | `{ name, relation?, relationLabel?, birth, cityName?, isPrimary? }` — 날짜 유효성(음력·윤달 포함) 검증. `relation` 기본값 `self`, 값은 `self·spouse·lover·parent·child·sibling·friend·colleague·other`(예전 값 `partner·family` 도 받음). `relationLabel` 은 `other`(직접 입력)일 때만 저장(10자 이내), 응답 `ProfileDto.relationLabel`. 관계가 `self` 이거나 첫 사주면 대표가 된다. 계정당 50개(동시 요청에도 넘지 않음, 넘으면 400) |
 | GET / PATCH / DELETE | `/profiles/:id` | ✓ | 조회/수정/삭제 (소유자만). PATCH 는 보낸 필드만 바꾼다(기본값 없음). 구매한 리포트·택일 상세가 묶인 사주의 출생 정보 변경은 409. 대표를 끄거나(`isPrimary: false`) 지우면 남은 사주(관계 `self` 우선)를 대표로 올린다. DELETE 는 지우기 전에 이 사주로 산 리포트 중 아직 없는 것을 만들어 보관함에 남긴다 |
 
 ## 사주 · 운세 · 궁합

@@ -60,7 +60,7 @@ export function MySajuPage() {
         // 하단 탭 첫 화면(/saju)에만 머리말 버튼 묶음을 붙인다 — 사주 상세(/saju/:id)는 뒤로가기 화면이다
         actions={isDetail ? undefined : <HeaderActions />}
         right={
-          <IconButton label={t('my.addProfile')} onClick={() => navigate('/profiles/new?save=1&relation=family&next=/saju')}>
+          <IconButton label={t('my.addProfile')} onClick={() => navigate('/profiles/new?save=1&next=/saju')}>
             <Plus className="size-6" />
           </IconButton>
         }
