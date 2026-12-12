@@ -1,7 +1,7 @@
 # PC 화면은 회색 바탕 위 카드 격자(본문 8칸 + 보조 4칸)로 따로 배치한다
 
 - 날짜: 2026-12-02
-- 상태: 채택
+- 상태: 대체됨([2026-12-mobile-frame.md](2026-12-mobile-frame.md): PC 에서도 가운데 480px 모바일 틀을 쓴다)
 - 관련 문서: [architecture.md](../architecture.md), [features/fortune.md](../features/fortune.md), [features/saju.md](../features/saju.md)
 
 ## 맥락

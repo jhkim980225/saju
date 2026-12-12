@@ -36,7 +36,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'mobile-chromium' },
-    // 데스크톱 레이아웃(상단 내비·2단 화면·가운데 대화상자)에서도 같은 시나리오가 통과하는지 확인
+    // PC 화면(1440px)에서도 같은 시나리오가 통과하는지 확인 — 서비스 화면은 가운데 480px 모바일 틀, 관리자 화면만 넓은 배치
     { name: 'desktop-chromium', use: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false } },
   ],
   webServer: [

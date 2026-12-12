@@ -41,11 +41,12 @@ test('비회원: 양력 생년월일 입력 → 163괘 결과 → 새로고침�
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 
-  // 데스크톱(1024px↑)은 2단 — 근거·추천 열이 본문 오른쪽에 놓인다
-  if (test.info().project.name.startsWith('desktop')) {
+  // PC 도 모바일 배치(한 단) — 근거는 본문 오른쪽이 아니라 본문 아래에 놓인다
+  {
     const main = await page.getByRole('heading', { name: '총평' }).boundingBox();
     const side = await page.getByText('괘를 뽑은 방법').boundingBox();
-    expect(side!.x).toBeGreaterThan(main!.x + 300);
+    expect(side!.y).toBeGreaterThan(main!.y);
+    expect(Math.abs(side!.x - main!.x)).toBeLessThan(40);
   }
 
   // 새로고침해도 마지막 입력으로 바로 결과

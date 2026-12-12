@@ -144,14 +144,14 @@ export function AdminUserDetailPage() {
         <IdText id={u.id} className="text-sm" />
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 a-sm:grid-cols-4">
         <Stat label="질문권" value={`${num(u.credits)}회`} sub={`유상 ${num(u.paidCredits)}회`} />
         <Stat label="결제" value={won(u.paidTotal)} sub={`${num(u.paidOrders)}건(환불 제외)`} />
         <Stat label="저장한 사주" value={`${num(u.profileCount)}개`} />
         <Stat label="누적 이용" value={`상담 ${num(activity.chatAnswers)}회`} sub={`타로 ${num(activity.tarot)} · 리포트 ${num(activity.reports)}`} />
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid gap-4 a-lg:grid-cols-2">
         <Card className="p-5">
           <h2 className="mb-4 text-sm font-semibold">계정</h2>
           <Info
@@ -211,7 +211,7 @@ export function AdminUserDetailPage() {
         />
       </Card>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid gap-4 a-lg:grid-cols-2">
         <Card className="p-5">
           <h2 className="mb-2 text-sm font-semibold">질문권 원장 (최근 100건)</h2>
           <Table

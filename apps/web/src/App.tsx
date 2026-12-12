@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Suspense, lazy, useEffect, type ComponentType } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, type ComponentType } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration, useLocation } from 'react-router';
-import { SideNav, TabLayout } from './components/AppShell';
+import { TabLayout } from './components/AppShell';
 import { NoticeBar } from './components/NoticeBar';
 import { ToastHost } from './components/Toast';
 import { Spinner } from './components/ui';
@@ -87,6 +87,13 @@ function RootLayout() {
   }, [location.pathname]);
   useRouteMeta(location.pathname);
   const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
+  // 서비스 화면은 PC 에서도 가운데 480px 모바일 틀(styles/index.css)이고, 넓은 표를 쓰는 관리자 화면만 틀을 푼다.
+  // 그리기 전에 바꿔야 관리자 화면이 틀 안에 잠깐 보였다가 넓어지지 않는다
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (isAdmin) root.dataset.layout = 'wide';
+    else delete root.dataset.layout;
+  }, [isAdmin]);
   // 앱: 끊긴 인앱결제 복구 (회원 로그인 상태에서 시작·복귀 시)
   const member = useSession((s) => isMember(s.user));
   useEffect(() => {
@@ -105,15 +112,11 @@ function RootLayout() {
   return (
     <>
       <ScrollRestoration />
-      {!IS_TOSS && !isAdmin && <SideNav />}
-      {/* 데스크톱은 왼쪽 사이드바(--side-w)만큼 본문을 민다. 관리자 화면은 자체 사이드바를 쓴다 */}
-      <div className={IS_TOSS || isAdmin ? undefined : 'lg:min-h-screen lg:bg-page lg:pl-20 xl:pl-60'}>
-        {/* 약관 변경 등 서비스 공지(GET /config notices) */}
-        <NoticeBar />
-        <Suspense fallback={<Spinner />}>
-          <Outlet />
-        </Suspense>
-      </div>
+      {/* 약관 변경 등 서비스 공지(GET /config notices) */}
+      <NoticeBar />
+      <Suspense fallback={<Spinner />}>
+        <Outlet />
+      </Suspense>
       <ToastHost />
     </>
   );
@@ -146,7 +149,7 @@ export const routes = [
       { path: '/invite', element: <InvitePage /> },
       // 화면 아래에 고정 버튼 막대가 있는 흐름(입력·확인·질문·카드 뽑기)과 한 가지 일에 집중하는 화면(로그인·결제 결과·인쇄용 요약·리포트 보기)은
       // 하단 탭 없이 두고, 나머지는 모두 하단 탭을 보여 다른 메뉴로 바로 이어지게 한다
-      // 관리자 화면 — 자체 사이드바 틀을 쓰고 서비스의 하단 탭·사이드 메뉴는 숨긴다(RootLayout)
+      // 관리자 화면 — 자체 사이드바 틀을 쓰고 서비스의 하단 탭은 없다. 모바일 틀을 풀고 넓은 화면을 쓴다(RootLayout 의 data-layout)
       {
         path: '/admin',
         element: <AdminLayout />,

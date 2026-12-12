@@ -19,18 +19,18 @@ export function AdminLayout() {
   const user = useSession((s) => s.user);
   const isAdmin = isMember(user) && user?.role === 'admin';
   return (
-    <div className="min-h-screen bg-page lg:flex">
-      <aside className="border-b border-line bg-surface lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-b-0">
-        <div className="flex items-center justify-between px-4 py-3 lg:px-6 lg:py-6">
+    <div className="min-h-screen bg-page a-lg:flex">
+      <aside className="border-b border-line bg-surface a-lg:sticky a-lg:top-0 a-lg:flex a-lg:h-screen a-lg:w-60 a-lg:shrink-0 a-lg:flex-col a-lg:border-r a-lg:border-b-0">
+        <div className="flex items-center justify-between px-4 py-3 a-lg:px-6 a-lg:py-6">
           <Link to="/admin" className="text-base font-bold text-ink">
             달달사주 <span className="ml-1 rounded bg-ink px-1.5 py-0.5 text-[11px] font-semibold text-surface">관리자</span>
           </Link>
-          <Link to="/" className="text-xs text-ink-3 hover:text-ink lg:hidden">
+          <Link to="/" className="text-xs text-ink-3 hover:text-ink a-lg:hidden">
             서비스로
           </Link>
         </div>
         {isAdmin && (
-          <nav aria-label="관리자 메뉴" className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-2 lg:flex-col lg:px-3 lg:pb-0">
+          <nav aria-label="관리자 메뉴" className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-2 a-lg:flex-col a-lg:px-3 a-lg:pb-0">
             {NAV.map(({ to, label, icon: Icon, end }) => (
               <NavLink
                 key={to}
@@ -44,7 +44,7 @@ export function AdminLayout() {
             ))}
           </nav>
         )}
-        <div className="mt-auto hidden border-t border-line px-6 py-4 lg:block">
+        <div className="mt-auto hidden border-t border-line px-6 py-4 a-lg:block">
           {isAdmin && user?.email && <p className="truncate text-xs text-ink-3">{user.email}</p>}
           <Link to="/" className="mt-2 inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
             <ArrowLeft className="size-4" aria-hidden />
@@ -52,7 +52,7 @@ export function AdminLayout() {
           </Link>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-4 py-6 lg:px-10 lg:py-8">
+      <main className="min-w-0 flex-1 px-4 py-6 a-lg:px-10 a-lg:py-8">
         <div className="mx-auto max-w-6xl">
           {isAdmin ? (
             <Suspense fallback={<Spinner />}>

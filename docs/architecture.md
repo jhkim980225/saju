@@ -47,7 +47,7 @@
 | 계산 엔진 | TypeScript, lunar-javascript(절기), korean-lunar-calendar(KASI 음력) | 프레임워크와 무관해서 서버·브라우저·앱 어디서나 같은 결과가 나온다 |
 | 백엔드 | Hono, Drizzle ORM, Cloudflare D1(SQLite), jose, zod | Workers 에서 도는 가벼운 프레임워크이고 타입이 안전하다. 개발은 `wrangler dev` 의 로컬 D1, 테스트는 libSQL 인메모리 SQLite 라 DB 설치가 필요 없다 |
 | 운영 | Cloudflare Workers(정적 파일과 API 를 Worker 하나로), D1, Queues, Cron Triggers, Rate Limiting | 서버 관리가 없고 Workers Paid(월 $5) 플랜 안에서 돈다. 웹과 API 가 같은 출처다 ([결정 기록](./decisions/2026-11-cloudflare-workers-d1.md)) |
-| 프론트 | React 19, Vite 7, Tailwind v4, React Router 7, TanStack Query, Zustand | 모바일 우선 SPA 를 Capacitor 로 그대로 앱에 옮긴다 |
+| 프론트 | React 19, Vite 7, Tailwind v4, React Router 7, TanStack Query, Zustand | 모바일 배치 하나만 쓰는 SPA 를 Capacitor 로 그대로 앱에 옮긴다. PC 에서도 가운데 480px 틀에 모바일 화면을 보여 주고, 관리자 화면만 넓게 쓴다 ([결정 기록](./decisions/2026-12-mobile-frame.md)) |
 | 앱 | Capacitor 8 | 웹 코드를 다시 쓰고 IAP·푸시 같은 네이티브 기능만 더한다 ([APP_PORTING.md](./APP_PORTING.md)) |
 | AI | Anthropic Claude(`@anthropic-ai/sdk`) | 키가 있을 때만 리포트 문장 다듬기·상담·꿈풀이·유료 타로 이야기에 쓴다. 키가 없으면 규칙 기반으로만 동작한다 |
 

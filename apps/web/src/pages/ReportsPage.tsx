@@ -283,9 +283,8 @@ function ReportAsideNav({ sections, lead, tabs, activeTab, onSelectTab }: { sect
   );
 }
 
-/** 탭 막대가 붙는 높이 — 모바일 PageHeader(56px), PC 상단 메뉴(64px) */
-// 화면 위에 붙는 막대 높이 — 모바일은 PageHeader(56px), 데스크톱은 상단 막대가 없다(왼쪽 사이드바)
-const stickyTop = () => (window.innerWidth >= 1024 ? 0 : 56);
+/** 화면 위에 붙는 막대 높이 — PageHeader(56px). PC 도 모바일 틀이라 화면 폭과 상관없이 같다 */
+const stickyTop = () => 56;
 
 export function ReportViewPage() {
   const navigate = useNavigate();

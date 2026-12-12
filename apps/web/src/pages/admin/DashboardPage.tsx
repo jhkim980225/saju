@@ -71,7 +71,7 @@ function Stats({ data }: { data: AdminStatsDto }) {
     <div className="space-y-4">
       <section aria-label="오늘">
         <h2 className="mb-2 text-sm font-semibold text-ink-2">오늘 ({md(today.date)})</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 a-sm:grid-cols-4">
           <Stat label="매출" value={won(today.revenue)} sub={`결제 ${num(today.paidCount)}건`} />
           <Stat label="가입" value={`${num(today.signups)}명`} sub={`새 방문 기기 ${num(today.newUsers)}`} />
           <Stat label="AI 상담 답변" value={`${num(today.chatAnswers)}회`} sub={`타로 ${num(today.tarot)} · 꿈풀이 ${num(today.dreams)}`} />
@@ -81,7 +81,7 @@ function Stats({ data }: { data: AdminStatsDto }) {
 
       <section aria-label={`최근 ${data.days}일`}>
         <h2 className="mb-2 text-sm font-semibold text-ink-2">최근 {data.days}일 합계</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 a-sm:grid-cols-4">
           <Stat label="매출" value={won(revenue)} sub={`결제 ${num(sumOf(d, 'paidCount'))}건`} />
           <Stat label="환불·취소" value={won(refund)} sub={`${num(sumOf(d, 'refundCount'))}건`} />
           <Stat label="가입" value={`${num(sumOf(d, 'signups'))}명`} sub={`탈퇴 ${num(sumOf(d, 'withdrawals'))}명`} />
@@ -91,7 +91,7 @@ function Stats({ data }: { data: AdminStatsDto }) {
 
       <section aria-label="누적">
         <h2 className="mb-2 text-sm font-semibold text-ink-2">누적</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 a-sm:grid-cols-4">
           <Stat label="전체 회원" value={`${num(data.totals.members)}명`} />
           <Stat label="게스트(가입 전 기기)" value={num(data.totals.guests)} />
           <Stat label="누적 매출(환불 제외)" value={won(data.totals.revenue)} sub={`결제 ${num(data.totals.paidOrders)}건`} />
@@ -99,13 +99,13 @@ function Stats({ data }: { data: AdminStatsDto }) {
         </div>
       </section>
 
-      <section aria-label="날짜별 차트" className="grid gap-3 md:grid-cols-3">
+      <section aria-label="날짜별 차트" className="grid gap-3 a-md:grid-cols-3">
         <DailyBars title="날짜별 매출" rows={d} value={(r) => r.revenue} format={won} />
         <DailyBars title="날짜별 가입" rows={d} value={(r) => r.signups} format={(n) => `${num(n)}명`} />
         <DailyBars title="날짜별 새 방문 기기" rows={d} value={(r) => r.newUsers} format={num} />
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 a-lg:grid-cols-2">
         <Card className="p-4">
           <h2 className="text-sm font-semibold">상품별 판매 (최근 {data.days}일)</h2>
           {data.products.length === 0 ? (

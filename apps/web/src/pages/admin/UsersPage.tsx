@@ -28,8 +28,8 @@ export function AdminUsersPage() {
   return (
     <>
       <AdminTitle>회원</AdminTitle>
-      <Card className="p-4 lg:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <Card className="p-4 a-lg:p-5">
+        <div className="flex flex-col gap-3 a-lg:flex-row a-lg:items-center a-lg:justify-between">
           <div className="flex flex-wrap gap-2" role="group" aria-label="회원 구분">
             {ADMIN_USER_KINDS.map((k) => (
               <Chip key={k} active={k === kind} onClick={() => go({ kind: k })}>
@@ -37,7 +37,7 @@ export function AdminUsersPage() {
               </Chip>
             ))}
           </div>
-          <div className="lg:w-96">
+          <div className="a-lg:w-96">
             <SearchBox key={q} initial={q} placeholder="회원 ID 앞부분, 이메일, 닉네임" onSearch={(v) => go({ q: v })} />
           </div>
         </div>

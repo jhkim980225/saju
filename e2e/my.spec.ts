@@ -10,16 +10,16 @@ test('화면 테마·글자 크기 설정이 적용되고 새로고침 후에도
   await expect(page).toHaveURL(/\/my\/settings$/);
   const html = page.locator('html');
   const themeGroup = page.getByRole('radiogroup', { name: '화면 테마' });
-  // 기본은 흰 바탕의 밝은 화면
+  // 기본은 흰 바탕의 밝은 화면 — 화면 바탕은 서비스 화면 틀(#root)의 색이다(PC 에서 body 는 틀 바깥 회색)
   await expect(themeGroup.getByRole('radio', { name: '밝은 화면' })).toHaveAttribute('aria-checked', 'true');
   await expect(html).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content', '#FFFFFF');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(255, 255, 255)');
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('root')!).backgroundColor)).toBe('rgb(255, 255, 255)');
 
   await themeGroup.getByRole('radio', { name: '밤하늘' }).click();
   await expect(html).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content', '#060B24');
-  const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const darkBg = await page.evaluate(() => getComputedStyle(document.getElementById('root')!).backgroundColor);
   expect(darkBg).not.toBe('rgb(255, 255, 255)');
   await themeGroup.getByRole('radio', { name: '밝은 화면' }).click();
   await expect(html).toHaveAttribute('data-theme', 'light');
@@ -44,7 +44,7 @@ test('화면 테마·글자 크기 설정이 적용되고 새로고침 후에도
   await expect(html).toHaveAttribute('data-theme', 'light');
   await page.getByRole('radiogroup', { name: '화면 테마' }).getByRole('radio', { name: '밤하늘' }).click();
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(darkBg);
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('root')!).backgroundColor)).toBe(darkBg);
 });
 
 test('로그아웃하면 세션이 지워지고 랜딩으로 돌아간다', async ({ page, api }) => {

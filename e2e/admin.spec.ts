@@ -138,6 +138,8 @@ test('관리자는 사이드바로 회원 목록·회원 상세·주문 목록�
   await page.goto('/admin');
   const nav = page.getByRole('navigation', { name: '관리자 메뉴' });
   await expect(nav).toBeVisible();
+  // 관리자 화면만 모바일 틀을 풀고 넓은 화면을 쓴다
+  await expect(page.locator('html')).toHaveAttribute('data-layout', 'wide');
   // 서비스의 하단 탭은 보이지 않는다
   await expect(page.getByRole('navigation', { name: '주요 메뉴' })).toHaveCount(0);
   // 대시보드 최근 주문의 회원 ID 는 회원 상세로 잇는다
@@ -167,4 +169,9 @@ test('관리자는 사이드바로 회원 목록·회원 상세·주문 목록�
   await page.getByRole('button', { name: '환불 요청' }).click();
   await expect(page).toHaveURL(/status=refund_requested/);
   await expect(page.getByRole('link', { name: 'customer@example.com' })).toHaveAttribute('href', `/admin/users/${USER_ID}`);
+
+  // 서비스 화면으로 돌아가면 다시 모바일 틀
+  await page.getByRole('link', { name: /서비스로/ }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('html')).not.toHaveAttribute('data-layout');
 });

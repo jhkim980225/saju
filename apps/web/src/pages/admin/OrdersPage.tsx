@@ -36,8 +36,8 @@ export function AdminOrdersPage() {
   return (
     <>
       <AdminTitle>주문</AdminTitle>
-      <Card className="p-4 lg:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <Card className="p-4 a-lg:p-5">
+        <div className="flex flex-col gap-3 a-lg:flex-row a-lg:items-center a-lg:justify-between">
           <div className="flex flex-wrap gap-2" role="group" aria-label="주문 상태">
             {FILTERS.map((f) => (
               <Chip key={f} active={f === status} onClick={() => go({ status: f })}>
@@ -45,7 +45,7 @@ export function AdminOrdersPage() {
               </Chip>
             ))}
           </div>
-          <div className="lg:w-96">
+          <div className="a-lg:w-96">
             <SearchBox key={q} initial={q} placeholder="주문 번호, 회원 ID, 이메일" onSearch={(v) => go({ q: v })} />
           </div>
         </div>
