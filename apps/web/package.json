@@ -23,7 +23,8 @@
     "build:toss:qa": "tsc -p tsconfig.json --noEmit && vite build --mode toss-qa && ait build",
     "build:toss:dev": "vite build --mode toss-dev",
     "check:toss": "node scripts/check-toss-bundle.mjs",
-    "shots:toss": "node scripts/toss-shots.mjs"
+    "shots:toss": "node scripts/toss-shots.mjs",
+    "tarot:convert": "node scripts/convert-tarot.mjs"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",

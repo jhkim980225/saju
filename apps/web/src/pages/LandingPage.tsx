@@ -21,7 +21,7 @@ const FORM_ANCHOR = 'saju-form';
 
 /**
  * 첫 화면 — PC 도 가운데 480px 모바일 틀이라 한 가지 배치만 쓴다(docs/decisions/2026-12-mobile-frame.md).
- * 위에서 아래로: 밤하늘 머리말(제목 한 줄·입력으로 내려가는 버튼) → 그림 상품 카드 2열 격자 → 무료 배너 2개
+ * 위에서 아래로: 밤하늘 머리말(인물 '진' 그림 + 그 아래 오늘의 운세 뽑기 점통, 제목은 sr-only) → 그림 상품 카드 2열 격자 → 무료 배너 2개
  * → 무료 사주 입력 폼 → 풀이 순서 설명 → 다른 운세 → 자주 묻는 질문 → 사업자 정보.
  */
 export function LandingPage() {
@@ -31,9 +31,10 @@ export function LandingPage() {
       <div className={cx('night-sky relative overflow-hidden', HERO_IMAGE ? 'pb-7' : 'pb-8')}>
         {HERO_IMAGE && (
           <>
-            {/* 웹툰 표지처럼 인물 그림을 머리말 전체에 깔고, 아래로 갈수록 밤하늘 남색으로 덮어 글자를 읽기 쉽게 한다 */}
-            <img src={HERO_IMAGE} alt="" fetchPriority="high" decoding="async" className="absolute inset-x-0 top-0 h-[460px] w-full object-cover object-[45%_15%]" />
-            <div aria-hidden className="absolute inset-x-0 top-0 h-[460px] bg-[linear-gradient(to_bottom,rgba(6,11,36,0.55)_0%,rgba(6,11,36,0)_18%,rgba(6,11,36,0)_45%,rgba(6,11,36,0.85)_78%,#060b24_100%)]" />
+            {/* 웹툰 표지처럼 인물(진) 그림을 머리말 전체에 깔고, 아래쪽은 그림 자체를 투명하게 지워 밤하늘 배경과 경계선 없이 이어지게 한다.
+                위쪽만 남색을 살짝 덮어 로고·버튼을 읽기 쉽게 한다 */}
+            <img src={HERO_IMAGE} alt="" fetchPriority="high" decoding="async" className="absolute inset-x-0 top-0 h-[520px] w-full object-cover object-[45%_15%] [mask-image:linear-gradient(to_bottom,#000_0%,#000_55%,transparent_100%)]" />
+            <div aria-hidden className="absolute inset-x-0 top-0 h-[120px] bg-[linear-gradient(to_bottom,rgba(6,11,36,0.55),rgba(6,11,36,0))]" />
           </>
         )}
         <header className="safe-top relative">
@@ -43,19 +44,18 @@ export function LandingPage() {
             <HeaderActions variant="night" />
           </div>
         </header>
-        <Hero className={cx('relative mx-auto max-w-xl px-5 text-center', HERO_IMAGE && 'pt-[250px]')} />
-        <div className="relative mt-5 flex flex-col items-center gap-2 px-5">
-          <a href={`#${FORM_ANCHOR}`} className="inline-flex h-12 items-center gap-1 rounded-full bg-[#e8c47c] px-6 text-[15px] font-semibold text-[#060b24] shadow-[0_6px_24px_rgba(232,196,124,0.35)]">
-            {t('landing.formTitle')}
-            <ChevronDown className="size-4" aria-hidden />
-          </a>
+        {/* 머리말 문구와 '무료로 내 사주 보기' 버튼은 빼고(2026-12-13 운영자 요청), 인물(진) 그림 아래쪽에 오늘의 운세 뽑기 점통을 바로 얹는다.
+            제목은 화면 읽기 프로그램과 검색용으로만 남긴다 */}
+        <h1 className="sr-only">{t('landing.heroTitle')}</h1>
+        {!HERO_IMAGE && <MoonEmblem className="relative mx-auto w-[150px]" />}
+        <FortuneDraw inHero className={HERO_IMAGE ? 'pt-[290px]' : 'pt-4'} />
+        <div className="relative mt-1 flex flex-col items-center gap-2 px-5">
           <button type="button" onClick={() => setBasics(true)} className="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-[#c9c1ae]">
             사주가 처음이라면 사주 기초부터 보기
             <ChevronRight className="size-4 text-[#e8c47c]" aria-hidden />
           </button>
         </div>
       </div>
-      <FortuneDraw />
 
       <Page width="wide">
         <ProductCardGrid className="mt-7" />
@@ -110,16 +110,6 @@ export function LandingPage() {
 }
 
 /** 밤하늘 머리말 — 머리말 그림(HERO_IMAGE)이 있으면 그림 아래쪽에 글자를 올리고, 없으면 달 그림을 작게 둔다 */
-function Hero({ className }: { className?: string }) {
-  return (
-    <div className={className}>
-      {!HERO_IMAGE && <MoonEmblem className="mx-auto w-[150px]" />}
-      {/* 머리말 문구는 운영자 요청으로 화면에서 뺐다(2026-12-13). 제목은 화면 읽기 프로그램과 검색용으로만 남긴다 */}
-      <h1 className="sr-only">{t('landing.heroTitle')}</h1>
-    </div>
-  );
-}
-
 /** '이렇게 풀어 드려요' — 계산 → 구조 분석 → 풀이·리포트 순서와 계산 방법 공개 화면 링크 */
 function Steps() {
   const steps = ['calc', 'analyze', 'report'] as const;

@@ -49,7 +49,7 @@ function goToForm(calm: boolean) {
  * - prefers-reduced-motion 이면 흔들기·올라오기 없이 바로 결과를 보여 준다.
  * 머리말(남색 #060b24) 바로 아래에 붙도록 같은 남색 띠로 그리고, 그림의 남보라 바탕은 뒤쪽 원형 빛과 가장자리 흐림(mask)으로 섞는다.
  */
-export function FortuneDraw({ className }: { className?: string }) {
+export function FortuneDraw({ className, inHero = false }: { className?: string; /** 첫 화면 머리말 인물 그림(진) 위에 얹을 때 — 남색 띠·뒤쪽 빛 없이 점통을 먼저, 제목을 그 아래에 둔다 */ inHero?: boolean }) {
   const titleId = useId();
   const hintId = useId();
   const qc = useQueryClient();
@@ -143,13 +143,13 @@ export function FortuneDraw({ className }: { className?: string }) {
 
   const stickUp = phase === 'rising' || phase === 'open';
   return (
-    <section aria-labelledby={titleId} className={cx('relative overflow-hidden bg-[#060b24] pb-9 pt-3 text-[#f4ecd9]', className)}>
-      <div className="mx-auto max-w-xl px-5 text-center">
-        {/* 제목·안내는 점통 뒤 원형 빛보다 위에 그린다 */}
-        <h2 id={titleId} className="relative z-[1] font-serif text-[22px] font-semibold">
+    <section aria-labelledby={titleId} className={cx('relative text-[#f4ecd9]', inHero ? 'pb-2' : 'overflow-hidden bg-[#060b24] pb-9 pt-3', className)}>
+      <div className={cx('mx-auto flex max-w-xl flex-col px-5 text-center', inHero && '[&>h2]:order-2 [&>p]:order-3 [&>div]:order-4')}>
+        {/* 제목·안내는 점통 뒤 원형 빛보다 위에 그린다. 머리말 안에서는 점통을 먼저 두고 제목을 아래로 내린다(order) */}
+        <h2 id={titleId} className={cx('relative z-[1] font-serif font-semibold', inHero ? 'mt-4 text-[24px] [text-shadow:0_2px_12px_rgba(6,11,36,0.8)]' : 'text-[22px]')}>
           {t('fortuneDraw.title')}
         </h2>
-        <p className="relative z-[1] mt-1.5 text-sm leading-relaxed text-[#c9c1ae]">{t('fortuneDraw.subtitle')}</p>
+        <p className="relative z-[1] mt-1.5 text-sm leading-relaxed text-[#c9c1ae]">{t(inHero ? 'fortuneDraw.heroSubtitle' : 'fortuneDraw.subtitle')}</p>
 
         <button
           type="button"
@@ -158,10 +158,11 @@ export function FortuneDraw({ className }: { className?: string }) {
           aria-describedby={noSaju ? hintId : undefined}
           aria-busy={busy || undefined}
           data-phase={phase}
-          className="group relative mx-auto mt-10 block aspect-[600/680] w-[210px] rounded-[40%] outline-offset-8 focus-visible:outline-2 focus-visible:outline-[#e8c47c]"
+          className={cx('group relative mx-auto block aspect-[600/680] rounded-[40%] outline-offset-8 focus-visible:outline-2 focus-visible:outline-[#e8c47c]', inHero ? 'order-1 w-[170px]' : 'mt-10 w-[210px]')}
         >
-          {/* 그림의 남보라 바탕(#2a2539)과 같은 색의 원형 빛 — 그림 네 모서리까지 같은 색으로 덮어 사각 가장자리가 남색 띠와 어긋나 보이지 않게 */}
-          <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 size-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,#2a2539_0%,#2a2539_76%,rgba(42,37,57,0)_100%)]" />
+          {/* 그림의 남보라 바탕(#2a2539)과 같은 색의 원형 빛 — 그림 네 모서리까지 같은 색으로 덮어 사각 가장자리가 남색 띠와 어긋나 보이지 않게.
+              머리말 인물 그림 위에서는 빛 원이 그림을 가리므로 그리지 않는다 */}
+          {!inHero && <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 size-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,#2a2539_0%,#2a2539_76%,rgba(42,37,57,0)_100%)]" />}
           <span
             aria-hidden
             className={cx('absolute inset-0 block origin-bottom', phase === 'shaking' && 'animate-draw-shake')}
@@ -174,8 +175,12 @@ export function FortuneDraw({ className }: { className?: string }) {
                 width={600}
                 height={680}
                 decoding="async"
-                loading="lazy"
-                className="size-full object-contain transition-transform duration-150 [mask-image:radial-gradient(ellipse_62%_58%_at_50%_50%,#000_70%,transparent_100%)] group-active:scale-[0.98]"
+                loading={inHero ? 'eager' : 'lazy'}
+                className={cx(
+                  'size-full object-contain transition-transform duration-150 group-active:scale-[0.98]',
+                  // 머리말 인물 그림 위에서는 점통 그림의 남보라 바탕이 네모로 보이지 않도록 둥글고 좁게 지운다
+                  inHero ? '[mask-image:radial-gradient(ellipse_50%_64%_at_50%_48%,#000_66%,transparent_100%),linear-gradient(to_bottom,transparent_0%,#000_14%)] [mask-composite:intersect]' : '[mask-image:radial-gradient(ellipse_62%_58%_at_50%_50%,#000_70%,transparent_100%)]',
+                )}
               />
             ) : (
               <span className="absolute inset-x-[18%] inset-y-[22%] rounded-[30%] bg-[#141c4a]" />
@@ -198,7 +203,7 @@ export function FortuneDraw({ className }: { className?: string }) {
         </button>
 
         {noSaju && (
-          <p id={hintId} className="relative z-[1] mx-auto mt-5 max-w-[300px] text-[13px] leading-relaxed text-[#c9c1ae]">
+          <p id={hintId} className="relative z-[1] order-3 mx-auto mt-3 max-w-[300px] text-[13px] leading-relaxed text-[#c9c1ae]">
             {t('fortuneDraw.noSajuHint')}
           </p>
         )}

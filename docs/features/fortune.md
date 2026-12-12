@@ -11,7 +11,7 @@
 | 오늘의 운세 | `/today` | 전부 무료 | 운영 중 |
 | 오늘의 운세 푸시(매일 08:00 KST) | 앱 알림 | 무료 | 키 없어 꺼짐(앱 전용, [push.md](push.md)) |
 | 신년운세 화면 | `/yearly`, `/yearly/:profileId` | 총운·첫 두 달 무료, 나머지는 2027 신년운세(5,900원) 구매 | 운영 중 |
-| 오늘의 운세 뽑기 | 첫 화면 `/` 머리말 아래 | 전부 무료, 로그인 불필요(사주가 있어야 결과가 나옴) | 2026-12-13 추가, 같은 날 일반 점괘를 빼고 내 사주 운세 요약으로 바꿈 |
+| 오늘의 운세 뽑기 | 첫 화면 `/` 머리말 안(인물 그림 아래) | 전부 무료, 로그인 불필요(사주가 있어야 결과가 나옴) | 2026-12-13 추가, 같은 날 일반 점괘를 빼고 내 사주 운세 요약으로 바꿈 |
 
 ## 사용자 흐름
 
@@ -37,7 +37,7 @@
 
 ### 오늘의 운세 뽑기 (첫 화면)
 
-첫 화면에서 손이 가게 만드는 장치다(경쟁 서비스의 Fortune Catcher 를 참고했지만 그림·문구·캐릭터는 따로 만들었다). 머리말 바로 아래, 상품 카드 격자 앞에 머리말과 같은 남색 띠로 붙는다. 점통을 누르면 내 사주로 본 오늘의 운세 요약이 나오고 '운세 더보기'로 오늘의 운세 화면에 넘어간다. 앱은 `/` 가 `/today` 로 가므로 사실상 웹·토스 미니앱 전용이다.
+첫 화면에서 손이 가게 만드는 장치다(경쟁 서비스의 Fortune Catcher 를 참고했지만 그림·문구·캐릭터는 따로 만들었다). 2026-12-13 부터는 머리말 안으로 들어가, 대표 인물 '진'(머리말 그림 `hero.webp`)의 가슴께에 점통이 놓이고 그 아래에 제목·안내가 온다(`FortuneDraw` 의 `inHero`). 머리말의 문구와 '무료로 내 사주 보기' 버튼은 점통과 역할이 겹쳐 뺐다(제목 h1 은 sr-only 로만 남김). 머리말 안에서는 안내가 '점통을 누르면 진이 내 사주로 오늘의 운세를 뽑아 드려요.'(`fortuneDraw.heroSubtitle`)이고, 점통 뒤 원형 빛 없이 그림 가장자리만 타원·위쪽 선형 mask 로 지워 인물 그림 위에 겹친다. 점통을 누르면 내 사주로 본 오늘의 운세 요약이 나오고 '운세 더보기'로 오늘의 운세 화면에 넘어간다. 앱은 `/` 가 `/today` 로 가므로 사실상 웹·토스 미니앱 전용이다.
 
 1. 제목 '오늘의 운세 뽑기'와 안내 '점통을 누르면 내 사주로 본 오늘의 운세가 나와요.', 가운데 점통 그림(`assets/cards/draw.webp`, `productCards.ts` 의 `DRAW_IMAGE`)이 버튼이다. 버튼 이름은 '점통을 흔들어 오늘의 운세 뽑기'(뽑은 뒤에는 '… 오늘 뽑은 운세 다시 보기')다.
 2. **저장한 사주(프로필)나 이 기기에 입력해 둔 생년월일(`birthDraft`)이 있으면**: 누르면 점통이 0.9초 흔들린 뒤 점대 하나가 0.6초 동안 위로 올라오고(점대에 오늘 일진 한자 두 글자), 결과 카드가 펼쳐진다. 결과 영역은 `aria-live="polite"` 다.
@@ -60,7 +60,7 @@
 | 구분 | 경로 |
 |---|---|
 | 화면 | `apps/web/src/pages/TodayPage.tsx`, `apps/web/src/pages/YearlyPage.tsx`(`YearlyEntryPage`, `YearlyPage`) |
-| 오늘의 운세 뽑기 | `apps/web/src/components/FortuneDraw.tsx`(첫 화면 `LandingPage.tsx` 에서 머리말 다음에 끼운다), `apps/web/src/lib/fortuneDraw.ts`(결과 카드 값 고르기·하루 한 번 저장), `apps/web/src/styles/index.css`(`draw-shake`·`draw-rise`·`draw-unfold`), 테스트 `apps/web/src/lib/__tests__/fortuneDraw.test.ts`, `apps/web/src/components/__tests__/FortuneDraw.test.tsx`, `e2e/fortune-draw.spec.ts` |
+| 오늘의 운세 뽑기 | `apps/web/src/components/FortuneDraw.tsx`(첫 화면 `LandingPage.tsx` 머리말 안에 `inHero` 로 넣는다), `apps/web/src/lib/fortuneDraw.ts`(결과 카드 값 고르기·하루 한 번 저장), `apps/web/src/styles/index.css`(`draw-shake`·`draw-rise`·`draw-unfold`), 테스트 `apps/web/src/lib/__tests__/fortuneDraw.test.ts`, `apps/web/src/components/__tests__/FortuneDraw.test.tsx`, `e2e/fortune-draw.spec.ts` |
 | 컴포넌트 | `apps/web/src/components/DailySections.tsx`(오늘 들어오는 기운·분야별 운·실천·식사·장소·사람·마지막 한마디), `apps/web/src/components/ProductCardGrid.tsx`(`limit`), `apps/web/src/components/AttendanceCard.tsx`(출석 카드·자동 출석, [attendance.md](attendance.md)), `apps/web/src/components/FortuneMonthCalendar.tsx`(이달의 흐름 달력, 날짜 계산은 `lib/taekil.ts` 의 `monthGrid`·`shiftMonth` 를 함께 쓴다), `apps/web/src/components/KeyPointsCard.tsx`, `apps/web/src/components/ReadingSection.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/OpenReportCard.tsx`, `apps/web/src/components/ShareSheet.tsx`, `apps/web/src/components/AdSlot.tsx`, `apps/web/src/components/MoreMenu.tsx` |
 | 웹 로직 | `apps/web/src/lib/format.ts`(`targetFortuneYear` 다시 내보내기, `todayKst`, `weekdayOf`), `packages/shared/src/fortuneYear.ts`(`targetFortuneYear`·`kstYear` 정의), `apps/web/src/lib/tossBridge.ts`(`useFutureDayGate`) |
 | API | `apps/api/src/modules/fortune/routes.ts`, `apps/api/src/modules/fortune/service.ts`(`buildFortuneMonth`, `assertMonthInRange`), `packages/shared/src/index.ts`(`fortuneMonthRequestSchema`, `FORTUNE_MONTH_SPAN`, `FortuneMonthDto`), `apps/api/src/modules/saju/routes.ts`(`dateQuery`, `todayInSeoul`) |
