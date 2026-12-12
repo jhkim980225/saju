@@ -85,6 +85,11 @@ const schema = z.object({
   // 소셜 로그인
   KAKAO_REST_API_KEY: opt,
   KAKAO_CLIENT_SECRET: opt,
+  /**
+   * 카카오 로그인 때 요청할 동의항목 ID(쉼표 또는 공백 구분, 기본 profile_nickname).
+   * 콘솔 [동의항목]에 켜지 않은 항목을 넣으면 카카오가 KOE205 로 로그인을 막는다. 비즈 앱 전환 뒤 이메일을 켰으면 `profile_nickname,account_email`
+   */
+  KAKAO_SCOPES: opt,
   NAVER_CLIENT_ID: opt,
   NAVER_CLIENT_SECRET: opt,
   GOOGLE_CLIENT_ID: opt,
@@ -156,8 +161,26 @@ function parseNotices(raw: string | undefined): ServiceNotice[] {
   return [];
 }
 
+/** 카카오 기본 요청 범위 — 비즈 앱이 아니어도 켤 수 있는 닉네임만 */
+export const DEFAULT_KAKAO_SCOPES = ['profile_nickname'] as const;
+/** 카카오 동의항목 ID 꼴(영문 소문자·숫자·밑줄) */
+const KAKAO_SCOPE_ID = /^[a-z0-9_]+$/;
+
+/**
+ * KAKAO_SCOPES 읽기 — 쉼표·공백으로 나누고 겹친 것은 하나로 둔다. 비어 있으면 기본값.
+ * 동의항목 ID 꼴이 아닌 값은 빼고 알린다(설정 오류 하나로 서버를 멈추지 않는다). 다 빠지면 기본값
+ */
+export function parseKakaoScopes(raw: string | undefined): string[] {
+  const tokens = [...new Set((raw ?? '').split(/[\s,]+/).map((s) => s.trim()).filter(Boolean))];
+  const valid = tokens.filter((t) => KAKAO_SCOPE_ID.test(t));
+  if (valid.length < tokens.length) console.error('[config] KAKAO_SCOPES 에 동의항목 ID 가 아닌 값이 있어 뺐어요. 예: profile_nickname,account_email');
+  return valid.length ? valid : [...DEFAULT_KAKAO_SCOPES];
+}
+
 export type AppConfig = z.infer<typeof schema> & {
   corsOrigins: string[];
+  /** 카카오 로그인 요청 범위(KAKAO_SCOPES) */
+  kakaoScopes: string[];
   /** 서비스 공지(SERVICE_NOTICES) */
   notices: ServiceNotice[];
   isProd: boolean;
@@ -173,6 +196,8 @@ export type AppConfig = z.infer<typeof schema> & {
     /** Google Play 실시간 개발자 알림(RTDN) 수신 — googleIap + RTDN 푸시 인증 설정 */
     googleRtdn: boolean;
     kakao: boolean;
+    /** 카카오 로그인으로 이메일을 받는다 — kakao + 요청 범위에 account_email(콘솔에서 비즈 앱 전환·이메일 동의항목을 켠 뒤에만 넣는다) */
+    kakaoEmail: boolean;
     naver: boolean;
     google: boolean;
     apple: boolean;
@@ -225,9 +250,11 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
     console.warn('[config] OPS_ALERT_WEBHOOK_URL 이 없어 운영 알림(결제·환불·장애·하루 요약)이 [ops-alert] 로그로만 남아요.');
   }
   const googleIap = Boolean(c.GOOGLE_PLAY_PACKAGE_NAME && c.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON);
+  const kakaoScopes = parseKakaoScopes(c.KAKAO_SCOPES);
   return {
     ...c,
     corsOrigins: c.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
+    kakaoScopes,
     notices: parseNotices(c.SERVICE_NOTICES),
     isProd,
     isTest: c.NODE_ENV === 'test',
@@ -240,6 +267,7 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
       googleIap,
       googleRtdn: googleIap && Boolean(c.GOOGLE_PLAY_RTDN_AUDIENCE && c.GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT),
       kakao: Boolean(c.KAKAO_REST_API_KEY),
+      kakaoEmail: Boolean(c.KAKAO_REST_API_KEY) && kakaoScopes.includes('account_email'),
       naver: Boolean(c.NAVER_CLIENT_ID && c.NAVER_CLIENT_SECRET),
       google: Boolean(c.GOOGLE_CLIENT_ID && c.GOOGLE_CLIENT_SECRET),
       apple: Boolean(c.APPLE_CLIENT_ID && c.APPLE_TEAM_ID && c.APPLE_KEY_ID && c.APPLE_PRIVATE_KEY),

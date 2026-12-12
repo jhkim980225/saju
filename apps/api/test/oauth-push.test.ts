@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SignJWT, createLocalJWKSet, decodeProtectedHeader, exportJWK, exportPKCS8, generateKeyPair, jwtVerify, type CryptoKey } from 'jose';
 import { eq } from 'drizzle-orm';
-import { loadConfig } from '../src/config/env.js';
+import { loadConfig, parseKakaoScopes } from '../src/config/env.js';
 import { createDb, runMigrations } from '../src/db/local.js';
 import { pushTokens, users } from '../src/db/schema.js';
 import { AppError } from '../src/lib/errors.js';
@@ -19,6 +19,7 @@ const BASE_ENV = { __SKIP_ENV_FILE: '1', NODE_ENV: 'test' } as const;
 const EMPTY_KEYS = {
   KAKAO_REST_API_KEY: '',
   KAKAO_CLIENT_SECRET: '',
+  KAKAO_SCOPES: '',
   NAVER_CLIENT_ID: '',
   NAVER_CLIENT_SECRET: '',
   GOOGLE_CLIENT_ID: '',
@@ -121,6 +122,57 @@ describe('카카오 로그인', () => {
     expect(url.searchParams.get('scope')).toBe('profile_nickname');
   });
 
+  it('요청 범위(KAKAO_SCOPES) — 쉼표·공백 구분, 겹친 값은 하나로, 비었거나 틀린 값만 있으면 기본값', () => {
+    expect(parseKakaoScopes(undefined)).toEqual(['profile_nickname']);
+    expect(parseKakaoScopes('')).toEqual(['profile_nickname']);
+    expect(parseKakaoScopes('profile_nickname,account_email')).toEqual(['profile_nickname', 'account_email']);
+    expect(parseKakaoScopes(' profile_nickname  account_email , account_email ')).toEqual(['profile_nickname', 'account_email']);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(parseKakaoScopes('profile_nickname,<script>')).toEqual(['profile_nickname']);
+    expect(parseKakaoScopes('이메일')).toEqual(['profile_nickname']);
+    expect(error).toHaveBeenCalledTimes(2);
+    error.mockRestore();
+
+    const base = config({ KAKAO_REST_API_KEY: 'k' });
+    expect(base.kakaoScopes).toEqual(['profile_nickname']);
+    expect(base.features.kakaoEmail).toBe(false);
+    const withEmail = config({ KAKAO_REST_API_KEY: 'k', KAKAO_SCOPES: 'profile_nickname account_email' });
+    expect(withEmail.features.kakaoEmail).toBe(true);
+    // 키가 없으면 범위만 넣어도 이메일 기능은 꺼져 있다
+    expect(config({ KAKAO_SCOPES: 'profile_nickname,account_email' }).features.kakaoEmail).toBe(false);
+    const url = new URL(createOAuthService(withEmail).getAuthorizeUrl('kakao', redirectUri, 'state-12345'));
+    expect(url.searchParams.get('scope')).toBe('profile_nickname,account_email');
+  });
+
+  it('기본 범위에서는 카카오가 이메일을 보내도 쓰지 않는다(지금 동작 유지)', async () => {
+    const { fetch } = mockFetch({
+      'https://kauth.kakao.com/oauth/token': () => json({ access_token: 'kakao-at' }),
+      'https://kapi.kakao.com/v2/user/me': () =>
+        json({ id: 7, kakao_account: { email: 'user@kakao.com', is_email_valid: true, is_email_verified: true, profile: { nickname: '카카오유저' } } }),
+    });
+    const oauth = createOAuthService(config({ KAKAO_REST_API_KEY: 'k' }), { fetch });
+    expect(await oauth.exchangeCode('kakao', { code: 'c', redirectUri })).toEqual({ providerUserId: '7', email: null, nickname: '카카오유저' });
+  });
+
+  it('이메일 범위에서는 유효·인증 표시가 둘 다 true 인 이메일만 쓴다', async () => {
+    const accounts: Record<string, unknown>[] = [
+      { email: 'a@kakao.com', is_email_valid: true, is_email_verified: true },
+      { email: 'b@kakao.com', is_email_valid: true, is_email_verified: false },
+      { email: 'c@kakao.com', is_email_valid: false, is_email_verified: true },
+      { email: 'd@kakao.com' },
+      { email: 'e@kakao.com', is_email_verified: true },
+    ];
+    let i = 0;
+    const { fetch } = mockFetch({
+      'https://kauth.kakao.com/oauth/token': () => json({ access_token: 'kakao-at' }),
+      'https://kapi.kakao.com/v2/user/me': () => json({ id: 100 + i, kakao_account: accounts[i++] }),
+    });
+    const oauth = createOAuthService(config({ KAKAO_REST_API_KEY: 'k', KAKAO_SCOPES: 'profile_nickname,account_email' }), { fetch });
+    const emails: (string | null)[] = [];
+    for (let n = 0; n < accounts.length; n++) emails.push((await oauth.exchangeCode('kakao', { code: 'c', redirectUri })).email);
+    expect(emails).toEqual(['a@kakao.com', null, null, null, null]);
+  });
+
   it('코드 교환 → 프로필 매핑 (client_secret 미설정 시 미전송)', async () => {
     const { fetch, calls } = mockFetch({
       'https://kauth.kakao.com/oauth/token': () => json({ access_token: 'kakao-at', token_type: 'bearer', expires_in: 21599 }),
@@ -131,7 +183,7 @@ describe('카카오 로그인', () => {
           kakao_account: { email: 'user@kakao.com', is_email_valid: true, is_email_verified: true, profile: { nickname: '카카오유저' } },
         }),
     });
-    const oauth = createOAuthService(config({ KAKAO_REST_API_KEY: 'k' }), { fetch });
+    const oauth = createOAuthService(config({ KAKAO_REST_API_KEY: 'k', KAKAO_SCOPES: 'profile_nickname,account_email' }), { fetch });
     const profile = await oauth.exchangeCode('kakao', { code: 'auth-code', redirectUri });
     expect(profile).toEqual({ providerUserId: '1234567890', email: 'user@kakao.com', nickname: '카카오유저' });
 
@@ -152,7 +204,7 @@ describe('카카오 로그인', () => {
       'https://kauth.kakao.com/oauth/token': () => json({ access_token: 'kakao-at' }),
       'https://kapi.kakao.com/v2/user/me': () => json({ id: 42, kakao_account: { email: 'x@kakao.com', is_email_verified: false } }),
     });
-    const oauth = createOAuthService(config({ KAKAO_REST_API_KEY: 'k', KAKAO_CLIENT_SECRET: 'kakao-secret' }), { fetch });
+    const oauth = createOAuthService(config({ KAKAO_REST_API_KEY: 'k', KAKAO_CLIENT_SECRET: 'kakao-secret', KAKAO_SCOPES: 'profile_nickname,account_email' }), { fetch });
     const profile = await oauth.exchangeCode('kakao', { code: 'c', redirectUri });
     expect(form(calls[0]!.init).get('client_secret')).toBe('kakao-secret');
     expect(profile).toEqual({ providerUserId: '42', email: null, nickname: null });
