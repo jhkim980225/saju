@@ -30,6 +30,8 @@ vi.mock('@/hooks/queries', () => ({
   useProfiles: () => ({ data: [], isFetched: true, isLoading: false }),
   useProducts: () => ({ data: [] }),
   useConfig: () => ({ data: undefined }),
+  // 머리말 버튼 묶음(HeaderActions)·마이페이지 패널이 지갑을 읽는다
+  useWallet: () => ({ data: undefined }),
 }));
 vi.mock('@/hooks/useSessionGate', () => ({ useSessionGate: () => ({ ready: true, failed: false, retry: () => {} }), SessionGateError: () => null }));
 

@@ -3,6 +3,7 @@ import { ArrowLeft, CalendarRange, FileText, Plus } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Page } from '@/components/AppShell';
+import { HeaderActions } from '@/components/HeaderActions';
 import { ReadingView } from '@/components/ReadingView';
 import { Chip, ErrorState, IconButton, PageHeader, Spinner, Button } from '@/components/ui';
 import { useProfiles } from '@/hooks/queries';
@@ -56,6 +57,8 @@ export function MySajuPage() {
         }
         title={profile ? t('result.title', { name: profile.name }) : t('tabs.mySaju')}
         width="wide"
+        // 하단 탭 첫 화면(/saju)에만 머리말 버튼 묶음을 붙인다 — 사주 상세(/saju/:id)는 뒤로가기 화면이다
+        actions={isDetail ? undefined : <HeaderActions />}
         right={
           <IconButton label={t('my.addProfile')} onClick={() => navigate('/profiles/new?save=1&relation=family&next=/saju')}>
             <Plus className="size-6" />

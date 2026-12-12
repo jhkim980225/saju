@@ -548,6 +548,46 @@
     "deleteConfirmTitle": "탈퇴할까요?",
     "deleteConfirmBody": "탈퇴하면 저장한 사주와 풀이 기록이 삭제되고 되돌릴 수 없어요."
   },
+  "headerActions": {
+    "label": "빠른 메뉴",
+    "credits": "질문권 {{count}}회, 질문권 사러 가기",
+    "support": "문의하기",
+    "openMenu": "마이페이지 열기"
+  },
+  "drawer": {
+    "title": "마이페이지",
+    "close": "마이페이지 닫기",
+    "accountLabel": "로그인 정보",
+    "loginWith": "{{provider}} 로그인",
+    "guestTitle": "로그인하면 저장한 사주와 구매 내역을 안전하게 보관해요",
+    "guestBody": "지금까지 본 사주와 결과는 계정으로 그대로 이어져요.",
+    "tossGuest": "토스 계정으로 이용하고 있어요. 저장한 사주는 이 기기에 보관돼요.",
+    "login": "로그인",
+    "signup": "회원가입",
+    "profilesTitle": "저장한 사주",
+    "profilesCount": "{{count}}명",
+    "profilesManage": "관리",
+    "profileEmpty": "생년월일을 등록하면 오늘의 운세와 궁합을 바로 볼 수 있어요.",
+    "profileAdd": "내 사주 등록하기",
+    "creditsTitle": "AI 상담 질문권",
+    "creditsCount": "{{count}}회",
+    "creditsBuy": "질문권 사러 가기",
+    "menuLabel": "마이페이지 메뉴",
+    "menu": {
+      "today": "오늘의 운세",
+      "support": "문의하기",
+      "payments": "결제 내역",
+      "reports": "내 리포트 보관함",
+      "tarotHistory": "타로 기록",
+      "store": "이용권 · 리포트 구매",
+      "storeToss": "리포트 구매",
+      "all": "전체 운세",
+      "settings": "설정"
+    },
+    "logout": "로그아웃",
+    "deleteAccount": "회원탈퇴",
+    "footerLabel": "약관과 사업자 정보"
+  },
   "empty": {
     "savedProfiles": {
       "title": "아직 저장한 사주가 없어요",

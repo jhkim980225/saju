@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { RELATION_LABEL } from '@saju/shared';
 import { Page } from '@/components/AppShell';
+import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Badge, Button, Card, IconButton, PageHeader, cx } from '@/components/ui';
 import { qk, useProfiles, useWallet } from '@/hooks/queries';
@@ -58,6 +59,7 @@ export function MyPage() {
             <Settings className="size-6" />
           </IconButton>
         }
+        actions={<HeaderActions />}
       />
       <Page width="wide" className="space-y-4 pb-10 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:space-y-0">
         {gate.failed && (

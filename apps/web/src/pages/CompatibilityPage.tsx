@@ -4,6 +4,7 @@ import type { ProductDto, ReadingSection } from '@saju/shared';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
+import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
 import { PaywallSheet } from '@/components/PaywallSheet';
 import { ReadingSectionCard } from '@/components/ReadingSection';
@@ -103,7 +104,7 @@ export function CompatibilityPage() {
 
   return (
     <div className="min-h-page">
-      <PageHeader title={t('compatibility.title')} width="wide" />
+      <PageHeader title={t('compatibility.title')} width="wide" actions={<HeaderActions />} />
       <Page width="wide" className="pb-10">
         {gate.failed && <SessionGateError onRetry={gate.retry} />}
         {profiles.isLoading && <Spinner />}

@@ -21,11 +21,11 @@
 
 | 화면 | 주소 | 들어오는 곳 |
 |---|---|---|
-| 로그인 · 가입 | `/login`, `/signup` | 첫 화면 오른쪽 위, 마이, 결제 시도(`?next=…&reason=purchase`) |
+| 로그인 · 가입 | `/login`, `/signup` | 머리말 ☰ 마이페이지 패널(첫 화면·하단 탭 첫 화면, `?next=` 지금 화면), 마이, 결제 시도(`?next=…&reason=purchase`) |
 | 비밀번호 찾기 · 재설정 | `/password/forgot`, `/password/reset?token=` | 로그인 화면 링크, 메일 링크 |
 | 소셜 로그인 복귀 | `/auth/callback/:provider` | 제공자 동의 화면 |
 | 마이 | `/my` | 계정 요약·저장한 사주·내 활동 |
-| 설정 | `/my/settings` | 마이 오른쪽 위 톱니바퀴 또는 내 활동의 '설정'. 로그인 방법·비밀번호 변경(이메일 계정만 보임)·로그아웃·탈퇴 |
+| 설정 | `/my/settings` | 마이 오른쪽 위 톱니바퀴, 내 활동의 '설정', 마이페이지 패널의 '설정'. 로그인 방법·비밀번호 변경(이메일 계정만 보임)·로그아웃·탈퇴 |
 
 1. **게스트 시작**: 탭 화면에 들어오거나 저장·오늘의 운세처럼 서버 데이터가 필요해지면 웹의 `ensureSession()` 이 기기 ID(`crypto.randomUUID`, 저장소에 보관)로 `POST /auth/guest` 를 부른다. 같은 기기 ID 는 같은 게스트를 돌려받는다. 동시에 여러 곳에서 불러도 요청은 하나로 합치고, 서버도 같은 기기의 첫 요청이 겹쳐 게스트가 둘 생기면 먼저 만든 하나만 남긴다(「게스트 시작이 겹칠 때」).
 2. **가입**: 게스트 토큰을 붙인 채 가입하면 그 게스트 행을 회원으로 바꾼다. 사용자 ID 가 그대로라 저장한 사주와 기록이 남는다. 메일이 켜져 있으면(`/config` 의 `auth.emailVerification`) 가입 화면에서 이메일을 넣고 "인증번호 받기" → 메일로 온 6자리 입력 → "확인" 으로 인증해야 가입 버튼이 켜진다(「가입 이메일 인증」). 소셜 로그인은 제공자가 검증한 이메일만 저장하므로 따로 인증하지 않는다.
@@ -36,14 +36,20 @@
 7. **Apple 웹 로그인**: 이름·이메일을 요청하면 Apple 이 결과를 form_post 로 보내므로 서버의 `POST /auth/oauth/apple/form-post` 가 받아 웹 콜백으로 302 한다. 이름은 최초 로그인 때 한 번만 온다.
 8. **비밀번호 찾기·재설정**: 메일이 켜져 있으면 이메일을 받아 30분짜리 일회용 링크를 보낸다. 메일이 꺼져 있으면 웹은 폼 대신 문의 안내를 보여 준다. 문의처는 `SUPPORT_EMAIL` 다음 `VITE_BIZ_EMAIL` 순서로 고른다.
 9. **비밀번호 변경**: 설정에서 현재 비밀번호를 확인한 뒤 바꾼다. 다른 기기의 로그인은 끊기고, 지금 기기는 응답으로 받은 새 토큰으로 이어진다.
-10. **로그아웃·탈퇴**: 로그아웃은 푸시 토큰 해제와 refresh token 폐기 뒤 세션을 지운다. 탈퇴는 마이 하단에서 한다(앱 심사 요건: [../APP_PORTING.md](../APP_PORTING.md) §11.2).
+10. **로그아웃·탈퇴**: 로그아웃은 푸시 토큰 해제와 refresh token 폐기 뒤 세션을 지운다(`hooks/useLogout.ts`, 설정 화면과 마이페이지 패널이 같이 쓴다). 탈퇴는 설정 화면 아래에서 하고, 마이페이지 패널의 '회원탈퇴'는 설정 화면으로 가면서 탈퇴 확인 창을 바로 연다(앱 심사 요건: [../APP_PORTING.md](../APP_PORTING.md) §11.2).
 
 키 발급·콘솔 등록·Redirect URI 설정 절차는 옮기지 않는다. [../AUTH_PUSH.md](../AUTH_PUSH.md) §1~§4 와 [../ENV_KEYS.md](../ENV_KEYS.md) §4·§6 을 본다.
 
 ### 마이·설정 화면(2026-12-11 정리)
 
 - 마이(`/my`): 계정 요약(이름·로그인 방법·질문권·출석 안내), 저장한 사주, 내 활동(보관함·결제 내역·구매·타로 기록·전체 운세·관리자는 운영 통계·설정)만 둔다. 사주 기초·만세력·꿈해몽 같은 콘텐츠 메뉴는 전체 운세(`/menu`)에 있으므로 마이에서 뺐다.
-- 설정(`/my/settings`, 마이 오른쪽 위 톱니바퀴): 화면 테마·글자 크기, 알림(앱만), 계정(로그인 방법·비밀번호 변경), 고객센터(문의하기 `/support`, 이메일), 약관·정책 네 문서, 로그아웃·탈퇴. 토스 미니앱에는 화면 테마·알림·로그인 방법·로그아웃·고객센터가 없다.
+- 설정(`/my/settings`, 마이 오른쪽 위 톱니바퀴): 화면 테마·글자 크기, 알림(앱만), 계정(로그인 방법·비밀번호 변경), 고객센터(문의하기 `/support`, 이메일), 약관·정책 네 문서, 로그아웃·탈퇴. 토스 미니앱에는 화면 테마·알림·로그인 방법·로그아웃·고객센터가 없다. 이동 상태(`state.confirmDelete`)를 받고 들어오면 탈퇴 확인 창을 바로 열고, 상태를 비워 새로고침 때 다시 열리지 않게 한다.
+
+### 로그인 진입점 — 머리말 버튼과 마이페이지 패널(2026-12-13)
+
+- 첫 화면(`/`) 머리말 오른쪽의 로그인·회원가입(회원은 '내 운세') 버튼을 없애고, 하단 탭 첫 화면들과 같은 버튼 묶음(`components/HeaderActions.tsx`)으로 바꿨다. 로그인·회원가입은 ☰ 로 여는 마이페이지 패널(`components/MyDrawer.tsx`) 맨 위에 있다. 경쟁 서비스(사주아이) 머리말의 구조만 참고했고 그림·문구·배색은 쓰지 않았다.
+- 패널의 로그인 상태: 회원은 '카카오 로그인'처럼 로그인 방법, 이름, 이메일(있을 때). 게스트·로그아웃 상태는 안내 한 줄과 로그인·회원가입 버튼이고, 두 버튼은 `?next=` 로 지금 화면을 넘겨 로그인 뒤 돌아온다. 토스 미니앱은 토스 계정 안내만 보인다(로그인 화면이 없다).
+- 회원일 때만 패널 아래에 로그아웃(토스 미니앱은 없음)·회원탈퇴가 있다. 화면 구성은 [saju.md](saju.md#마이페이지-패널)를 본다.
 
 ## 관련 파일
 
@@ -54,9 +60,9 @@
 - 인증 미들웨어와 요청 수 제한: `apps/api/src/app.ts`(`authenticate`, `optionalAuth`, `authLimit`), `apps/api/src/lib/http.ts`, `apps/api/wrangler.jsonc`(`ratelimits`)
 - 스키마·마이그레이션: `apps/api/src/db/schema.ts`, `apps/api/drizzle/0001_login_failures.sql`, `apps/api/drizzle/0003_refresh_token_replaced_by.sql`, `apps/api/drizzle/0004_ops_alerts.sql`, `apps/api/drizzle/0006_email_verifications.sql`
 - 토스 로그인(보류): `apps/api/src/modules/toss/auth.ts`
-- 웹: `apps/web/src/lib/session.ts`, `apps/web/src/lib/api.ts`(401 재시도·refresh), `apps/web/src/pages/AuthPages.tsx`, `apps/web/src/pages/PasswordPages.tsx`, `apps/web/src/pages/MyPage.tsx`(계정 요약·저장한 사주·내 활동), `apps/web/src/pages/SettingsPage.tsx`(로그인 방법·비밀번호 변경·로그아웃·탈퇴), `apps/web/src/hooks/usePurchase.ts`
+- 웹: `apps/web/src/lib/session.ts`, `apps/web/src/lib/api.ts`(401 재시도·refresh), `apps/web/src/pages/AuthPages.tsx`, `apps/web/src/pages/PasswordPages.tsx`, `apps/web/src/pages/MyPage.tsx`(계정 요약·저장한 사주·내 활동), `apps/web/src/pages/SettingsPage.tsx`(로그인 방법·비밀번호 변경·로그아웃·탈퇴), `apps/web/src/hooks/useLogout.ts`(로그아웃 공용), `apps/web/src/components/HeaderActions.tsx`·`MyDrawer.tsx`(머리말 버튼·마이페이지 패널), `apps/web/src/hooks/usePurchase.ts`
 - 앱: `apps/web/src/native/storage.ts`(세션 보안 저장)
-- 테스트: `apps/api/test/login-throttle.test.ts`, `password.test.ts`, `email-verification.test.ts`, `oauth-push.test.ts`(카카오 요청 범위 파싱·이메일 확인 표시 포함), `kakao-email.test.ts`(카카오 이메일 저장·채우기·충돌·관리자 표시), `account-link.test.ts`, `security.test.ts`, `idempotency.test.ts`, `concurrency.test.ts`(게스트 시작 경쟁 포함), `rate-limit.test.ts`, `apps/web/src/native/__tests__/storage.test.ts`, `apps/web/src/pages/__tests__/AuthPages.test.tsx`(가입 화면 인증 흐름)
+- 테스트: `apps/api/test/login-throttle.test.ts`, `password.test.ts`, `email-verification.test.ts`, `oauth-push.test.ts`(카카오 요청 범위 파싱·이메일 확인 표시 포함), `kakao-email.test.ts`(카카오 이메일 저장·채우기·충돌·관리자 표시), `account-link.test.ts`, `security.test.ts`, `idempotency.test.ts`, `concurrency.test.ts`(게스트 시작 경쟁 포함), `rate-limit.test.ts`, `apps/web/src/native/__tests__/storage.test.ts`, `apps/web/src/pages/__tests__/AuthPages.test.tsx`(가입 화면 인증 흐름), `apps/web/src/components/__tests__/HeaderActions.test.tsx`·`e2e/header-actions.spec.ts`(패널의 게스트·회원별 내용, 회원탈퇴 연결)
 
 ## API / 데이터 모델
 

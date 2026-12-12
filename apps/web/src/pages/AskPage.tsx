@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CRISIS_PATTERN, type ChatMessageDto, type ProductDto } from '@saju/shared';
-import { SendHorizontal, Trash2 } from 'lucide-react';
+import { SendHorizontal, Ticket, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useDesktop } from '@/lib/useDesktop';
 import { useNavigate } from 'react-router';
 import { Page } from '@/components/AppShell';
+import { HeaderActions, headerPillClass } from '@/components/HeaderActions';
 import { AskSegment } from '@/components/AskSegment';
 import { BottomSheet } from '@/components/BottomSheet';
 import { PaywallSheet } from '@/components/PaywallSheet';
@@ -128,12 +129,15 @@ export function AskPage() {
         title={t('ask.title')}
         width="wide"
         right={
+          // 이 화면은 머리말 질문권 알약 대신 그 자리에서 질문권을 사는 창(PaywallSheet)을 여는 버튼을 쓴다(게스트도 보인다)
           wallet.data && aiEnabled ? (
-            <button type="button" onClick={() => setPaywall(true)} className="tabular rounded-full border border-line-strong px-3 py-1.5 text-sm">
+            <button type="button" onClick={() => setPaywall(true)} className={headerPillClass()}>
+              <Ticket className="size-4 text-gold" aria-hidden />
               질문권 {wallet.data.credits}
             </button>
           ) : undefined
         }
+        actions={<HeaderActions credits={false} />}
       />
       <Page width="wide" className="flex-1 pb-40 lg:pb-12">
         <div className="mb-3 lg:hidden">

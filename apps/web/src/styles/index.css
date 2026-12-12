@@ -379,6 +379,15 @@ h3 {
     transform: none;
   }
 }
+/* 마이페이지 패널 — 오른쪽에서 밀려 나온다 */
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -398,6 +407,9 @@ h3 {
 }
 .animate-fade {
   animation: fade-in 200ms var(--ease-ink) both;
+}
+.animate-drawer {
+  animation: drawer-in 280ms var(--ease-ink) both;
 }
 
 /* 타로 카드 뒤집기 (뒤 → 앞) */
@@ -452,6 +464,7 @@ h3 {
   }
   .animate-ink,
   .animate-sheet,
+  .animate-drawer,
   .animate-dot {
     animation: fade-in 200ms linear both;
   }
