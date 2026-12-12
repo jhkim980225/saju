@@ -506,10 +506,36 @@ export interface ReportSummaryDto {
 export const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 export const requestIdSchema = z.string().regex(REQUEST_ID_PATTERN, '요청 ID 형식이 올바르지 않아요.');
 
+/**
+ * 상담 맞춤 정보 — 대화방 안의 짧은 질문(요즘 곁에 있는 사람·하는 일·가장 궁금한 것)으로 받는다.
+ * 서버에 따로 저장하지 않고, 화면이 이 기기에 프로필마다 저장해 두었다가 질문할 때 함께 보낸다. 'private' 은 '말하고 싶지 않아요'.
+ */
+export const CHAT_CONTEXT_OPTIONS = {
+  love: ['married', 'dating', 'crush', 'single', 'private'],
+  work: ['employee', 'business', 'student', 'jobseeking', 'resting', 'private'],
+  focus: ['love', 'work', 'money', 'health', 'relationship', 'private'],
+} as const;
+export const CHAT_CONTEXT_LABEL = {
+  love: { married: '배우자가 있어요', dating: '만나는 사람이 있어요', crush: '마음 가는 사람이 있어요', single: '지금은 혼자예요', private: '말하고 싶지 않아요' },
+  work: { employee: '회사에 다녀요', business: '내 일을 하고 있어요', student: '공부하고 있어요', jobseeking: '일을 찾고 있어요', resting: '잠시 쉬고 있어요', private: '말하고 싶지 않아요' },
+  focus: { love: '연애·결혼', work: '일·진로', money: '돈·재물', health: '건강·컨디션', relationship: '사람 관계', private: '말하고 싶지 않아요' },
+} as const;
+export const chatContextSchema = z.object({
+  love: z.enum(CHAT_CONTEXT_OPTIONS.love).optional(),
+  work: z.enum(CHAT_CONTEXT_OPTIONS.work).optional(),
+  focus: z.enum(CHAT_CONTEXT_OPTIONS.focus).optional(),
+});
+export type ChatContextDto = z.infer<typeof chatContextSchema>;
+
+/** 회원이 하루(KST 0시 기준)에 질문권 없이 물을 수 있는 횟수. 쌓이지 않는다 */
+export const DAILY_FREE_CHAT = 1;
+
 export const chatSendSchema = z.object({
   profileId: idString,
   message: z.string().trim().min(1).max(500),
   requestId: requestIdSchema.optional(),
+  /** 상담 맞춤 정보(선택) — AI 와 규칙 기반 답변이 참고한다 */
+  context: chatContextSchema.optional(),
 });
 export interface ChatMessageDto {
   id: string;
@@ -521,6 +547,18 @@ export interface ChatReplyDto {
   reply: ChatMessageDto;
   creditsLeft: number;
   generator: 'rule' | 'ai';
+  /** 이번 질문에 오늘의 무료 질문을 썼는지(썼으면 질문권은 줄지 않는다) */
+  usedFree?: boolean;
+  /** 오늘 남은 무료 질문 수(게스트는 0) */
+  freeChatLeft?: number;
+}
+
+/** 오늘의 무료 질문 — 회원만. KST 0시에 limit 으로 다시 채워진다 */
+export interface DailyFreeChatDto {
+  limit: number;
+  remaining: number;
+  /** 다음 충전 시각(ISO, KST 0시) */
+  resetsAt: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -681,6 +719,8 @@ export interface WalletDto {
   freeCredits: number;
   ledger: { id: string; delta: number; reason: string; source: 'paid' | 'free'; memo: string | null; balanceAfter: number; createdAt: string }[];
   entitlements: { key: string; expiresAt: string | null; createdAt: string }[];
+  /** 오늘의 무료 질문(회원만, 게스트는 null) */
+  dailyFreeChat?: DailyFreeChatDto | null;
 }
 
 // ---------------------------------------------------------------------------
