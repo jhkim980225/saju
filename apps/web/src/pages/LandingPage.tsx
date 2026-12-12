@@ -5,6 +5,7 @@ import { Page } from '@/components/AppShell';
 import { BasicsDialog } from '@/components/BasicsDialog';
 import { MoreMenu } from '@/components/MoreMenu';
 import { FreeBanners, ProductCardGrid } from '@/components/ProductCardGrid';
+import { HERO_IMAGE } from '@/components/productCards';
 import { MoonEmblem, Wordmark } from '@/components/Seal';
 import { cx } from '@/components/ui';
 import { t } from '@/lib/copy';
@@ -26,16 +27,23 @@ export function LandingPage() {
   const [basics, setBasics] = useState(false);
   return (
     <div className="min-h-page pb-12">
-      <div className="night-sky pb-8">
-        <header className="safe-top">
+      <div className={cx('night-sky relative overflow-hidden', HERO_IMAGE ? 'pb-7' : 'pb-8')}>
+        {HERO_IMAGE && (
+          <>
+            {/* 웹툰 표지처럼 인물 그림을 머리말 전체에 깔고, 아래로 갈수록 밤하늘 남색으로 덮어 글자를 읽기 쉽게 한다 */}
+            <img src={HERO_IMAGE} alt="" fetchPriority="high" decoding="async" className="absolute inset-x-0 top-0 h-[460px] w-full object-cover object-[45%_15%]" />
+            <div aria-hidden className="absolute inset-x-0 top-0 h-[460px] bg-[linear-gradient(to_bottom,rgba(6,11,36,0.55)_0%,rgba(6,11,36,0)_18%,rgba(6,11,36,0)_45%,rgba(6,11,36,0.85)_78%,#060b24_100%)]" />
+          </>
+        )}
+        <header className="safe-top relative">
           <div className="mx-auto flex h-14 max-w-xl items-center justify-between px-5">
             <Wordmark night />
             <AuthButtons />
           </div>
         </header>
-        <Hero className="mx-auto max-w-xl px-5 text-center" />
-        <div className="mt-5 flex flex-col items-center gap-2 px-5">
-          <a href={`#${FORM_ANCHOR}`} className="inline-flex h-11 items-center gap-1 rounded-full bg-[#e8c47c] px-5 text-[15px] font-semibold text-[#060b24]">
+        <Hero className={cx('relative mx-auto max-w-xl px-5 text-center', HERO_IMAGE && 'pt-[250px]')} />
+        <div className="relative mt-5 flex flex-col items-center gap-2 px-5">
+          <a href={`#${FORM_ANCHOR}`} className="inline-flex h-12 items-center gap-1 rounded-full bg-[#e8c47c] px-6 text-[15px] font-semibold text-[#060b24] shadow-[0_6px_24px_rgba(232,196,124,0.35)]">
             {t('landing.formTitle')}
             <ChevronDown className="size-4" aria-hidden />
           </a>
@@ -98,13 +106,13 @@ export function LandingPage() {
   );
 }
 
-/** 밤하늘 머리말 — 상품 카드가 첫 화면에 함께 보이도록 달 그림을 작게 둔다 */
+/** 밤하늘 머리말 — 머리말 그림(HERO_IMAGE)이 있으면 그림 아래쪽에 글자를 올리고, 없으면 달 그림을 작게 둔다 */
 function Hero({ className }: { className?: string }) {
   return (
     <div className={className}>
-      <MoonEmblem className="mx-auto w-[150px]" />
+      {!HERO_IMAGE && <MoonEmblem className="mx-auto w-[150px]" />}
       <p className="mt-1 text-sm font-semibold tracking-wide text-[#e8c47c]">{t('landing.heroEyebrow')}</p>
-      <h1 className="mt-1.5 font-serif text-[26px] font-semibold leading-[1.3]">
+      <h1 className={cx('mt-1.5 font-serif font-semibold leading-[1.3]', HERO_IMAGE ? 'text-[30px] [text-shadow:0_2px_12px_rgba(6,11,36,0.8)]' : 'text-[26px]')}>
         {t('landing.heroTitle')
           .split('\n')
           .map((line) => (
@@ -192,14 +200,14 @@ function AuthButtons() {
   const pill = 'inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold';
   if (isMember(user)) {
     return (
-      <Link to="/today" className={cx(pill, 'border border-[#e8c47c]/60 text-[#f4ecd9]')}>
+      <Link to="/today" className={cx(pill, 'border border-[#e8c47c]/60 bg-[#060b24]/55 text-[#f4ecd9] backdrop-blur-sm')}>
         내 운세
       </Link>
     );
   }
   return (
     <div className="flex items-center gap-1.5">
-      <Link to="/login" className={cx(pill, 'px-3 text-[#c9c1ae]')}>
+      <Link to="/login" className={cx(pill, 'bg-[#060b24]/55 px-3.5 text-[#f4ecd9] backdrop-blur-sm')}>
         로그인
       </Link>
       <Link to="/signup" className={cx(pill, 'bg-[#e8c47c] text-[#060b24]')}>

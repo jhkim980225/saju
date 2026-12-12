@@ -16,3 +16,6 @@ export const PRODUCT_CARD_IMAGES = byKey as Partial<Record<ProductCardKey, strin
 
 /** 무료 배너 그림(가로 2:1) */
 export const FREE_BANNER_IMAGES = byKey as Partial<Record<FreeBannerKey, string>>;
+
+/** 첫 화면 머리말 그림(정사각형 이상, 인물이 위쪽 가운데). 없으면 머리말은 달 그림을 쓴다 */
+export const HERO_IMAGE: string | undefined = byKey.hero;
