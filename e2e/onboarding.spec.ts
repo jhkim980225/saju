@@ -58,10 +58,10 @@ test('랜딩(바로 입력) → 확인 → 결과: 甲辰 일주 8글자와 잠�
 test('입력 화면: 필수 항목을 다 채워야 다음으로 간다', async ({ page }) => {
   await page.goto('/input');
   await expect(page.getByRole('heading', { name: '사주 정보 입력' })).toBeVisible();
-  await expect(page.getByText('필수 1/4')).toBeVisible(); // 출생지(서울)만 기본값
+  await expect(page.getByText('필수 0/3')).toBeVisible(); // 태어난 곳은 필수가 아니다(서울 기본값)
   await expect(page.getByRole('button', { name: '다음', exact: true })).toBeDisabled();
   await fillBirthForm(page, { name: '서윤', calendar: 'solar', date: '19950314', time: '14:30', gender: 'female' });
-  await expect(page.getByText('필수 4/4')).toBeVisible();
+  await expect(page.getByText('필수 3/3')).toBeVisible();
   await page.getByRole('button', { name: '다음', exact: true }).click();
   await expect(page).toHaveURL(/\/confirm$/);
 });

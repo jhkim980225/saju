@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, ChevronDown, Loader2, Search } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useId, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import type { BirthInput } from '@saju/core';
 import { PROFILE_RELATIONS, RELATION_LABEL, type ProfileRelation } from '@saju/shared/profile';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -10,13 +11,19 @@ import { BasicsLink } from '@/components/MoreMenu';
 import { Button, Chip, Field, IconButton, PageHeader, Segmented, TextInput, cx } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { track } from '@/lib/analytics';
-import { CITIES, EMPTY_FORM, HOUR_RANGES, cityById, formatDateDigits, formatTimeDigits, profileToForm, requiredProgress, validateBirthForm, type BirthDraft, type BirthFormState, type FormErrors } from '@/lib/birth';
+import { CITIES, EMPTY_FORM, HOUR_RANGES, REQUIRED_FIELDS, cityById, formatDateDigits, formatTimeDigits, previewInput, profileToForm, requiredProgress, validateBirthForm, type BirthDraft, type BirthFormState, type FormErrors } from '@/lib/birth';
 import { t } from '@/lib/copy';
 import { targetFortuneYear } from '@/lib/format';
 import { ensureSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 
 type Mode = 'anonymous' | 'create' | 'edit';
+type BirthDto = NonNullable<ReturnType<typeof validateBirthForm>['dto']>;
+
+// 만세력 미리보기는 계산 엔진이 커서 필요할 때만 불러온다
+const loadPreview = () => import('@/components/ManseryeokPreview').then((m) => ({ default: m.ManseryeokPreview }));
+const ManseryeokPreview = lazy(loadPreview);
+const toEngineInput = (d: BirthDto): BirthInput => ({ ...d, hour: d.hour ?? null, minute: d.minute ?? null }) as BirthInput;
 
 /** 사주 입력 화면(/input, 프로필 추가·수정) */
 export function BirthFormPage() {
@@ -59,8 +66,15 @@ export function BirthForm({
   const [busy, setBusy] = useState(false);
   const [citySheet, setCitySheet] = useState(false);
   const [hourSheet, setHourSheet] = useState(false);
+  /** 저장 전 확인 창에 보여 줄 입력값 */
+  const [confirming, setConfirming] = useState<BirthDto | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const bannerId = useId();
+
+  // 미리보기 코드는 화면을 열 때 미리 받아 둔다 — 날짜를 넣은 뒤에 받으면 표가 늦게 끼어들며 아래 버튼이 밀린다
+  useEffect(() => {
+    if (variant !== 'banner') void loadPreview();
+  }, [variant]);
 
   const { data: editing } = useQuery({ queryKey: ['profile', editId], queryFn: () => api.profiles().then((l) => l.find((p) => p.id === editId) ?? null), enabled: mode === 'edit' });
   useEffect(() => {
@@ -85,18 +99,9 @@ export function BirthForm({
     setErrors((prev) => ({ ...prev, [field]: e[field] }));
   };
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const { errors: errs, dto } = validateBirthForm(form);
-    setErrors(errs);
-    setServerError(null);
-    if (!dto) return;
-    track('birth_submitted', { mode, calendar: dto.calendar, timeKnown: dto.hour !== null, from: variant });
-    if (mode === 'anonymous') {
-      storage.setJSON(STORAGE_KEYS.birthDraft, { form, dto, remember });
-      navigate('/confirm');
-      return;
-    }
+  /** 저장(프로필 추가·수정) — 확인 창에서 '맞아요'를 누른 뒤에 부른다 */
+  const save = async (dto: BirthDto) => {
+    setConfirming(null);
     setBusy(true);
     try {
       await ensureSession();
@@ -114,6 +119,30 @@ export function BirthForm({
       setBusy(false);
     }
   };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { errors: errs, dto } = validateBirthForm(form);
+    setErrors(errs);
+    setServerError(null);
+    if (!dto) return;
+    track('birth_submitted', { mode, calendar: dto.calendar, timeKnown: dto.hour !== null, from: variant });
+    if (mode === 'anonymous') {
+      storage.setJSON(STORAGE_KEYS.birthDraft, { form, dto, remember });
+      navigate('/confirm');
+      return;
+    }
+    // 저장하기 전에 입력한 내용을 한 번 더 보여 준다(익명 흐름은 /confirm 화면이 같은 일을 한다)
+    setConfirming(dto);
+  };
+
+  // 만세력 미리보기 — 생년월일이 맞게 들어오면 바로 계산해 보여 준다(배너 폼은 자리가 좁아 빼고)
+  const previewKey = JSON.stringify([form.calendar, form.date, form.isLeapMonth, form.time, form.timeUnknown, form.cityId, form.timeCorrection, form.ziHourRule]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const preview = useMemo(() => {
+    const d = previewInput(form);
+    return d ? toEngineInput(d as BirthDto) : null;
+  }, [previewKey]);
 
   const title = mode === 'edit' ? '사주 정보 수정' : mode === 'create' ? '사주 추가하기' : t('form.title');
   const submitLabel = variant === 'banner' ? t('today.pc.bannerCta') : mode === 'anonymous' ? (page ? t('form.submit') : '무료 사주 보기') : t('common.save');
@@ -211,7 +240,13 @@ export function BirthForm({
         </div>
       </Field>
 
-      <Field label={t('form.birthPlace.label')}>
+      {variant !== 'banner' && preview && (
+        <Suspense fallback={<div className="h-[184px]" aria-hidden />}>
+          <ManseryeokPreview input={preview} />
+        </Suspense>
+      )}
+
+      <Field label={t('form.birthPlace.label')} helper={t('form.birthPlace.fieldHelper')}>
         <button type="button" onClick={() => setCitySheet(true)} className="flex h-13 w-full items-center justify-between rounded-xl border border-line-strong bg-surface px-4 text-left text-base">
           {city.name}
           <ChevronDown className="size-5 text-ink-3" aria-hidden />
@@ -273,8 +308,49 @@ export function BirthForm({
     </form>
   );
 
+  const confirmRows = (d: BirthDto): [string, string][] => [
+    ...(form.name.trim() ? [['이름', form.name.trim()] as [string, string]] : []),
+    ['관계', RELATION_LABEL[relation]],
+    ['생년월일', `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')} (${d.calendar === 'lunar' ? (d.isLeapMonth ? '음력, 윤달' : '음력') : '양력'})`],
+    ['태어난 시간', d.hour === null || d.hour === undefined ? '모름' : `${String(d.hour).padStart(2, '0')}:${String(d.minute ?? 0).padStart(2, '0')}`],
+    ['성별', d.gender === 'male' ? t('form.gender.male') : t('form.gender.female')],
+    ['태어난 곳', city.name],
+  ];
+
   const sheets = (
     <>
+      <BottomSheet
+        open={confirming !== null}
+        onClose={() => setConfirming(null)}
+        title="입력하신 내용이 맞나요?"
+        footer={
+          <div className="flex gap-2">
+            <Button variant="secondary" block onClick={() => setConfirming(null)}>
+              수정하기
+            </Button>
+            <Button block loading={busy} onClick={() => confirming && void save(confirming)}>
+              맞아요
+            </Button>
+          </div>
+        }
+      >
+        {confirming && (
+          <div className="space-y-5">
+            <dl className="space-y-2.5 text-[15px]">
+              {confirmRows(confirming).map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4">
+                  <dt className="text-ink-3">{k}</dt>
+                  <dd className="text-right font-semibold text-ink">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <Suspense fallback={null}>
+              <ManseryeokPreview input={toEngineInput(confirming)} />
+            </Suspense>
+            <p className="text-sm leading-relaxed text-ink-2">풀이와 운세가 모두 이 정보로 계산돼요. 생년월일과 태어난 시간을 한 번 더 확인해 주세요. 저장한 뒤에도 마이의 저장한 사주에서 고칠 수 있어요.</p>
+          </div>
+        )}
+      </BottomSheet>
       <CitySheet open={citySheet} onClose={() => setCitySheet(false)} value={form.cityId} onPick={(id) => set('cityId', id)} />
       <BottomSheet open={hourSheet} onClose={() => setHourSheet(false)} title={t('form.birthTime.rangeSheetTitle')}>
         <p className="text-sm text-ink-2">{t('form.birthTime.rangeSheetHelper')}</p>
@@ -417,7 +493,7 @@ export function BirthForm({
           </IconButton>
         }
         title={title}
-        right={<span className="tabular text-sm text-ink-3">{t('form.progress', { current: progress, total: 4 })}</span>}
+        right={<span className="tabular text-sm text-ink-3">{t('form.progress', { current: progress, total: REQUIRED_FIELDS })}</span>}
         width="wide"
       />
       <Page width="wide">
@@ -428,7 +504,7 @@ export function BirthForm({
             {fields}
             <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas lg:static lg:border-0 lg:bg-transparent">
               <div className="mx-auto max-w-xl px-5 py-3 lg:max-w-none lg:px-0 lg:pb-0 lg:pt-8">
-                <Button type="submit" form="birth-form" block size="lg" loading={busy} disabled={progress < 4} className="lg:h-[60px] lg:text-lg">
+                <Button type="submit" form="birth-form" block size="lg" loading={busy} disabled={progress < REQUIRED_FIELDS} className="lg:h-[60px] lg:text-lg">
                   {submitLabel}
                 </Button>
               </div>

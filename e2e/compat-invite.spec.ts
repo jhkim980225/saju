@@ -35,6 +35,7 @@ test('궁합 초대: 링크 → 게스트가 자기 생년월일로 동의하고
   await expect(friend).toHaveURL(/\/profiles\/new\?/);
   await fillBirthForm(friend, { name: '서윤', calendar: 'solar', date: '19931127', time: '07:45', gender: 'female' });
   await friend.getByRole('button', { name: '저장', exact: true }).click();
+  await friend.getByRole('dialog', { name: '입력하신 내용이 맞나요?' }).getByRole('button', { name: '맞아요' }).click();
   await expect(friend).toHaveURL(/\/invite\?picked=new$/);
   await expect(friend.getByRole('radio', { name: /서윤/ })).toHaveAttribute('aria-checked', 'true');
   await expect(friend.getByRole('button', { name: '궁합 보기' })).toBeDisabled();

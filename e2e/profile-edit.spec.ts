@@ -16,9 +16,19 @@ test('저장한 사주 수정: 기존 값이 채워지고, 저장 후 새 일주
   await expect(page.getByRole('radio', { name: '여성', exact: true })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('button', { name: '서울특별시', exact: true })).toBeVisible();
 
-  // 하루 뒤로 수정 → 을사(乙巳)일주
+  // 만세력 미리보기: 갑진(甲辰)일주
+  const preview = page.getByRole('region', { name: '만세력 미리보기' });
+  await expect(preview.getByLabel('일주 천간 갑(甲), 목')).toBeVisible();
+
+  // 하루 뒤로 수정 → 을사(乙巳)일주, 미리보기도 바로 바뀐다
   await page.getByPlaceholder('예) 19950314').fill('19950315');
+  await expect(preview.getByLabel('일주 천간 을(乙), 목')).toBeVisible();
+  await expect(preview.getByLabel('일주 지지 사(巳), 화')).toBeVisible();
   await page.getByRole('button', { name: '저장', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' });
+  await expect(confirm).toContainText('1995-03-15 (양력)');
+  await expect(confirm).toContainText('14:30');
+  await confirm.getByRole('button', { name: '맞아요' }).click();
   await expect(page).toHaveURL(new RegExp(`/saju/${me.id}$`));
   await page.reload(); // 캐시와 무관하게 서버 계산 결과 확인 (캐시 문제는 아래 fixme 참고)
   await expect(page.getByText(/^을사일주 · /)).toBeVisible();
@@ -39,6 +49,7 @@ test('사주 정보를 수정하면 돌아온 화면에 바로 새 풀이가 보
   await expect(page.locator('#name')).toHaveValue('서윤');
   await page.getByPlaceholder('예) 19950314').fill('19950315');
   await page.getByRole('button', { name: '저장', exact: true }).click();
+  await page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' }).getByRole('button', { name: '맞아요' }).click();
   await expect(page).toHaveURL(new RegExp(`/saju/${me.id}$`));
   await expect(page.getByText(/^을사일주 · /)).toBeVisible();
   await expect(page.getByText('양력 1995.3.15 14:30')).toBeVisible();
@@ -83,6 +94,7 @@ test('구매한 풀이가 있는 사주는 출생 정보를 바꿀 수 없고, �
   await expect(page.locator('#name')).toHaveValue('서윤');
   await page.getByPlaceholder('예) 19950314').fill('19950315');
   await page.getByRole('button', { name: '저장', exact: true }).click();
+  await page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' }).getByRole('button', { name: '맞아요' }).click();
   await expect(page.getByRole('alert')).toContainText('구매한 풀이가 있는 사주는 출생 정보를 바꿀 수 없어요');
   await expect(page).toHaveURL(new RegExp(`/profiles/${me.id}/edit$`));
 
@@ -90,6 +102,7 @@ test('구매한 풀이가 있는 사주는 출생 정보를 바꿀 수 없고, �
   await page.getByPlaceholder('예) 19950314').fill('19950314');
   await page.locator('#name').fill('서윤이');
   await page.getByRole('button', { name: '저장', exact: true }).click();
+  await page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' }).getByRole('button', { name: '맞아요' }).click();
   await expect(page).toHaveURL(new RegExp(`/saju/${me.id}$`));
   await expect(page.getByRole('heading', { name: '서윤이님의 사주' })).toBeVisible();
   await expect(page.getByText(/^갑진일주 · /)).toBeVisible();

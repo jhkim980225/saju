@@ -190,8 +190,18 @@ export function validateBirthForm(f: BirthFormState, now = new Date()): { errors
   };
 }
 
-export const requiredProgress = (f: BirthFormState) =>
-  [f.date.replace(/\D/g, '').length === 8, f.timeUnknown || /^\d{2}:\d{2}$/.test(f.time), f.gender !== '', Boolean(f.cityId)].filter(Boolean).length;
+/** 필수 항목(생년월일·시간·성별) 중 채운 수. 태어난 곳은 모르면 서울 기준으로 계산하므로 필수에 넣지 않는다 */
+export const REQUIRED_FIELDS = 3;
+export const requiredProgress = (f: BirthFormState) => [f.date.replace(/\D/g, '').length === 8, f.timeUnknown || /^\d{2}:\d{2}$/.test(f.time), f.gender !== ''].filter(Boolean).length;
+
+/**
+ * 만세력 미리보기에 쓸 입력 — 생년월일이 맞으면 계산할 값을 돌려준다.
+ * 성별은 네 기둥에 영향이 없으므로 비어 있으면 아무 값이나 넣고, 시간이 비었거나 덜 입력됐으면 시간 모름으로 본다
+ */
+export function previewInput(f: BirthFormState): BirthInputDto | null {
+  const base = { ...f, gender: f.gender || 'female' } as BirthFormState;
+  return validateBirthForm(base).dto ?? validateBirthForm({ ...base, timeUnknown: true }).dto;
+}
 
 export function profileToForm(p: ProfileDto): BirthFormState {
   const b = p.birth;

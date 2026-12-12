@@ -50,8 +50,8 @@ describe('생년월일 폼', () => {
   });
 
   it('필수 진행도', () => {
-    expect(requiredProgress(EMPTY_FORM)).toBe(1);
-    expect(requiredProgress(base)).toBe(4);
+    expect(requiredProgress(EMPTY_FORM)).toBe(0);
+    expect(requiredProgress(base)).toBe(3);
   });
 });
 

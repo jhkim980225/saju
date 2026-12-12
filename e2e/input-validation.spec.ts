@@ -36,7 +36,7 @@ test.describe('입력 검증', () => {
     await expect(page.getByRole('button', { name: '시간을 몰라요' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByPlaceholder('예) 14:30')).toHaveCount(0);
     await expect(page.getByText('괜찮아요. 태어난 시간을 빼고 연·월·일 여섯 글자로 풀이해요')).toBeVisible();
-    await expect(page.getByText('필수 4/4')).toBeVisible();
+    await expect(page.getByText('필수 3/3')).toBeVisible();
     await page.getByRole('button', { name: '다음', exact: true }).click();
 
     await expect(page).toHaveURL(/\/confirm$/);

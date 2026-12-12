@@ -31,6 +31,7 @@ test('오늘의 운세: 사주 저장 → 오늘 탭 → 주간 흐름 7일 → 
   await expect(page.getByRole('button', { name: '나', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await fillBirthForm(page, { name: '서윤', date: '19950314', time: '14:30', gender: 'female' });
   await page.getByRole('button', { name: '저장', exact: true }).click();
+  await page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' }).getByRole('button', { name: '맞아요' }).click();
 
   // 오늘 탭
   await expect(page).toHaveURL(/\/today$/);
@@ -89,6 +90,7 @@ test('오늘의 운세: 사주 저장 → 오늘 탭 → 주간 흐름 7일 → 
   await expect(page).toHaveURL(/\/profiles\/new\?save=1&relation=family&next=\/today/);
   await fillBirthForm(page, { name: '지훈', date: '19920820', time: '09:15', gender: 'male' });
   await page.getByRole('button', { name: '저장', exact: true }).click();
+  await page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' }).getByRole('button', { name: '맞아요' }).click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(page.getByRole('button', { name: '서윤 ▾' })).toBeVisible(); // 대표 프로필 유지
 
@@ -142,6 +144,7 @@ test('메뉴의 신년운세: 저장한 사주가 없으면 먼저 저장하고 
   await expect(page.getByText(/사주를 저장하면 바로 \d{4} 신년운세를 보여 드려요/)).toBeVisible();
   await fillBirthForm(page, { name: '서윤', date: '19950314', time: '14:30', gender: 'female' });
   await page.getByRole('button', { name: '저장', exact: true }).click();
+  await page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' }).getByRole('button', { name: '맞아요' }).click();
   await expect(page).toHaveURL(/\/yearly\/[\w-]+$/);
   await expect(page.getByRole('heading', { name: /\d{4} 신년운세/ })).toBeVisible();
 
