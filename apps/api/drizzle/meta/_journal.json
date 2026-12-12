@@ -106,6 +106,13 @@
       "when": 1797097799401,
       "tag": "0014_profile_relation_label",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1797101653596,
+      "tag": "0015_daily_free_chat",
+      "breakpoints": true
     }
   ]
 }

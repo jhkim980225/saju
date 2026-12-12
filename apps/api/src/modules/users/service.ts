@@ -3,7 +3,7 @@ import { SOCIAL_PROVIDER_LABEL, type LoginMethodsDto, type SocialProvider, type 
 import type { AppConfig } from '../../config/env.js';
 import { atomic, type Unit } from '../../db/atomic.js';
 import { isUniqueViolation, type Db } from '../../db/client.js';
-import { attendance, chatMessages, compatInvites, creditLedger, entitlements, inquiries, passwordResets, profiles, pushTokens, refreshTokens, reports, tarotReadings, userIdentities, users, webhookEvents, type User } from '../../db/schema.js';
+import { attendance, chatMessages, dailyFreeChats, compatInvites, creditLedger, entitlements, inquiries, passwordResets, profiles, pushTokens, refreshTokens, reports, tarotReadings, userIdentities, users, webhookEvents, type User } from '../../db/schema.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { userEventsWhere } from '../../lib/requestClaim.js';
 import { newId } from '../../lib/ids.js';
@@ -404,6 +404,7 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
         db.delete(userIdentities).where(eq(userIdentities.userId, id)),
         db.delete(pushTokens).where(eq(pushTokens.userId, id)),
         db.delete(attendance).where(eq(attendance.userId, id)),
+        db.delete(dailyFreeChats).where(eq(dailyFreeChats.userId, id)),
         // 문의(본문·연락받을 이메일) — 환불 요청 내역은 주문 기록(요청 시각·사유)에 남는다
         db.delete(inquiries).where(eq(inquiries.userId, id)),
         // 요청 ID 선점 기록(꿈풀이 결과·프로필 이름이 담긴다)과 토스 날짜 열기 기록 — lib/requestClaim.ts
