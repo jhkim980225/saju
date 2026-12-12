@@ -335,6 +335,35 @@ export interface DailyFortuneDto {
   why?: string[];
   /** 사주 근거(용어 포함) — '사주로 보면'으로 접어 둔다 */
   basis?: string;
+  /** 오늘 들어오는 기운 — 원국 글자의 오행 수(base)에 오늘 일진 두 글자(today)를 더해 십성 다섯 묶음으로 보여 준다 */
+  energy?: DailyEnergyDto;
+  /** 오늘의 실천 — '1분 실천'·'오늘의 마음가짐' 같은 짧은 항목 */
+  tips?: { label: string; text: string }[];
+  /** 오늘 뭐 먹지 — 오늘의 행운 오행에 맞춘 점심·저녁(전통 오행 배속을 쓴 달달사주 기준) */
+  meals?: { label: string; menu: string; reason: string }[];
+  /** 오늘 가 보면 좋은 곳 */
+  spot?: { place: string; reason: string };
+  /** 오늘 도움이 되는 사람 */
+  helper?: { who: string; reason: string };
+  /** 마지막 한마디 — 하루를 정리하는 문단 */
+  closing?: string;
+}
+
+export type TenGodGroupKey = '비겁' | '식상' | '재성' | '관성' | '인성';
+export interface DailyEnergyDto {
+  /** 예: '오늘은 재물 기운이 가장 크게 들어와요' */
+  headline: string;
+  /** 다섯 묶음(비겁·식상·재성·관성·인성 순서) */
+  groups: {
+    key: TenGodGroupKey;
+    /** 쉬운 이름(예: '재물', '나의 힘', '표현과 활동', '일과 책임', '배움과 도움') */
+    label: string;
+    element: 'wood' | 'fire' | 'earth' | 'metal' | 'water';
+    /** 원국에 있는 이 오행 글자 수 */
+    base: number;
+    /** 오늘 일진에서 더해지는 글자 수(0~2) */
+    today: number;
+  }[];
 }
 
 /** 이달의 흐름 — 볼 수 있는 달은 이번 달(KST) 앞뒤로 이만큼(지난달~다음 달) */
