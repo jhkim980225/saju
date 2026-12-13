@@ -85,13 +85,13 @@ describe('물어보기 대화방', () => {
   it('머리말·오늘 날짜 구분선 아래에 오늘의 운세에서 가장 좋은 분야로 먼저 인사한다(질문권·서버 저장 없음)', async () => {
     skipQuiz();
     renderAsk();
-    expect(await screen.findByRole('heading', { name: '달달 상담' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '진' })).toBeInTheDocument();
     expect(screen.getByText('AI 사주 상담 · 내 사주 풀이를 바탕으로 답해요')).toBeInTheDocument();
     expect(await screen.findByText('서윤님, 오늘의 운세를 보면 일 운이 가장 좋아요. 미뤄 둔 일이나 계획이 있으면 같이 정리해 볼까요?')).toBeInTheDocument();
     expect(screen.getByRole('separator', { name: dateDividerLabel(todayKst().iso) })).toBeInTheDocument();
     expect(m.dailyByProfile).toHaveBeenCalledWith('p1', todayKst().iso);
     expect(m.chatSend).not.toHaveBeenCalled();
-    expect(screen.getByText('달달 상담은 AI 상담이에요. 중요한 결정은 한 번 더 확인해 주세요.')).toBeInTheDocument();
+    expect(screen.getByText('진은 AI 상담사예요. 중요한 결정은 한 번 더 확인해 주세요.')).toBeInTheDocument();
   });
 
   it('대화 말풍선에 시각과 복사 버튼이 있다', async () => {

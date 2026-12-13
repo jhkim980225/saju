@@ -11,10 +11,10 @@ import { HERO_IMAGE } from '@/components/productCards';
 import { MoonEmblem, Wordmark } from '@/components/Seal';
 import { cx } from '@/components/ui';
 import { t } from '@/lib/copy';
-import { bizInfoCheckUrl, businessLine } from '@/lib/legal';
+import { bizInfoCheckUrl, footerBusinessLine } from '@/lib/legal';
 import { BirthForm } from './BirthFormPage';
 
-const BIZ_LINE = businessLine();
+const BIZ_LINE = footerBusinessLine();
 const BIZ_CHECK_URL = bizInfoCheckUrl();
 /** 머리말의 '무료로 내 사주 보기'가 내려가는 입력 카드 위치 */
 const FORM_ANCHOR = 'saju-form';

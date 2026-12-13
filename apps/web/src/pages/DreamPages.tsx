@@ -642,7 +642,7 @@ export function DreamAskPage() {
           </Link>
         </p>
       </Page>
-      <PaywallSheet open={paywall} onClose={() => setPaywall(false)} productIds={['chat_pack_30', 'chat_pack_10']} subtitle="AI 상담과 AI 꿈풀이에 함께 쓰는 질문권이에요. 질문권은 유효기간이 없어요." onPurchase={onPurchase} />
+      <PaywallSheet open={paywall} onClose={() => setPaywall(false)} productIds={['chat_pack_10', 'chat_pack_30']} subtitle="AI 상담과 AI 꿈풀이에 함께 쓰는 질문권이에요. 질문권은 유효기간이 없어요." onPurchase={onPurchase} />
     </div>
   );
 }

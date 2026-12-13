@@ -15,10 +15,10 @@ test('질문권 묶음에서 30회를 고르면 버튼 문구가 바뀌고, 그 
   const group = chat.getByRole('radiogroup', { name: 'AI 상담 질문권' });
   const ten = group.getByRole('radio', { name: /^AI 상담 질문권 10회/ });
   const thirty = group.getByRole('radio', { name: /^AI 상담 질문권 30회/ });
-  // 묶음 첫 상품이 골라져 있고, 서버 배지('인기')는 그대로 보인다
+  // 묶음 첫 상품이 골라져 있고, 판매 근거가 없는 '인기' 배지는 보이지 않는다
   await expect(ten).toHaveAttribute('aria-checked', 'true');
   await expect(thirty).toHaveAttribute('aria-checked', 'false');
-  await expect(thirty).toContainText('인기');
+  await expect(thirty).not.toContainText('인기');
   await expect(chat.getByRole('button', { name: 'AI 상담 질문권 10회 결제하기' })).toBeVisible();
   // 고른 줄만 설명을 펼친다
   await expect(ten).toContainText('기한 없이 쓸 수 있어요');

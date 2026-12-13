@@ -162,10 +162,10 @@ export async function goToResult(page: Page, f: BirthFormInput) {
 
 /**
  * 결과 하단의 "전체 풀이 열기" 버튼.
- * 상품 가격을 불러오기 전에는 잠금 카드 버튼들도 같은 이름이라 여러 개가 잡히므로, 카드에 가격이 붙은 뒤 하나로 특정한다.
+ * 잠금 카드 버튼은 상품을 불러오면 '평생 사주분석서 열기 · 9,900원'처럼 상품 이름이 붙는다. 그 뒤에 이름이 '전체 풀이 열기' 하나뿐인 하단 버튼을 특정한다.
  */
 export async function fullReadingButton(page: Page): Promise<Locator> {
-  await expect(page.getByRole('button', { name: /^전체 풀이 열기 · / }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^평생 사주분석서 열기 · / }).first()).toBeVisible();
   return page.getByRole('button', { name: '전체 풀이 열기', exact: true });
 }
 

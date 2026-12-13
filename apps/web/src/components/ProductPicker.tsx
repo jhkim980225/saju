@@ -11,7 +11,7 @@ export const isSelectable = (p: ProductDto) => p.purchasable && !p.comingSoon;
 
 /**
  * 처음 골라 둘 상품 — 목록에서 고를 수 있는 첫 상품.
- * 서버 badge('가장 인기'·'인기')를 기본값으로 삼지 않는다: '계정당 1회'처럼 추천이 아닌 배지도 있고,
+ * 서버 badge 를 기본값으로 삼지 않는다: '계정당 1회'처럼 추천이 아닌 배지도 있고,
  * 비싼 쪽을 미리 골라 두면 사용자가 모르고 더 큰 금액을 결제하게 될 수 있어서다. 서버 목록 차례(값싼 단품이 먼저)를 따른다.
  */
 export const defaultSelection = (products: ProductDto[]) => products.find(isSelectable)?.id ?? null;

@@ -204,7 +204,7 @@ export function AskPage() {
         {gate.failed && <SessionGateError onRetry={gate.retry} />}
         {profiles.isLoading && <Spinner />}
         {profiles.isFetched && list.length === 0 && (
-          <EmptyState title={t('today.noProfileTitle')} body="내 사주를 저장하면 사주 풀이를 바탕으로 고민에 답변해 드려요." action={<Button onClick={() => navigate('/profiles/new?save=1&relation=self&next=/ask')}>{t('today.noProfileCta')}</Button>} />
+          <EmptyState title={t('ask.noProfileTitle')} body={t('ask.noProfileBody')} action={<Button onClick={() => navigate('/profiles/new?save=1&relation=self&next=/ask')}>{t('today.noProfileCta')}</Button>} />
         )}
         {profile && (
           <>
@@ -466,7 +466,7 @@ export function AskPage() {
         <p className="text-[15px] leading-relaxed text-ink-2">{t('ask.clear.body', { name: profile?.name ?? '' })}</p>
         {clear.error && <p className="mt-2 text-sm text-danger">{friendlyMessage(clear.error)}</p>}
       </BottomSheet>
-      <PaywallSheet open={paywall} onClose={() => setPaywall(false)} productIds={['chat_pack_30', 'chat_pack_10']} subtitle="저장한 사주의 계산 결과를 바탕으로 AI가 답변합니다. 질문권은 유효기간이 없어요." onPurchase={onPurchase} />
+      <PaywallSheet open={paywall} onClose={() => setPaywall(false)} productIds={['chat_pack_10', 'chat_pack_30']} subtitle="저장한 사주의 계산 결과를 바탕으로 AI가 답변합니다. 질문권은 유효기간이 없어요." onPurchase={onPurchase} />
     </div>
   );
 }

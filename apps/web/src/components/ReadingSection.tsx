@@ -67,7 +67,7 @@ export function navLabel(s: ReadingSection): string {
 }
 
 /** card: PC(lg↑)에서 회색 바탕 위 흰 카드로 그린다(모바일은 그대로 구분선 목록) — 사주 결과·신년운세·궁합 화면용 */
-export function ReadingSectionCard({ section, onUnlock, price, compactLock, card }: { section: ReadingSection; onUnlock?: (s: ReadingSection) => void; price?: string; compactLock?: boolean; card?: boolean }) {
+export function ReadingSectionCard({ section, onUnlock, price, productName, compactLock, card }: { section: ReadingSection; onUnlock?: (s: ReadingSection) => void; price?: string; /** 버튼에 적을 상품 이름 — 같은 화면에서 990원·9,900원 버튼이 섞여도 무엇을 사는지 보이게 */ productName?: string; compactLock?: boolean; card?: boolean }) {
   // 리포트 맨 앞 '한눈에 보기'(points)는 리포트가 정한 제목 그대로('한눈에 보는 서윤님')
   const { label, title } = section.points?.length ? { label: '', title: section.title } : sectionLabels(section);
   const locked = Boolean(section.locked);
@@ -155,7 +155,7 @@ export function ReadingSectionCard({ section, onUnlock, price, compactLock, card
           </ul>
           {onUnlock && (
             <Button block className={cx('mt-5', card && 'lg:h-14 lg:text-[17px]')} onClick={() => onUnlock(section)}>
-              {price ? t('paywall.cta', { price }) : t('paywall.ctaNoPrice')}
+              {price ? (productName ? t('paywall.ctaProduct', { product: productName, price }) : t('paywall.cta', { price })) : t('paywall.ctaNoPrice')}
             </Button>
           )}
         </div>

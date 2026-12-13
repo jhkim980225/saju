@@ -48,7 +48,7 @@ export function PaywallSheet({
       setError(null);
     }
   }, [open, productIds]);
-  // 첫 후보를 골라 둔다 — 화면이 넘긴 productIds 차례가 곧 권하는 차례다(예: 잠긴 풀이에서는 평생 사주분석서가 먼저)
+  // 첫 후보를 골라 둔다 — 화면이 넘긴 productIds 차례대로다. 화면은 누른 버튼에 적힌 상품(없으면 값싼 상품)을 맨 앞에 넘긴다
   useEnsureSelection(candidates, selected, setSelected);
 
   const product = candidates.find((c) => c.id === selected);
@@ -79,7 +79,8 @@ export function PaywallSheet({
         </div>
       }
     >
-      <p className="text-[15px] text-ink-2">{subtitle ?? t('paywall.sheetSubtitle')}</p>
+      {/* 기본 소제목은 평생 사주분석서의 범위라, 다른 상품을 골랐을 때는 내지 않는다(고른 상품의 설명은 목록에 나온다) */}
+      {(subtitle ?? (product?.id === 'report_saju_lifetime' ? t('paywall.sheetSubtitle') : null)) && <p className="text-[15px] text-ink-2">{subtitle ?? t('paywall.sheetSubtitle')}</p>}
       <ul className="mt-4 space-y-2 text-[15px]">
         {(benefits ?? [t('paywall.benefitContinue'), t('paywall.benefitRevisit'), t('paywall.benefitDepth')]).map((b) => (
           <li key={b} className="flex items-start gap-2">

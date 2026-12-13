@@ -61,12 +61,13 @@ export function ReadingView({
   const openPaywall = (s?: ReadingSection) => {
     // 신년 패키지는 대상 연도의 것을 넣는다 — 그해 상품이 없으면 결제 시트가 목록에서 뺀다
     const bundle = `bundle_newyear_${targetFortuneYear()}`;
-    const ids = s?.unlockProductId === 'report_saju_mini' ? ['report_saju_lifetime', 'report_saju_mini', bundle] : ['report_saju_lifetime', bundle];
+    // 누른 버튼에 적힌 상품을 맨 앞에 둔다 — 990원 버튼을 눌렀는데 9,900원이 골라져 있으면 모르고 큰 금액을 결제할 수 있다
+    const ids = s?.unlockProductId === 'report_saju_mini' ? ['report_saju_mini', 'report_saju_lifetime', bundle] : ['report_saju_lifetime', bundle];
     setPaywall({ open: true, productIds: ids });
   };
-  const priceOf = (s: ReadingSection) => {
+  const unlockProductOf = (s: ReadingSection) => {
     const p = productById.get(s.unlockProductId === 'report_saju_mini' ? 'report_saju_mini' : 'report_saju_lifetime');
-    return p && p.purchasable ? won(p.price) : undefined;
+    return p && p.purchasable ? p : undefined;
   };
 
   const onPurchase = async (product: ProductDto) => {
@@ -200,7 +201,7 @@ export function ReadingView({
         <div className="mt-2 lg:mt-0">
           {sections.map((s) => (
             <div key={s.key}>
-              <ReadingSectionCard section={s} onUnlock={openPaywall} price={s.locked ? priceOf(s) : undefined} card />
+              <ReadingSectionCard section={s} onUnlock={openPaywall} price={s.locked ? ((p) => p && won(p.price))(unlockProductOf(s)) : undefined} productName={s.locked ? unlockProductOf(s)?.name : undefined} card />
               {s.key === 'love' && reading.idealMatch && <IdealMatchCard match={reading.idealMatch} />}
               {s.key === 'daeun' && !s.locked && (
                 // PC 에서는 오른쪽 보조 영역의 대운 카드가 대신한다

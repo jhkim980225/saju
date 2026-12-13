@@ -177,7 +177,7 @@
 | `RATE_LIMIT_API` | `/api/v1` 전체. 결제 웹훅(`/payments/webhooks/*`), 스토어 알림(`/payments/iap/notifications/*`), AdMob SSV(`/rewards/admob-ssv`)는 뺀다 | 60초 120회 |
 | `RATE_LIMIT_AUTH` | 가입·로그인·소셜 로그인 콜백·Apple form-post·토스 로그인·비밀번호 찾기·재설정·변경. 궁합 초대 조회·받기(`invite` 키)와 문의 남기기(`support` 키)도 같은 바인딩을 따로 센다 | 60초 10회 |
 | `RATE_LIMIT_SESSION` | 게스트 시작·토큰 갱신 | 60초 60회 |
-| `RATE_LIMIT_ADMIN` | 관리자 경로 | 60초 20회 |
+| `RATE_LIMIT_ADMIN` | 관리자 경로 | 60초 60회 |
 
 - 넘으면 429 `RATE_LIMITED` 다. `/health` 는 제한하지 않는다.
 - 서버 간 호출(결제사·스토어·Google)은 한 IP 에서 몰려 오므로 IP 제한에서 뺀다. 이 경로들은 서명이나 재조회로 따로 검증한다.

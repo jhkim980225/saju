@@ -134,11 +134,13 @@ test('첫 사주 미니 리포트(990원): 재물·연애·직업만 열리고, 
   const locked = (key: string) => page.locator(`#sec-${key}`).locator('[aria-label="잠긴 내용이에요. 전체 풀이를 열면 읽을 수 있어요."]');
   for (const key of ['wealth', 'love', 'career', 'health', 'daeun']) await expect(locked(key)).toHaveCount(1);
 
-  // 미니 리포트로 잠긴 섹션(재물운)에서 결제 시트 → 미니 리포트 선택 → 목업 결제
-  await locked('wealth').getByRole('button', { name: /전체 풀이 열기/ }).click();
+  // 미니 리포트로 잠긴 섹션(재물운)의 버튼은 상품 이름과 990원을 적고, 결제 시트는 그 상품을 맨 앞에 골라 둔다
+  await locked('wealth').getByRole('button', { name: '첫 사주 미니 리포트 열기 · 990원' }).click();
   const sheet = page.getByRole('dialog');
-  await expect(sheet.getByRole('radio')).toHaveText([/평생 사주분석서/, /첫 사주 미니 리포트/, /2027 신년 패키지/]);
-  await sheet.getByRole('radio', { name: /첫 사주 미니 리포트/ }).click();
+  await expect(sheet.getByRole('radio')).toHaveText([/첫 사주 미니 리포트/, /평생 사주분석서/, /2027 신년 패키지/]);
+  await expect(sheet.getByRole('radio', { name: /첫 사주 미니 리포트/ })).toHaveAttribute('aria-checked', 'true');
+  // 평생 사주분석서의 범위('8개 영역 …')는 미니 리포트를 고른 동안 소제목에 내지 않는다
+  await expect(sheet.getByText('8개 영역 · 대운 흐름 · 올해 월별 흐름')).toHaveCount(0);
   await sheet.getByRole('button', { name: '990원 결제하기' }).click();
   await expect(page.getByRole('heading', { name: '결제가 완료됐어요' })).toBeVisible();
   await page.getByRole('button', { name: '이어서 읽기' }).click();

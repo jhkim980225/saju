@@ -98,7 +98,7 @@ test('탭 화면: 오늘·내 사주·궁합·물어보기·마이·신년운세
     ['/today', '오늘', () => expect(page.getByText('오늘의 한 줄')).toBeVisible()],
     ['/saju', '내 사주', () => expect(page.getByText(/^갑진일주 · /)).toBeVisible()],
     ['/compatibility', '궁합', () => expect(page.getByRole('heading', { name: '누구와의 궁합이 궁금하세요?' })).toBeVisible()],
-    ['/ask', '물어보기', () => expect(page.getByRole('heading', { name: '달달 상담' })).toBeVisible()],
+    ['/ask', '물어보기', () => expect(page.getByRole('heading', { name: '진', exact: true })).toBeVisible()],
     ['/my', '마이', () => expect(page.getByRole('heading', { name: '저장한 사주 (2)' })).toBeVisible()],
     ['/my/settings', '설정', () => expect(page.getByRole('radiogroup', { name: '글자 크기' })).toBeVisible()],
     [`/yearly/${me.id}`, '신년운세', () => expect(page.getByText(/2027년 · 붉은 양의 해\(정미년\)/)).toBeVisible()],

@@ -12,7 +12,7 @@
 | 소셜 로그인 4종(카카오·네이버·구글·Apple) | 운영은 카카오·네이버·구글 켜짐(2026-12-09). Apple 은 키가 없어 버튼이 보이지 않음 |
 | 카카오 이메일 받기(`KAKAO_SCOPES`, `features.kakaoEmail`) | 코드 완료(2026-12-12). 운영은 꺼짐(닉네임만): 콘솔에서 비즈 앱 전환·이메일 동의항목을 켠 뒤 `KAKAO_SCOPES=profile_nickname,account_email` 을 넣으면 켜진다([../AUTH_PUSH.md](../AUTH_PUSH.md) 3-1) |
 | 계정 연결(마이 > 설정 > 로그인 방법) · 같은 이메일 안내 · 최근 로그인 표시 | 운영 중(2026-12-09). 아래 「계정 연결」 |
-| 비밀번호 재설정 메일(Cloudflare Email Service 또는 Resend) | 꺼짐. 메일 바인딩(`EMAIL`)을 `wrangler.jsonc` 에 넣었고(2026-12-12, 다음 배포부터), 발신 도메인 등록 뒤 `MAIL_FROM` 을 넣으면 켜진다. 그동안 웹은 문의 안내(`SUPPORT_EMAIL`)로 대체 |
+| 비밀번호 재설정 메일(Cloudflare Email Service 또는 Resend) | 켜짐(2026-12-13). 발신 도메인 daldalsaju.com 을 Cloudflare Email Sending 에 등록하고 `MAIL_FROM` 을 넣었다. 그래서 이메일 가입에 인증번호 확인이 필수다 |
 | 가입 이메일 인증(인증번호 6자리) | 코드 완료(2026-12-03). 메일이 꺼져 있어 그동안 이메일 가입은 인증 없이 된다. `MAIL_FROM` 을 넣으면 바로 필수가 된다 |
 | 앱의 토큰 보안 저장(Keychain·Keystore) · 앱 id_token 로그인 | 앱 전용(앱 출시 전) |
 | 토스 로그인(`POST /auth/toss`) | 보류. [toss-miniapp.md](./toss-miniapp.md) |

@@ -12,7 +12,7 @@ test('물어보기: 추천 질문 → 규칙 기반 답변, 질문권은 차감�
 
   await page.goto('/ask');
   await expect(page.getByRole('heading', { name: '물어보기' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '달달 상담' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '진', exact: true })).toBeVisible();
   // 오늘의 운세에서 가장 좋은 분야로 먼저 인사한다(서버에 저장하지 않는다)
   await expect(page.locator('li[data-greeting]')).toContainText(/서윤님, 오늘의 운세를 보면 .+ 운이 가장 좋아요\./);
   // 맞춤 질문 카드(처음 한 번) — 세 가지를 답하면 사라지고 이 기기에 저장된다
@@ -21,7 +21,7 @@ test('물어보기: 추천 질문 → 규칙 기반 답변, 질문권은 차감�
   await page.getByRole('region', { name: '맞춤 질문 3/3' }).getByRole('button', { name: '일·진로' }).click();
   await expect(page.getByRole('region', { name: /맞춤 질문/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '상담 대상 바꾸기, 지금 나 · 서윤' })).toBeVisible();
-  await expect(page.getByText('달달 상담은 AI 상담이에요. 중요한 결정은 한 번 더 확인해 주세요.')).toBeVisible();
+  await expect(page.getByText('진은 AI 상담사예요. 중요한 결정은 한 번 더 확인해 주세요.')).toBeVisible();
   await expect(page.getByText(/AI 상담을 준비 중이어서.*질문권은 차감되지 않아요/)).toBeVisible();
   // AI 미설정이면 질문권 배지(결제 유도)는 숨긴다
   await expect(page.getByRole('button', { name: /^질문권 \d+/ })).toHaveCount(0);
