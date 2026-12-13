@@ -1181,9 +1181,15 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       const [row] = await db.select().from(entitlements).where(and(eq(entitlements.userId, userId), eq(entitlements.key, key)));
       return Boolean(row && (row.expiresAt === null || row.expiresAt > now));
     },
+    /** 전체 이용 — 기간 이용권이 살아 있거나 관리자(role=admin). 관리자는 운영 점검을 위해 모든 유료 콘텐츠를 연다 */
     async isPremium(userId: string): Promise<boolean> {
-      const [u] = await db.select({ premiumUntil: users.premiumUntil }).from(users).where(eq(users.id, userId));
-      return Boolean(u?.premiumUntil && u.premiumUntil > Date.now());
+      const [u] = await db.select({ premiumUntil: users.premiumUntil, role: users.role }).from(users).where(eq(users.id, userId));
+      return Boolean(u && (u.role === 'admin' || (u.premiumUntil && u.premiumUntil > Date.now())));
+    },
+    /** 관리자 계정인지 — 관리자는 AI 상담·꿈풀이에서 무료 질문·질문권을 쓰지 않는다 */
+    async isAdmin(userId: string): Promise<boolean> {
+      const [u] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
+      return u?.role === 'admin';
     },
     /** 1회권(ticket) 사용 → 실제 권한으로 전환. 사용 가능한 티켓이 없으면 false */
     async redeemTicket(userId: string, kind: 'compatibility', newKey: string): Promise<boolean> {

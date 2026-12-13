@@ -152,7 +152,8 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
       const userMsgId = newId();
       // AI 호출 전에 먼저 차감(동시 요청으로 AI 비용을 부풀리는 것 방지) — 회원의 오늘 무료가 남았으면 그것부터, 없으면 질문권.
       // 서비스 쪽 장애로 실패하면 쓴 것을 돌려준다(무료는 무료로, 질문권은 차감한 몫 그대로)
-      const charged = ai.enabled && cost > 0;
+      // 관리자는 차감하지 않는다(운영 점검용 전체 이용)
+      const charged = ai.enabled && cost > 0 && !(await commerce.isAdmin(userId));
       const usedFree = charged && (await commerce.useDailyFreeChat(userId, userMsgId));
       if (charged && !usedFree) await commerce.consumeCredits(userId, cost, 'AI 사주 상담', userMsgId, 'chat');
       const history = (

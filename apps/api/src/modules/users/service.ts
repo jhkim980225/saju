@@ -21,6 +21,7 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
 
   const toDto = (u: User): UserDto => {
     const premium = u.premiumUntil !== null && u.premiumUntil > Date.now();
+    // 관리자는 모든 유료 콘텐츠가 열려 있으므로(commerce.isPremium) 화면에도 전체 이용으로 알린다. 기간은 없다
     return {
       id: u.id,
       email: u.email,
@@ -30,7 +31,7 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
       credits: u.credits,
       marketingConsent: u.marketingConsent,
       pushEnabled: u.pushEnabled,
-      isPremium: premium,
+      isPremium: premium || u.role === 'admin',
       premiumUntil: premium ? new Date(u.premiumUntil!).toISOString() : null,
       createdAt: new Date(u.createdAt).toISOString(),
     };

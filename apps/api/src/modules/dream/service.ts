@@ -161,7 +161,7 @@ export function createDreamService(config: AppConfig, profiles: ProfileService, 
       const owner = await chartFor(userId, dto);
       const cost = config.AI_CHAT_CREDIT_COST;
       // AI 호출 전에 질문권을 먼저 차감(동시 요청으로 AI 비용을 부풀리는 것 방지) — 서비스 쪽 장애로 실패하면 무상으로 돌려준다
-      const charged = ai.enabled && cost > 0;
+      const charged = ai.enabled && cost > 0 && !(await commerce.isAdmin(userId)); // 관리자는 차감하지 않는다
       const refId = newId();
       if (charged) await commerce.consumeCredits(userId, cost, 'AI 꿈풀이', refId, 'dream');
       const result = ai.enabled

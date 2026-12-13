@@ -74,7 +74,7 @@ export function MyPage() {
                 <p className="text-lg font-semibold lg:text-xl">{t('common.honorific', { name: user!.nickname })}</p>
                 <p className="break-all text-sm text-ink-3">{user!.email ?? `${PROVIDER_LABEL[user!.provider] ?? user!.provider}로 로그인했어요`}</p>
               </div>
-              {user!.isPremium && <Badge tone="gold">플러스</Badge>}
+              {user!.role === 'admin' ? <Badge tone="gold">관리자 · 전체 이용</Badge> : user!.isPremium && <Badge tone="gold">플러스</Badge>}
             </div>
           ) : IS_TOSS ? (
             // 토스 미니앱에는 로그인 화면이 없다 — 토스 계정으로 자동으로 들어온다

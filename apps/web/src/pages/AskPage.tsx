@@ -278,7 +278,7 @@ export function AskPage() {
                 )}
               </ol>
             )}
-            {aiEnabled && wallet.data && wallet.data.credits < creditCost && !(freeChat && freeChat.remaining > 0) && <RewardedAdCard />}
+            {aiEnabled && user?.role !== 'admin' && wallet.data && wallet.data.credits < creditCost && !(freeChat && freeChat.remaining > 0) && <RewardedAdCard />}
             {lastUser && CRISIS_PATTERN.test(lastUser.content) && <p className="mt-4 rounded-xl bg-subtle p-3 text-sm text-info">{t('ask.crisisNote')}</p>}
             {send.error && !(send.error instanceof ApiError && send.error.code === 'INSUFFICIENT_CREDITS') && <p className="mt-3 text-sm text-danger">{friendlyMessage(send.error)}</p>}
             {(history.data?.length ?? 0) > 0 && (

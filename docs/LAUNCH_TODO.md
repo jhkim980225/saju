@@ -14,7 +14,7 @@
 1. ~~판매자 정보와 고객센터 연락처 표시~~: 2026-12-11 에 모두 넣었다(통신판매업 신고번호는 면제 기간이라 비워 둠).
 2. **네이버 로그인 검수**: 검수 전에는 멤버로 등록한 ID 만 로그인된다. 손님이 네이버 버튼을 누르면 실패하므로, 검수를 받거나 통과할 때까지 네이버 버튼을 숨긴다(4절).
 3. **환불 1건 시험**: 그로블 판매자 화면에서 환불했을 때 결제 내역이 '환불'로 바뀌고 권한이 회수되는지 본다(3절).
-4. **이메일 가입 결정**: 메일 발송이 아직 꺼져 있어 이메일 회원은 비밀번호 찾기 메일을 받지 못한다. 문의처는 생겼으므로(고객센터 이메일, 2026-12-13 문의하기 `/support`) 비밀번호를 잊은 회원은 문의로 안내할 수 있다. 메일 발송(MAIL_FROM)을 켜거나 이메일 가입을 닫는다(4절).
+4. ~~이메일 가입 결정~~: 2026-12-13 메일 발송을 켰다(`wrangler email sending enable daldalsaju.com` → `MAIL_FROM`). 이메일 가입은 인증번호 확인이 필수이고 비밀번호 찾기 메일이 간다(6절).
 5. **상표 확인**: 같은 이름의 서비스(`daldal.ai`)가 있다. 홍보를 시작하기 전에 KIPRIS 로 확인한다(2절).
 
 권장(홍보 전): GA4 측정 ID(유입·결제 전환 측정), 네이버 서치어드바이저 등록, 약관 법무 검토.
@@ -29,7 +29,7 @@
 | 구글 로그인 | 2026-12-09 연결(Cloud 프로젝트 `daldalsaju`, 동의 화면 프로덕션 게시) | 없음. 로고를 넣으려면 구글 브랜드 인증이 필요하다 |
 | 카카오톡 공유 | 2026-12-09 켬 | 없음 |
 | 검색 등록 | Google Search Console 소유 확인·sitemap 제출 완료(2026-12-09, 478개 발견) | 네이버 서치어드바이저 등록 |
-| 메일 발송(Cloudflare Email Service) | 코드·바인딩(`EMAIL`) 준비(2026-12-12). 발신 도메인 미등록이라 꺼짐 | 대시보드에서 `daldalsaju.com` 발신 도메인 등록 → `MAIL_FROM` 설정(6절). 없으면 이메일 회원이 비밀번호를 스스로 되찾을 수 없다 |
+| 메일 발송(Cloudflare Email Service) | 2026-12-13 켬(발신 도메인 `daldalsaju.com`, `MAIL_FROM`) | 받은편지함 도착·스팸함 여부 확인 |
 | 고객센터 이메일 | 2026-12-11 설정(`SUPPORT_EMAIL` 운영 비밀 값, `VITE_BIZ_EMAIL`) | 없음 |
 | 사업자 정보 | 2026-12-11 입력(상호·대표자·사업자등록번호·주소·전화, `apps/web/.env`) | 통신판매업 신고번호는 2027년 거래 50회를 넘으면 신고 뒤 추가 |
 | 분석(GA4 등) | 없음 | 측정 ID 발급 |
@@ -65,7 +65,7 @@
   5. `apps/api` 에서 `npx wrangler secret put KAKAO_SCOPES` → `profile_nickname,account_email` (또는 `wrangler.jsonc` vars 에 적고 배포). 1~4 를 마치기 전에 넣으면 카카오 로그인이 `KOE205` 로 막힌다.
   6. 운영에서 카카오 로그인 → 동의 화면(이메일 필수, 채널 추가 선택) 확인 → 관리자 회원 상세에 이메일이 보이는지 확인한다. 문제가 있으면 `npx wrangler secret delete KAKAO_SCOPES` 로 되돌린다.
 - [ ] (선택) 카카오 '연결 해제 웹훅' 설정: 카카오 쪽에서 연결을 끊은 회원 정보를 받는다. 지금은 설정하지 않았다.
-- [ ] **이메일 가입 유지 여부 결정**: 메일 발송과 고객센터 이메일이 모두 없어서 이메일 회원은 비밀번호를 잊으면 되찾을 수 없다. 이메일 가입을 닫고 소셜 로그인만 받을지, 메일(6절)을 켜고 유지할지 정한다.
+- [x] **이메일 가입 유지 여부 결정**(2026-12-13): 메일을 켜고 이메일 가입을 유지한다(6절).
 
 ## 5. 검색·유입
 
@@ -79,10 +79,10 @@
 
 Cloudflare Email Service(Workers 유료 요금제, 월 3,000통 포함)로 보낸다. Worker 의 메일 바인딩(`EMAIL`)은 `wrangler.jsonc` 에 들어 있고, `MAIL_FROM` 을 넣어야 켜진다. 켜지면 가입 이메일 인증이 필수가 되고 비밀번호 재설정 메일이 동작한다. 자세한 절차와 오류 code: [ENV_KEYS.md](./ENV_KEYS.md) §6.
 
-- [ ] Cloudflare 대시보드 > Compute > Email Service > Email Sending > **Onboard Domain** 에서 `daldalsaju.com` 등록. 발송용 DNS 레코드는 자동으로 추가된다. 도메인 상태가 발송 가능으로 바뀌는지 확인한다.
-- [ ] DNS 에 기존 DMARC 레코드(`_dmarc` TXT)가 있으면 하나만 남았는지, 정책(`p=`)이 발송을 막지 않는지 확인한다.
-- [ ] `apps/api` 에서 `npx wrangler secret put MAIL_FROM` → `달달사주 <no-reply@daldalsaju.com>` (또는 `wrangler.jsonc` vars 에 적고 배포). 메일 바인딩이 들어간 코드가 먼저 배포돼 있어야 한다.
-- [ ] `/api/v1/config` 의 `features.mail`·`auth.emailVerification` 이 `true` 인지 보고, 본인 메일로 가입 인증번호와 비밀번호 찾기 메일을 받아 본다. 오지 않으면 `npx wrangler tail dalbit-saju` 의 `E_…` code 를 보고, 바로 못 고치면 `npx wrangler secret delete MAIL_FROM` 으로 끈다.
+- [x] (2026-12-13, `npx wrangler email sending enable daldalsaju.com` 으로 등록. DKIM `cf-bounce._domainkey`·DMARC `p=reject` 레코드가 자동으로 생겼다) Cloudflare 대시보드 > Compute > Email Service > Email Sending > **Onboard Domain** 에서 `daldalsaju.com` 등록. 발송용 DNS 레코드는 자동으로 추가된다. 도메인 상태가 발송 가능으로 바뀌는지 확인한다.
+- [x] DNS 에 기존 DMARC 레코드(`_dmarc` TXT)가 있으면 하나만 남았는지, 정책(`p=`)이 발송을 막지 않는지 확인한다.
+- [x] (2026-12-13) `apps/api` 에서 `npx wrangler secret put MAIL_FROM` → `달달사주 <no-reply@daldalsaju.com>` (또는 `wrangler.jsonc` vars 에 적고 배포). 메일 바인딩이 들어간 코드가 먼저 배포돼 있어야 한다.
+- [ ] (2026-12-13 `features.mail`·`auth.emailVerification` 참 확인, 고객센터 주소로 시험 메일·가입 인증번호 발송 요청 성공, 오류 로그 없음. 받은편지함 도착은 운영자가 확인) `/api/v1/config` 의 `features.mail`·`auth.emailVerification` 이 `true` 인지 보고, 본인 메일로 가입 인증번호와 비밀번호 찾기 메일을 받아 본다. 오지 않으면 `npx wrangler tail dalbit-saju` 의 `E_…` code 를 보고, 바로 못 고치면 `npx wrangler secret delete MAIL_FROM` 으로 끈다.
 
 ## 7. 앱 출시(보류 중)
 

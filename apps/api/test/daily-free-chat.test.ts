@@ -14,7 +14,7 @@ import type { App } from '../src/app.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { createDb, runMigrations } from '../src/db/local.js';
-import { creditLedger, dailyFreeChats } from '../src/db/schema.js';
+import { creditLedger, dailyFreeChats, users } from '../src/db/schema.js';
 import { seedProducts } from '../src/db/seed.js';
 import { chatContextText, type AiFailure, type AiService } from '../src/modules/ai/service.js';
 import { ruleBasedAnswer } from '../src/modules/chat/service.js';
@@ -235,5 +235,28 @@ describe('상담 맞춤 정보(context)', () => {
     expect(ruleBasedAnswer(chart, plain, 'full', '서윤', 'private')).toBe(ruleBasedAnswer(chart, plain, 'full', '서윤'));
     // 질문에 주제가 있으면 질문을 따른다
     expect(ruleBasedAnswer(chart, '연애운이 궁금해요', 'full', '서윤', 'money')).toBe(ruleBasedAnswer(chart, '연애운이 궁금해요', 'full', '서윤'));
+  });
+});
+
+describe('관리자는 모든 기능을 연다', () => {
+  it('질문권·무료 질문 없이 AI 상담을 계속 쓰고, 유료 콘텐츠가 전체 이용으로 열린다', async () => {
+    const m = await member(0);
+    await db.update(users).set({ role: 'admin' }).where(eq(users.id, m.userId));
+    for (let i = 0; i < 3; i++) {
+      const r = await ask(m);
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ usedFree: false, creditsLeft: 0, generator: 'ai' });
+    }
+    // 무료 질문도 질문권도 쓰지 않는다
+    expect(await freeRows(m.userId)).toHaveLength(0);
+    expect(await db.select().from(creditLedger).where(eq(creditLedger.userId, m.userId))).toHaveLength(0);
+    expect(await app.ctx.services.commerce.isPremium(m.userId)).toBe(true);
+    expect(await app.ctx.services.commerce.isAdmin(m.userId)).toBe(true);
+  });
+
+  it('일반 회원은 그대로 — 전체 이용이 아니다', async () => {
+    const m = await member(0);
+    expect(await app.ctx.services.commerce.isPremium(m.userId)).toBe(false);
+    expect(await app.ctx.services.commerce.isAdmin(m.userId)).toBe(false);
   });
 });

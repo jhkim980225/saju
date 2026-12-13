@@ -40,6 +40,7 @@ import { Badge, Button, Card, Chip, EmptyState, IconButton, PageHeader, cx, type
 import { qk, useConfig, useProfiles, useWallet } from '@/hooks/queries';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
+import { useSession } from '@/lib/session';
 import { usePurchase } from '@/hooks/usePurchase';
 import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { uuid } from '@/lib/uuid';
@@ -480,6 +481,8 @@ export function DreamAskPage() {
   const qc = useQueryClient();
   const config = useConfig();
   const wallet = useWallet();
+  // 관리자는 질문권을 쓰지 않으므로 보상형 광고 카드를 띄우지 않는다
+  const isAdmin = useSession((s) => s.user?.role === 'admin');
   const profiles = useProfiles();
   const purchase = usePurchase();
   const [params, setParams] = useSearchParams();
@@ -628,7 +631,7 @@ export function DreamAskPage() {
           </form>
         </div>
 
-        {aiEnabled && wallet.data && wallet.data.credits < creditCost && <RewardedAdCard />}
+        {aiEnabled && !isAdmin && wallet.data && wallet.data.credits < creditCost && <RewardedAdCard />}
 
         {result && <DreamResult ref={resultRef} result={result} />}
 
