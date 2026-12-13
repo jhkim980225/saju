@@ -146,24 +146,31 @@ export function evaluateFortune(chart: SajuChart, target: { stem: number; branch
   }
 
   // 카테고리별 보정
-  const tg = [pillar.stemTenGod, pillar.branchTenGod];
-  const groups = tg.map((t) => TEN_GOD_GROUP[t]);
-  const count = (g: string) => groups.filter((x) => x === g).length;
-  const has = (t: TenGod) => tg.includes(t);
+  // 운의 두 글자(천간·지지 본기)의 십신과 용신 적합도.
+  // 기신인 글자가 가져온 십신은 그 분야를 '움직이게' 하지만 도움이 되지 않으므로(예: 신약한 사주에 기신인 재성이 들어오면 돈 문제로 부담이 커진다)
+  // 그 글자로는 분야 가산점을 주지 않는다(lift·hasLift). 감점(count·has)은 그대로 둔다.
+  const chars = [
+    { tg: pillar.stemTenGod, fit: fit.stem },
+    { tg: pillar.branchTenGod, fit: fit.branch },
+  ];
+  const count = (g: string) => chars.filter((c) => TEN_GOD_GROUP[c.tg] === g).length;
+  const lift = (g: string) => chars.filter((c) => TEN_GOD_GROUP[c.tg] === g && c.fit !== 'gisin').length;
+  const has = (t: TenGod) => chars.some((c) => c.tg === t);
+  const hasLift = (t: TenGod) => chars.some((c) => c.tg === t && c.fit !== 'gisin');
   const male = chart.input.gender === 'male';
   const weak = chart.strength.score < 42;
   const natalHasJeonggwan = chart.tenGodCount.정관 > 0;
   const negDay = interactions.filter((i) => i.with === 'day' && i.tone === 'negative').length;
   const negMonth = interactions.filter((i) => i.with === 'month' && i.tone === 'negative').length;
 
-  const wealth = base + count('재성') * (weak ? 5 : 10) + count('식상') * 5 - count('비겁') * 6 - (has('겁재') ? 3 : 0) - count('인성') * 2;
-  let love = base + (male ? count('재성') * 10 + (has('정재') ? 2 : 0) - count('비겁') * 4 : count('관성') * 10 + (has('정관') ? 2 : 0) - (has('상관') ? 4 : 0));
+  const wealth = base + lift('재성') * (weak ? 5 : 10) + lift('식상') * 5 - count('비겁') * 6 - (has('겁재') ? 3 : 0) - count('인성') * 2;
+  let love = base + (male ? lift('재성') * 10 + (hasLift('정재') ? 2 : 0) - count('비겁') * 4 : lift('관성') * 10 + (hasLift('정관') ? 2 : 0) - (has('상관') ? 4 : 0));
   if (isDohwa) love += 8;
   if (dayRel('육합') || dayRel('반합')) love += 6;
   if (dayRel('충')) love -= 8;
-  const career = base + count('관성') * 9 + (has('정관') ? 3 : 0) + count('인성') * 6 + (has('식신') ? 4 : 0) - (has('상관') && natalHasJeonggwan ? 6 : 0) + (isYeokma ? 3 : 0);
+  const career = base + lift('관성') * 9 + (hasLift('정관') ? 3 : 0) + lift('인성') * 6 + (hasLift('식신') ? 4 : 0) - (has('상관') && natalHasJeonggwan ? 6 : 0) + (isYeokma ? 3 : 0);
   const health = 55 + (STAGE_ENERGY[pillar.twelveStage] - 6) * 3 - negDay * 6 - negMonth * 4 - (fit.stem === 'gisin' ? 4 : 0) - (fit.branch === 'gisin' ? 4 : 0) + (fit.stem === 'yongsin' ? 4 : 0);
-  const study = base + count('인성') * 10 + (has('식신') ? 6 : 0) + (has('상관') ? 3 : 0) + (isMunchang ? 8 : 0) - count('재성') * 4;
+  const study = base + lift('인성') * 10 + (hasLift('식신') ? 6 : 0) + (hasLift('상관') ? 3 : 0) + (isMunchang ? 8 : 0) - count('재성') * 4;
 
   const h = hashSeed(`${seed}|${pillar.ganzhi.index}|${ds}`);
   const jitter = (k: number) => (((h >>> (k * 3)) & 7) - 3); // -3 ~ +4

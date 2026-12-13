@@ -1,6 +1,6 @@
 # 운세 (오늘의 운세 · 신년운세 화면)
 
-> 기준일: 2026-11-26(이달의 흐름은 2026-12-03). `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §3·§4.3과 §22 중 이 도메인 항목을 대체한다. 유료 신년운세 리포트(`/reports/:id`)와 상품 규칙은 [reports.md](reports.md)에 있다.
+> 기준일: 2026-11-26(이달의 흐름은 2026-12-03, 본문과 분야 점수 맞추기는 2026-12-13). `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §3·§4.3과 §22 중 이 도메인 항목을 대체한다. 유료 신년운세 리포트(`/reports/:id`)와 상품 규칙은 [reports.md](reports.md)에 있다.
 
 ## 목적
 
@@ -69,7 +69,7 @@
 | 권한 | `apps/api/src/modules/reports/service.ts`(`yearlyUnlocked`) |
 | 계산 엔진 | `packages/saju-core/src/fortune.ts`(운 평가), `packages/saju-core/src/luck.ts`(세운·월운·일진) |
 | 푸시 | `apps/api/src/jobs/dailyPush.ts` |
-| 테스트 | `apps/api/test/profile-report-fixes.test.ts`(상품 없는 연도), `apps/web/src/lib/__tests__/core.test.ts`(대상 연도 경계), `apps/api/test/plain-daily-yearly.test.ts`, `apps/api/test/daily-extras.test.ts`(덧붙임 칸), `apps/api/test/plain-fortune.test.ts`, `apps/api/test/api.test.ts`('오늘의 운세'), `apps/api/test/fortune-month.test.ts`(이달의 흐름), `apps/web/src/pages/__tests__/TodayMonthFlow.test.tsx`, `apps/web/src/pages/__tests__/TodayDailySections.test.tsx`(선택 칸이 있을 때·없을 때), `e2e/today.spec.ts`, `e2e/content.spec.ts`(신년운세) |
+| 테스트 | `apps/api/test/profile-report-fixes.test.ts`(상품 없는 연도), `apps/web/src/lib/__tests__/core.test.ts`(대상 연도 경계), `apps/api/test/plain-daily-yearly.test.ts`, `apps/api/test/daily-extras.test.ts`(덧붙임 칸), `apps/api/test/daily-consistency.test.ts`(한눈에 보는 오늘·분야 점수·본문이 어긋나지 않는지, 48명 × 120일), `packages/saju-core/test/analysis.test.ts`('운세 평가'), `apps/api/test/plain-fortune.test.ts`, `apps/api/test/api.test.ts`('오늘의 운세'), `apps/api/test/fortune-month.test.ts`(이달의 흐름), `apps/web/src/pages/__tests__/TodayMonthFlow.test.tsx`, `apps/web/src/pages/__tests__/TodayDailySections.test.tsx`(선택 칸이 있을 때·없을 때), `e2e/today.spec.ts`, `e2e/content.spec.ts`(신년운세) |
 
 ## API / 데이터 모델
 
@@ -97,6 +97,14 @@
   - `helper`: 행운 오행을 일간 기준 십성 묶음으로 바꿔 그 묶음이 가리키는 사람(비겁: 오래된 친구·동료, 식상: 후배·생각을 나누는 사람, 재성: 실속을 챙기는 사람, 관성: 원칙이 분명한 사람·상사, 인성: 조언해 주는 윗사람)을 고른다. 이유의 첫 문장이 묶음 이름과 뜻을 밝힌다.
   - `closing`: 등급별 한 문장 + 일진 천간의 십성 묶음별(오늘 조언과 이어지는) 한 문장, 모두 두 문장이다.
   - 문구는 화면에 이름 없이 보일 수 있어 '님'을 쓰지 않는다. 문체 검사(`plain-tone.test.ts`)와 화면 글 검사(`plain-daily-yearly.test.ts`)가 이 칸도 본다.
+- **본문과 '한눈에 보는 오늘'·분야 점수 맞추기**(2026-12-13, `reading.ts` 의 `alignDaily`, 표는 `content/plainFortune.ts` 의 `DAILY_LEAD_DOMAINS`·`DAILY_HIGHLIGHT_DOMAINS`·`DAILY_GRADE_TEXT_DOMAIN`). 같은 사람·같은 날의 문장이 서로 반대로 말하지 않게 한다.
+  1. 본문(`why` — 첫 문단과 하이라이트 문장 최대 2개)이 분야(돈·연애·일·건강·공부)를 좋게 말하는지 조심하라고 말하는지 모은다. 첫 문단은 조심할 날·쉬어 가는 날(lineLow)이거나 천간이 기신이면 그 기운의 분야를 조심 쪽으로, 그 밖에는 좋게 본다(예: 정재 → 돈, 정관 → 일, 정인 → 공부). 하이라이트는 문장마다 정한 방향과 분야를 쓴다(원진 → 연애 조심, 지지 기신 → 건강 조심, 문창 → 공부 좋음 등). 한 분야에 두 말이 다 있으면 조심 쪽으로 본다.
+  2. 조심하라고 한 분야의 점수는 69 이하(높음 구간 아님), 좋다고 한 분야는 50 이상(낮음 구간 아님)으로 맞춘다. 총운 점수·등급은 바꾸지 않는다(이달의 흐름과 같은 값 유지).
+  3. **잘 풀리는 일**은 조심하라고 하지 않은 분야 가운데 점수가 가장 높은 것이고, 조심하라고 한 분야는 그보다 1점 이상 낮게 맞춘다(분야별 운 카드의 1등과 같다). 문장은 점수 구간을 따른다: 높음(70 이상) '돈 관리나 거래가 순조로운 편이에요' 같은 `CATEGORY_PLAIN.good`, 보통(50~69) '돈은 큰 기복 없이 무난한 편이에요', 낮음이거나 고를 분야가 없으면 '두드러지게 앞서는 분야는 없어요. …'. 예전에는 50점만 넘으면 '순조로운 편'이라고 했다.
+  4. **조심할 일**은 좋다고 하지 않은 분야 가운데 점수가 가장 낮은 것(잘 풀리는 일 제외)이고, 좋다고 한 분야는 그보다 높게 맞춘다. 그 분야도 70점 이상이면 분야 주의 문장을 쓰지 않고, 본문에 조심하라는 말이 없고 조심할 날·쉬어 가는 날이 아닐 때만 '크게 조심할 일은 없어요', 아니면 '결정은 한 번 더 확인한 뒤에 내리세요'다.
+  5. 등급별 한 줄(`headline`)·본문(`message`) 후보 가운데 분야를 말하는 문장(낱말로 찾음)이 위와 반대 방향이면 빼고 고른다(예: 돈이 잘 풀리는 일인 날의 '돈을 쓰기 전에 한 번 더 생각해 보세요', 건강이 조심할 일인 날의 '몸과 마음이 가볍고').
+  - 엔진(`packages/saju-core/src/fortune.ts`)도 고쳤다: 운의 글자가 기신이면 그 글자의 십신이 주던 분야 가산점(재성 → 재물·남성 애정, 관성 → 직장·여성 애정, 인성 → 직장·학업, 식상 → 재물·직장·학업)을 주지 않는다. 감점은 그대로다. 신약한 사주에 기신인 재성이 들어오는 날 재물 점수가 오르던 것이 모순의 뿌리였다.
+  - 본문 문장(`TEN_GOD_PLAIN.line`·`lineLow`, `FORTUNE_TEMPLATES.highlights`·`dailyHeadline`·`dailyMessage`)을 고치면 위 표도 같이 고친다. `daily-consistency.test.ts` 는 표와 별도로 본문 낱말('빠듯', '서운함', '기본 컨디션' 등)로도 잘 풀리는 일을 검사한다.
 - AI 비용은 0원이다([COSTS.md §2](../COSTS.md)).
 - 화면 제목의 요일은 `weekdayOf()` 로 구해 브라우저 시간대와 무관하다(QA BUG-04 해결).
 
@@ -134,3 +142,4 @@
 5. 문서만 고침(2026-11-26): 옛 FEATURES §4.3 은 "`/yearly` 는 대표 프로필로 넘긴다"고 적었다. FEATURES.md 를 기능 문서로 나누면서 그 설명은 없어졌고, 이 문서 「신년운세 화면」 1번이 코드와 같다(마지막으로 고른 프로필 → 대표 → 첫 번째).
 6. 남김(다른 영역): **푸시는 꺼져 있다**. 같은 오늘의 운세를 매일 08:00 KST 에 보내는 푸시는 FCM 키가 없어 동작하지 않는다(앱 전용). 자세한 내용은 [push.md](push.md).
 7. QA 이력(모두 해결, [QA.md §3](../QA.md)): BUG-04(미주 시간대에서 요일이 하루 밀림), BUG-05(1월부터 신년운세 진입로가 다음 해로 넘어감), BUG-02(프로필 수정 뒤 오늘·신년 캐시가 남음).
+8. 해결(2026-12-13): **잘 풀리는 일과 본문이 반대로 말함**. 1990-01-01 비회원, 2026-12-13(辛酉, 정재·정재가 모두 기신)에 잘 풀리는 일은 '돈 관리나 거래가 순조로운 편이에요', 본문은 '돈과 일을 꼼꼼히 따지느라 마음이 빠듯해지기 쉬워요 … 기신에 해당해'였다. 원인은 셋이었다: 잘 풀리는 일을 본문과 무관하게 점수 1등 분야로 골랐고, 50점(보통 구간)부터 '순조로운 편'이라고 했으며, 엔진이 기신인 재성에도 재물 가산점을 줬다. 위 「본문과 '한눈에 보는 오늘'·분야 점수 맞추기」로 고쳤다.

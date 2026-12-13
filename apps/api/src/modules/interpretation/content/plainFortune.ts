@@ -5,7 +5,7 @@
  *   처음 나온 용어의 뜻은 화면 단위로 reading.ts 의 defineTerms 가 붙인다. term 은 '사주로 보면'에 모으는 짧은 이름이다.
  * - 조심할 이야기는 "이렇게 하면 괜찮다"까지 한 문단에. 충·원진을 이별·사고로 단정하지 않는다.
  */
-import { BRANCHES, ELEMENTS, STEMS, mod, type CompatibilityFactor, type Element, type FortuneGrade, type SajuChart } from '@saju/core';
+import { BRANCHES, ELEMENTS, STEMS, mod, type CompatibilityFactor, type Element, type FortuneGrade, type FortuneHighlight, type SajuChart, type TenGod } from '@saju/core';
 import type { DailyCategory, ScoreBand } from './types.js';
 
 export const DAY_GRADE_PLAIN: Record<FortuneGrade, string> = { great: '아주 좋은 날', good: '좋은 날', normal: '무난한 날', caution: '조심할 날', bad: '쉬어 가는 날' };
@@ -18,6 +18,68 @@ export const CATEGORY_PLAIN: Record<DailyCategory, { label: string; good: string
   career: { label: '일', good: '업무에 힘이 실리는 날이에요', watch: '일에서 실수가 없는지 한 번 더 살펴 주세요' },
   health: { label: '건강', good: '몸이 가볍고 컨디션이 좋은 편이에요', watch: '쉽게 지칠 수 있으니 무리하지 마세요' },
   study: { label: '공부', good: '공부와 배움에 집중하기 좋아요', watch: '집중이 흩어지기 쉬우니 짧게 끊어서 하세요' },
+};
+
+/**
+ * '한눈에 보는 오늘'의 잘 풀리는 일 — 그 분야 점수 구간(높음 70 이상 · 보통 50~69 · 낮음 50 미만)에 맞춘 말.
+ * 높음이면 CATEGORY_PLAIN.good, 보통이면 mid, 낮음이면 분야를 내세우지 않는다(그 분야 줄이 '서운함이 생기기 쉬워요'인데 잘 풀린다고 하지 않게).
+ */
+export const DAILY_BEST_TEXT = {
+  /** labelTopic: 조사를 붙인 분야 이름(예: '돈은') */
+  mid: (labelTopic: string) => `${labelTopic} 큰 기복 없이 무난한 편이에요`,
+  /** 다섯 분야가 모두 낮음 구간이거나 본문이 모두 조심하라고 한 날 */
+  none: '두드러지게 앞서는 분야는 없어요. 하던 일을 차분히 이어 가면 되는 날이에요',
+} as const;
+/** '한눈에 보는 오늘'의 조심할 일 — 조심할 분야를 하나로 고를 수 없는 날 */
+export const DAILY_WATCH_NONE = '결정은 한 번 더 확인한 뒤에 내리세요';
+
+/**
+ * 오늘의 운세 본문이 어느 분야를 좋게(+1)·조심스럽게(-1) 말하는지.
+ * reading.ts 의 alignDaily 가 이 표로 '한눈에 보는 오늘'(잘 풀리는 일·조심할 일)과 분야별 점수를 본문에 맞춘다.
+ * 문장(tenGods.ts 의 TEN_GOD_PLAIN, fortuneTemplates.ts 의 highlights·dailyHeadline·dailyMessage)을 고치면 이 표도 같이 고친다.
+ * 회귀 테스트: apps/api/test/daily-consistency.test.ts
+ */
+/** 운의 첫 문단 — theme: 그 기운의 이름('성실·저축' 등)이 가리키는 분야, line: 무난한 날 이상의 경향 문장, low: 조심할 날·쉬어 가는 날의 경향 문장(lineLow) */
+export const DAILY_LEAD_DOMAINS: Record<TenGod, { theme: DailyCategory[]; line: DailyCategory[]; low: DailyCategory[] }> = {
+  비견: { theme: [], line: ['career'], low: ['wealth'] }, // 동료와 함께할 일 / 몫을 나누는 문제
+  겁재: { theme: [], line: [], low: ['wealth'] }, // 지출이 늘기 쉬워요
+  식신: { theme: [], line: [], low: ['career'] }, // 할 일을 미루기 쉬워요
+  상관: { theme: [], line: [], low: ['love'] }, // 말이 날카롭게 들리기 쉬워요
+  편재: { theme: ['wealth'], line: [], low: ['wealth', 'health'] }, // 사업·재물 / 돈과 체력을 많이 쓰기 쉬워요
+  정재: { theme: ['wealth'], line: [], low: ['wealth', 'career'] }, // 성실·저축 / 돈과 일을 꼼꼼히 따지느라 빠듯
+  편관: { theme: ['career'], line: [], low: ['career'] }, // 시험·단련 / 할 일과 부담이 한꺼번에 몰리기 쉬워요
+  정관: { theme: ['career'], line: [], low: ['career'] }, // 인정·책임 / 책임감 때문에 부담
+  편인: { theme: ['study'], line: [], low: ['health'] }, // 탐구·직관 / 생각이 많아지고 예민해지기 쉬워요
+  정인: { theme: ['study'], line: [], low: ['career'] }, // 배움·도움 / 실행이 늦어지기 쉬워요
+};
+/** 하이라이트 문장(fortuneTemplates.ts 의 highlights)의 방향과 분야. 분야를 말하지 않는 문장도 방향은 적는다(조심하라는 말이 있으면 '크게 조심할 일은 없어요'를 쓰지 않는다) */
+export const DAILY_HIGHLIGHT_DOMAINS: Record<FortuneHighlight, { tone: 1 | -1; domains: DailyCategory[] }> = {
+  yongsin_stem: { tone: 1, domains: [] },
+  yongsin_branch: { tone: 1, domains: [] },
+  gisin_stem: { tone: -1, domains: [] },
+  gisin_branch: { tone: -1, domains: ['health'] }, // 기본 컨디션부터 챙기는 것이 좋아요
+  stem_combine_day: { tone: 1, domains: ['career'] }, // 힘을 모아 일하기 좋은 때
+  stem_clash_day: { tone: -1, domains: ['love'] }, // 의견이 갈리면 맞서기보다 끝까지 들어 보세요
+  branch_combine_day: { tone: 1, domains: ['love'] }, // 가까운 사람과 뜻이 잘 맞는 때
+  branch_clash_day: { tone: -1, domains: [] },
+  branch_punish_day: { tone: -1, domains: ['health'] }, // 마음이 예민해지기 쉬우니
+  branch_wonjin_day: { tone: -1, domains: ['love'] }, // 가까운 사이에 작은 서운함
+  branch_clash_month: { tone: -1, domains: ['career'] }, // 직장이나 주변 환경에 변화
+  dohwa: { tone: 1, domains: ['love'] },
+  yeokma: { tone: 1, domains: [] },
+  hwagae: { tone: 1, domains: ['study'] },
+  cheoneul: { tone: 1, domains: [] },
+  munchang: { tone: 1, domains: ['study'] },
+  yangin: { tone: -1, domains: [] },
+  gongmang: { tone: -1, domains: [] },
+};
+/** 등급별 한 줄(dailyHeadline)·본문(dailyMessage)이 분야를 말하는지 — 낱말로 찾는다. 방향은 등급으로 정한다(아주 좋은 날·좋은 날 +1, 조심할 날·쉬어 가는 날 -1) */
+export const DAILY_GRADE_TEXT_DOMAIN: Record<DailyCategory, RegExp> = {
+  wealth: /돈|지출|지갑/,
+  love: /말 한마디|감정|다툼|오해|연인/,
+  career: /함께 일하는|회의|발표/,
+  health: /컨디션|몸과 마음|잠자리/,
+  study: /공부|시험/,
 };
 
 /** 신년운세 '한눈에 보는 ○○년' — 가장 좋은 분야·조심할 분야 */

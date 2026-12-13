@@ -8,6 +8,11 @@ import { YEARLY_CATEGORY } from './content/fortuneTemplates.js';
 import { TEN_GOD_PLAIN } from './content/tenGods.js';
 import {
   CATEGORY_PLAIN,
+  DAILY_BEST_TEXT,
+  DAILY_GRADE_TEXT_DOMAIN,
+  DAILY_HIGHLIGHT_DOMAINS,
+  DAILY_LEAD_DOMAINS,
+  DAILY_WATCH_NONE,
   COMPAT_ADVICE_SUMMARY,
   COMPAT_CATEGORY_PLAIN,
   DAY_GRADE_PLAIN,
@@ -710,6 +715,10 @@ const HIGHLIGHT_SAID_BY: Partial<Record<FortuneHighlight, TenGod[]>> = { cheoneu
 
 /** 첫 문단에 녹인 것을 뺀 하이라이트 — 사주와 맞는지(용신·기신)를 먼저 */
 function restHighlights(ev: FortuneEvaluation, folded: FortuneHighlight[], max: number, told: TenGod[] = [ev.pillar.stemTenGod]): string[] {
+  return restHighlightKeys(ev, folded, max, told).map((h) => FORTUNE_TEMPLATES.highlights[h]);
+}
+
+function restHighlightKeys(ev: FortuneEvaluation, folded: FortuneHighlight[], max: number, told: TenGod[] = [ev.pillar.stemTenGod]): FortuneHighlight[] {
   const alreadySaid = (h: FortuneHighlight) =>
     folded.includes(h) ||
     (HIGHLIGHT_SAID_BY[h] ?? []).some((t) => told.includes(t)) ||
@@ -717,7 +726,7 @@ function restHighlights(ev: FortuneEvaluation, folded: FortuneHighlight[], max: 
     (h === 'branch_clash_month' && ev.highlights.includes('branch_clash_day'));
   const rest = ev.highlights.filter((h) => !alreadySaid(h));
   const fitFirst = [...rest.filter((h) => /^(yongsin|gisin)/.test(h)), ...rest.filter((h) => !/^(yongsin|gisin)/.test(h))];
-  return fitFirst.slice(0, max).map((h) => FORTUNE_TEMPLATES.highlights[h]);
+  return fitFirst.slice(0, max);
 }
 
 /** 행운 아이템 — 숫자는 따로 보여 주므로 빼고, 괄호 속 한자는 지운다 */
@@ -776,28 +785,101 @@ function dailyExtras(chart: SajuChart, ev: FortuneEvaluation, seed: string): Pic
   };
 }
 
+const DAILY_CATS: DailyCategory[] = ['wealth', 'love', 'career', 'health', 'study'];
+
+interface DailyAlignment {
+  /** 본문에 맞춘 분야 점수 — 총운은 바꾸지 않는다 */
+  scores: Record<DailyCategory, number>;
+  /** 잘 풀리는 일 — 본문이 조심하라고 하지 않은 분야 가운데 점수가 가장 높은 것 */
+  best: DailyCategory | null;
+  /** 조심할 일 — 본문이 좋다고 하지 않은 분야 가운데 점수가 가장 낮은 것(best 제외) */
+  watch: DailyCategory | null;
+  warned: Set<DailyCategory>;
+  praised: Set<DailyCategory>;
+  /** 본문에 조심하라는 말이 하나라도 있는지(분야를 말하지 않는 문장 포함) */
+  anyWarning: boolean;
+}
+
+/**
+ * 오늘의 운세 본문(첫 문단 + 하이라이트 문장)과 '한눈에 보는 오늘'·분야별 점수를 맞춘다.
+ * 예전에는 잘 풀리는 일을 점수 1등 분야로만 골라, 본문이 "재물 기운이 기신이라 빠듯하다"고 한 날에도 "돈 관리나 거래가 순조로운 편"이 나왔다.
+ * 1. 본문이 분야마다 무엇을 말하는지 모은다(DAILY_LEAD_DOMAINS·DAILY_HIGHLIGHT_DOMAINS). 조심하라는 말과 좋다는 말이 함께 있으면 조심 쪽으로 본다.
+ * 2. 조심하라고 한 분야는 높음 구간(70 이상)에 두지 않고(69 이하), 좋다고 한 분야는 낮음 구간(50 미만)에 두지 않는다(50 이상).
+ * 3. 잘 풀리는 일은 조심하라고 하지 않은 분야 중 최고점, 조심하라고 한 분야는 그보다 낮게 맞춘다(화면의 분야 순위도 같게).
+ * 4. 조심할 일은 좋다고 하지 않은 분야 중 최저점, 좋다고 한 분야는 그보다 높게 맞춘다.
+ */
+function alignDaily(ev: FortuneEvaluation, shown: FortuneHighlight[]): DailyAlignment {
+  const lowDay = ev.grade === 'caution' || ev.grade === 'bad';
+  const lead = DAILY_LEAD_DOMAINS[ev.pillar.stemTenGod];
+  // 첫 문단: 낮은 날은 lineLow, 천간이 기신이면 '큰일은 한 번 더 살피고' — 그 기운의 분야를 조심 쪽으로 말한다
+  const leadWarn = lowDay || ev.fit.stem === 'gisin';
+  const signals: { tone: 1 | -1; domains: DailyCategory[] }[] = [
+    { tone: leadWarn ? -1 : 1, domains: [...lead.theme, ...(lowDay ? lead.low : lead.line)] },
+    ...shown.map((h) => DAILY_HIGHLIGHT_DOMAINS[h]),
+  ];
+  const warned = new Set<DailyCategory>();
+  const praised = new Set<DailyCategory>();
+  for (const sg of signals) for (const d of sg.domains) (sg.tone < 0 ? warned : praised).add(d);
+  for (const d of warned) praised.delete(d);
+  const anyWarning = signals.some((sg) => sg.tone < 0);
+
+  const scores = Object.fromEntries(DAILY_CATS.map((k) => [k, ev.scores[k]])) as Record<DailyCategory, number>;
+  for (const d of warned) scores[d] = Math.min(scores[d], 69);
+  for (const d of praised) scores[d] = Math.max(scores[d], 50);
+
+  const argBy = (pool: DailyCategory[], better: (a: number, b: number) => boolean) =>
+    pool.reduce<DailyCategory | null>((acc, k) => (acc === null || better(scores[k], scores[acc]) ? k : acc), null);
+  const best = argBy(DAILY_CATS.filter((k) => !warned.has(k)), (a, b) => a > b);
+  if (best) for (const d of warned) scores[d] = Math.max(10, Math.min(scores[d], scores[best] - 1));
+  const watch = argBy(DAILY_CATS.filter((k) => !praised.has(k) && k !== best), (a, b) => a < b);
+  if (watch) for (const d of praised) scores[d] = Math.max(scores[d], Math.min(scores[watch] + 1, best ? scores[best] : 98));
+  return { scores, best, watch, warned, praised, anyWarning };
+}
+
+/** 등급별 한 줄·본문 후보 가운데 맞춘 분야 점수·잘 풀리는 일·조심할 일과 어긋나는 문장을 뺀다(예: 돈이 잘 풀리는 일인 날의 '돈을 쓰기 전에 한 번 더 생각해 보세요') */
+function alignedPool(pool: readonly string[], grade: FortuneGrade, a: DailyAlignment, watchSaid: boolean): readonly string[] {
+  const tone = grade === 'great' || grade === 'good' ? 1 : grade === 'caution' || grade === 'bad' ? -1 : 0;
+  if (!tone) return pool;
+  const clash = (text: string) =>
+    DAILY_CATS.some((k) => {
+      if (!DAILY_GRADE_TEXT_DOMAIN[k].test(text)) return false;
+      return tone < 0 ? k === a.best || band(a.scores[k]) === 'high' || a.praised.has(k) : (watchSaid && k === a.watch) || band(a.scores[k]) === 'low' || a.warned.has(k);
+    });
+  const ok = pool.filter((x) => !clash(x));
+  return ok.length ? ok : pool;
+}
+
 /** 오늘의 운세. rawName 은 프로필(또는 비회원 입력) 이름 — 있으면 "서윤님," 하고 부른다 */
 export function buildDailyFortune(chart: SajuChart, date: { year: number; month: number; day: number }, profileId: string | null, rawName: string | null = null): DailyFortuneDto {
   const name = displayName(rawName);
   const dp = dayPillarOf(date);
   const dateStr = `${date.year}-${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`;
   const seed = `${dateStr}|${chart.birthUtc}`;
-  const ev = evaluateFortune(chart, dp, seed);
-  const tg = TEN_GOD_CONTENT[ev.pillar.stemTenGod];
-  const cats: DailyCategory[] = ['wealth', 'love', 'career', 'health', 'study'];
-  const categories = cats.map((k) => ({
-    key: k,
-    label: CATEGORY_PLAIN[k].label,
-    score: ev.scores[k],
-    message: pick(FORTUNE_TEMPLATES.dailyCategory[k][band(ev.scores[k])], `${seed}|${k}`),
-  }));
-  const ranked = [...categories].sort((x, y) => y.score - x.score);
-  const top = ranked[0]!;
-  const low = ranked[ranked.length - 1]!;
+  const raw = evaluateFortune(chart, dp, seed);
+  const tg = TEN_GOD_CONTENT[raw.pillar.stemTenGod];
   const advice = pick(tg.dailyAdvice, `${seed}|advice`);
   // 운이 낮은 날에는 그 기운의 조심할 모습을 말한다('기회가 많아져요'라고 해 놓고 '조심할 날'이 되지 않게)
-  const tgPlain = TEN_GOD_PLAIN[ev.pillar.stemTenGod];
-  const lead = luckLead(ev, { when: '오늘은', unit: '날', source: '오늘 일진', general: ev.grade === 'caution' || ev.grade === 'bad' ? tgPlain.lineLow : tgPlain.line, name });
+  const tgPlain = TEN_GOD_PLAIN[raw.pillar.stemTenGod];
+  const lead = luckLead(raw, { when: '오늘은', unit: '날', source: '오늘 일진', general: raw.grade === 'caution' || raw.grade === 'bad' ? tgPlain.lineLow : tgPlain.line, name });
+  const shown = restHighlightKeys(raw, lead.folded, 2);
+  // 본문이 말한 분야와 분야 점수·잘 풀리는 일·조심할 일을 맞춘다(총운·등급은 그대로)
+  const a = alignDaily(raw, shown);
+  const ev: FortuneEvaluation = { ...raw, scores: { ...raw.scores, ...a.scores } };
+  const categories = DAILY_CATS.map((k) => ({
+    key: k,
+    label: CATEGORY_PLAIN[k].label,
+    score: a.scores[k],
+    message: pick(FORTUNE_TEMPLATES.dailyCategory[k][band(a.scores[k])], `${seed}|${k}`),
+  }));
+  const bestText = (() => {
+    if (!a.best) return DAILY_BEST_TEXT.none;
+    const label = CATEGORY_PLAIN[a.best].label;
+    const b = band(a.scores[a.best]);
+    return b === 'high' ? CATEGORY_PLAIN[a.best].good : b === 'mid' ? DAILY_BEST_TEXT.mid(josa(label, '은', '는')) : DAILY_BEST_TEXT.none;
+  })();
+  // 가장 낮은 분야도 높음 구간이면 그 분야의 주의 문장을 쓰지 않는다 — 본문에 조심하라는 말이 없으면 '크게 조심할 일은 없어요'
+  const watchSaid = !!a.watch && a.scores[a.watch] < 70;
+  const watchText = watchSaid ? CATEGORY_PLAIN[a.watch!].watch : !a.anyWarning && ev.grade !== 'caution' && ev.grade !== 'bad' ? '크게 조심할 일은 없어요' : DAILY_WATCH_NONE;
   const el = ev.lucky.element;
   return {
     date: dateStr,
@@ -805,18 +887,18 @@ export function buildDailyFortune(chart: SajuChart, date: { year: number; month:
     dayPillar: { hanja: ev.pillar.ganzhi.hanja, hangul: ev.pillar.ganzhi.hangul },
     evaluation: ev,
     gradeLabel: DAY_GRADE_PLAIN[ev.grade],
-    headline: pick(dailyHeadlines(ev), `${seed}|head`),
-    message: `${name ? `${name}님, ` : ''}${pick(FORTUNE_TEMPLATES.dailyMessage[ev.grade], `${seed}|msg`)}`,
+    headline: pick(alignedPool(dailyHeadlines(ev), ev.grade, a, watchSaid), `${seed}|head`),
+    message: `${name ? `${name}님, ` : ''}${pick(alignedPool(FORTUNE_TEMPLATES.dailyMessage[ev.grade], ev.grade, a, watchSaid), `${seed}|msg`)}`,
     categories,
     advice,
-    // 사주를 몰라도 10초 안에 — 무엇이 잘 풀리고 무엇을 조심할지
+    // 사주를 몰라도 10초 안에 — 무엇이 잘 풀리고 무엇을 조심할지(본문과 어긋나지 않게 alignDaily 로 고른다)
     keyPoints: [
-      { label: '잘 풀리는 일', text: top.score >= 50 ? CATEGORY_PLAIN[top.key].good : `${josa(top.label, '이', '가')} 상대적으로 무난한 편이에요` },
-      { label: '조심할 일', text: low.score >= 70 ? '크게 조심할 일은 없어요' : CATEGORY_PLAIN[low.key].watch },
+      { label: '잘 풀리는 일', text: bestText },
+      { label: '조심할 일', text: watchText },
       { label: '오늘 해 볼 일', text: advice.replace(/^오늘(은)? /, '') },
     ],
     // 오늘 화면은 근거 문단 바로 위 안내 문장에서 일진·일간의 뜻을 먼저 밝힌다 — 여기서 다시 풀지 않는다(뜻 풀이는 화면에서 한 번)
-    why: defineTerms([lead.text, ...restHighlights(ev, lead.folded, 2)], new Set(['일진', '일간'])),
+    why: defineTerms([lead.text, ...shown.map((h) => FORTUNE_TEMPLATES.highlights[h])], new Set(['일진', '일간'])),
     basis: luckBasis('오늘 일진', ev),
     lucky: {
       color: LUCKY_COLOR_PLAIN[el],

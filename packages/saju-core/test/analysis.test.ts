@@ -136,6 +136,16 @@ describe('운세 평가', () => {
     const e = evaluateFortune(sample, { stem: 0, branch: 10 });
     expect(e.highlights).toContain('branch_clash_day');
   });
+  it('기신인 글자가 가져온 재성은 재물 점수를 올리지 않는다(신약한 丙 일간, 기신 금 = 재성)', () => {
+    // 1990-01-01(시간 모름) — 일간 丙, 신약, 용신 목·기신 금. 2026-12-13 일진 辛酉는 천간·지지 모두 정재이면서 기신
+    const chart = calculateSaju({ calendar: 'solar', year: 1990, month: 1, day: 1, hour: null, minute: null, gender: 'female' });
+    expect(chart.yongsin.gisin).toBe('metal');
+    const e = evaluateFortune(chart, dayPillarOf({ year: 2026, month: 12, day: 13 }), '2026-12-13');
+    expect([e.pillar.stemTenGod, e.pillar.branchTenGod]).toEqual(['정재', '정재']);
+    expect(e.fit).toEqual({ stem: 'gisin', branch: 'gisin' });
+    // 가산점이 없으면 재물 점수와 총운의 차이는 결정적 변동치(-3~+4) 안이다. 예전에는 재성 두 글자로 +10 이 붙었다
+    expect(e.scores.wealth - e.scores.total).toBeLessThanOrEqual(7);
+  });
 });
 
 describe('궁합', () => {
