@@ -1,28 +1,15 @@
 /**
- * AI 상담 대화방(/ask)의 조각 — 상담사 사진, 날짜 구분선, 상담사 말풍선 틀, 맞춤 질문 카드.
+ * AI 상담 대화방(/ask)의 조각 — 상담사(진) 사진(Counselor.tsx), 날짜 구분선, 상담사 말풍선 틀, 맞춤 질문 카드.
  * 상담사는 실제 인물이 아니라 AI 상담이라는 점을 머리말 부제와 입력창 아래 안내로 밝힌다.
  */
 import { CHAT_CONTEXT_LABEL, CHAT_CONTEXT_OPTIONS } from '@saju/shared';
-import { Moon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { t } from '@/lib/copy';
 import { CHAT_CONTEXT_FIELDS, dateDividerLabel, type ChatContextField, type StoredChatContext } from '@/lib/askChat';
-import { HERO_IMAGE } from './productCards';
+import { CounselorAvatar } from './Counselor';
 import { cx } from './ui';
 
-/** 상담사 동그란 사진 — 첫 화면 머리말 그림(HERO_IMAGE)을 얼굴 쪽으로 잘라 쓴다. 그림이 없으면 남색 원에 달 아이콘 */
-export function CounselorAvatar({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
-  return (
-    <span aria-hidden className={cx('relative block shrink-0 overflow-hidden rounded-full bg-[#060b24]', size === 'lg' ? 'size-12' : 'size-9')}>
-      {HERO_IMAGE ? (
-        // 그림(정사각형)의 얼굴 가운데가 대략 가로 52%·세로 40% 자리 — 1.8배로 키워 그 자리를 원 가운데에 맞춘다
-        <img src={HERO_IMAGE} alt="" decoding="async" className="absolute left-[-44%] top-[-22%] w-[180%] max-w-none" />
-      ) : (
-        <Moon className="absolute inset-0 m-auto size-1/2 text-[#f3d98b]" />
-      )}
-    </span>
-  );
-}
+export { CounselorAvatar };
 
 /** 날짜 구분선 — '12월 13일 일요일' */
 export function DateDivider({ dateKey }: { dateKey: string }) {

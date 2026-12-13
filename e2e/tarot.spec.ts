@@ -10,6 +10,9 @@ test('질문 타로 3장: 고른 자리의 카드로 결과가 나오고, 깊은
 
   await page.goto('/tarot');
   await expect(page.getByRole('heading', { name: /지금 고민을 살펴봐요/ })).toBeVisible();
+  // 타로 상담사 서
+  await expect(page.locator('[data-counselor-intro="seo"]')).toContainText('서');
+  await expect(page.getByText('타로 카드의 뜻을 읽어 드리는 AI 상담사')).toBeVisible();
   await page.getByRole('link', { name: /이 길로 가도 괜찮을까요/ }).click();
   await expect(page).toHaveURL(/\/tarot\/ask\?topic=career$/);
   await page.getByLabel(/나의 질문/).fill('이직을 준비해도 될까요?');

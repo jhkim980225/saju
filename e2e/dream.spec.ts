@@ -12,6 +12,9 @@ test('꿈해몽 사전: 메뉴 → 검색 → 키워드 페이지(제목·상황
   await expect(page).toHaveURL(/\/dream$/);
   await expect(page.getByRole('heading', { level: 1, name: '꿈해몽' })).toBeVisible();
   await expect(page).toHaveTitle(/꿈해몽 사전/);
+  // 꿈해몽 상담사 몽 — 이름과 AI 상담사라는 소개
+  await expect(page.locator('[data-counselor-intro="mong"]')).toContainText('몽');
+  await expect(page.getByText('꿈에 나온 상징을 풀어 드리는 AI 상담사')).toBeVisible();
 
   // 검색 — '뱀꿈'은 뱀으로
   await page.getByRole('searchbox', { name: '꿈 키워드 검색' }).fill('뱀꿈');
@@ -53,6 +56,7 @@ test('AI 꿈풀이(AI 키 없음): 사전 상징을 엮은 기본 풀이, 질문
   await page.getByRole('link', { name: '꿈 이야기 적기' }).click();
   await expect(page).toHaveURL(/\/dream\/ask\?k=/);
   await expect(page.getByRole('heading', { level: 1, name: 'AI 꿈풀이' })).toBeVisible();
+  await expect(page.getByText('꿈에 나온 상징을 풀어 드리는 AI 상담사')).toBeVisible();
   const box = page.getByRole('textbox', { name: /꿈 내용/ });
   await expect(box).toHaveValue('뱀 꿈을 꿨어요. ');
   await expect(page.getByText(/AI 꿈풀이를 준비 중이어서.*질문권은 차감되지 않아요/)).toBeVisible();
@@ -75,6 +79,8 @@ test('AI 꿈풀이(AI 키 없음): 사전 상징을 엮은 기본 풀이, 질문
   const result = page.getByRole('region', { name: body.headline });
   await expect(result).toBeVisible();
   await expect(result.getByText('기본 풀이', { exact: true })).toBeVisible();
+  // 규칙 기반 기본 풀이는 상담사 몽이 쓴 풀이로 내세우지 않는다
+  await expect(result.getByText('몽이 꿈 이야기를 읽고 쓴 풀이')).toHaveCount(0);
   await expect(result.getByText(/예언이 아니에요/)).toBeVisible();
   await expect(result.getByText(/규칙으로 엮은 기본 풀이/)).toBeVisible();
   expect((await walletViaApi(api, tokens.accessToken)).credits).toBe(10);

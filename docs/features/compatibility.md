@@ -17,11 +17,13 @@
 5. 결제 뒤에는 `/compatibility?a=&b=` 로 돌아온다. 잠금이 모두 풀리면 '궁합 리포트 전체' 카드(`OpenReportCard`)가 붙고, 여기서 리포트를 연다.
 6. 공유 버튼은 "우리 둘, 어디가 잘 맞을까요?" 문구와 `/compatibility` 링크를 보낸다(링크 문구에는 두 사람의 이름을 넣지 않는다). 생년월일은 넣지 않는다. 카카오톡 공유는 키가 없어 꺼져 있고 링크 복사·시스템 공유·이미지 저장이 된다. 이미지 저장은 두 사람의 이름(화면에 보이는 그대로)·점수·등급·한 줄 결론을 담은 1080×1920 궁합 카드를 만들고, 받은 사람은 `/compatibility?ref=card_compat` 로 들어온다([ads-analytics.md](ads-analytics.md) 공유).
 
+7. 궁합 상담사는 '연'(緣, 인연. 붉은 실을 든 여성 그림, AI 상담사)이다. 두 사람 고르기 카드 맨 위에 동그란 사진·이름·'두 사람의 사주로 궁합을 풀어 드리는 AI 상담사'(`CounselorIntro`)를 둔다. 점수·풀이는 지금처럼 규칙 기반이고, 상담사는 화면의 얼굴과 이름이다. 첫 화면·전체 운세의 '사주 궁합' 상품 카드 그림(`assets/cards/compat.webp`)도 연 그림이다. 상담사 전체: [ask.md](ask.md) '상담사', 그림 규칙: [../COUNSELOR_ART.md](../COUNSELOR_ART.md).
+
 ## 관련 파일
 
 | 구분 | 경로 |
 |---|---|
-| 화면 | `apps/web/src/pages/CompatibilityPage.tsx` |
+| 화면 | `apps/web/src/pages/CompatibilityPage.tsx`, `apps/web/src/components/Counselor.tsx`(상담사 연) |
 | 컴포넌트 | `apps/web/src/components/ReadingSection.tsx`(`ReadingSectionCard`), `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/OpenReportCard.tsx`, `apps/web/src/components/ShareSheet.tsx` |
 | API | `apps/api/src/modules/compatibility/routes.ts` |
 | 문장 | `apps/api/src/modules/interpretation/reading.ts`(`buildCompatibilitySections`, `COMPAT_GRADE_LABEL`) |

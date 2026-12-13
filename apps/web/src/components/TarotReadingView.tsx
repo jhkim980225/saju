@@ -6,6 +6,7 @@ import { useConfig, useProducts } from '@/hooks/queries';
 import { t } from '@/lib/copy';
 import { won } from '@/lib/format';
 import { AdSlot } from './AdSlot';
+import { CounselorAvatar } from './Counselor';
 import { TarotCardFace, orientationLabel } from './TarotCard';
 import { TarotChoiceCompare, TarotSpreadSlots, TarotYesNoScale } from './TarotSpread';
 import { BasisNote, Badge, Button, Card, cx } from './ui';
@@ -255,8 +256,11 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
               {story && (
                 <section className="border-t border-line py-8">
                   <h2 className="font-serif text-[22px] font-semibold">{story.title}</h2>
+                  {/* AI 가 쓴 이야기는 타로 상담사 서의 말로 보여 준다 */}
                   {reading.generator === 'ai' && !story.locked && (
-                    <div className="mt-2">
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <CounselorAvatar counselor="seo" />
+                      <span className="text-sm font-medium text-ink-2">{t('tarot.result.storyBy')}</span>
                       <Badge tone="gold">{t('tarot.result.aiBadge')}</Badge>
                     </div>
                   )}

@@ -7,6 +7,7 @@ import { AskSegment } from '@/components/AskSegment';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
+import { CounselorIntro } from '@/components/Counselor';
 import { TarotCardBack, TarotCardFace } from '@/components/TarotCard';
 import { Button, Card, IconButton, PageHeader } from '@/components/ui';
 import { useProducts } from '@/hooks/queries';
@@ -94,6 +95,8 @@ export function TarotHomePage() {
             <p className="text-sm font-semibold text-ink-3">{t('tarot.home.eyebrow')}</p>
             <h2 className="mt-2 whitespace-pre-line font-serif text-[26px] font-semibold leading-snug lg:text-[34px]">{t('tarot.home.title')}</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{t('tarot.home.subtitle')}</p>
+            {/* 타로 상담사 서 — 유료 펼침의 카드 이야기도 서가 들려준다 */}
+            <CounselorIntro counselor="seo" className="mt-5" />
           </section>
 
           {/* 진행 순서 — 데스크톱 전용 */}

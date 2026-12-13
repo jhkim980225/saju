@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
+import { CounselorIntro } from '@/components/Counselor';
 import { PaywallSheet } from '@/components/PaywallSheet';
 import { ReadingSectionCard } from '@/components/ReadingSection';
 import { ShareSheet } from '@/components/ShareSheet';
@@ -122,7 +123,9 @@ export function CompatibilityPage() {
           <div className="lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:flex lg:flex-col lg:gap-5">
             {list.length > 0 && (
               <div className="lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6">
-                <h2 className="mt-2 font-serif text-[22px] font-semibold lg:mt-0 lg:font-sans lg:text-[17px] lg:font-bold">{t('compatibility.pickTitle')}</h2>
+                {/* 궁합 상담사 연 */}
+                <CounselorIntro counselor="yeon" className="mt-2 lg:mt-0" />
+                <h2 className="mt-5 font-serif text-[22px] font-semibold lg:font-sans lg:text-[17px] lg:font-bold">{t('compatibility.pickTitle')}</h2>
                 <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
                   <button type="button" onClick={() => setPicking('a')} className="h-14 rounded-2xl border border-line-strong bg-surface px-3 font-semibold">
                     {nameOf(a) ?? t('compatibility.pickPerson')}

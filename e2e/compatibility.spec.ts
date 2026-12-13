@@ -10,6 +10,9 @@ test('궁합: 상대 추가 → 점수와 잠금 → 번들 결제 → 1회권�
 
   await page.goto('/compatibility');
   await expect(page.getByRole('heading', { name: '누구와의 궁합이 궁금하세요?' })).toBeVisible();
+  // 궁합 상담사 연
+  await expect(page.locator('[data-counselor-intro="yeon"]')).toContainText('연');
+  await expect(page.getByText('두 사람의 사주로 궁합을 풀어 드리는 AI 상담사')).toBeVisible();
   await expect(page.getByRole('button', { name: '서윤', exact: true })).toBeVisible();
   await expect(page.getByText('두 사람이 얼마나 잘 맞는지 볼까요?')).toBeVisible();
 

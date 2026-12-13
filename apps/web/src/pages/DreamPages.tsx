@@ -33,6 +33,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode 
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { AdSlot } from '@/components/AdSlot';
 import { Page } from '@/components/AppShell';
+import { CounselorAvatar, CounselorIntro } from '@/components/Counselor';
 import { PaywallSheet } from '@/components/PaywallSheet';
 import { RewardedAdCard } from '@/components/RewardedAdCard';
 import { IS_TOSS } from '@/lib/platform';
@@ -242,6 +243,8 @@ export function DreamHomePage() {
               <span className="block">무슨 뜻이었을까요?</span>
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-ink-2">자주 꾸는 꿈 {total}가지를 전해 오는 해석으로 정리했어요.</p>
+            {/* 꿈해몽 상담사 몽 — AI 꿈풀이(/dream/ask)에서도 같은 상담사가 풀이한다 */}
+            <CounselorIntro counselor="mong" className="mt-5" />
             <div className="mt-6">
               <DreamSearch />
             </div>
@@ -558,7 +561,9 @@ export function DreamAskPage() {
         {gate.failed && <SessionGateError onRetry={gate.retry} />}
         {/* 데스크톱: 입력 영역을 가운데 흰 카드 하나로 */}
         <div className={`${PC_CARD} lg:mt-6`}>
-          <h2 className="mt-4 font-serif text-[22px] font-semibold leading-snug lg:mt-0 lg:text-[26px]">어떤 꿈을 꾸셨나요?</h2>
+          {/* 꿈해몽 상담사 몽이 묻는 자리 */}
+          <CounselorIntro counselor="mong" className="mt-4 lg:mt-0" />
+          <h2 className="mt-5 font-serif text-[22px] font-semibold leading-snug lg:text-[26px]">어떤 꿈을 꾸셨나요?</h2>
           <p className="mt-2 text-[15px] leading-relaxed text-ink-2">기억나는 장면과 그때의 느낌을 편하게 적어 주세요. 꿈에 나온 것들을 꿈해몽 사전에서 찾아, 전해 오는 풀이를 바탕으로 풀어 드려요.</p>
           <p className="mt-3 rounded-xl bg-subtle p-3 text-sm leading-relaxed text-ink-2">
             {aiEnabled ? 'AI가 꿈 이야기와 사전의 전통 해석을 바탕으로 풀이를 작성해요. 한 번 풀이할 때마다 질문권 1회가 차감돼요.' : '현재 AI 꿈풀이를 준비 중이어서, 사전의 전통 해석을 엮은 기본 풀이를 드려요. 질문권은 차감되지 않아요.'}
@@ -651,6 +656,12 @@ function DreamResult({ result, ref }: { result: DreamInterpretationDto; ref: Rea
   return (
     <section ref={ref} aria-labelledby="dream-result-title" className="mt-10 scroll-mt-20 border-t border-line pt-8 lg:mt-6 lg:rounded-3xl lg:border lg:bg-surface lg:p-8">
       <div className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
+        {result.generator === 'ai' && (
+          <>
+            <CounselorAvatar counselor="mong" />
+            <span className="font-medium text-ink-2">{t('counselors.mong.resultBy')}</span>
+          </>
+        )}
         <Badge tone={result.generator === 'ai' ? 'gold' : 'default'}>{result.generator === 'ai' ? 'AI가 쓴 풀이' : '기본 풀이'}</Badge>
         {result.profileName && <span>{honorOf(result.profileName)} 사주와 함께 봤어요</span>}
       </div>

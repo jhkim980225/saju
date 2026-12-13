@@ -24,6 +24,7 @@
 3. 질문권이 모자라면 402 이고 화면은 질문권 결제 시트(`chat_pack_30`, `chat_pack_10`)를 연다. 앱에서는 질문권이 한 번 쓰는 수(`ai.creditCost`)보다 적을 때 보상형 광고 카드가 보인다([ask.md](./ask.md)).
 4. 입력 중이거나 결과에 위기 신호가 있으면 화면이 자살예방상담전화 109 안내를 띄운다. 판정 기준은 AI 상담과 같은 공용 패턴(`CRISIS_PATTERN`)이다.
 5. 결과에는 찾은 상징 목록(사전 링크), 풀이, 쓴 질문권과 남은 질문권, 면책 문구가 보인다.
+6. 꿈해몽 상담사는 '몽'(夢, 꿈. 짧은 머리 남성 그림, AI 상담사)이다. 사전 첫 화면 소개 글 아래와 AI 꿈풀이 입력 카드 맨 위('어떤 꿈을 꾸셨나요?' 위)에 동그란 사진·이름·'꿈에 나온 상징을 풀어 드리는 AI 상담사'(`CounselorIntro`)를 둔다. AI 가 쓴 결과(`generator === 'ai'`)에는 머리에 몽의 작은 사진과 '몽이 꿈 이야기를 읽고 쓴 풀이'(`counselors.mong.resultBy`)를 붙이고, 규칙 기반 기본 풀이에는 붙이지 않는다. 상담사 전체: [ask.md](ask.md) '상담사', 그림 규칙: [../COUNSELOR_ART.md](../COUNSELOR_ART.md).
 
 ## 관련 파일
 
@@ -33,7 +34,7 @@
 | 검색·상징 추출 | `packages/shared/src/dream/search.ts`, `packages/shared/src/dream/index.ts`(`searchDreams`, `extractDreamSymbols`, `dreamInterpretSchema`, `DREAM_CRISIS_PATTERN`, `DREAM_DISCLAIMER`), `packages/shared/src/crisis.ts`(`CRISIS_PATTERN`, `CRISIS_LINE`) |
 | 라우트·서비스 | `apps/api/src/modules/dream/routes.ts`, `apps/api/src/modules/dream/service.ts`(`composeRuleBased`, `DREAM_NOTICE`) |
 | AI | `apps/api/src/modules/ai/service.ts`(`DREAM_SYSTEM`, `dreamInterpret`), `apps/api/src/modules/ai/plainOutput.ts`(문체 검사) |
-| 화면 | `apps/web/src/pages/DreamPages.tsx` |
+| 화면 | `apps/web/src/pages/DreamPages.tsx`, `apps/web/src/components/Counselor.tsx`(상담사 몽) |
 | SEO 사전 렌더링 | `apps/web/scripts/prerender.mts`(사전 첫 화면·분류·항목 주소) |
 | 테스트 | `apps/api/test/dream.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/duplicate-payment.test.ts`(같은 요청 ID), `apps/web/src/pages/__tests__/DreamPages.test.tsx`, `e2e/dream.spec.ts` |
 
