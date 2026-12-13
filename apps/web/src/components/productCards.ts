@@ -1,6 +1,6 @@
 /**
  * 첫 화면·전체 운세의 상품 카드와 무료 배너 그림 — 그림 경로는 이 파일에만 둔다.
- * `assets/cards/<키>.webp`(카드는 정사각형, 배너는 가로 2:1)를 넣으면 빌드할 때 자동으로 잡힌다.
+ * `assets/cards/<키>.webp`(카드는 세로 3:4, 예: 768×1024. 배너는 가로 2:1)를 넣으면 빌드할 때 자동으로 잡힌다.
  * 파일이 없는 키는 undefined 이고, 화면은 그 자리에 남색 바탕과 달 아이콘을 그린다.
  * 화면은 그림을 모양(mask) 안에 object-cover 로 채운다.
  */
@@ -11,7 +11,7 @@ for (const [path, url] of Object.entries(files)) byKey[path.replace(/^.*\/|\.[a-
 export type ProductCardKey = 'mini' | 'yearly' | 'love' | 'compat' | 'wealth' | 'lifetime' | 'tarot' | 'taekil';
 export type FreeBannerKey = 'ask' | 'today';
 
-/** 상품 카드 그림(정사각형) */
+/** 상품 카드 그림(세로 3:4) */
 export const PRODUCT_CARD_IMAGES = byKey as Partial<Record<ProductCardKey, string>>;
 
 /** 무료 배너 그림(가로 2:1) */

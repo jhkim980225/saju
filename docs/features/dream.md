@@ -1,6 +1,6 @@
 # 꿈해몽
 
-> 기준일: 2026-11-26. 질문권 차감·환급의 공통 규칙은 [ask.md](./ask.md), 질문권 구매는 [payments.md](./payments.md)를 본다.
+> 기준일: 2026-12-14. 질문권 차감·환급의 공통 규칙은 [ask.md](./ask.md), 질문권 구매는 [payments.md](./payments.md)를 본다.
 
 ## 목적
 
@@ -15,13 +15,13 @@
 
 | 화면 | 주소 | 들어오는 곳 |
 |---|---|---|
-| 사전 첫 화면·분류 | `/dream`, `/dream?c=<분류>` | 전체 운세 메뉴, 마이, 첫 화면, 검색 유입 |
+| 사전 첫 화면·분류 | `/dream`, `/dream?c=<분류>` | 첫 화면·전체 운세의 바로가기(`MoreMenu`), 검색 유입 |
 | 키워드 풀이 | `/dream/:slug` | 사전 검색·목록. 별칭 주소는 대표 키워드 주소로 옮긴다 |
 | AI 꿈풀이 | `/dream/ask` | 사전 화면의 안내 카드 |
 
 1. 사전에서 검색하거나 분류를 골라 키워드 풀이를 본다. 검색은 '꿈'·'해몽'·띄어쓰기를 떼고, 별칭·입력 중인 앞부분·초성으로도 찾는다.
 2. AI 꿈풀이에서 꿈 이야기(5~500자)를 적고, 사주를 함께 볼 프로필을 고르거나 '사주 없이 보기'를 고른다.
-3. 질문권이 모자라면 402 이고 화면은 질문권 결제 시트(`chat_pack_30`, `chat_pack_10`)를 연다. 앱에서는 질문권이 한 번 쓰는 수(`ai.creditCost`)보다 적을 때 보상형 광고 카드가 보인다([ask.md](./ask.md)).
+3. 질문권이 모자라면 402 이고 화면은 질문권 결제 시트(`chat_pack_10`, `chat_pack_30` 차례, 값싼 10회를 골라 둔다. AI 상담과 같다)를 연다. 앱에서는 질문권이 한 번 쓰는 수(`ai.creditCost`)보다 적을 때 보상형 광고 카드가 보인다(관리자 제외, [ask.md](./ask.md)).
 4. 입력 중이거나 결과에 위기 신호가 있으면 화면이 자살예방상담전화 109 안내를 띄운다. 판정 기준은 AI 상담과 같은 공용 패턴(`CRISIS_PATTERN`)이다.
 5. 결과에는 찾은 상징 목록(사전 링크), 풀이, 쓴 질문권과 남은 질문권, 면책 문구가 보인다.
 6. 꿈해몽 상담사는 '몽'(夢, 꿈. 짧은 머리 남성 그림, AI 상담사)이다. 사전 첫 화면 소개 글 아래와 AI 꿈풀이 입력 카드 맨 위('어떤 꿈을 꾸셨나요?' 위)에 동그란 사진·이름·'꿈에 나온 상징을 풀어 드리는 AI 상담사'(`CounselorIntro`)를 둔다. AI 가 쓴 결과(`generator === 'ai'`)에는 머리에 몽의 작은 사진과 '몽이 꿈 이야기를 읽고 쓴 풀이'(`counselors.mong.resultBy`)를 붙이고, 규칙 기반 기본 풀이에는 붙이지 않는다. 상담사 전체: [ask.md](ask.md) '상담사', 그림 규칙: [../COUNSELOR_ART.md](../COUNSELOR_ART.md).
@@ -36,7 +36,7 @@
 | AI | `apps/api/src/modules/ai/service.ts`(`DREAM_SYSTEM`, `dreamInterpret`), `apps/api/src/modules/ai/plainOutput.ts`(문체 검사) |
 | 화면 | `apps/web/src/pages/DreamPages.tsx`, `apps/web/src/components/Counselor.tsx`(상담사 몽) |
 | SEO 사전 렌더링 | `apps/web/scripts/prerender.mts`(사전 첫 화면·분류·항목 주소) |
-| 테스트 | `apps/api/test/dream.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/duplicate-payment.test.ts`(같은 요청 ID), `apps/web/src/pages/__tests__/DreamPages.test.tsx`, `e2e/dream.spec.ts` |
+| 테스트 | `apps/api/test/dream.test.ts`, `apps/web/src/components/__tests__/Counselor.test.tsx`(상담사 사진·소개), `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/duplicate-payment.test.ts`(같은 요청 ID), `apps/web/src/pages/__tests__/DreamPages.test.tsx`, `e2e/dream.spec.ts` |
 
 ## API / 데이터 모델
 
@@ -63,6 +63,7 @@
 - **차감**: AI 가 켜져 있으면 질문권 1회(`AI_CHAT_CREDIT_COST`, 상담과 같은 단가)를 AI 호출 전에 차감한다. 무상분부터 쓴다.
 - **AI 실패**: 사전 문장을 엮은 기본 풀이를 준다. 질문권은 서비스 쪽 장애나 문체 검사 탈락일 때만 차감한 몫 그대로(유상분은 유상으로) 돌려준다(상담과 합쳐 하루 5번까지). 거절·형식에 맞지 않는 응답·빈 풀이는 차감한 채로 둔다. 이 환급 규칙은 의도한 동작이다. 응답의 `creditsCharged` 가 실제 차감 여부를 알려 준다.
 - **AI 꺼짐**: 차감 없이 기본 풀이를 준다.
+- **관리자**(2026-12-13): `role=admin` 계정은 AI 가 켜져 있어도 질문권을 차감하지 않는다(`commerce.isAdmin`, 원장에 줄이 남지 않음). 운영 점검용이며 [ask.md](./ask.md) 「관리자는 모든 기능을 연다」와 같은 규칙이다.
 - **기본 풀이**: 사전 문장만 엮고 새 해석을 만들지 않는다. 상징이 없으면 "꿈에 나온 사람·동물·물건·장소를 한두 낱말로 더 적어 주세요" 안내를 준다. 상징들의 길흉이 많은 쪽으로 머리말과 마무리 문장을 고른다.
 - **위기 문구**: 자해·자살을 암시하는 말(`DREAM_CRISIS_PATTERN`, 공용 `CRISIS_PATTERN` 과 같다)이 있으면 응답에 `crisis: true` 를 넣고, 기본 풀이 맨 앞에 109 안내를 붙인다. AI 풀이일 때는 AI 지시문이 풀이를 줄이고 109·1577-0199 를 권하게 한다.
 - **같은 요청 한 번만 처리**: `requestId` 가 같은 요청은 한 번만 차감한다. 처음 풀이는 저장하지 않으므로, 두 번째 요청에는 같은 꿈 이야기로 엮은 기본 풀이(`generator: rule`)와 처음 요청의 `creditsCharged` 를 돌려준다(AI 를 다시 부르지 않는다). 처리 중이면 409 다. 웹은 보낼 때마다 새 ID 를 만든다.

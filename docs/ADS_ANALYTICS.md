@@ -1,7 +1,8 @@
 # 광고·분석·공유 연동 가이드 (ADS_ANALYTICS)
 
 - 작성: 마케팅·광고팀
-- 기준일: 2026-10-12
+- 기준일: 2026-10-12 작성, 2026-12-14 코드 대조
+- 현재 운영 상태(2026-12-14): **카카오톡 공유만 켜져 있습니다**(`VITE_KAKAO_JS_KEY`, 2026-12-09). GA4·Meta 픽셀·카카오 픽셀 키와 AdSense·애드핏 키는 없고, 서버 `ADS_ENABLED` 도 넣지 않아 웹 광고는 꺼져 있습니다. 앱(AdMob)은 앱 출시 보류로 쓰지 않습니다.
 - 관련 문서: [`research/03-pricing-payments-ads.md`](research/03-pricing-payments-ads.md) §3 광고 모델, §5.7 광고 슬롯 위치, [`ENV_KEYS.md`](ENV_KEYS.md)
 - 원칙: **키가 없으면 아무 것도 렌더링·로드·전송하지 않습니다.** 키만 넣으면 동작합니다. 외부 SDK 는 npm 의존성 없이 공식 CDN `<script>` 를 런타임에 한 번만 동적 로드하고, 로드에 실패하면(광고 차단기 등) 조용히 무시합니다.
 
@@ -46,7 +47,7 @@
 1. 앱(Capacitor)이면 렌더링하지 않음 — 앱 광고는 앱팀이 native 계층(AdMob)에서 처리
 2. 해당 placement 의 광고 키가 하나도 없으면 렌더링하지 않음(이때는 `/config` 조회도 하지 않음)
 3. 서버 `/config` 의 `ads.enabled` 가 `true` 가 아니면(로딩 중 포함) 렌더링하지 않음
-4. **프리미엄 사용자(`user.isPremium`)에게는 렌더링하지 않음** — 구독자 전체 광고 제거
+4. **전체 이용 계정(`user.isPremium`)에게는 렌더링하지 않음** — 서버가 기간 이용권(`premiumUntil`)이 남았거나 관리자(role=admin)면 `isPremium=true` 로 준다. 구독 상품은 팔지 않으므로 지금은 사실상 관리자 계정만 해당
 5. `ads.provider` 가 `adsense` 면 AdSense 키, `adfit` 이면 애드핏 키가 있어야 렌더링(다른 네트워크로 대체하지 않음). `admob`·`none` 은 웹에서 미노출
 6. 광고가 채워지지 않거나(`data-ad-status="unfilled"`, 애드핏 `data-ad-onfail`) 스크립트가 차단되면 빈 박스 대신 슬롯을 접음
 
@@ -66,7 +67,7 @@
 | `app_banner_result` | 무료 결과 본문 하단(인라인 적응형 배너). 홈 하단 고정 배너는 쓰지 않음. **미구현**(`showBannerAd` 를 부르는 화면이 없음) | AdMob 배너 | — |
 | `app_rewarded_chat` | AI 질문권을 다 썼을 때 "광고 보고 1회 추가"(`RewardedAdCard`) | AdMob 보상형 + **SSV(서버 측 검증)** | 서버 `REWARDED_AD_DAILY_LIMIT`(기본 3, KST 0시 기준), 무상 버킷에 적립 |
 | `app_rewarded_detail` | 오늘의 운세 상세, 내일 운세 미리보기. **미구현** | AdMob 보상형 | 하루 1회 |
-| `app_interstitial_result` | 무료 결과 진입. **미구현** | AdMob 전면 (3차, 신중) | 세션당 1회, 첫 세션·결제 직후·구독자 제외 |
+| `app_interstitial_result` | 무료 결과 진입. **미구현** | AdMob 전면 (3차, 신중) | 세션당 1회, 첫 세션·결제 직후·전체 이용 계정 제외 |
 
 - 보상형은 사용자가 **명시적으로 선택**해야 합니다(AdMob 정책). 유료 IAP 상품 자체를 광고로 대신 풀어주지 말고 '추가 무료 1회' 수준으로 제한합니다.
 - 키(앱 빌드 `.env.app`, `apps/web/src/native/env.ts`): `VITE_ADMOB_UNIT_REWARDED_CHAT_{IOS,ANDROID}`, `VITE_ADMOB_UNIT_BANNER_RESULT_{IOS,ANDROID}`, 테스트 단위를 강제하는 `VITE_ADMOB_TESTING`. 앱 웹뷰에서는 `AdSlot` 이 항상 `null` 이므로 웹 광고와 겹치지 않습니다.
@@ -77,19 +78,19 @@
 
 웹 키는 모두 `apps/web/.env`(예시: `apps/web/.env.example`)에 넣습니다. `VITE_` 키는 브라우저에 노출되는 **공개 키**만 넣습니다.
 
-### 2.1 Google AdSense — `VITE_ADSENSE_CLIENT_ID`, `VITE_ADSENSE_SLOT_RESULT_BOTTOM`, `VITE_ADSENSE_SLOT_HOME_INFEED`
+### 2.1 Google AdSense — `VITE_ADSENSE_CLIENT_ID`, `VITE_ADSENSE_SLOT_RESULT_BOTTOM`, `VITE_ADSENSE_SLOT_HOME_INFEED`, `VITE_ADSENSE_SLOT_CONTENT_MID`
 
 1. <https://adsense.google.com> 가입 → **사이트** 에 서비스 도메인 추가 → 승인 신청
    - 승인 조건: 충분한 콘텐츠, 이용약관·개인정보 처리방침 페이지, HTTPS. 승인 전에는 `ADS_PROVIDER=adfit` 또는 `none`
 2. 게시자 ID `ca-pub-XXXXXXXXXXXXXXXX` → `VITE_ADSENSE_CLIENT_ID`
-3. **광고 → 광고 단위 기준 → 디스플레이 광고**(반응형)를 2개 만들고, 각 코드의 `data-ad-slot` 숫자를 `VITE_ADSENSE_SLOT_RESULT_BOTTOM`, `VITE_ADSENSE_SLOT_HOME_INFEED` 에 넣습니다.
+3. **광고 → 광고 단위 기준 → 디스플레이 광고**(반응형)를 placement 마다 하나씩 3개 만들고(`web_content_mid` 는 인아티클 권장), 각 코드의 `data-ad-slot` 숫자를 `VITE_ADSENSE_SLOT_RESULT_BOTTOM`, `VITE_ADSENSE_SLOT_HOME_INFEED`, `VITE_ADSENSE_SLOT_CONTENT_MID` 에 넣습니다.
 4. 자동 광고는 **끔**(1.2 참고). 유럽(EEA·영국) 트래픽이 있다면 **개인정보 보호 및 메시지**에서 동의 메시지(인증 CMP)를 설정합니다.
 5. 승인 후 ads.txt 를 게시합니다(5장).
 
-### 2.2 카카오 애드핏 — `VITE_ADFIT_UNIT_RESULT_BOTTOM`, `VITE_ADFIT_UNIT_HOME_INFEED`
+### 2.2 카카오 애드핏 — `VITE_ADFIT_UNIT_RESULT_BOTTOM`, `VITE_ADFIT_UNIT_HOME_INFEED`, `VITE_ADFIT_UNIT_CONTENT_MID`
 
 1. <https://adfit.kakao.com> → 매체 등록. **사전 승인 또는 초대제**이므로 제휴 문의부터 시작합니다.
-2. 승인 후 **광고 단위 만들기 → 웹 → 배너 320×100** 을 위치별로 2개 만들고 광고 단위 ID(`DAN-…`)를 넣습니다.
+2. 승인 후 **광고 단위 만들기 → 웹 → 배너 320×100** 을 위치별로 3개 만들고 광고 단위 ID(`DAN-…`)를 넣습니다.
 3. 매체 URL 에 서비스 도메인을 등록해야 광고가 나옵니다. 정산은 매월입니다.
 
 ### 2.3 Google Analytics 4 — `VITE_GA4_MEASUREMENT_ID`
@@ -129,7 +130,7 @@
 | AnalyticsEvent | 호출 위치 | 주요 props | GA4 | Meta Pixel | Kakao Pixel |
 |---|---|---|---|---|---|
 | `page_view` | `App.tsx` RootLayout(라우트 변경) | `path` | `page_view` (수동, `page_location`) | `PageView` | `pageView()` |
-| `birth_submitted` | `BirthFormPage` | `mode`, `calendar`, `timeKnown` | `birth_submitted` | — | — |
+| `birth_submitted` | `BirthFormPage` | `mode`, `calendar`, `timeKnown`, `from` | `birth_submitted` | — | — |
 | `reading_viewed` | `ReadingView` | `locked` | `reading_viewed` | `ViewContent {content_name:'reading'}` | `viewContent({id:'reading'})` |
 | `daily_viewed` | `TodayPage` | `grade` | `daily_viewed` | `ViewContent {content_name:'daily'}` | `viewContent({id:'daily'})` |
 | `compatibility_viewed` | `CompatibilityPage` | `score` | `compatibility_viewed` | `ViewContent {content_name:'compatibility'}` | `viewContent({id:'compatibility'})` |
@@ -140,7 +141,7 @@
 | `login` | `AuthPages` | `method` | `login {method}` | — | — |
 | `share` | `share.ts`, `shareImage.ts`(결과 이미지) | `channel`(`kakao`/`system`/`clipboard`/`copy_link`/`image`), 이미지일 때 `kind`(`saju`/`compat`)·`via`(`file`/`download`) | `share {method, kind, via}` | — | — |
 | `chat_sent` | `AskPage` | — | `chat_sent` | — | — |
-| `tarot_drawn` · `tarot_daily_drawn` · `tarot_result_viewed` | 타로 화면 | — | 같은 이름 | — | — |
+| `tarot_drawn` · `tarot_daily_drawn` · `tarot_result_viewed` | `TarotDrawPage`, `TarotResultPage` | `tarot_drawn`: `spread`, `topic` / `tarot_result_viewed`: `spread`, `locked` | 같은 이름 | — | — |
 
 - **결제 전환 한 번만**: 같은 주문 ID 의 `purchase` 는 기기에서 한 번만 보냅니다(`yd.analytics.purchases`). 주문 ID 로 거르지 못하는 카카오 픽셀도 겹치지 않습니다.
 
@@ -197,7 +198,7 @@ AdSense 승인 후 **루트 도메인**에 `ads.txt` 를 게시해야 수익이 
 ## 6. 운영 체크리스트
 
 - [ ] AdSense 자동 광고 꺼짐, 금지 구역(1.2)에 `AdSlot` 이 없음
-- [ ] 프리미엄 계정으로 로그인했을 때 광고 미노출
+- [ ] 전체 이용 계정(관리자 등 `isPremium`)으로 로그인했을 때 광고 미노출
 - [ ] `ADS_ENABLED=false` 로 바꾸면 배포 없이 광고가 사라짐
 - [ ] GA4 향상된 측정의 "방문 기록 기반 페이지 변경" 꺼짐(page_view 중복 방지)
 - [ ] Meta 자동 고급 매칭 꺼짐, 도메인 인증 완료

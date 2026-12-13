@@ -4,7 +4,7 @@
 웹 코드는 그대로 쓰고, 앱에서만 필요한 기능은 `apps/web/src/native/` 가 `lib/platform.ts` 의 `NativeBridge` 계약에 맞춰 주입합니다.
 
 - 관련 문서: [AUTH_PUSH.md](./AUTH_PUSH.md)(소셜 로그인·푸시 서버), [research/02 §7.14](./research/02-ui-ux-analysis.md)(앱 UX 원칙), [research/03](./research/03-pricing-payments-ads.md)(IAP·광고 정책)
-- `apps/web/android/`, `apps/web/ios/` 는 **커밋 대상**입니다(팀장 결정 — Capacitor 권장). 아직 생성 전이므로 첫 `npx cap add` 후 §4 설정을 적용하고 커밋하세요.
+- `apps/web/android/`, `apps/web/ios/` 는 **커밋 대상**입니다(팀장 결정 — Capacitor 권장). 두 폴더는 생성·커밋돼 있고 §4 설정도 적용돼 있습니다. 앱 출시는 보류 상태입니다(웹 먼저).
 
 ---
 
@@ -13,7 +13,7 @@
 
 | 항목 | 결과 | 방법 |
 |---|---|---|
-| 네이티브 프로젝트 생성 | ✅ `android/`, `ios/` 생성 · 플러그인 11개 연결 (2026-10-15 보안 저장소 추가로 12개) | `npx cap add android` / `npx cap add ios` |
+| 네이티브 프로젝트 생성 | ✅ `android/`, `ios/` 생성 · 플러그인 11개 연결 (2026-10-15 보안 저장소·PDF 저장 플러그인 추가로 지금 13개, `android/capacitor.settings.gradle` 기준) | `npx cap add android` / `npx cap add ios` |
 | §4 네이티브 설정 적용 | ✅ AndroidManifest(App Links·커스텀 스킴·BILLING·AdMob 앱 ID·FCM 채널·알림 아이콘), Info.plist(AdMob 앱 ID·URL 스킴·SKAdNetwork·암호화 신고), AppDelegate(푸시 토큰 전달), PrivacyInfo.xcprivacy | AdMob 앱 ID 는 **Google 공식 테스트 ID** — 출시 전 실제 ID 로 교체 |
 | Android 디버그 APK 빌드 | ✅ `app-debug.apk` 11.5MB (JDK 21 + Android SDK 36, Gradle 8.14.3) | `cd apps/web/android && ./gradlew assembleDebug` |
 | APK 검사 | ✅ 패키지 `com.daldalsaju.app`, minSdk 24 / targetSdk 36, 권한(INTERNET·BILLING·POST_NOTIFICATIONS·AD_ID), 딥링크 intent-filter, 웹 자산 포함, 소스맵 제외 | `aapt dump badging / xmltree` |
@@ -37,10 +37,10 @@
 | IAP 서버 검증 후 `finishPurchase()` | `apps/web/src/lib/payments/index.ts` (`startCheckout`) |
 | 끊긴 결제 복구 `recoverUnfinishedPurchases()` | `lib/payments/index.ts` `recoverInAppPurchases()` + `App.tsx`(시작·복귀 시, 회원만) |
 | 보상형 광고 → 서버 SSV 지급 | `components/RewardedAdCard.tsx` + API `GET /rewards/admob-ssv`(서명 검증·광고 단위 허용 목록·하루 3회) |
-| 앱 소셜 로그인 redirectUri = `appWebOrigin()` + 외부 브라우저 | `pages/AuthPages.tsx` |
+| 앱 소셜 로그인 redirectUri = `appWebOrigin()` + 외부 브라우저 | `lib/socialLogin.ts`(`callbackUri`, `native.openExternal`) |
 | OAuth state 없으면 실패(로그인 CSRF) | `pages/AuthPages.tsx` `OAuthCallbackPage` |
-| 푸시 플랫폼 고정(android) 버그 | `pages/MyPage.tsx` → `nativePlatform()` |
-| 로그아웃 시 푸시 토큰 해제 | `api.unregisterPush` + `MyPage.tsx` |
+| 푸시 플랫폼 고정(android) 버그 | `native/push.ts` `syncPushToken`(`nativePlatform()` 으로 ios/android 판정) |
+| 로그아웃 시 푸시 토큰 해제 | `api.unregisterPush` + `hooks/useLogout.ts` |
 | `android/`·`ios/` 커밋 여부 | **커밋** (서명 키·google-services.json 등 비밀 파일만 `.gitignore`) |
 
 ### 빌드 스크립트
@@ -73,7 +73,7 @@ apps/web
 
 1. Preferences 의 모든 키 + 보안 저장소의 세션(`yd.session`)을 메모리로 읽어 `setStorageAdapter()` 로 교체 → `reloadSessionFromStorage()` → 테마 상태 재적용
    (처음 실행이면 웹뷰 localStorage 의 `yd.*` 값을 옮겨 옴. 이후 쓰기는 메모리 즉시 + Preferences·보안 저장소 비동기. 이전 버전의 평문 세션 이전은 §0.3)
-2. `registerNative({ haptic, share, setStatusBar, openExternal, requestPush, purchase })`
+2. `registerNative({ haptic, share, setStatusBar, openExternal, requestPush, setPush, pushOptedOut, purchase })`
 3. Android 뒤로가기(`backButton`), 딥링크(`appUrlOpen` + `getLaunchUrl`) 리스너
 4. FCM 토큰 갱신 리스너(서버 `/push/tokens` 등록), 알림 탭 → `data.link` 라우팅
 5. IAP 자동 완료 끄기(`autoFinishTransactions: false`)
@@ -336,7 +336,7 @@ npm run cap:doctor     # 버전·환경 점검
 | 푸시 `data.link` = `/reports/abc` 또는 절대 URL | `/reports/abc` |
 | 허용 목록 밖 경로·다른 도메인·모르는 스킴 | 무시 |
 
-허용 경로: `/auth/callback/*`, `/payments/*`, `/today`, `/saju`, `/yearly/*`, `/compatibility`, `/ask`, `/my`, `/reports/*`, `/store`, `/manse`, `/result`, `/input`, `/login`, `/signup`, `/legal/*` (`/fortune/today` → `/today` 별칭). 새 화면을 딥링크로 열려면 `ALLOWED_PATHS` 에 추가하세요.
+허용 경로: `/auth/callback/*`, `/payments/*`, `/today`, `/saju`, `/yearly/*`, `/compatibility`, `/invite/*`(궁합 초대 링크), `/ask`, `/my`, `/reports/*`, `/store`, `/manse`, `/result`, `/input`, `/login`, `/signup`, `/legal/*` (`/fortune/today`·`/fortune` → `/today` 별칭). 새 화면을 딥링크로 열려면 `ALLOWED_PATHS` 에 추가하세요.
 `/auth/callback/*`, `/payments/*` 로 돌아오면 인앱 브라우저(`Browser.close()`, iOS)를 자동으로 닫습니다. 콜드 스타트 링크는 `App.getLaunchUrl()` 로도 받고, 2초 안의 같은 URL 은 한 번만 처리합니다.
 
 **apple-app-site-association** — `https://daldalsaju.com/.well-known/apple-app-site-association` (확장자 없음, `Content-Type: application/json`, **리다이렉트 없이 200**)
@@ -381,7 +381,7 @@ npm run cap:doctor     # 버전·환경 점검
 ]
 ```
 
-두 파일은 웹 호스팅에서 서빙합니다(예: `apps/web/public/.well-known/` 에 두면 Vite 가 그대로 복사 — 프론트팀/팀장 작업 범위). 호스팅이 SPA fallback 으로 `index.html` 을 돌려주지 않는지 꼭 확인하세요.
+두 파일은 웹 호스팅에서 서빙합니다(예: `apps/web/public/.well-known/` 에 두면 Vite 가 그대로 복사 — 프론트팀/팀장 작업 범위). 2026-12-14 기준 저장소에는 아직 두 파일이 없습니다(앱 출시 보류). 호스팅이 SPA fallback 으로 `index.html` 을 돌려주지 않는지 꼭 확인하세요.
 
 **테스트**
 
@@ -399,29 +399,26 @@ adb shell pm get-app-links com.daldalsaju.app        # verified 인지 확인
 카카오·네이버·구글 웹 클라이언트는 커스텀 스킴 redirect 를 받지 않으므로 **웹과 같은 HTTPS 콜백**을 쓰고 앱으로 되돌아옵니다(AUTH_PUSH §2 "앱").
 
 ```
-앱 ── state 생성·sessionStorage 저장 ──▶ api.oauthUrl(p, `${appWebOrigin()}/auth/callback/${p}`, state)
+앱 ── state 생성·저장소(yd.oauth) 저장 ──▶ api.oauthUrl(p, `${appWebOrigin()}/auth/callback/${p}`, state)
 앱 ── native.openExternal(url) ──▶ SFSafariViewController / Custom Tabs 에서 제공자 로그인
 제공자 ── 302 https://daldalsaju.com/auth/callback/{p}?code&state ──▶ (유니버설 링크/App Links) 앱 appUrlOpen
 앱 ── openDeepLink: Browser.close() + /auth/callback/{p}?code&state 로 라우팅 ──▶ OAuthCallbackPage
 OAuthCallbackPage ── state 비교 → api.oauthCallback(p, { code, state, redirectUri: 같은 HTTPS 주소 })
 ```
 
-**팀장 연결 필요 (`src/pages/AuthPages.tsx`)**
+**연결 완료 (`src/lib/socialLogin.ts`)**: 아래와 같이 동작합니다.
 
 ```ts
-import { appWebOrigin } from '@/native';
-import { isNativeApp, native } from '@/lib/platform';
-
-const origin = isNativeApp() ? appWebOrigin() : window.location.origin; // 앱 origin(capacitor://localhost)은 redirect 로 못 씀
-const redirectUri = `${origin}/auth/callback/${p}`;
-const { url } = await api.oauthUrl(p, redirectUri, state);
+// lib/socialLogin.ts 의 startSocial(provider, next, mode)
+export const callbackUri = (provider: string) => `${isNativeApp() ? appWebOrigin() : window.location.origin}/auth/callback/${provider}`; // 앱 origin(capacitor://localhost)은 redirect 로 못 씀
+const { url } = await api.oauthUrl(provider, callbackUri(provider), state);
 if (isNativeApp() && native.openExternal) await native.openExternal(url);
 else window.location.assign(url);
-// OAuthCallbackPage 의 redirectUri 도 같은 origin 으로 만들 것
+// OAuthCallbackPage(pages/AuthPages.tsx)도 callbackUri(provider) 로 같은 redirectUri 를 보낸다
 ```
 
-- **유니버설 링크가 안 열리는 경우 대비**: 리다이렉트만으로는 iOS 가 유니버설 링크를 열지 않는 경우가 있습니다. 앱에서 시작한 로그인은 `state` 앞에 `app.` 을 붙이고, 웹 콜백 페이지가 (앱 밖 브라우저에서) `app.` state 를 보면 `com.daldalsaju.app://auth/callback/{p}?code=…&state=…` 로 이동하고 "앱으로 돌아가기" 버튼도 함께 보여 주세요. 앱은 같은 경로로 처리합니다.
-- **보안**: 현재 `OAuthCallbackPage` 는 저장된 state 가 없으면 비교를 건너뜁니다. 딥링크로 외부에서 콜백 경로를 열 수 있으므로 **저장된 state 가 없으면 실패 처리**하도록 바꿔 주세요(로그인 CSRF 방지).
+- **유니버설 링크가 안 열리는 경우 대비**: 리다이렉트만으로는 iOS 가 유니버설 링크를 열지 않는 경우가 있습니다. 앱에서 시작한 로그인은 `state` 앞에 `app.` 을 붙이고, 웹 콜백 페이지가 (앱 밖 브라우저에서) `app.` state 를 보면 `com.daldalsaju.app://auth/callback/{p}?code=…&state=…` 로 이동하고 "앱으로 돌아가기" 버튼도 함께 보여 주세요. 앱은 같은 경로로 처리합니다. (2026-12-14 기준 아직 구현하지 않음)
+- **보안**: 딥링크로 외부에서 콜백 경로를 열 수 있으므로 `OAuthCallbackPage` 는 **저장된 state 가 없거나 다르면 실패 처리**합니다(로그인 CSRF 방지).
 - Apple 심사 4.8: 카카오·네이버·구글 로그인을 넣으면 **Sign in with Apple** 도 제공해야 합니다(웹 방식으로도 가능, form_post 처리는 AUTH_PUSH §2).
 
 ---
@@ -435,12 +432,12 @@ else window.location.assign(url);
 | 서버 ID | 이름 | 가격(원) | App Store 상품 ID | Play 상품 ID | 유형 |
 |---|---|---:|---|---|---|
 | `report_saju_mini` | 첫 사주 미니 리포트 (계정당 1회) | 990 | `com.daldalsaju.report.mini` | `report_saju_mini` | 소모성 |
-| `report_saju_lifetime` | 평생 사주 정밀 리포트 | 9,900 | `com.daldalsaju.report.lifetime` | `report_saju_lifetime` | 소모성 |
-| `report_newyear_2027` | 2027 丁未년 신년운세 | 5,900 | `com.daldalsaju.report.newyear2027` | `report_newyear_2027` | 소모성 |
+| `report_saju_lifetime` | 평생 사주분석서 (질문권 3회 포함) | 9,900 | `com.daldalsaju.report.lifetime` | `report_saju_lifetime` | 소모성 |
+| `report_newyear_2027` | 2027 신년운세 | 5,900 | `com.daldalsaju.report.newyear2027` | `report_newyear_2027` | 소모성 |
 | `report_compat` | 사주 궁합 리포트 | 5,900 | `com.daldalsaju.report.compat` | `report_compat` | 소모성 |
 | `report_love` | 연애·결혼운 리포트 (프로필 1명) | 4,900 | `com.daldalsaju.report.love` | `report_love` | 소모성 |
 | `report_career_wealth` | 재물·직업운 리포트 (프로필 1명) | 4,900 | `com.daldalsaju.report.careerwealth` | `report_career_wealth` | 소모성 |
-| `bundle_newyear_2027` | 2027 신년 패키지 | 16,900 | `com.daldalsaju.bundle.newyear2027` | `bundle_newyear_2027` | 소모성 |
+| `bundle_newyear_2027` | 2027 신년 패키지 (사주분석서·2027 신년운세·궁합 1회·질문권 10회) | 16,900 | `com.daldalsaju.bundle.newyear2027` | `bundle_newyear_2027` | 소모성 |
 | `chat_pack_10` | AI 상담 질문권 10회 | 3,900 | `com.daldalsaju.chat.10` | `chat_pack_10` | 소모성 |
 | `chat_pack_30` | AI 상담 질문권 30회 | 9,900 | `com.daldalsaju.chat.30` | `chat_pack_30` | 소모성 |
 | `tarot_question_3` | 질문 타로 3장 깊은 풀이 (리딩 1건, 질문권 1회) | 990 | `com.daldalsaju.tarot.question3` | `tarot_question_3` | 소모성 |
@@ -511,8 +508,8 @@ finishPurchase(receipt)           iOS finishTransaction / Android consumePurchas
    - 설정 화면(`/my/settings`) 알림 토글은 `native.setPush(on)`(`setPushEnabled`)을 부릅니다. 켜면 권한을 받고 토큰을 등록하며, 끄면 이 기기 토큰을 해제하고 `yd.native.pushOff` 표시를 남겨 다음 세션에도 등록하지 않습니다. 수신 동의는 게스트도 `PATCH /auth/me { pushEnabled }` 로 저장합니다.
    - 알림 탭(`notificationActionPerformed`) → `data.link` 로 라우팅(§5).
 4. **확인된 동작**(2026-11-26)
-   - 설정 화면은 `nativePlatform()` 값으로 플랫폼을 보냅니다(iOS 토큰이 android 로 등록되던 문제 없음).
-   - 로그아웃은 `yd.native.pushToken` 의 토큰을 `DELETE /api/v1/push/tokens` 로 먼저 해제합니다(`api.unregisterPush`).
+   - 토큰 등록(`native/push.ts` 의 `syncPushToken`)은 `nativePlatform()` 값으로 플랫폼을 보냅니다(iOS 토큰이 android 로 등록되던 문제 없음).
+   - 로그아웃은 `yd.native.pushToken` 의 토큰을 `DELETE /api/v1/push/tokens` 로 먼저 해제합니다(`hooks/useLogout.ts` → `api.unregisterPush`).
    - Android 는 앱이 **포그라운드일 때 알림을 자동 표시하지 않습니다**. 필요하면 `notificationReceived` 에서 앱 내 토스트로 보여 주세요(iOS 는 `presentationOptions` 로 표시됨).
 5. 광고성 푸시는 별도 동의·야간 동의·"(광고)" 표기(정보통신망법 제50조, AUTH_PUSH §6-3).
 
@@ -614,7 +611,7 @@ rm -rf .assets
 
 - 앱 안에서 찾기 쉬운 위치: **마이 탭 → 설정(오른쪽 위 톱니바퀴, 내 활동 목록의 '설정') → 하단 "탈퇴하기"** (`SettingsPage` 의 `deleteAccount` → `DELETE /auth/me`). 설정 깊숙이 숨기지 말고, 탈퇴 전 데이터 삭제 범위·구매 내역 처리 안내를 보여 주세요.
 - Apple 로그인 회원 탈퇴 시 **토큰 철회(revoke)** 가 필요합니다. 웹 code 방식으로 로그인한 회원은 서버가 저장한 refresh_token 으로 철회합니다. 앱 id_token 방식은 아직 refresh_token 을 받지 않아 iOS 출시 전에 authorizationCode 교환을 넣어야 합니다(AUTH_PUSH §3-4-7, [features/auth.md](./features/auth.md) 알려진 이슈 6번).
-- Google Play 는 앱 내 삭제 경로와 **별도로 웹에서 삭제를 요청할 수 있는 URL**(데이터 보안 양식)을 요구합니다(예: `https://daldalsaju.com/legal/delete-account`).
+- Google Play 는 앱 내 삭제 경로와 **별도로 웹에서 삭제를 요청할 수 있는 URL**(데이터 보안 양식)을 요구합니다(예: `https://daldalsaju.com/legal/delete-account`). 2026-12-14 기준 이 페이지는 없습니다(`/legal/:doc` 은 `terms`·`privacy`·`refund`·`disclaimer` 만 있고 모르는 값은 이용약관을 보여 줌). Play 출시 전에 만들어야 합니다.
 
 ### 11.3 결제 관련 (3.1.1 / 3.1.3)
 
@@ -669,11 +666,11 @@ rm -rf .assets
 
 | 위치 | 할 일 |
 |---|---|
-| `src/lib/payments/index.ts` | `api.verifyIap` 성공 직후 `await finishPurchase(purchased.receipt)` (§7.4) |
-| 앱 시작/복귀(로그인 상태) | `recoverInAppPurchases()` → `recoverUnfinishedPurchases(검증 함수)`, 대상은 결제마다 남긴 기록에서 (§7.4) |
-| AI 질문권 소진 UI | "광고 보고 1회 추가" → `showRewardedAd()` + 서버 SSV 지급 (§9) |
-| 무료 결과 화면 | `showBannerAd` / `removeBannerAd` / `onBannerSizeChanged` (§9) |
-| `src/pages/AuthPages.tsx` | 앱이면 `appWebOrigin()` 기준 redirectUri + `native.openExternal` (§6), state 없으면 실패 처리 |
-| `src/pages/MyPage.tsx` | `registerPush(token, 'android')` → `nativePlatform()` (§8) |
-| `src/lib/api.ts` | 로그아웃 시 푸시 토큰 삭제 API (§8) |
+| `src/lib/payments/index.ts` | ✅ `api.verifyIap` 성공 직후 `await finishPurchase(purchased.receipt)` (§7.4) |
+| 앱 시작/복귀(로그인 상태) | ✅ `App.tsx` 에서 `recoverInAppPurchases()` → `recoverUnfinishedPurchases(검증 함수)`, 대상은 결제마다 남긴 기록에서 (§7.4) |
+| AI 질문권 소진 UI | ✅ "광고 보고 1회 추가" → `components/RewardedAdCard.tsx` 의 `showRewardedAd()` + 서버 SSV 지급 (§9) |
+| 무료 결과 화면 | ⬜ `showBannerAd` / `removeBannerAd` / `onBannerSizeChanged` (§9). 2026-12-14 기준 화면에서 아직 부르지 않음 |
+| `src/lib/socialLogin.ts`, `src/pages/AuthPages.tsx` | ✅ 앱이면 `appWebOrigin()` 기준 redirectUri + `native.openExternal` (§6), state 없으면 실패 처리 |
+| `src/native/push.ts` | ✅ `registerPush(token, 'android')` 고정 → `nativePlatform()` (§8) |
+| `src/lib/api.ts`, `src/hooks/useLogout.ts` | ✅ 로그아웃 시 푸시 토큰 삭제 API (§8) |
 | 상점·페이월 | 앱에서 스토어 ID 없는 상품 숨김, 게스트는 로그인 후 결제 (§7.1, §7.4) |

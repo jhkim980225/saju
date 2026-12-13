@@ -2,7 +2,10 @@
 
 - 날짜: 2026-12-13
 - 상태: 채택
-- 관련 문서: [PRD.md](../PRD.md) §3, [2026-10-one-time-products-only.md](./2026-10-one-time-products-only.md), [2026-10-credit-ledger-paid-free.md](./2026-10-credit-ledger-paid-free.md), [features/payments.md](../features/payments.md)
+- 관련 커밋:
+  - `0b906a2` 상점·결제 시트를 상품을 라디오로 골라 버튼 하나로 결제하는 목록으로 바꿈(2026-12-13)
+  - `81a0c0f` 이 결정 기록을 추가하고 PRD 에 범용 코인 없음을 다시 적음(2026-12-13)
+- 관련 문서: [PRD.md](../PRD.md) §3, [2026-10-one-time-products-only.md](./2026-10-one-time-products-only.md), [2026-10-credit-ledger-paid-free.md](./2026-10-credit-ledger-paid-free.md), [2026-11-fixed-prices-no-discount.md](./2026-11-fixed-prices-no-discount.md), [features/payments.md](../features/payments.md), [research/03-pricing-payments-ads.md](../research/03-pricing-payments-ads.md) §5.3(범용 코인을 두지 않는 처음 근거)
 
 ## 맥락
 

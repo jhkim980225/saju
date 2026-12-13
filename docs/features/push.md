@@ -1,6 +1,6 @@
 # 푸시 (오늘의 운세 알림)
 
-> 기준일: 2026-11-26. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §16과 §0.2·§22 중 푸시 항목을 대체한다. Firebase 프로젝트·서비스 계정·APNs 키 설정은 [AUTH_PUSH.md §6](../AUTH_PUSH.md), 앱 쪽 준비는 [APP_PORTING.md §8](../APP_PORTING.md)에 있다.
+> 기준일: 2026-12-14. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §16과 §0.2·§22 중 푸시 항목을 대체한다. Firebase 프로젝트·서비스 계정·APNs 키 설정은 [AUTH_PUSH.md §6](../AUTH_PUSH.md), 앱 쪽 준비는 [APP_PORTING.md §8](../APP_PORTING.md)에 있다.
 
 ## 목적
 
@@ -22,7 +22,7 @@
    - 토글의 처음 값은 서버가 준 `UserDto.pushEnabled`(값이 없으면 켜짐)이고, 이 기기에서 끈 표시가 있으면 꺼짐이다.
 3. **매일 08:00 KST 발송**: 예약 실행이 대상 사용자마다 대표 프로필로 오늘의 운세를 계산해 "오늘의 한 줄이 도착했어요" 제목과 "`이름`님, `한 줄`" 본문을 보낸다. 링크는 `/today`, 데이터는 `{ kind: 'daily', profileId }` 다.
 4. **알림 누름**: 앱이 `data.link` 를 읽어 그 화면으로 이동한다.
-5. **로그아웃·탈퇴**: 설정 화면(`/my/settings`)의 로그아웃은 등록 표시(`yd.native.pushToken`)에 있는 이 기기의 토큰을 먼저 해제(`DELETE /push/tokens`)하고 세션을 지운다. 토글로 켠 토큰도 등록 표시를 남기므로 해제된다. 끈 표시는 로그아웃 뒤에도 남아, 새 게스트 세션에 토큰을 다시 묶지 않는다. 탈퇴하면 서버가 그 사용자의 토큰을 모두 지운다.
+5. **로그아웃·탈퇴**: 설정 화면(`/my/settings`)과 ☰ 마이페이지 패널의 로그아웃(`useLogout`)은 등록 표시(`yd.native.pushToken`)에 있는 이 기기의 토큰을 먼저 해제(`DELETE /push/tokens`)하고 세션을 지운다. 토글로 켠 토큰도 등록 표시를 남기므로 해제된다. 끈 표시는 로그아웃 뒤에도 남아, 새 게스트 세션에 토큰을 다시 묶지 않는다. 탈퇴하면 서버가 그 사용자의 토큰을 모두 지운다.
 
 OS 권한 팝업 앞에 무엇을·언제·얼마나 자주 보내는지 알리는 안내 화면을 먼저 보여 주고, 첫 결과를 본 뒤에 권한을 묻는다는 원칙은 [APP_PORTING.md §8](../APP_PORTING.md)에 있다.
 
@@ -38,7 +38,7 @@ OS 권한 팝업 앞에 무엇을·언제·얼마나 자주 보내는지 알리�
 | DB | `apps/api/src/db/schema.ts`(`pushTokens`, `users.pushEnabled`) |
 | 탈퇴 정리 | `apps/api/src/modules/users/service.ts`(`deleteAccount`) |
 | 앱 | `apps/web/src/native/push.ts`(`initPush`, `syncPushToken`, `requestPushToken`, `setPushEnabled`, `pushOptedOut`, `PUSH_TOKEN_KEY`, `PUSH_OFF_KEY`), `apps/web/src/native/bootstrap.ts`(브리지 `setPush`, `pushOptedOut`), `apps/web/src/lib/platform.ts`(`NativeBridge`) |
-| 화면 | `apps/web/src/pages/MyPage.tsx`(`togglePush`, `logout`) |
+| 화면 | `apps/web/src/pages/SettingsPage.tsx`(`togglePush`), `apps/web/src/hooks/useLogout.ts`(로그아웃 때 토큰 해제, 설정 화면과 마이페이지 패널이 같이 쓴다) |
 | API 클라이언트 | `apps/web/src/lib/api.ts`(`registerPush`, `unregisterPush`) |
 | 요청 스키마 | `packages/shared/src/index.ts`(`pushRegisterSchema`) |
 | 테스트 | `apps/api/test/oauth-push.test.ts`('FCM 푸시 발송', '키 미설정'), `apps/web/src/native/__tests__/native.test.ts`('알림 토글') |

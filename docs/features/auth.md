@@ -9,11 +9,12 @@
 | 기능 | 운영 상태 (FEATURES.md §0.2 기준, 2026-11-25) |
 |---|---|
 | 게스트 · 이메일 가입·로그인 · 비밀번호 변경 · 탈퇴 · 로그인 실패 잠금 | 운영 중 |
-| 소셜 로그인 4종(카카오·네이버·구글·Apple) | 운영은 카카오·네이버·구글 켜짐(2026-12-09). Apple 은 키가 없어 버튼이 보이지 않음 |
+| 소셜 로그인 4종(카카오·네이버·구글·Apple) | 운영은 카카오·네이버·구글 켜짐(2026-12-09). 네이버는 검수 전이라 멤버로 등록한 ID 만 로그인된다([../LAUNCH_TODO.md](../LAUNCH_TODO.md)). Apple 은 키가 없어 버튼이 보이지 않음 |
 | 카카오 이메일 받기(`KAKAO_SCOPES`, `features.kakaoEmail`) | 코드 완료(2026-12-12). 운영은 꺼짐(닉네임만): 콘솔에서 비즈 앱 전환·이메일 동의항목을 켠 뒤 `KAKAO_SCOPES=profile_nickname,account_email` 을 넣으면 켜진다([../AUTH_PUSH.md](../AUTH_PUSH.md) 3-1) |
 | 계정 연결(마이 > 설정 > 로그인 방법) · 같은 이메일 안내 · 최근 로그인 표시 | 운영 중(2026-12-09). 아래 「계정 연결」 |
 | 비밀번호 재설정 메일(Cloudflare Email Service 또는 Resend) | 켜짐(2026-12-13). 발신 도메인 daldalsaju.com 을 Cloudflare Email Sending 에 등록하고 `MAIL_FROM` 을 넣었다. 그래서 이메일 가입에 인증번호 확인이 필수다 |
-| 가입 이메일 인증(인증번호 6자리) | 코드 완료(2026-12-03). 메일이 꺼져 있어 그동안 이메일 가입은 인증 없이 된다. `MAIL_FROM` 을 넣으면 바로 필수가 된다 |
+| 가입 이메일 인증(인증번호 6자리) | 운영 중(2026-12-13 메일을 켜면서 필수가 됐다). 메일이 꺼져 있던 동안은 이메일 가입이 인증 없이 됐다 |
+| 관리자 계정 전체 이용 | 운영 중(2026-12-13). 아래 「관리자 계정」 |
 | 앱의 토큰 보안 저장(Keychain·Keystore) · 앱 id_token 로그인 | 앱 전용(앱 출시 전) |
 | 토스 로그인(`POST /auth/toss`) | 보류. [toss-miniapp.md](./toss-miniapp.md) |
 
@@ -42,7 +43,7 @@
 
 ### 마이·설정 화면(2026-12-11 정리)
 
-- 마이(`/my`): 계정 요약(이름·로그인 방법·질문권·출석 안내), 저장한 사주, 내 활동(보관함·결제 내역·구매·타로 기록·전체 운세·관리자는 운영 통계·설정)만 둔다. 사주 기초·만세력·꿈해몽 같은 콘텐츠 메뉴는 전체 운세(`/menu`)에 있으므로 마이에서 뺐다.
+- 마이(`/my`): 계정 요약(이름·로그인 방법·질문권·출석 안내, 관리자는 '관리자 · 전체 이용' 배지), 저장한 사주, 내 활동(보관함·결제 내역·구매·타로 기록·전체 운세·관리자는 운영 통계·설정)만 둔다. 사주 기초·만세력·꿈해몽 같은 콘텐츠 메뉴는 전체 운세(`/menu`)에 있으므로 마이에서 뺐다.
 - 설정(`/my/settings`, 마이 오른쪽 위 톱니바퀴): 화면 테마·글자 크기, 알림(앱만), 계정(로그인 방법·비밀번호 변경), 고객센터(문의하기 `/support`, 이메일), 약관·정책 네 문서, 로그아웃·탈퇴. 토스 미니앱에는 화면 테마·알림·로그인 방법·로그아웃·고객센터가 없다. 이동 상태(`state.confirmDelete`)를 받고 들어오면 탈퇴 확인 창을 바로 열고, 상태를 비워 새로고침 때 다시 열리지 않게 한다.
 
 ### 로그인 진입점 — 머리말 버튼과 마이페이지 패널(2026-12-13)
@@ -58,7 +59,8 @@
 - 메일: `apps/api/src/modules/mail/service.ts`
 - 토큰·비밀번호: `apps/api/src/lib/tokens.ts`, `apps/api/src/lib/password.ts`
 - 인증 미들웨어와 요청 수 제한: `apps/api/src/app.ts`(`authenticate`, `optionalAuth`, `authLimit`), `apps/api/src/lib/http.ts`, `apps/api/wrangler.jsonc`(`ratelimits`)
-- 스키마·마이그레이션: `apps/api/src/db/schema.ts`, `apps/api/drizzle/0001_login_failures.sql`, `apps/api/drizzle/0003_refresh_token_replaced_by.sql`, `apps/api/drizzle/0004_ops_alerts.sql`, `apps/api/drizzle/0006_email_verifications.sql`
+- 스키마·마이그레이션: `apps/api/src/db/schema.ts`, `apps/api/drizzle/0001_login_failures.sql`, `apps/api/drizzle/0003_refresh_token_replaced_by.sql`, `apps/api/drizzle/0004_ops_alerts.sql`, `apps/api/drizzle/0005_guest_device_tarot_snapshot.sql`(게스트 기기 부분 유니크), `apps/api/drizzle/0006_email_verifications.sql`, `apps/api/drizzle/0012_remarkable_red_wolf.sql`(`user_identities`)
+- 관리자 계정 전체 이용: `apps/api/src/modules/commerce/service.ts`(`isPremium`, `isAdmin`), 테스트 `apps/api/test/daily-free-chat.test.ts`('관리자는 모든 기능을 연다')
 - 토스 로그인(보류): `apps/api/src/modules/toss/auth.ts`
 - 웹: `apps/web/src/lib/session.ts`, `apps/web/src/lib/api.ts`(401 재시도·refresh), `apps/web/src/pages/AuthPages.tsx`, `apps/web/src/pages/PasswordPages.tsx`, `apps/web/src/pages/MyPage.tsx`(계정 요약·저장한 사주·내 활동), `apps/web/src/pages/SettingsPage.tsx`(로그인 방법·비밀번호 변경·로그아웃·탈퇴), `apps/web/src/hooks/useLogout.ts`(로그아웃 공용), `apps/web/src/components/HeaderActions.tsx`·`MyDrawer.tsx`(머리말 버튼·마이페이지 패널), `apps/web/src/hooks/usePurchase.ts`
 - 앱: `apps/web/src/native/storage.ts`(세션 보안 저장)
@@ -69,6 +71,7 @@
 요청·응답 형식은 [../API.md](../API.md) 「인증 · 회원」 표를 본다. 여기서는 데이터가 왜 그런 모양인지만 적는다.
 
 - `users.provider`: `guest | email | kakao | naver | google | apple | toss`. 회원 판정은 `provider !== 'guest'` 다. `(provider, provider_user_id)` 와 `email` 은 유니크다.
+- `users.role`: `user`(기본) 또는 `admin`. 코드에는 `admin` 으로 바꾸는 경로가 없어 가입·로그인으로는 생기지 않는다. access token 의 `role` 에도 들어가므로 바꾼 뒤에는 토큰을 새로 받아야 `/admin` API 가 열린다. 웹은 사용자 정보의 `role` 로 관리자 메뉴·배지를 고른다.
 - `users.provider_refresh_token`: Apple 회원 탈퇴 때 토큰 철회에 쓰는 Apple refresh_token 이다.
 - `users.registered_at`: 회원이 된 시각이다. 게스트는 null 이고, 게스트에서 전환하면 전환 시각이 들어간다. 운영 요약의 가입 수를 세는 데 쓴다.
 - `users.email_verified_at`: 가입 때 인증번호 확인을 거친 시각이다. 메일이 꺼져 있을 때 가입한 계정, 소셜·게스트 계정은 null 이다.
@@ -86,7 +89,7 @@
 
 **메일 발송**: `MAIL_FROM` 과 보내는 길 하나가 있어야 켜진다(`features.mail`). Worker 의 Cloudflare Email Service 바인딩(`EMAIL`, `wrangler.jsonc` 의 `send_email`)이 있으면 그 길로, 없으면 `RESEND_API_KEY` 로 Resend HTTPS API 를 쓴다. 바인딩은 문자열 설정이 아니라서 `buildApp` 이 주입된 `deps.sendEmail` 을 보고 `features.mail` 에 반영한다(`config/env.ts` 의 `withBindings`). Cloudflare 길에서는 `MAIL_FROM`(`달달사주 <no-reply@…>`)을 `{ email, name }` 으로 바꿔 보내고, 실패하면 오류의 `code`(`E_SENDER_NOT_VERIFIED` 등)만 남긴다. 받는 사람 주소는 오류·로그에 넣지 않는다. 꺼져 있을 때 501 `NOT_CONFIGURED` 의 `details.envKeys` 는 `['MAIL_FROM','EMAIL','RESEND_API_KEY']` 다. 켜는 절차는 [../ENV_KEYS.md](../ENV_KEYS.md) §6.
 
-**가입 이메일 인증**: 메일(`features.mail`)이 켜져 있을 때만 필수다. 꺼져 있으면 인증 단계 없이 지금처럼 가입되고(보낸 토큰은 무시), 인증 API 두 개는 501 `NOT_CONFIGURED` 다. 운영에 메일 설정이 없는 동안 아무도 가입하지 못하는 일을 막기 위해서다.
+**가입 이메일 인증**: 메일(`features.mail`)이 켜져 있을 때만 필수다. 꺼져 있으면 인증 단계 없이 지금처럼 가입되고(보낸 토큰은 무시), 인증 API 두 개는 501 `NOT_CONFIGURED` 다. 메일 설정이 없는 환경(로컬, 2026-12-13 전의 운영)에서 아무도 가입하지 못하는 일을 막기 위해서다.
 
 - 인증번호 보내기(`POST /auth/email/send-code`): 이미 가입된 이메일은 409 "이미 가입된 이메일이에요."(가입과 같은 문구, 가입 여부 노출은 가입과 같은 이유로 받아들인다). 번호는 `crypto` 난수로 000000~999999 를 고르게 뽑고(앞자리 0 허용) 10분 유효하다. 같은 이메일은 60초 간격, 1시간에 5번까지 보낼 수 있고 넘으면 429 와 `details.retryAfterSec` 를 준다. 간격·횟수 확인과 행 저장은 `atomic` 한 묶음이라 같은 이메일로 동시에 요청해도 한 통만 간다. 메일 발송이 실패하면 그 행을 지우고(횟수에 세지 않음) 502 를 준다.
 - 인증번호 확인(`POST /auth/email/verify-code`): 그 이메일의 가장 최근 행만 본다. 새로 보내면 이전 번호는 쓸 수 없다. 비교 전에 시도 횟수를 조건부 갱신(`attempts < 5` 이고 더 최근 행이 없을 때만 +1)으로 먼저 세므로, 동시에 여러 번 보내도 한 번호로는 5번까지만 비교한다. 비교는 HMAC 끼리 상수 시간(`timingSafeEqual`)으로 한다. 틀리면 400 "인증번호가 맞지 않아요. N번 더 입력할 수 있어요."(`details.remainingAttempts`), 5번째로 틀리면 그 번호는 끝이고 새로 받아야 한다. 맞으면 32바이트 일회용 토큰을 만들어 해시만 저장하고 30분 동안 쓸 수 있게 돌려준다. 같은 번호로 다시 확인하면 토큰을 새로 만들고 이전 토큰은 쓸 수 없게 된다.
@@ -111,7 +114,7 @@
 
 **로그인 실패 잠금**: 같은 이메일로 15분 안에 10번 틀리면 창이 끝날 때까지 429 다. 비밀번호를 확인하기 전에 잠금부터 본다. 없는 이메일도 똑같이 세고, 계정이 없어도 더미 해시와 비교해 응답 시간으로 가입 여부가 드러나지 않게 한다. 성공하면 기록을 지운다. 이렇게 한 이유는 Cloudflare Rate Limiting 바인딩이 실측에서 매우 느슨했고(로그인 68회 실패가 막히지 않음) IP 를 바꾸면 피할 수 있기 때문이다.
 
-의도된 동작: 남의 이메일로 일부러 10번 틀리면 그 계정을 15분 동안 잠글 수 있다. 잠금을 (이메일, IP) 단위로 바꾸면 IP 를 바꿔 가며 한 계정을 맞히는 공격을 막지 못하고, 이 서비스의 위험은 계정 탈취 쪽이 15분 로그인 불가보다 크다고 봐서 계정 단위를 유지한다. 잠겨도 이미 로그인한 기기의 세션은 그대로이고 15분 뒤 풀린다. 잠금이 몰리면 운영 알림(`loginLocked`)으로 알 수 있다.
+의도된 동작: 남의 이메일로 일부러 10번 틀리면 그 계정을 15분 동안 잠글 수 있다. 잠금을 (이메일, IP) 단위로 바꾸면 IP 를 바꿔 가며 한 계정을 맞히는 공격을 막지 못하고, 이 서비스의 위험은 계정 탈취 쪽이 15분 로그인 불가보다 크다고 봐서 계정 단위를 유지한다. 잠겨도 이미 로그인한 기기의 세션은 그대로이고 15분 뒤 풀린다. 잠금 수는 바로 알리지 않고 하루 집계(`loginLocked` → `auth.locked`)로 세어 다음 날 어제 요약에 나온다([ops.md](ops.md)).
 
 **게스트 병합(`mergeGuestInto`)**: 이메일·소셜·토스 로그인에서 기존 계정으로 들어올 때 실행한다.
 
@@ -119,6 +122,7 @@
 - 타로 기록은 (사용자, 날짜, 질문) 유니크라 회원이 같은 날 같은 질문을 이미 뽑았으면 회원 것을 남기고 게스트 것은 지운다.
 - 출석 기록([attendance.md](attendance.md))도 옮긴다. (사용자, 날짜) 유니크라 회원이 같은 날 출석했으면 회원 것을 남기고 게스트 것은 지운다. 게스트로 받은 출석 보상 질문권은 무상 질문권 이동으로 넘어간다.
 - 게스트로 남긴 문의([support.md](support.md))도 옮겨서 로그인한 계정의 문의 내역에서 답변을 볼 수 있게 한다.
+- 게스트로 보낸 궁합 초대와 받아 연결한 초대도 회원으로 옮긴다([compatibility.md](compatibility.md)).
 - 옮기지 않는 것: 주문·열람 권한·유상 질문권이다. 게스트는 결제할 수 없어서 옮길 것이 없다.
 - 게스트 행은 기기 ID 를 비우고 '병합된 게스트'로 삭제 처리한다. 그래서 같은 기기의 다음 게스트는 새 계정이 된다.
 - 전체를 `atomic` 하나로 묶고 "게스트가 아직 그대로이고 질문권 잔액도 읽은 값과 같다"를 실행 시점에 확인한다. 로그인이 겹쳐도 질문권이 두 번 옮겨지지 않는다.
@@ -145,14 +149,16 @@
 
 **회원 탈퇴**:
 
-- Apple 로그인 회원이면 저장해 둔 Apple refresh_token 으로 토큰 철회를 먼저 요청한다. 철회가 실패해도 탈퇴는 진행한다.
-- 한 batch 로 프로필, 리포트(택일 포함), 상담, 타로 기록(질문 글 포함), 열람 권한, 비밀번호 재설정 기록, refresh token, 푸시 토큰을 지운다.
+- Apple 로그인 회원이면(처음 가입한 방법이든 나중에 연결한 방법이든) 저장해 둔 Apple refresh_token 으로 토큰 철회를 먼저 요청한다. 철회가 실패해도 탈퇴는 진행한다.
+- 한 batch 로 프로필, 리포트(택일 포함), 상담, 타로 기록(질문 글 포함), 열람 권한, 비밀번호 재설정 기록, refresh token, 연결한 로그인(`user_identities`), 푸시 토큰, 출석 기록, 오늘의 무료 질문 기록(`daily_free_chats`), 문의, 요청 ID 선점·토스 날짜 열기 기록, 보낸 궁합 초대를 지운다. 받아 연결한 궁합 초대는 공유를 그만둔 상태(`revoked`)로 바꾼다.
 - 사용자 행은 이메일·비밀번호·소셜 ID·Apple 토큰·기기 ID 를 비우고 닉네임을 '탈퇴한 사용자'로 바꿔 남긴다.
 - 주문·결제 기록과 질문권 원장은 전자상거래법 보존 의무(5년) 때문에 익명화된 행에 남긴다.
 
-**요청 수 제한**: 운영 모드에서만 접속 IP 기준 60초 창으로 건다. 인증 경로(`/signup`, `/login`, `/password/*`, `/email/send-code`, `/email/verify-code`, `/toss`, 소셜 콜백 `/oauth/:provider/callback`, Apple `/oauth/apple/form-post`)는 10회(`authLimit`)다. 게스트 시작·토큰 갱신(`/auth/guest`, `/refresh`)은 비밀번호를 맞히는 경로가 아니라 세션 제한(`sessionLimit`, 60회)을 쓰고, 그 밖의 API 는 120회다. 이 제한은 느슨하므로 계정 단위 잠금이 실제 방어선이다.
+**요청 수 제한**: 운영 모드에서만 접속 IP 기준 60초 창으로 건다. 인증 경로(`/signup`, `/login`, `/password/*`, `/email/send-code`, `/email/verify-code`, `/toss`, 소셜 콜백 `/oauth/:provider/callback`, 로그인 방법 연결 `/oauth/:provider/link`, Apple `/oauth/apple/form-post`)는 10회(`authLimit`)다. 게스트 시작·토큰 갱신(`/auth/guest`, `/refresh`)은 비밀번호를 맞히는 경로가 아니라 세션 제한(`sessionLimit`, 60회)을 쓰고, 그 밖의 API 는 120회다. 이 제한은 느슨하므로 계정 단위 잠금이 실제 방어선이다.
 
 **비밀번호 해시**: scrypt N=2^14 이다. OWASP 권장 N=2^17 은 한 번에 128MB 가 필요해 Workers isolate 한도를 넘는다. 파라미터가 해시 문자열에 함께 저장되므로 나중에 올려도 기존 해시는 그대로 검증된다.
+
+**관리자 계정**(2026-12-13): `role=admin` 계정은 운영자가 모든 기능을 점검할 수 있게 결제 없이 모든 유료 콘텐츠(리포트·신년운세·궁합·타로 깊은 풀이·택일 상세)를 연다(`commerce.isPremium` 이 관리자면 참). AI 상담·AI 꿈풀이에서는 회원의 오늘 무료 질문도 질문권도 쓰지 않고(`commerce.isAdmin`), 화면은 보상형 광고 카드를 띄우지 않는다. `UserDto.isPremium` 도 참으로 내려가고 마이 화면은 '관리자 · 전체 이용' 배지를 보인다. 관리자 화면 규칙은 [ops.md](ops.md) 「관리자 화면」, 상담 쪽은 [ask.md](ask.md).
 
 **AI**: 인증 기능은 AI 를 쓰지 않는다.
 
@@ -160,8 +166,8 @@
 
 ## 주의사항 / 알려진 이슈
 
-1. 소셜 로그인 4종이 키 없이 꺼져 있다. 로그인 화면에는 이메일 로그인만 보인다(외부 작업: 키 발급).
-2. 비밀번호 재설정 메일이 꺼져 있다. `/password/forgot` 은 폼 대신 `SUPPORT_EMAIL`(2026-12-11 설정) 문의 안내를 보여 준다. 사용자가 스스로 비밀번호를 되찾으려면 메일을 켜야 한다(외부 작업: Cloudflare Email Sending 에 발신 도메인 등록 뒤 `MAIL_FROM` 설정, [../ENV_KEYS.md](../ENV_KEYS.md) §6).
+1. 해결(2026-12-09): 카카오·네이버·구글 키를 넣어 소셜 버튼이 보인다. Apple 은 키가 없어 꺼져 있다(외부 작업: 키 발급, iOS 앱 출시 때).
+2. 해결(2026-12-13): 메일을 켜서(`MAIL_FROM`, 발신 도메인 `daldalsaju.com`) 비밀번호 재설정 메일이 간다. 메일을 다시 끄면 `/password/forgot` 은 폼 대신 `SUPPORT_EMAIL` 문의 안내를 보여 준다([../ENV_KEYS.md](../ENV_KEYS.md) §6).
 3. 해결(2026-11-26, 문서만): 비밀번호 변경 때 "현재 세션 유지"라고 적힌 API.md·AUTH_PUSH.md §5 를 코드에 맞게 "다른 기기의 로그인은 끊기고 지금 기기는 응답의 새 토큰으로 이어진다"로 고쳤다. 예전 FEATURES.md §13 의 설명은 이 문서로 옮겨지며 없어졌다.
 4. 해결(2026-11-26, 문서만): AUTH_PUSH.md §5 를 코드에 맞게 고쳤다. 소셜·이메일·토스 로그인 모두 기존 계정으로 들어오면 `mergeGuestInto` 로 게스트 데이터를 옮기고, 게스트는 결제할 수 없다(403).
 5. 해결(2026-11-26, 문서만): AUTH_PUSH.md §3-2 의 "라우트가 네이버에 `state` 를 넘기지 않는다"를 지금 동작(콜백 라우트가 `state: body.state` 를 넘긴다)으로 고쳤다. AUTH_PUSH.md §3-4 7번과 APP_PORTING.md 의 "Apple 탈퇴 토큰 철회는 서버 TODO" 는 웹 code 방식은 구현됐고 앱 id_token 방식만 남았다고 고쳤다.
@@ -171,10 +177,10 @@
 9. 해결(2026-11-26): 소셜 콜백(`/auth/oauth/:provider/callback`)과 Apple form-post 경로에 인증 경로용 요청 수 제한(`authLimit`)을 붙였다. 회귀 테스트: `rate-limit.test.ts`.
 10. 해결(2026-11-26): 같은 기기의 첫 게스트 요청 두 개가 동시에 오면 게스트가 둘 생기던 경쟁을 고쳤다. 부분 유니크 인덱스 `users_guest_device_uq`(마이그레이션 0005)로 DB 가 하나만 남긴다(「게스트 시작이 겹칠 때」). 회귀 테스트: `concurrency.test.ts`.
 11. 해결(2026-11-26): 쓰이지 않던 공용 스키마 `signupSchema.guestToken` 을 지웠다. 게스트 데이터를 이어받으려면 게스트 토큰을 `Authorization` 헤더에 붙인 채 가입한다.
-12. 죽은 코드(이번에는 유지): `UserDto.isPremium`·`premiumUntil` 과 마이 화면의 '플러스' 배지는 구독 상품이 없어 켜지지 않는다. 여러 도메인에 걸쳐 있어 따로 정리한다(FEATURES.md §22.2 11번, 결제 쪽은 [payments.md](./payments.md)).
+12. 죽은 코드(이번에는 유지): `UserDto.premiumUntil` 과 마이 화면의 '플러스' 배지는 구독 상품이 없어 켜지지 않는다. `UserDto.isPremium` 은 2026-12-13 부터 관리자 계정에서만 참이다(「관리자 계정」). 여러 도메인에 걸쳐 있어 따로 정리한다(FEATURES.md §22.2 11번, 결제 쪽은 [payments.md](./payments.md)).
 13. 게스트 모드의 한계: 공용 기기에서 가입 전에 저장한 게스트 데이터는 그 기기에 남는다([../SECURITY_REVIEW.md](../SECURITY_REVIEW.md) 15번).
 14. 해결됨: 탈퇴 때 타로 기록·열람 권한·재설정 기록도 지운다. 기존 계정 로그인 때 타로 기록과 무상 질문권도 옮긴다(FEATURES.md §22.2 12·13번).
 15. 운영자 할 일: Cloudflare 대시보드에서 최소 TLS 1.2 설정과 `/api/v1/auth/` IP 기준 WAF Rate limiting rule 추가를 권장했다. TODO: 확인 필요(적용 여부).
-16. `MAIL_FROM` 을 넣는 순간(운영에는 `EMAIL` 바인딩이 이미 있다) 이메일 가입에 인증이 필수가 된다. 넣기 전에 Cloudflare Email Sending 에 발신 도메인(`daldalsaju.com`)을 등록하고, 넣은 바로 뒤 실제로 인증 메일이 오는지 확인해야 한다. 오지 않으면 `MAIL_FROM` 을 지워 끈다([../ENV_KEYS.md](../ENV_KEYS.md) §6). 메일이 가지 않으면 아무도 이메일로 가입하지 못한다. 운영 D1 에 마이그레이션 `0006_email_verifications` 를 먼저 적용해야 한다.
+16. 2026-12-13 발신 도메인(`daldalsaju.com`)을 등록하고 `MAIL_FROM` 을 넣어(운영에는 `EMAIL` 바인딩이 이미 있다) 이메일 가입에 인증이 필수가 됐다. 메일이 가지 않으면 아무도 이메일로 가입하지 못하므로, 인증 메일이 오지 않는다는 문의가 오면 `npx wrangler tail` 의 `E_…` code 를 보고, 바로 못 고치면 `MAIL_FROM` 을 지워 끈다([../ENV_KEYS.md](../ENV_KEYS.md) §6). 받은편지함 도착·스팸함 여부는 운영자가 확인할 일로 남아 있다([../LAUNCH_TODO.md](../LAUNCH_TODO.md) 6절).
 17. 의도된 동작: 메일이 꺼져 있던 동안 가입한 계정과 인증 기능 이전 계정은 `email_verified_at` 이 null 이다. 나중에 인증을 요구하는 기능은 없다.
 18. 운영자 할 일(2026-12-12): 카카오 이메일은 코드만 준비됐다. 카카오 콘솔에서 비즈 앱 전환 → '카카오계정(이메일)' 필수 동의 → 카카오톡 채널 연결·동의 화면 채널 추가(선택)를 마친 **뒤에** `KAKAO_SCOPES=profile_nickname,account_email` 을 넣는다. 먼저 넣으면 카카오 로그인이 `KOE205` 로 막힌다([../AUTH_PUSH.md](../AUTH_PUSH.md) 3-1). 켜면 처음 보는 카카오 계정의 이메일이 이미 이메일·네이버·구글 회원의 것일 때 409 `EMAIL_REGISTERED` 안내가 나오기 시작한다. 소셜 회원의 이메일은 `email_verified_at` 을 적지 않는다(제공자가 확인한 주소라 따로 인증하지 않음).

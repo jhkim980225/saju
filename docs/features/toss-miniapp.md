@@ -31,7 +31,7 @@
 | 토스 광고 보상 | `apps/api/src/modules/rewards/toss.ts`(`TossRewardsDeps.creditRewards`), `apps/api/src/modules/rewards/routes.ts` |
 | 조립·켜짐 조건 | `apps/api/src/services.ts`, `apps/api/src/worker.ts`(`TOSS_MTLS`, 환불 확인), `apps/api/src/config/env.ts`(`TOSS_*`), `apps/api/src/modules/config/routes.ts` |
 | 공용 계약 | `packages/shared/src/toss.ts` |
-| 웹 토스 빌드 | `apps/web/src/toss/*`(`bootstrap.ts`, `session.ts`, `routes.tsx`, `purchases.ts`, `iap.ts`, `products.ts`, `ads.ts`, `adIds.ts`, `futureDayGate.tsx`, `legal.ts`, `sheetHistory.ts`, `replace/*`), `apps/web/src/lib/tossBridge.ts`, `apps/web/toss/vite-plugin.ts` |
+| 웹 토스 빌드 | `apps/web/src/toss/*`(`bootstrap.ts`, `session.ts`, `routes.tsx`(`TOSS_EXCLUDED_PATHS`), `entry.ts`(진입 스킴 → 화면, 기본 `/today`), `TossTabLayout.tsx`(떠 있는 탭바: 오늘·내 사주·궁합·마이), `AiNotice.tsx`(리포트를 처음 열 때 생성형 AI 고지), `api.ts`, `purchases.ts`, `iap.ts`, `products.ts`(`isTossExcludedProduct`), `ads.ts`, `adIds.ts`, `futureDayGate.tsx`, `legal.ts`, `sheetHistory.ts`, `toss.css`, `replace/*`), `apps/web/src/lib/tossBridge.ts`, `apps/web/toss/vite-plugin.ts` |
 | 빌드 검사·심사 준비 | `apps/web/scripts/check-toss-bundle.mjs`, `toss-review.mjs`, `toss-shots.mjs` |
 | 테스트 | `apps/api/test/toss-auth.test.ts`, `toss-iap.test.ts`, `toss-rewards.test.ts`, `apps/web/src/toss/__tests__/*` |
 

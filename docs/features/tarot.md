@@ -1,6 +1,6 @@
 # 타로
 
-> 기준일: 2026-11-26. 결제 흐름·주문·권한 지급은 [payments.md](./payments.md), 요청·응답 형식은 [API.md 「타로」](../API.md)를 본다.
+> 기준일: 2026-12-14. 결제 흐름·주문·권한 지급은 [payments.md](./payments.md), 요청·응답 형식은 [API.md 「타로」](../API.md)를 본다.
 
 ## 목적
 
@@ -19,7 +19,7 @@
 | 결과 | `/tarot/r/:id` | 뽑기 뒤, 기록 |
 | 기록 | `/tarot/history` | 타로 홈 |
 
-1. 주제(연애·속마음·재회·일/진로·돈·관계·나) 또는 펼침 방식(예·아니오·양자택일·궁합·켈틱 크로스)을 고르고 질문을 적는다.
+1. 주제(연애·속마음·재회·일·진로·돈·관계·나) 또는 펼침 방식(예·아니오·양자택일·궁합·켈틱 크로스)을 고르고 질문을 적는다.
 2. '섞기'를 누르면 서버가 덱 토큰을 준다. 오늘 같은 질문으로 뽑은 리딩이 있으면 그 결과로 안내하고 다음 단계로 넘어가지 않는다.
 3. 뒤집힌 78장 중 펼침 장수만큼 자리를 고르면 서버가 카드를 꺼내 리딩을 저장하고 결과를 돌려준다.
 4. 유료 펼침은 잠긴 섹션의 첫 문단만 보인다. 잠긴 섹션마다 붙는 '이어지는 내용은 깊은 풀이에 있어요' 줄을 누르면 위쪽 '깊은 풀이 열기' 버튼과 같은 결제 창이 열린다. 결제하면 같은 카드로 전부 열린다.
@@ -37,7 +37,7 @@
 | 펼침·주제 정의 | `packages/shared/src/index.ts`(`TAROT_SPREADS`, `TAROT_TOPICS`, `TAROT_YESNO_DAILY_FREE`, `tarotShuffleSchema`) |
 | 상품 | `apps/api/src/modules/commerce/catalog.ts` |
 | 화면 | `apps/web/src/pages/TarotHomePage.tsx`, `apps/web/src/pages/TarotAskPage.tsx`, `apps/web/src/pages/TarotDrawPage.tsx`, `apps/web/src/pages/TarotResultPage.tsx`, `apps/web/src/pages/TarotHistoryPage.tsx` |
-| 화면 부품 | `apps/web/src/components/TarotCard.tsx`, `apps/web/src/components/TarotReadingView.tsx`, `apps/web/src/components/TarotSpread.tsx`, `apps/web/src/components/AskSegment.tsx`, `apps/web/src/lib/tarot.ts` |
+| 화면 부품 | `apps/web/src/components/TarotCard.tsx`, `apps/web/src/components/TarotReadingView.tsx`, `apps/web/src/components/Counselor.tsx`(상담사 서), `apps/web/src/components/TarotSpread.tsx`, `apps/web/src/components/AskSegment.tsx`, `apps/web/src/lib/tarot.ts` |
 | 카드 그림 | `apps/web/public/tarot/cards/`(78장 webp), `apps/web/public/tarot/back.webp` |
 | 테스트 | `apps/api/test/tarot.test.ts`, `apps/api/test/plain-taekil-tarot.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/web/src/lib/__tests__/tarot.test.tsx`, `e2e/tarot.spec.ts`, `e2e/tarot-spreads.spec.ts` |
 
@@ -57,7 +57,7 @@
 |---|---|---|---|---|
 | 오늘의 카드 `daily` | | 1 | 전부 | 없음 |
 | 예·아니오 `yesno` | 예·아니오 | 1 | 전부, KST 하루 1회 | 없음 |
-| 질문 리딩 `three` | 연애·일/진로·돈·관계·나 | 3 | 카드, 카드별 전통 뜻, 총평 첫 문단 | `tarot_question_3`(990원, 1회) |
+| 질문 리딩 `three` | 연애·일·진로·돈·관계·나 | 3 | 카드, 카드별 전통 뜻, 총평 첫 문단 | `tarot_question_3`(990원, 1회) |
 | 연애 속마음 `feelings5` | 속마음 | 5 | 위 + 첫 자리 풀이 | `tarot_love_5`(2,900원, 1회) |
 | 재회 `reunion5` | 재회 | 5 | 위 + 첫 자리 풀이 | `tarot_love_5`(2,900원, 1회) |
 | 양자택일 `choice` | 양자택일 | 3 | 위 + '지금의 나' 자리 | `tarot_choice_3`(990원, 1회) |
@@ -65,7 +65,7 @@
 | 켈틱 크로스 `celtic` | 켈틱 크로스 | 10 | 카드, 카드별 뜻, 총평 첫 문단 | `tarot_celtic_10`(4,900원, 3회) |
 
 - 잠기는 부분은 남은 자리 풀이, 카드끼리 이어지는 이야기, 지금 해 볼 수 있는 행동, 사주로 본 근거다. 잠긴 섹션은 첫 문단 미리보기만 보낸다.
-- 상품 하나는 리딩 하나만 연다. 플러스 구독자는 모두 열리지만 구독 상품은 없다.
+- 상품 하나는 리딩 하나만 연다. `commerce.isPremium` 이 참인 계정(관리자 계정, 플러스 기간이 남은 계정)은 모두 열리지만 판매하는 구독 상품은 없다. 관리자 전체 이용은 [ask.md](./ask.md) 「관리자는 모든 기능을 연다」.
 - 결제는 회원만 할 수 있다. 게스트는 결제 전에 가입·로그인한다([auth.md](./auth.md)).
 
 ### 카드 섞기와 공정성
@@ -119,7 +119,7 @@
 
 ### 기록과 계정
 
-- 기록 목록은 최근 100개(`TAROT_HISTORY_RECENT`)에 더해, 그보다 오래된 구매 리딩(`tarot:reading` 권한)도 모두 싣는다. 잠금 여부는 플러스 구독 조회 1번과 권한 목록 조회 1번으로 정한다. 지운 리딩(표지)은 싣지 않는다.
+- 기록 목록은 최근 100개(`TAROT_HISTORY_RECENT`)에 더해, 그보다 오래된 구매 리딩(`tarot:reading` 권한)도 모두 싣는다. 잠금 여부는 전체 이용 여부(`commerce.isPremium`) 조회 1번과 권한 목록 조회 1번으로 정한다. 지운 리딩(표지)은 싣지 않는다.
 - 회원 탈퇴 때 타로 기록(질문 글 포함)을 지운다. 게스트가 기존 계정으로 로그인하면 타로 기록을 옮기고, 같은 날 같은 질문이 겹치면 회원 것을 남긴다(`users/service.ts` 의 `deleteAccount`, `mergeGuestInto`).
 - 분석 이벤트 `tarot_drawn`, `tarot_daily_drawn`, `tarot_result_viewed` 를 남긴다(분석은 키가 없어 꺼짐, [ads-analytics.md](./ads-analytics.md)). 결과는 링크로 공유할 수 있다.
 
@@ -139,7 +139,7 @@
 3. 해결(2026-11-26): `chartFor` 를 뽑을 때(지정 프로필, 없으면 대표 프로필)와 열 때(저장한 프로필만)로 나누고 주석을 동작에 맞췄다. 프로필 없이 뽑은 리딩이나 프로필이 지워진 리딩은 열 때 사주 섹션이 없다.
 4. 해결(2026-11-26): 뽑을 때 본인(과 궁합 상대)의 이름·출생 정보를 `tarot_readings.saju_snapshot` 에 저장하고(마이그레이션 0005), 열 때 그 프로필이 아직 있으면 스냅샷으로 계산한다. 그래서 프로필 출생 정보를 고쳐도 이미 뽑은 리딩의 사주 섹션은 바뀌지 않는다. 프로필을 지우면 그 사람이 들어 있는 리딩의 스냅샷을 비우고 사주 섹션도 빠진다(지운 사람의 출생 정보를 남기지 않는다). 스냅샷이 없는 이전 리딩은 지금 프로필로 계산한다. 회귀 테스트: `tarot.test.ts` '타로 사주 스냅샷'.
 5. 해결(2026-11-26): `tarotStory` 를 호출별 제한 시간 60초·재시도 1번(`AI_INTERACTIVE_TIMEOUT_MS`)으로 부른다.
-6. 해결(2026-11-26): 기록 목록은 최근 100개에 더해 그보다 오래된 구매 리딩도 싣는다. 잠금 여부는 플러스 구독·권한 목록을 한 번씩만 조회해서 정한다.
+6. 해결(2026-11-26): 기록 목록은 최근 100개에 더해 그보다 오래된 구매 리딩도 싣는다. 잠금 여부는 전체 이용 여부(`isPremium`)·권한 목록을 한 번씩만 조회해서 정한다.
 7. 해결(2026-11-26): `GET /tarot/daily` 에 `profileId` 를 주면 이미 저장된 오늘의 카드도 그 프로필로 사주 결합을 바꾼다. 카드는 바뀌지 않는다.
 8. 해결(2026-11-26): 예·아니오는 서버에서도 질문이 필수다. 빈 질문은 400 이다.
 9. 해결(2026-12-13): 카드 변환 스크립트 `apps/web/scripts/convert-tarot.mjs`(`npm run tarot:convert -w @saju/web`, 원본은 gitignore 된 `apps/web/tarot-raw/`)를 추가했다. 웹툰 덱 78장 프롬프트는 [TAROT_PROMPTS.md](../TAROT_PROMPTS.md), 교체 원칙은 [TAROT_ART.md](../TAROT_ART.md).

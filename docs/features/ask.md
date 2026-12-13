@@ -1,6 +1,6 @@
 # AI 상담 · 질문권 사용
 
-> 기준일: 2026-12-13. 질문권 상품·원장·환불은 [payments.md](./payments.md)에서 다룬다. 이 문서는 질문권을 **쓰는** 규칙만 다룬다.
+> 기준일: 2026-12-14. 질문권 상품·원장·환불은 [payments.md](./payments.md)에서 다룬다. 이 문서는 질문권을 **쓰는** 규칙만 다룬다.
 
 ## 목적
 
@@ -20,7 +20,7 @@
 5. **맞춤 질문 카드(처음 한 번)**: 인사 아래 상담사 카드가 세 가지를 차례로 묻는다(진행 막대 1/3~3/3). 요즘 곁에 있는 사람(`love`), 지금 하는 일(`work`), 요즘 가장 궁금한 것(`focus`)이고, 선택지는 `CHAT_CONTEXT_OPTIONS`·`CHAT_CONTEXT_LABEL` 이며 '말하고 싶지 않아요'(`private`)가 있다. 카드 아래에 '질문권을 쓰지 않아요 · 오른쪽 위 메뉴에서 언제든 바꿀 수 있어요'를 둔다.
    - 답은 이 기기에만 프로필마다 저장한다(`yd.chatContext`, `{ [profileId]: { love, work, focus, done } }`). 세 가지를 끝까지 답하면 카드를 다시 띄우지 않는다. ⋮ 메뉴의 '맞춤 정보 바꾸기'로 대화 끝에 카드를 다시 열어 고칠 수 있다.
    - 질문을 보낼 때 답한 칸만 `POST /chat` 의 `context` 로 함께 보낸다. 하나도 답하지 않았으면 보내지 않는다.
-6. **입력창 위 영역**(하단 탭 위에 고정): 추천 질문 칩 가로 스크롤(기존 추천 질문, `focus` 가 있으면 그 분야의 인기 질문을 앞에), '나 · 이름' 프로필 칩(누르면 프로필 고르기 시트), '+ 궁금한 사람 추가'(→ `/profiles/new?save=1&next=/ask`), '인기 질문'(분야별 질문 목록 시트, `ask.popular.*`). 추천 질문과 인기 질문은 누르면 바로 보낸다. 직접 질문은 최대 500자다. 입력창 아래에 '진은 AI 상담사예요. 중요한 결정은 한 번 더 확인해 주세요.'를 둔다.
+6. **입력창 위 영역**(하단 탭 위에 고정): 추천 질문 칩 가로 스크롤(기존 추천 질문, `focus` 가 있으면 그 분야의 추천 질문을 앞에), '나 · 이름' 프로필 칩(누르면 프로필 고르기 시트), '+ 궁금한 사람 추가'(→ `/profiles/new?save=1&next=/ask`), '추천 질문'(분야별 질문 목록 시트 '분야별 추천 질문', `ask.popular.*`). 이용 수치를 근거로 한 목록이 아니므로 '인기'라고 부르지 않는다(2026-12-14, 판매 근거 없는 '인기' 배지를 뺀 원칙과 같다). 칩과 시트의 질문은 누르면 바로 보낸다. 직접 질문은 최대 500자다. 입력창 아래에 '진은 AI 상담사예요. 중요한 결정은 한 번 더 확인해 주세요.'를 둔다.
 7. 답이 오면 응답의 `usedFree` 가 true 일 때 '오늘의 무료 질문을 썼어요'를 짧게 알리고, 대화와 지갑(질문권 잔액·오늘 남은 무료 질문)을 다시 받는다. `usedFree`·`freeChatLeft`·`dailyFreeChat` 이 없는 서버 응답에서도 화면은 그대로 동작한다.
 8. 질문권이 모자라면 서버가 402 `INSUFFICIENT_CREDITS` 를 주고, 화면은 질문권 결제 시트(`chat_pack_10`, `chat_pack_30` 차례, 값싼 10회를 골라 둔다. 상점과 같은 규칙이고 꿈풀이도 같다)를 연다. 사주를 저장하지 않았으면 빈 화면에 '진에게 물어보려면 내 사주가 필요해요'(`ask.noProfileTitle`)와 입력 버튼을 보여 준다.
 9. 앱에서는 질문권이 한 번 묻는 데 드는 수(`GET /config` 의 `ai.creditCost`, 서버 `AI_CHAT_CREDIT_COST`)보다 적고 오늘 남은 무료 질문도 없으면 보상형 광고 카드가 보인다. 광고를 끝까지 보면 서버 콜백을 거쳐 무상 질문권 1회가 들어온다.
@@ -41,7 +41,7 @@
 | 보상형 광고 | `apps/api/src/modules/rewards/routes.ts`, `apps/api/src/modules/rewards/service.ts`, `apps/web/src/components/RewardedAdCard.tsx` |
 | 요청 스키마 | `packages/shared/src/index.ts`(`chatSendSchema`, `chatContextSchema`, `CHAT_CONTEXT_OPTIONS`, `CHAT_CONTEXT_LABEL`, `DAILY_FREE_CHAT`, `requestIdSchema`) |
 | 화면 | `apps/web/src/pages/AskPage.tsx`, `apps/web/src/components/AskChat.tsx`(상담사 사진·날짜 구분선·맞춤 질문 카드), `apps/web/src/lib/askChat.ts`(날짜·시각 표시, 맞춤 정보 저장, 가장 좋은 분야), `apps/web/src/components/AskSegment.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/lib/api.ts`(`chatSend`, `chatClear`) |
-| 테스트 | `apps/api/test/daily-free-chat.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/idempotency.test.ts`, `apps/api/test/rewards.test.ts`, `apps/web/src/pages/__tests__/AskPage.test.tsx`, `e2e/ask.spec.ts` |
+| 테스트 | `apps/api/test/daily-free-chat.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/idempotency.test.ts`, `apps/api/test/rewards.test.ts`, `apps/web/src/pages/__tests__/AskPage.test.tsx`, `apps/web/src/components/__tests__/Counselor.test.tsx`(상담사 넷의 그림·얼굴 자리), `e2e/ask.spec.ts` |
 
 ## API / 데이터 모델
 
@@ -122,7 +122,7 @@
 
 ### 보상형 광고(앱 전용)
 
-- AI 상담·AI 꿈풀이 화면에서 AI 가 켜져 있고 질문권이 한 번 쓰는 수(`ai.creditCost`) 미만이며 오늘 남은 보상이 있을 때만 앱에 카드가 보인다. 웹에서는 그리지 않는다.
+- AI 상담·AI 꿈풀이 화면에서 AI 가 켜져 있고 질문권이 한 번 쓰는 수(`ai.creditCost`) 미만이며 오늘 남은 보상이 있을 때만 앱에 카드가 보인다. 상담은 오늘 무료 질문이 남아 있으면 띄우지 않고, 관리자 계정에는 두 화면 모두 띄우지 않는다. 웹에서는 그리지 않는다.
 - 광고를 끝까지 보면 AdMob 이 서버 콜백(SSV)을 부르고, 서버가 Google 서명을 확인한 뒤 무상 질문권 1회(`REWARDED_AD_CREDITS`)를 준다. 하루(KST) 3회(`REWARDED_AD_DAILY_LIMIT`)이고 거래 ID 로 중복 지급을 막는다.
 - 운영에서 허용 광고 단위(`ADMOB_REWARDED_AD_UNITS`)가 비어 있으면 지급하지 않는다. 앱은 시청 뒤 2·4·8초 간격으로 지갑을 다시 불러온다.
 

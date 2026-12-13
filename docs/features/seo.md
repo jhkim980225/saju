@@ -9,7 +9,8 @@
 | 기능 | 운영 상태 |
 |---|---|
 | 사전 렌더링·sitemap·robots | 운영 중 |
-| 네이버 서치어드바이저·구글 서치콘솔 등록 | 하지 않음(`index.html` 에 인증 태그 없음) |
+| 구글 서치콘솔 등록 | 완료(2026-12-09, `index.html` 의 `google-site-verification` 메타 태그로 소유 확인, sitemap 제출) |
+| 네이버 서치어드바이저 등록 | 하지 않음 |
 
 ## 사용자 흐름
 
@@ -55,7 +56,7 @@ API 와 DB 는 쓰지 않는다. 입력은 빌드 환경 변수 `PUBLIC_WEB_URL`
 ## 비즈니스 규칙 & 엣지케이스
 
 - **제목·설명을 손으로 맞춘다**: 스크립트의 제목·설명은 화면(`ZodiacPage`·`HoroscopePage`·`DreamPages`)의 `usePageMeta` 값과 같아야 한다. 자동으로 맞추는 장치는 없다. 예외로 `/accuracy` 는 화면과 스크립트가 `ACCURACY_META` 상수를 같이 쓰고, `prerender.test.ts` 가 같은 값인지 확인한다.
-- **색인 제외 목록**: `robots.txt` 는 `pageMeta.ts` 의 `NOINDEX_PREFIXES`(`/my`, `/payments/`, `/auth/`, `/reports/`, `/confirm`, `/result`, `/saju`, `/profiles/`, `/yearly/`, `/tarot/r/`, `/tarot/history`, `/taekil/r/`, `/login`, `/signup`, `/password/`, `/invite`, `/compatibility/invites/`)에 `/api/` 를 더해 막는다. `/invite`(궁합 초대 받기)와 `/compatibility/invites/`(초대로 본 궁합 결과)는 2026-12-03 에 더했다([compatibility.md](compatibility.md#궁합-초대-링크)). `/compatibility` 자체는 공개 화면이라 그대로 색인한다. 스크립트가 이 목록을 그대로 가져다 쓰므로 두 목록이 어긋나지 않는다. 끝이 `/` 인 항목은 그 아래 주소만 막는다(`/yearly` 자체는 열고 `/yearly/:profileId` 는 막는다). `/saju` 처럼 `/` 가 없는 항목은 그 주소와 아래 주소를 모두 막는다.
+- **색인 제외 목록**: `robots.txt` 는 `pageMeta.ts` 의 `NOINDEX_PREFIXES`(`/my`, `/payments/`, `/auth/`, `/reports/`, `/confirm`, `/result`, `/saju`, `/profiles/`, `/yearly/`, `/tarot/r/`, `/tarot/history`, `/taekil/r/`, `/login`, `/signup`, `/password/`, `/invite`, `/compatibility/invites/`, `/admin`, `/support`)에 `/api/` 를 더해 막는다. `/invite`(궁합 초대 받기)와 `/compatibility/invites/`(초대로 본 궁합 결과)는 2026-12-03 에 더했다([compatibility.md](compatibility.md#궁합-초대-링크)). `/compatibility` 자체는 공개 화면이라 그대로 색인한다. `/admin`(관리자 화면)과 `/support`(문의하기, [support.md](support.md))도 막는다. 평생 사주분석서 견본 `/reports/sample` 은 로그인 없이 열리지만 `/reports/` 아래라 색인하지 않고 사전 렌더링 대상에도 없다. 스크립트가 이 목록을 그대로 가져다 쓰므로 두 목록이 어긋나지 않는다. 끝이 `/` 인 항목은 그 아래 주소만 막는다(`/yearly` 자체는 열고 `/yearly/:profileId` 는 막는다). `/saju` 처럼 `/` 가 없는 항목은 그 주소와 아래 주소를 모두 막는다.
 - **빌드 날짜가 들어간다**: 신년운세 제목의 연도는 빌드 날짜 기준으로 10월부터 다음 해다(화면의 `targetFortuneYear()` 와 같은 규칙). 띠 상세 설명의 "최근 년생 5개"와 sitemap 의 `lastmod` 도 빌드 날짜다.
 - **www**: `www.daldalsaju.com` 도 같은 Worker 가 낸다. 사전 렌더링한 canonical 은 `PUBLIC_WEB_URL`(www 없는 주소)을 가리키고, JS 가 다시 쓰는 canonical 도 `canonicalOrigin()` 으로 `www.` 를 떼므로 같다. www 에서 대표 주소로 보내는 301 리디렉션은 없다.
 - **꿈해몽 분류**: `/dream?c=<분류>` 는 정적 파일을 만들 수 없어 `/dream` 의 HTML 을 받는다. 화면(`DreamHomePage`)도 분류 보기의 canonical 을 `/dream` 으로 두고, sitemap 에는 넣지 않는다. 분류 목록은 `/dream` 화면의 링크로 크롤러가 따라간다.
@@ -72,4 +73,4 @@ API 와 DB 는 쓰지 않는다. 입력은 빌드 환경 변수 `PUBLIC_WEB_URL`
 6. **공유 미리보기는 사전 렌더링한 주소만 화면별로 나온다**: 크롤러는 JS 를 실행하지 않으므로, 사전 렌더링하지 않은 주소(예: `/tarot/r/…`)를 공유하면 미리보기에는 홈의 제목·설명·`og:url` 이 나온다. 의도된 동작으로 유지: 개인 결과 주소는 색인·미리보기 대상이 아니다.
 6. 해결(2026-11-26): **낡은 주석**. `prerender.mts` 머리 주석을 Workers Static Assets(`html_handling: drop-trailing-slash`) 기준으로, `pageMeta.ts` 머리 주석을 "사전 렌더링한 HTML 과 같은 www 없는 대표 주소를 쓴다"로 고쳤다.
 7. 해결(2026-11-26): **목록이 조금 다르던 문제**. `robots.txt` 가 `NOINDEX_PREFIXES` 를 그대로 가져다 써서 `/saju` 자체도 막는다. `/legal/disclaimer` 를 사전 렌더링 대상에 넣었고, `/dream` 의 설명을 화면의 `usePageMeta` 값과 맞췄다.
-9. **검색 등록을 하지 않았다**: 남김(외부 작업): 네이버 서치어드바이저·구글 서치콘솔 등록은 운영자 계정의 인증 태그가 필요하다. 1번을 고쳤으므로 다음 배포 뒤 등록할 수 있다.
+9. **네이버 검색 등록을 하지 않았다**: 구글 서치콘솔은 2026-12-09 에 등록했다(`apps/web/index.html` 의 `google-site-verification` 메타 태그로 소유 확인, sitemap 478개 제출). 이 태그를 지우면 소유 확인이 풀린다. 남김(외부 작업): 네이버 서치어드바이저 등록은 운영자 계정의 인증 태그가 필요하다([../LAUNCH_TODO.md](../LAUNCH_TODO.md)).

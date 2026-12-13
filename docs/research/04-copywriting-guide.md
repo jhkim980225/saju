@@ -5,6 +5,11 @@
 - 짝 문서: `02-ui-ux-analysis.md`(화면·디자인), `copy-ko.json`(프론트엔드 i18n 리소스)
 - 범위 밖: 기능 목록·가격 비교(다른 팀원 담당). 가격이 들어갈 자리는 `{{price}}` 변수로 비워 두었습니다.
 
+> **현재 결정과 다른 점**(2026-12-14 덧붙임): 이 문서는 2026-10-12 조사 기록이라 본문은 고치지 않았습니다.
+> - §5.1 의 추천 서비스명 「여덟자」는 쓰지 않았고, 달빛사주를 거쳐 지금은 달달사주입니다([2026-11-rename-daldalsaju.md](../decisions/2026-11-rename-daldalsaju.md)).
+> - 풀이·안내 글의 문체 기준은 §5.3 의 "다정한 해석가"가 아니라 처음 접하는 성인 대상의 차분한 전문 설명체입니다([PLAIN_KOREAN.md](../PLAIN_KOREAN.md), [2026-10-plain-korean-tone.md](../decisions/2026-10-plain-korean-tone.md)).
+> - 화면 문구는 `copy-ko.json` 이 아니라 `apps/web/src/i18n/ko.json` 에 있습니다.
+
 ---
 
 ## 0. 요약 (TL;DR)
@@ -552,7 +557,7 @@
 - The Pattern https://www.thepattern.com · Sanctuary https://www.sanctuaryworld.co
 
 **App Store (설명·스크린샷)**
-- 점신 https://apps.apple.com/kr/app/id960515020 · 포스텔러 https://apps.apple.com/kr/app/id1262949138 · 포스텔러 만세력 https://apps.apple.com/kr/app/id6480584804
+- 점신PRO https://apps.apple.com/kr/app/id960515020 · 점신 https://apps.apple.com/kr/app/id960571015 (2026-12-14 바로잡음: 처음에는 id960515020 을 '점신'으로 적었으나 `02` §9 는 이 ID 를 점신PRO 로, `01`·`03`·`05`·`06` 은 점신을 id960571015 로 적습니다. §2.1 의 앱 부제·스크린샷 문구가 어느 앱에서 왔는지는 확인 필요) · 포스텔러 https://apps.apple.com/kr/app/id1262949138 · 포스텔러 만세력 https://apps.apple.com/kr/app/id6480584804
 - 헬로우봇 https://apps.apple.com/KR/app/id1294957719 · 정통사주 https://apps.apple.com/kr/app/id1178530910 · 천을귀인 https://apps.apple.com/KR/app/id1506536946
 - 원광만세력 https://apps.apple.com/kr/app/id1130206135 · 사주GPT https://apps.apple.com/kr/app/id1547399137 · 사주핑 https://apps.apple.com/kr/app/id6752281515 · 도사 https://apps.apple.com/kr/app/id6741585416
 - Co-Star https://apps.apple.com/us/app/id1264782561 · The Pattern https://apps.apple.com/us/app/id1071085727 · Sanctuary https://apps.apple.com/us/app/id1417411962

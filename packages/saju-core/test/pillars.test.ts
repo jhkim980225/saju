@@ -104,7 +104,7 @@ describe('시간 보정', () => {
     expect(chart.correctedTime).toMatchObject({ hour: 10, minute: 28 });
     expect(chart.pillars.hour?.branch.hanja).toBe('巳');
   });
-  it('1956년(UTC+8:30 표준시)에는 보정량이 +2분', () => {
+  it('1956년(UTC+8:30 표준시)에는 보정량이 -2분', () => {
     const chart = calculateSaju({ calendar: 'solar', year: 1956, month: 1, day: 15, hour: 12, minute: 0, gender: 'female' });
     expect(chart.correctionMinutes).toBe(-2);
   });

@@ -38,13 +38,14 @@ npx wrangler secret put GROBLE_PRODUCT_LINKS
 # RESEND_API_KEY 는 Cloudflare 메일 바인딩(EMAIL) 대신 Resend 로 보낼 때만
 ```
 
-비밀이 아닌 설정은 `wrangler.jsonc` 의 `vars` 에서 고친다. 최소한 아래 세 값을 운영 도메인에 맞춘다.
+비밀이 아닌 설정은 `wrangler.jsonc` 의 `vars` 에서 고친다. 최소한 아래 값을 운영에 맞춘다.
 
 | 값 | 내용 |
 |---|---|
 | `PUBLIC_WEB_URL` | 운영 웹 주소(https). 결제·소셜 로그인 리다이렉트, 비밀번호 재설정 메일 링크의 기준 |
 | `CORS_ORIGINS` | 운영 도메인 + Capacitor 앱 오리진(`capacitor://localhost,https://localhost`). 웹은 같은 출처라 CORS 가 필요 없고, 앱 때문에 둔다. `http://localhost`(라이브 리로드용)는 운영에 넣지 않는다 |
 | `PAYMENT_PROVIDER` | `groble` |
+| `GROBLE_REF_PREFIX` | `saju`. 그로블 계정을 다른 서비스와 같이 쓰므로 이 서비스의 주문 ref 접두어를 둔다([`ENV_KEYS.md`](./ENV_KEYS.md) §2) |
 
 운영 모드(`NODE_ENV=production`)는 JWT 시크릿이 없거나 짧으면, 또는 `PAYMENT_PROVIDER=mock` 이면 요청을 처리하지 않고 실패한다.
 
@@ -125,7 +126,7 @@ Discord 채널 웹훅으로 보낸다. 알림에는 이메일·이름·생년월
 | 🔥 서버 오류 | 처리하지 못한 500 오류(같은 주소·종류는 5분 창에 1회, 나머지는 창이 끝난 뒤 "N건 더") | 로그에서 원인 확인 |
 | 📊 어제 요약 | 매일 08:00 KST | 없음 |
 
-어제 요약에는 가입(가입 방식별)·탈퇴(회원)·전체 회원 수, 결제·환불(돌려준 금액, 부분 환불은 따로) 건수와 금액, 상품별 판매 수, 타로·AI 꿈풀이·상담 답변·리포트 수, AI 호출 수(종류별)·토큰·예상 비용(단가표와 환율 1,450원으로 어림), 오늘의 운세 푸시 결과, 로그인 잠금·검증 실패 웹훅·서버 오류 수가 들어간다. 집계는 `ops_counters` 테이블에 쌓이고 40일 뒤 지운다. 같은 정리 작업이 요청 ID 선점 기록(2일), 광고 보상 기록(30일), 결제 웹훅 기록(180일), 지난 로그인 실패 집계(1일)도 지운다([features/ops.md](./features/ops.md)).
+어제 요약에는 가입(가입 방식별)·탈퇴(회원)·전체 회원 수, 결제·환불(돌려준 금액, 부분 환불은 따로) 건수와 금액, 상품별 판매 수, 타로·AI 꿈풀이·상담 답변·리포트 수, AI 호출 수(종류별)·토큰·예상 비용(단가표와 환율 1,450원으로 어림), 오늘의 운세 푸시 결과, 로그인 잠금·검증 실패 웹훅·서버 오류 수가 들어간다. 집계는 `ops_counters` 테이블에 쌓이고 40일 뒤 지운다. 같은 정리 작업이 요청 ID 선점 기록(2일), 광고 보상 기록(30일), 결제 웹훅 기록(180일), 지난 로그인 실패 집계(1일), 만료된 가입 이메일 인증(1일), 출석 기록(40일), 오늘의 무료 질문 기록(7일), 처리를 마친 문의(3년)도 지운다([features/ops.md](./features/ops.md)).
 
 웹훅 주소를 넣거나 바꾼 뒤에는 `npx wrangler tail` 에 `[config] OPS_ALERT_WEBHOOK_URL` 경고·오류가 없는지 본다. `https://` 로 시작하지 않는 값은 서버를 멈추지 않고 알림만 꺼지므로, 로그를 보지 않으면 알기 어렵다.
 
@@ -138,7 +139,7 @@ Discord 채널 웹훅으로 보낸다. 알림에는 이메일·이름·생년월
 ## 5. 주의
 
 - 시크릿은 Cloudflare 에만 둔다. 로컬 `apps/api/.env` 는 저장소에 올리지 않는다(.gitignore).
-- 요청 수 제한은 Cloudflare Rate Limiting 바인딩으로, 접속 IP(`cf-connecting-ip`) 기준이고 운영 모드에서만 켜진다. API 전체 60초에 120회, 인증 경로(게스트·가입·로그인·토큰 갱신·비밀번호) 60초에 10회, 관리자 경로 60초에 20회. 값은 `wrangler.jsonc` 의 `ratelimits` 에서 바꾼다.
+- 요청 수 제한은 Cloudflare Rate Limiting 바인딩으로, 접속 IP(`cf-connecting-ip`) 기준이고 운영 모드에서만 켜진다. API 전체 60초에 120회, 인증 경로(가입·로그인·소셜 로그인·비밀번호·가입 인증번호) 60초에 10회, 게스트 시작·토큰 갱신 60초에 60회, 관리자 경로 60초에 60회. 값은 `wrangler.jsonc` 의 `ratelimits` 에서 바꾼다.
 - 그로블 웹훅 주소는 `https://도메인/api/v1/payments/webhooks/groble` 이다(`PAYMENTS.md` §3.5). 그로블에 등록한 주소와 도메인이 다르면 결제가 확정되지 않는다.
 - 오늘의 운세 푸시는 Cron Trigger(`0 23 * * *` = 08:00 KST)가 하루 한 번 실행한다. `DAILY_PUSH_ENABLED=true` 이고 FCM 키가 있을 때만 보내므로, 앱 출시 전에는 FCM 키를 넣지 않으면 된다.
 - 이전 구성(Lightsail 서버 + Docker·Caddy·nginx·PostgreSQL, `deploy/` 폴더)은 삭제했다. 개발용 SQLite·PGlite 데이터는 옮기지 않았다.

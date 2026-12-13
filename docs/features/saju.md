@@ -19,8 +19,8 @@
 5. **내 사주**(`/saju`, `/saju/:profileId`): 하단 탭 '내 사주'. 마지막으로 고른 프로필(`STORAGE_KEYS.activeProfile`) → 목록 첫 번째 순서로 보여 주고, 프로필이 둘 이상이면 칩으로 바꾼다. 위에 신년운세 바로가기와 리포트 보관함 링크, 본문 아래에 '보고서 열기'·주제별 리포트 카드가 붙는다([reports.md](reports.md)). 저장한 사주가 하나도 없으면 빈 안내 대신 바로 사주 입력(`/profiles/new?save=1&relation=self&next=/saju`)으로 보낸다(replace 라 뒤로 가면 그 전 화면). 저장 직후 예전 빈 목록이 남아 있는 동안이나 `/saju/:profileId` 로 들어왔을 때는 보내지 않는다. 리포트 보관함의 빈 안내 버튼도 사주가 없으면 '내 사주 입력하기'로 바로 입력에 간다.
 6. **사주 요약**(`/result/summary`, `/saju/:profileId/summary`): 결과·내 사주 화면의 '사주 요약' 카드에서 들어간다. 원국·분석(오행·강약·용신·십성·신살·합충·공망)·대운·분야별 한 줄·한눈에 보는 나를 한 장에 모으고 '텍스트로 복사'와 'AI에 물어볼 글로 복사'를 준다(아래 「AI에 물어볼 글」). 두 버튼은 인쇄에 찍히지 않는다(`print:hidden`). 풀이 화면과 같은 query key 를 써서 다시 계산하지 않는다.
 7. **프로필 추가·수정**(`/profiles/new`, `/profiles/:id/edit`): 내 사주·마이·오늘·궁합의 추가 버튼과, 저장한 사주가 없을 때 마이페이지 패널의 '내 사주 등록하기'에서 들어간다. 저장하면 쿼리 캐시 전체를 무효화한다(아래 QA BUG-02).
-8. **만세력**(`/manse`): 전체 운세 메뉴·마이에서 들어간다. 날짜를 고르면 양력·음력, 연주·월주·일주, 입춘 전이면 "아직 지난해 간지" 안내, 그해 24절기 시각(KST)을 보여 준다. 아래에 택일 바로가기 카드가 있고, 고른 날이 오늘 뒤면 그 날짜를 넘긴다([taekil.md](taekil.md)).
-9. **사주 기초**(`/basics`): 천간·지지·일간·오행·십성·용신·대운 설명. 첫 화면 '사주 기초부터 보기', 마이, 전체 운세 메뉴, 풀이 화면의 용어 시트(`TermSheet`)에서 들어간다. 이 화면이 문체 기준의 기준 예시다([PLAIN_KOREAN.md](../PLAIN_KOREAN.md)). 본문 아래에 계산 방법 화면 바로가기(`AccuracyLink`)가 있다.
+8. **만세력**(`/manse`): 전체 운세 메뉴(첫 화면·오늘 화면의 '다른 운세 보기' 포함)에서 들어간다. 날짜를 고르면 양력·음력, 연주·월주·일주, 입춘 전이면 "아직 지난해 간지" 안내, 그해 24절기 시각(KST)을 보여 준다. 아래에 택일 바로가기 카드가 있고, 고른 날이 오늘 뒤면 그 날짜를 넘긴다([taekil.md](taekil.md)).
+9. **사주 기초**(`/basics`): 천간·지지·일간·오행·십성·용신·대운 설명. 전체 운세 메뉴(`BasicsLink`), 사주 입력·계산 확인 화면 아래(`BasicsLink`), 풀이 화면의 용어 시트(`TermSheet`)에서 들어간다. 첫 화면 머리말의 '사주가 처음이라면 사주 기초부터 보기'와 사주표의 기초 버튼은 화면을 옮기지 않고 같은 본문을 팝업(`BasicsDialog`)으로 연다. 이 화면이 문체 기준의 기준 예시다([PLAIN_KOREAN.md](../PLAIN_KOREAN.md)). 본문 아래에 계산 방법 화면 바로가기(`AccuracyLink`)가 있다.
 10. **계산 방법과 검증**(`/accuracy`, 제목 「달달사주는 이렇게 계산해요」): 계산 원칙(규칙 기반·결정론적, AI 는 간지를 계산하지 않음), 절기 기준 년·월주, 일주·시주, KASI 음력, 표준시 변경(1908~1911·1954~1961 UTC+8:30)과 서머타임, 출생지 경도 보정, 자시·시간 모름, 2026-12-02 독립 검증 결과, 다른 서비스와 결과가 다른 이유와 고급 설정에서 바꾸는 법, 계산 범위와 한계를 열 개 카드로 보여 준다. 검증 요약은 본문 위에 그린다(PC 도 같은 모바일 화면). 하단 탭이 있고 로그인 없이 보며, 사전 렌더링·sitemap 대상이다([seo.md](seo.md)). 들어오는 곳: 전체 운세의 사주 기초 바로가기 아래, 사주 기초 본문 아래. 검증 수치는 `apps/web/src/lib/accuracy.ts` 에 있고 [SAJU_ENGINE.md §4.1](../SAJU_ENGINE.md)과 같아야 한다.
 
 ## 관련 파일
@@ -29,7 +29,7 @@
 |---|---|
 | 머리말·마이페이지 패널 | `apps/web/src/components/HeaderActions.tsx`(질문권 알약·문의하기·☰), `apps/web/src/components/MyDrawer.tsx`(패널, `CREDITS_ANCHOR`), `apps/web/src/components/ui.tsx`(`PageHeader` 의 `actions`), `apps/web/src/hooks/useLogout.ts` |
 | 화면 | `apps/web/src/pages/BirthFormPage.tsx`(`BirthForm`: 입력·추가·수정 공용), `apps/web/src/pages/ConfirmPage.tsx`, `apps/web/src/pages/ResultPage.tsx`, `apps/web/src/pages/MySajuPage.tsx`, `apps/web/src/pages/SummaryPage.tsx`, `apps/web/src/pages/BasicsPage.tsx`, `apps/web/src/pages/AccuracyPage.tsx`, `apps/web/src/pages/MiscPages.tsx`(`MansePage`), `apps/web/src/pages/LandingPage.tsx` |
-| 공통 본문 | `apps/web/src/components/ReadingView.tsx`(결과·내 사주 공용, 결제 시트 선택), `apps/web/src/components/ReadingSection.tsx`(`navLabel`, 잠금 카드), `apps/web/src/components/PillarTable.tsx`, `apps/web/src/components/ElementBars.tsx`, `apps/web/src/components/DaeunTimeline.tsx`, `apps/web/src/components/TermSheet.tsx`, `apps/web/src/components/BasicsDialog.tsx` |
+| 공통 본문 | `apps/web/src/components/ReadingView.tsx`(결과·내 사주 공용, 결제 시트 선택), `apps/web/src/components/ReadingSection.tsx`(`navLabel`, 잠금 카드), `apps/web/src/components/PillarTable.tsx`, `apps/web/src/components/ElementBars.tsx`, `apps/web/src/components/DaeunTimeline.tsx`, `apps/web/src/components/TermSheet.tsx`, `apps/web/src/components/BasicsDialog.tsx`, `apps/web/src/components/SampleReportLink.tsx`(견본 링크) |
 | 웹 로직 | `apps/web/src/lib/birth.ts`(폼 검증·변환, 도시 목록, `sameBirth`·`draftProfileFields`), `apps/web/src/lib/sajuSummary.ts`(`buildSajuSummary`, `summaryToText`, `chartToAiPrompt`), `apps/web/src/lib/sajuBasics.ts`, `apps/web/src/lib/accuracy.ts`(계산 방법 화면 메타·검증 수치), `apps/web/src/lib/storage.ts` |
 | API | `apps/api/src/modules/saju/routes.ts`(`resolveChart`, `dateQuery`, 만세력), `apps/api/src/modules/profiles/routes.ts`, `apps/api/src/modules/profiles/service.ts` |
 | 풀이 생성 | `apps/api/src/modules/interpretation/reading.ts`(`buildBasicReading`, `lock`, `targetFortuneYear`), `apps/api/src/modules/interpretation/content/`, `apps/api/src/modules/interpretation/verdicts.ts` |
@@ -46,6 +46,7 @@
 | `POST /saju/reading` | opt | 권한에 따라 유료 섹션을 서버에서 잘라 보낸다 |
 | `POST /saju/years?from&to` | opt | 연도별 세운 점수. 기본 범위는 올해(KST) −2 ~ +7, 최대 30년 |
 | `GET /saju/manse?date=YYYY-MM-DD` | - | 날짜가 없으면 오늘(KST) |
+| `GET /saju/sample-report` | - | 평생 사주분석서 견본(예시 사주, 잠금·AI 다듬기 없음). [reports.md](reports.md#견본) |
 | `GET·POST /profiles`, `GET·PATCH·DELETE /profiles/:id` | ✓ | 게스트 토큰도 통과한다 |
 
 요청·응답 형식은 [API.md 「프로필」「사주 · 운세 · 궁합」](../API.md), 계산 규칙(음양력·절기·보정·자시·대운·용신)은 [SAJU_ENGINE.md §1~§5](../SAJU_ENGINE.md)를 본다. 프로필은 `profiles` 테이블에 출생 정보를 그대로 저장하고, 원국은 저장하지 않고 요청마다 다시 계산한다(`chartOf`). 권한 키 모양은 [architecture.md §4.4](../architecture.md)를 본다.
@@ -65,9 +66,9 @@
 - 사주표(8글자, 전문가 보기의 지장간·12운성·납음·신살)와 오행 분포는 무료다.
 - 사주 요약의 분야별 한 줄은 섹션 `summary` 를 그대로 쓰므로 잠긴 분야의 한 줄도 보인다. 의도된 동작이다.
 - **결제 시트 구성**(`ReadingView` 의 `openPaywall`): 재물·연애·직업 잠금을 누르면 미니 리포트·평생 사주분석서·신년 패키지, 그 밖의 잠금을 누르면 평생 사주분석서·신년 패키지 차례로 보여 주고 맨 앞 상품을 골라 둔다. 누른 버튼에 적힌 상품이 늘 맨 앞이다(2026-12-13: 990원 버튼을 눌렀는데 9,900원 평생 사주분석서가 골라져 있어 모르고 큰 금액을 결제할 수 있던 문제를 고침). 신년 패키지는 대상 연도의 것(`bundle_newyear_<targetFortuneYear()>`)이고, 그해 상품이 카탈로그에 없으면 시트가 목록에서 뺀다.
-- **잠금 카드 버튼**: '첫 사주 미니 리포트 열기 · 990원', '평생 사주분석서 열기 · 9,900원'처럼 상품 이름과 가격을 함께 적는다(`paywall.ctaProduct`). 한 화면에 두 가격이 섞여 있어 무엇을 사는지 버튼에서 보이게 했다. 상품을 불러오기 전에는 '전체 풀이 열기'만 적는다. 결제 시트의 기본 소제목('8개 영역 · 대운 흐름 · 올해 월별 흐름')은 평생 사주분석서를 골랐을 때만 보인다.
+- **잠금 카드 버튼**: '첫 사주 미니 리포트 열기 · 990원', '평생 사주분석서 열기 · 9,900원'처럼 상품 이름과 가격을 함께 적는다(`paywall.ctaProduct`). 한 화면에 두 가격이 섞여 있어 무엇을 사는지 버튼에서 보이게 했다. 상품을 불러오기 전이거나 그 상품을 살 수 없으면(미니 리포트를 이미 다른 사주에 써서 계정당 1회 한도를 채운 경우 등) '전체 풀이 열기'만 적고, 결제 시트는 살 수 없는 상품을 빼고 보여 준다. 결제 시트의 기본 소제목('8개 영역 · 대운 흐름 · 올해 월별 흐름')은 평생 사주분석서를 골랐을 때만 보인다.
 - **권한 판정**(`reports.access`): `report:lifetime:<프로필>` 이 있으면 전체, `report:mini:<프로필>` 이 있으면 미니, 아니면 무료. 권한은 프로필 ID 에 걸리므로 비회원 결과(`birth` 로 요청)는 산 사람이라도 언제나 무료 범위다. 상품·가격 규칙은 [reports.md](reports.md).
-- 미니 리포트는 계정당 1회만 살 수 있고 프로필 하나에만 걸린다. 결과 화면을 여는 권한일 뿐 보관함에 문서를 만들지 않는다. 계정당 1회인 이유: 처음 결제하는 사람의 부담을 낮추는 입문 상품이고, 여러 번 살 수 있으면 사주마다 990원씩 사는 편이 평생 사주분석서보다 싸서 상위 상품이 팔리지 않는다([research/03-pricing-payments-ads.md](../research/03-pricing-payments-ads.md)).
+- 미니 리포트는 계정당 1회만 살 수 있고 프로필 하나에만 걸린다. 결과 화면을 여는 권한일 뿐 보관함에 문서를 만들지 않는다. 계정당 1회인 이유: 처음 결제하는 사람의 부담을 낮추는 입문 상품(첫 결제 유도, [research/03-pricing-payments-ads.md](../research/03-pricing-payments-ads.md))이다. 2026-12-14 점검에서는 여러 번 살 수 있으면 사주마다 990원씩 사는 편이 평생 사주분석서보다 싸져 상위 상품 판매가 줄 수 있다는 점도 함께 보고 그대로 두기로 했다([decisions/2026-10-mini-report-once-per-account.md](../decisions/2026-10-mini-report-once-per-account.md)).
 - **평생 사주분석서로 넘어가는 안내**(2026-12-14): 9,900원을 낼 이유가 화면에서 보이지 않는다는 점검 결과에 따라 세 가지를 더했다.
   - 미니 리포트로 재물·연애·직업을 연 사람에게는 직업 섹션 바로 뒤에 '재물·연애·직업 다음은 10년 단위의 흐름이에요' 카드를 둔다(`paywall.lifetimeNextTitle`). 평생 사주분석서에만 있는 내용(건강·십성·대운·올해·내년 운세·열두 달 흐름)을 적고, 견본 링크와 '평생 사주분석서 열기 · 9,900원' 버튼이 있다.
   - 잠긴 대운 섹션에도 모바일에서 대운 칸(`DaeunTimeline`, 시작 나이·두 글자·시기의 성격)을 보여 준다(`ReadingSectionCard` 의 `preview`). 대운 칸은 원국에서 바로 나오는 무료 정보이고 PC 는 원래 오른쪽 보조 영역에 늘 보였다. 대운마다의 풀이와 시기별 조언은 계속 잠겨 있다.
@@ -143,7 +144,7 @@
 ### 죽은 코드·미완성
 
 7. 해결(2026-11-26): `STORAGE_KEYS.lastReading` 을 지웠다. 네이티브 저장소 테스트(`native.test.ts`)는 저장 어댑터 동작만 확인하는 예시 키로 문자열 `'yd.lastReading'` 을 그대로 쓴다.
-8. 해결(2026-11-26): `ReadingView` 의 AI 배지와 AI 면책 줄(`reading.generator === 'ai'`)을 지웠다. 기본 풀이는 언제나 규칙 기반이라 보이지 않던 코드다. 남김: '전체 풀이' 배지(`isPremiumUser`)와 `access()` 의 `isPremium` 분기는 구독 잔재다. 구독 상품이 없어 동작하지 않고, 정리는 이번 범위에서 뺐다(PRD §2 의 "구독 안 함" 결정과 같아 동작 문제는 없다).
+8. 해결(2026-11-26): `ReadingView` 의 AI 배지와 AI 면책 줄(`reading.generator === 'ai'`)을 지웠다. 기본 풀이는 언제나 규칙 기반이라 보이지 않던 코드다. 바뀜(2026-12-13): '전체 풀이' 배지(`isPremiumUser`)와 `access()` 의 `isPremium` 분기는 원래 구독 잔재였지만, 지금은 관리자 계정(`role=admin`, `isPremium` 이 참)이 모든 섹션을 열고 배지를 보는 데 쓰인다([payments.md](payments.md) 「관리자는 모든 기능을 연다」). 일반 사용자에게는 구독 상품이 없어 해당하지 않는다.
 
 ### FEATURES.md 에서 옮긴 항목
 

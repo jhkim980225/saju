@@ -1,7 +1,8 @@
 # 결제 연동 가이드 (PAYMENTS)
 
 - 작성: 결제팀
-- 기준일: 2026-10-15 (스토어 서버 알림·Apple 서명 체인 검증 추가, **웹 결제는 그로블로 결정** — §1.0·§3.5)
+- 기준일: 2026-12-14 코드 대조 (2026-10-15 스토어 서버 알림·Apple 서명 체인 검증 추가, **웹 결제는 그로블로 결정** — §1.0·§3.5)
+- 현재 상태: **웹은 그로블로 운영 중**입니다(상품 15개 모두 결제창 연결, 실결제 1건 확인, 환불 시험은 아직). 토스페이먼츠·포트원은 코드만 있는 대안이고, 앱 인앱결제(§1.3)는 서버 검증까지 구현돼 있지만 앱 출시가 보류라 스토어 키가 없습니다.
 - 관련 문서: [`research/03-pricing-payments-ads.md`](research/03-pricing-payments-ads.md) (마케팅팀 가격·결제 리서치)
 - 원칙: **키가 없으면 해당 결제 기능은 `NOT_CONFIGURED`(HTTP 501)로 응답**합니다. 키만 넣으면 실제 결제사와 연동됩니다.
 
@@ -35,11 +36,11 @@ sequenceDiagram
     participant G as 그로블
 
     W->>A: POST /api/v1/orders { productId, profileId }
-    A-->>W: checkout { redirectUrl: https://groble.im/payment/<결제창>?ref=<주문 ID> }
+    A-->>W: checkout { redirectUrl: https://groble.im/payment/<결제창>?ref=saju-<주문 ID> }
     W->>G: 같은 탭으로 이동 (주문 ID 는 pendingCheckout 에 저장)
     G-->>G: 구매자 결제 (카드·간편결제)
     G->>A: POST /api/v1/payments/webhooks/groble — payment.completed (X-Groble-Signature)
-    A->>A: 서명·시각(±5분) 검증 → sellerReference=주문 ID, content.id=연결한 결제창, pricing.finalAmount=주문 금액 확인
+    A->>A: 서명·시각(±5분) 검증 → sellerReference=saju-<주문 ID>, content.id=연결한 결제창, pricing.finalAmount=주문 금액 확인
     A->>A: 주문 paid + 지급, merchantUid 를 providerPaymentKey 로 저장
     G-->>W: 결제창의 '이동 페이지' /payments/success?provider=groble
     W->>A: GET /api/v1/orders/:id (2초 간격, 최대 90초)
@@ -54,7 +55,7 @@ sequenceDiagram
 - **개인정보:** `webhook_events` 에는 구매자 이름·이메일·전화·설문 답·카드번호를 지운 사본만 남깁니다.
 - **응답 코드:** 서명 실패 400(그로블이 재전송하지 않음), 처리 오류 5xx(최대 7회 재전송, 약 44시간). `410` 은 그로블이 엔드포인트를 꺼 버리므로 쓰지 않습니다.
 - **다른 서비스와 같은 그로블 계정 쓰기:** 멤버십은 판매자 계정 단위이고, 판매자 약관 제10조는 결제창을 붙인 외부 페이지 주소를 등록·유지하라고만 정합니다(서비스 수 제한 없음). 서비스마다 `GROBLE_REF_PREFIX`(예: `saju`, `shop`)를 다르게 두면 ref 가 `saju-<주문 ID>` 가 되고, 다른 접두어의 결제 알림은 건너뜁니다(기록만). 환불 알림은 `merchantUid` 로 자기 주문이 있을 때만 회수합니다. 그래서 웹훅 주소를 서비스마다 등록하든, 한 주소로 받아 모든 서비스 서버에 그대로 넘기든 같은 코드로 동작합니다. 판매자 이름·정산·세금계산서·환불 화면은 하나로 합쳐집니다.
-- **지금 운영 구성(2026-11-25):** 그로블 웹훅 주소는 스토어당 하나라 청첩장 서비스(`https://deardaycard.com/api/hooks/groble`)가 받습니다. 청첩장 서버가 자기 결제가 아닌 알림을 본문·서명 헤더 그대로 `GROBLE_FORWARD_URL`(청첩장 Worker `wedding` 의 시크릿) = `https://daldalsaju.com/api/v1/payments/webhooks/groble` 로 넘깁니다. 두 서버는 **같은 `GROBLE_WEBHOOK_SECRET`** 을 씁니다 → 그로블에서 시크릿을 재발급하면 24시간 안에 두 Worker(`wedding`, `dalbit-saju`) 모두에 새 값을 넣어야 합니다. 달달사주가 실패(4xx·5xx)하면 청첩장 서버가 그로블에 502 를 돌려줘 그로블이 다시 보냅니다. 청첩장 디스코드 알림은 청첩장 결제와 테스트 발송에만 옵니다.
+- **지금 운영 구성(2026-11-25):** 그로블 웹훅 주소는 스토어당 하나라 같은 그로블 계정을 쓰는 청첩장 서비스 서버가 받습니다(주소는 그로블 연동 화면에서 확인). 청첩장 서버가 자기 결제가 아닌 알림을 본문·서명 헤더 그대로 `GROBLE_FORWARD_URL`(청첩장 Worker `wedding` 의 시크릿) = `https://daldalsaju.com/api/v1/payments/webhooks/groble` 로 넘깁니다. 두 서버는 **같은 `GROBLE_WEBHOOK_SECRET`** 을 씁니다 → 그로블에서 시크릿을 재발급하면 24시간 안에 두 Worker(`wedding`, `dalbit-saju`) 모두에 새 값을 넣어야 합니다. 달달사주가 실패(4xx·5xx)하면 청첩장 서버가 그로블에 502 를 돌려줘 그로블이 다시 보냅니다. 청첩장 디스코드 알림은 청첩장 결제와 테스트 발송에만 옵니다.
 
 ### 1.1 웹 — 토스페이먼츠 결제창 v2 (`PAYMENT_PROVIDER=toss`, 대안)
 
@@ -149,10 +150,10 @@ sequenceDiagram
 
 | 파일 | 역할 |
 |---|---|
-| `src/lib/payments/index.ts` | `startCheckout()` — 앱이면 인앱결제, 웹이면 주문 생성 → `pendingCheckout` 저장(localStorage) → provider별 결제창 호출 |
+| `src/lib/payments/index.ts` | `startCheckout()` — 앱이면 인앱결제, 웹이면 주문 생성 → `pendingCheckout` 저장(localStorage) → provider별 결제창 호출. 그로블은 `checkout.redirectUrl` 로 같은 탭 이동, 409 `PAYMENT_IN_PROGRESS` 면 `/payments/success?resume=1` 로 보냄 |
 | `src/lib/payments/providers.ts` | `openToss(c)` / `openPortOne(c)` — SDK 스크립트를 1회만 동적 로드하고 결제창을 연다 |
-| `src/pages/PaymentResultPages.tsx` | `/payments/success`: 쿼리 → `POST /api/v1/payments/confirm`, `/payments/fail`: `POST /api/v1/payments/fail` |
-| `src/lib/payments/__tests__/providers.test.ts` | 스크립트 1회 로드, 파라미터 매핑, 포트원 리다이렉트 테스트 (jsdom, SDK는 가짜 객체) |
+| `src/pages/PaymentResultPages.tsx` | `/payments/success`: 그로블은 `GET /api/v1/orders/:id` 를 2초 간격·최대 90초 조회, 그 밖은 쿼리 → `POST /api/v1/payments/confirm`. `/payments/fail`: `POST /api/v1/payments/fail` |
+| `src/lib/payments/__tests__/` | `providers.test.ts`(스크립트 1회 로드, 파라미터 매핑, 포트원 리다이렉트, jsdom·가짜 SDK), `startCheckout.test.ts`, `iap.test.ts` |
 
 **SDK 로드**
 
@@ -294,8 +295,8 @@ sequenceDiagram
 - [ ] Apple Developer Program 가입, **유료 앱 계약(Paid Applications Agreement)**, 세금·은행 정보 입력. 계약이 없으면 IAP 상품이 조회되지 않습니다.
 - [ ] **Small Business Program 가입**(연 수익 100만 달러 이하, 수수료 15%)
 - [ ] IAP 상품 등록
-  - 리포트·질문권은 **소모성**, 구독은 자동 갱신 구독(그룹 `plus`)으로 등록합니다.
-  - 상품 ID는 `{bundle_id}.{product_id}` 형식이며 `catalog.ts`의 `iosProductId`와 같아야 합니다.
+  - 리포트·타로·택일·질문권 모두 **소모성**으로 등록합니다. 구독 상품은 없습니다.
+  - 상품 ID는 `catalog.ts`의 `iosProductId`(예: `com.daldalsaju.report.mini`)와 같아야 합니다. 앱 번들 ID(`com.daldalsaju.app`)를 앞에 붙이는 형식이 아닙니다.
 - [ ] IAP로 산 크레딧은 만료될 수 없습니다(3.1.1). 그래서 질문권은 유효기간이 없습니다.
 - [ ] **가이드라인 4.3(b)**: 운세 앱은 '스팸 카테고리'입니다. 네이티브 기능(푸시, 위젯, 오프라인 만세력)을 넣고 심사 노트에 차별점을 적습니다. 웹뷰로 감싸기만 하면 안 됩니다.
 - [ ] 한국 스토어에서는 앱 안에서 웹 결제로 안내하는 문구나 링크를 넣지 않습니다.
@@ -310,7 +311,7 @@ sequenceDiagram
 ### 3.4 Google Play (Android IAP)
 
 - [ ] Play Console 결제 프로필(판매자 계정) 등록, 수수료 15%
-- [ ] 인앱 상품 등록. 상품 ID는 `product_id` 그대로 쓰며 `catalog.ts`의 `androidProductId`와 같아야 합니다.
+- [ ] 인앱 상품 등록. 상품 ID는 우리 상품 ID(예: `report_saju_mini`) 그대로 쓰며 `catalog.ts`의 `androidProductId`와 같아야 합니다.
 - [ ] Google Cloud 프로젝트에서 **Google Play Android Developer API**를 켭니다 → 서비스 계정을 만들고 JSON 키를 발급합니다.
 - [ ] Play Console → 사용자 및 권한 → 서비스 계정 이메일 초대. 권한: **재무 데이터 보기**, **주문 및 구독 관리**
   - 권한이 반영되기까지 시간이 걸릴 수 있습니다(수 시간~하루). 그동안은 401/403이 납니다.
@@ -331,31 +332,33 @@ sequenceDiagram
 
 ### 3.5 그로블 (웹 결제, 사용 중)
 
-사업자 등록이 없어도 판매할 수 있습니다(그로블 공지 기준). 수수료는 그로블 공식 페이지에 숫자가 없고, 외부 가이드는 일반결제 4.4%(VAT 별도)로 정리합니다 — 가입할 때 약관에서 확인합니다.
+사업자 등록이 없어도 판매할 수 있습니다(그로블 공지 기준). 수수료는 문서마다 두 수치가 있습니다: PRD 는 'Pro 기본형 총 약 8.7%, 구독형 약 4.8% + 구독료(VAT 포함)'(출처 기록 없음), 외부 가이드는 일반결제 4.4% + VAT(= 4.84%)로 PRD 의 구독형 4.8% 와 같은 수준입니다. 그로블 공식 페이지에는 숫자가 없으므로 실제 값은 판매자 약관에서 확인해야 합니다.
 
-- [ ] 그로블 가입 → **판매자 정보 인증**(정산 받으려면 필요)
-- [ ] 우리 상품마다 **결제창** 만들기(내 스토어 → 결제창). 가격은 `catalog.ts` 판매가와 똑같이, **쿠폰·할인은 쓰지 않음**(금액이 다르면 지급하지 않음)
+현재 상태(2026-12-14): 결제창 15개를 만들어 `GROBLE_PRODUCT_LINKS` 에 모두 연결했고, 웹훅은 §1.0 「지금 운영 구성」처럼 받으며, 실결제 1건이 지급까지 확인됐습니다. 그로블에서 환불해 회수되는지(`payment.refunded`)는 아직 시험하지 않았습니다.
+
+- [ ] 그로블 가입 → **판매자 정보 인증**(정산 받으려면 필요. 가입은 했고, 인증 완료 여부는 이 문서에서 확인하지 못함)
+- [x] 우리 상품마다 **결제창** 만들기(내 스토어 → 결제창). 가격은 `catalog.ts` 판매가와 똑같이, **쿠폰·할인은 쓰지 않음**(금액이 다르면 지급하지 않음)
   - 결제창 설정 3단계: **진입 페이지**와 **이동 페이지** 모두 `{웹 도메인}/payments/success?provider=groble` (돌아온 화면이 주문 상태를 조회하며 기다림)
   - 각 결제창 링크를 `GROBLE_PRODUCT_LINKS` 에 `상품ID=링크` 로 적기. 타로·택일 같은 결과 열람 상품도 각각 하나씩
-  - 만들 결제창(2026-10-15 카탈로그 기준, 가격은 VAT 포함 판매가):
+  - 결제창 15개(`catalog.ts` 기준, 이름은 카탈로그 상품명, 가격은 VAT 포함 판매가):
 
-    | 상품 ID | 결제창 이름 | 가격 |
+    | 상품 ID | 상품명 | 가격 |
     |---|---|---:|
     | `report_saju_mini` | 첫 사주 미니 리포트 | 990원 |
     | `report_saju_lifetime` | 평생 사주분석서 | 9,900원 |
-    | `report_newyear_2027` | 2027 丁未년 신년운세 | 5,900원 (기한 없음) |
+    | `report_newyear_2027` | 2027 신년운세 | 5,900원 (기한 없음) |
     | `report_compat` | 사주 궁합 리포트 | 5,900원 |
     | `report_love` | 연애·결혼운 리포트 | 4,900원 |
     | `report_career_wealth` | 재물·직업운 리포트 | 4,900원 |
     | `bundle_newyear_2027` | 2027 신년 패키지 | 16,900원 |
     | `chat_pack_10` / `chat_pack_30` | AI 상담 질문권 10회 / 30회 | 3,900원 / 9,900원 |
-    | `tarot_question_3` / `tarot_choice_3` | 질문 타로 3장 / 양자택일 타로 3장 깊은 풀이 | 각 990원 |
+    | `tarot_question_3` / `tarot_choice_3` | 질문 타로 3장 깊은 풀이 / 양자택일 타로 3장 깊은 풀이 | 각 990원 |
     | `tarot_love_5` / `tarot_compat_5` | 연애 속마음·재회 타로 5장 / 궁합 타로 5장 깊은 풀이 | 각 2,900원 |
     | `tarot_celtic_10` | 켈틱 크로스 10장 깊은 풀이 | 4,900원 |
     | `report_taekil` | 택일 상세 풀이 | 990원 |
-- [ ] 내 스토어 → **연동** → 웹훅: URL `https://{API 도메인}/api/v1/payments/webhooks/groble`, 이벤트 `payment.completed`·`payment.refunded`·`payment.cancel_requested` 선택 → 발급된 시크릿을 `GROBLE_WEBHOOK_SECRET` 에(한 번만 보여 줌)
+- [x] 내 스토어 → **연동** → 웹훅: URL `https://{API 도메인}/api/v1/payments/webhooks/groble`, 이벤트 `payment.completed`·`payment.refunded`·`payment.cancel_requested` 선택 → 발급된 시크릿을 `GROBLE_WEBHOOK_SECRET` 에(한 번만 보여 줌). 운영은 청첩장 서버가 받아 넘겨 줌(§1.0)
 - [ ] 연동 화면의 **테스트 발송** → 서버가 200(ref 없는 테스트는 기록만)
-- [ ] **실결제 1건**(가장 싼 상품) → 웹 화면이 완료로 바뀌는지, 주문에 `merchantUid` 가 저장됐는지 확인 → 그로블에서 환불 → 주문 `refunded`·권한 회수 확인
+- [ ] **실결제 1건**(가장 싼 상품) → 웹 화면이 완료로 바뀌는지, 주문에 `merchantUid` 가 저장됐는지 확인 → 그로블에서 환불 → 주문 `refunded`·권한 회수 확인 (결제·지급까지는 확인, 환불 단계는 아직)
   - 이때 주문이 `failed` 이고 사유가 `WEBHOOK_PRODUCT_MISMATCH: <값> != <링크 ID>` 면, 웹훅의 `content.id` 가 링크 ID 와 다른 것 → `상품ID=링크|<값>` 으로 고침
 - [ ] 우리 가격(`catalog.ts`)을 바꾸는 날 그로블 결제창 가격도 함께 바꾸기(지금은 날짜에 따라 가격이 바뀌는 상품이 없다)
 - [ ] 환불 규정: 그로블은 구매 후 7일 안에 구매자가 취소를 요청하고 판매자가 승인·반려합니다. 우리 환불 정책(§7)과 같은 기준으로 처리합니다
@@ -366,9 +369,9 @@ sequenceDiagram
 
 | 변수 | 용도 | 공개/비밀 | 발급처 | 형식·메모 |
 |---|---|---|---|---|
-| `PAYMENT_PROVIDER` | 웹 결제 게이트웨이 선택 | 서버 설정 | — | `mock`(기본) / `groble`(사용 중) / `toss` / `portone`. 운영에서 `mock`은 기동 실패 |
+| `PAYMENT_PROVIDER` | 웹 결제 게이트웨이 선택 | 서버 설정 | — | `mock`(기본) / `groble`(사용 중, `wrangler.jsonc` vars) / `toss` / `portone`. 운영에서 `mock`은 기동 실패 |
 | `GROBLE_WEBHOOK_SECRET` | 그로블 웹훅 서명 검증(HMAC-SHA256) | **비밀** | 그로블 → 내 스토어 → **연동** → 웹훅 등록 시 발급(**한 번만 보여 줌**) | 재발급 뒤 24시간은 이전 서명도 함께 와서 교체 중에도 끊기지 않음 |
-| `GROBLE_REF_PREFIX` | (선택) 다른 서비스와 그로블 계정을 같이 쓸 때 이 서비스의 ref 접두어 | 서버 설정 | 직접 정함 | 영숫자 1~16자. 서비스마다 다르게 |
+| `GROBLE_REF_PREFIX` | (선택) 다른 서비스와 그로블 계정을 같이 쓸 때 이 서비스의 ref 접두어 | 서버 설정 | 직접 정함 | 영숫자 1~16자. 서비스마다 다르게. 운영은 `saju`(`wrangler.jsonc` vars) |
 | `GROBLE_PRODUCT_LINKS` | 우리 상품 ID → 그로블 결제창 링크 | 서버 설정 | 그로블 → 결제창 만들기 → 링크 복사 | `상품ID=https://groble.im/payment/<ID>` 를 콤마로. 웹훅 `content.id` 가 다르면 링크 뒤에 `\|콘텐츠ID` |
 | `TOSS_CLIENT_KEY` | 결제창 초기화(주문 생성 응답으로 프론트에 전달) | 공개 | 토스페이먼츠 개발자센터 → API 키 → **API 개별 연동 키** | `test_ck_…` / `live_ck_…` (위젯 방식이면 `gck`) |
 | `TOSS_SECRET_KEY` | 승인·취소·조회 | **비밀** | 같은 곳 | `test_sk_…` / `live_sk_…` (클라이언트 키와 같은 쌍) |
@@ -381,9 +384,9 @@ sequenceDiagram
 | `APPLE_IAP_ISSUER_ID` | App Store Server API 발급자 | 비밀 | App Store Connect → 사용자 및 액세스 → 통합 → 앱 내 구입 | UUID |
 | `APPLE_IAP_KEY_ID` | API 키 ID (JWT `kid`) | 비밀 | 같은 곳 | 10자 영숫자 |
 | `APPLE_IAP_PRIVATE_KEY` | `.p8` 서명 키 (ES256) | **비밀** | 같은 곳(1회 다운로드) | PKCS#8 PEM. 줄바꿈은 `\n` 이스케이프로 넣어도 됨 |
-| `APPLE_BUNDLE_ID` | 번들 ID (JWT `bid`, 거래·알림 bundleId 대조) | 서버 설정 | Xcode / App Store Connect | `kr.example.saju` |
+| `APPLE_BUNDLE_ID` | 번들 ID (JWT `bid`, 거래·알림 bundleId 대조) | 서버 설정 | Xcode / App Store Connect | `com.daldalsaju.app` |
 | `APPLE_IAP_ENVIRONMENTS` | 받아들일 App Store 거래·알림 환경 | 서버 설정 | — | `Production,Sandbox`(기본). 스테이징은 `Sandbox`. 그 밖의 값은 기동 실패 |
-| `GOOGLE_PLAY_PACKAGE_NAME` | 패키지명 (RTDN `packageName` 대조) | 서버 설정 | Play Console | `kr.example.saju` |
+| `GOOGLE_PLAY_PACKAGE_NAME` | 패키지명 (RTDN `packageName` 대조) | 서버 설정 | Play Console | `com.daldalsaju.app` |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Play Developer API 서비스 계정 | **비밀** | Google Cloud Console → IAM → 서비스 계정 → 키 | JSON 전체를 한 줄 문자열로 |
 | `GOOGLE_PLAY_RTDN_AUDIENCE` | RTDN 푸시 OIDC 토큰의 `aud` | 서버 설정 | Pub/Sub 푸시 구독 → 인증 → 대상 | 비워 뒀다면 푸시 엔드포인트 URL |
 | `GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT` | RTDN 푸시 OIDC 토큰의 `email` | 서버 설정 | Pub/Sub 푸시 구독 → 인증 → 서비스 계정 | `rtdn-push@{프로젝트}.iam.gserviceaccount.com` |
@@ -419,6 +422,7 @@ GOOGLE_PLAY_SERVICE_ACCOUNT_JSON='{"type":"service_account","client_email":"…@
 
 | 결제사 | URL | 등록 위치 | 구독할 이벤트 | 검증 방식 |
 |---|---|---|---|---|
+| 그로블 (사용 중) | `https://{API 도메인}/api/v1/payments/webhooks/groble` | 내 스토어 → 연동 → 웹훅 (§3.5) | `payment.completed`, `payment.refunded`, `payment.cancel_requested` | `X-Groble-Signature` = HEX(HMAC-SHA256(시크릿, `{X-Groble-Timestamp}.{원문}`)), 시각 허용 오차 ±5분. 재발급 뒤 24시간은 `X-Groble-Signature-Previous` 도 인정. 조회 API 가 없어 재조회하지 않고 본문 금액·결제창을 주문과 대조(§1.0) |
 | 토스페이먼츠 | `https://{API 도메인}/api/v1/payments/webhooks/toss` | 개발자센터 → 웹훅 | `PAYMENT_STATUS_CHANGED` (가상계좌를 켜면 `DEPOSIT_CALLBACK`도) | 서명 없음 → 본문의 paymentKey/orderId로 **결제 조회 API를 재조회**해 상태 결정. DEPOSIT_CALLBACK은 `secret`도 대조 |
 | 포트원 V2 | `https://{API 도메인}/api/v1/payments/webhooks/portone` | 포트원 콘솔 → 웹훅 (V2, 버전 2024-04-25) | `Transaction.*` | **Standard Webhooks 서명**(`webhook-id`/`webhook-timestamp`/`webhook-signature`, HMAC-SHA256, 허용 오차 ±5분) 검증 후 결제 재조회 |
 
@@ -433,7 +437,7 @@ GOOGLE_PLAY_SERVICE_ACCOUNT_JSON='{"type":"service_account","client_email":"…@
   - `canceled`: paid 주문을 canceled로 바꾸고 **지급분을 회수**합니다. 결제사 관리자 화면에서 직접 취소한 경우도 포함됩니다.
   - `paid`: pending 또는 failed 주문을 paid로 **복구하고 지급**합니다. 승인 응답이 유실된 경우를 위한 것입니다.
   - `failed`: 기록만 합니다.
-- 웹훅 라우트는 서명 검증을 위해 본문을 원문 문자열 그대로 받습니다(`routes.ts`의 content-type parser). 프록시나 CDN이 본문을 변형하지 않게 설정합니다.
+- 웹훅 라우트는 서명 검증을 위해 본문을 원문 문자열 그대로 받습니다(`routes.ts` 가 `c.req.text()` 로 읽어 `handleWebhook` 에 넘김). 프록시나 CDN이 본문을 변형하지 않게 설정합니다.
 
 ### 5.1 스토어 서버 알림 (App Store / Google Play)
 
@@ -479,7 +483,7 @@ GOOGLE_PLAY_SERVICE_ACCOUNT_JSON='{"type":"service_account","client_email":"…@
 **Google 은 Pub/Sub 푸시를 택했습니다 (Voided Purchases API 정기 조회 대신)**
 
 - 실시간: 환불 직후 몇 초 안에 회수해 환불받은 질문권으로 AI 상담(비용)을 계속 쓰지 못하게 합니다. 폴링은 주기만큼 늦습니다.
-- 다중 인스턴스에 안전: 폴링은 스케줄러를 서버 한 대에서만 돌려야 합니다(`DAILY_PUSH_ENABLED`와 같은 문제). 푸시는 로드밸런서 뒤 어느 인스턴스가 받아도 됩니다.
+- 예약 실행이 필요 없음: 폴링은 Worker 예약 실행(Cron)을 하나 더 두고 한 번만 돌게 관리해야 합니다. 푸시는 일반 요청이라 어느 Worker 인스턴스가 받아도 됩니다.
 - 장애 내성: 실패 응답·서버 다운 시 Pub/Sub 이 지수 백오프로 메시지 보관 기간(기본 7일, 최대 31일) 동안 재전송합니다.
 - 폴링이 나은 점(수신 엔드포인트·인증 설정이 없고 30일 안의 무효화를 다시 훑을 수 있음)은 보관 기간을 넘는 장애·설정 실수 대비용 **정기 대조(reconciliation)**로 나중에 더할 수 있습니다. `iap.ts`의 서비스 계정 인증과 `handleStoreNotification`의 회수 경로를 그대로 쓰면 됩니다.
 
@@ -491,11 +495,12 @@ GOOGLE_PLAY_SERVICE_ACCOUNT_JSON='{"type":"service_account","client_email":"…@
 
 ```bash
 cd apps/api
-npx vitest run test/payments.providers.test.ts test/store-notifications.test.ts
+npx vitest run test/payments.providers.test.ts test/store-notifications.test.ts test/groble.test.ts
 ```
 
 `fetch`를 모킹해 다음을 검증합니다.
 
+- 그로블(`groble.test.ts`, 외부 호출이 없어 주문·지급 흐름까지): 서명·시각 검증, 링크 형식, ref 접두어, 금액·결제창 대조, 환불·순서 뒤바뀐 알림. 중복 결제·알림 중복은 `duplicate-payment.test.ts`, `idempotency.test.ts`
 - 토스: 승인, 오류 코드 매핑, 타임아웃 복구, 취소, 웹훅 재조회
 - 포트원: 승인, 금액·주문 검증, 웹훅 서명(정상, 위조, 시간 초과)
 - Apple: JWT 서명, 응답 JWS 서명 체인 검증, bundleId·environment 검증, 샌드박스 재시도, `APPLE_IAP_ENVIRONMENTS`
@@ -584,6 +589,9 @@ curl -X POST http://localhost:4000/api/v1/admin/orders/ORD-20261012-ABCDEF123456
 - 리포트 생성 실패 시 자동 환불(리서치 5.5)은 **구현하지 않았습니다.** 결제가 확정되면 규칙 기반 본문을 바로 저장하고, AI 다듬기가 실패해도 규칙 기반 본문으로 마무리하므로 "생성 실패"로 상품이 비는 경우가 없습니다. 장애로 열람하지 못한 경우는 운영자가 관리자 환불 API(웹은 그로블 판매자 화면)로 처리합니다.
 - 청약철회 제한 고지(생성 시작 후 원칙적 환불 불가, 장애 시 7일 이내 예외)는 약관과 결제 화면에 표시합니다.
 - 질문권 환불은 **유상 미사용분만** 계산합니다. 무상분(`source=free`)은 환불 대상이 아닙니다.
+- 사용자의 환불 요청: 결제 내역의 '환불 요청' 버튼이 `POST /api/v1/orders/:id/refund-request` 를 부릅니다. 바로 환불하지 않고 주문 `metadata` 에 요청 시각·사유를 적은 뒤 운영 알림을 보냅니다(그로블 주문은 "그로블 판매자 화면에서 환불", 그 밖은 "관리자 환불 API"로 안내). 요청할 수 있는 경우는 이용약관 제5조 기준으로 둘입니다: 구매 7일(`REFUND_UNOPENED_DAYS`) 안이고 열어 보지 않았으며 함께 받은 유상 질문권도 쓰지 않은 주문(질문권 팩은 기간 없이 쓰지 않았으면 됨), 같은 대상·같은 상품을 먼저 결제한 주문이 있는 나중 주문. 인앱결제 주문은 400 입니다.
+- 무상 질문권 지급: `POST /api/v1/admin/users/:id/credits { amount(1~1000), memo }` (관리자 인증 같음).
+- 관리자(role=admin) 계정은 결제 없이 모든 유료 콘텐츠가 열리고(`commerce/service.ts` 의 `isPremium`), AI 상담·꿈풀이에서 질문권·무료 질문을 쓰지 않습니다(`isAdmin`). 운영 점검용이므로 결제 시험은 일반 계정으로 합니다.
 - CS 환불은 관리자 API로 진행하는 것이 원칙입니다. 결제사 관리자 화면에서 직접 취소해도 웹훅으로 지급분이 회수되지만, **웹훅이 등록돼 있어야 합니다**.
 - 인앱결제는 고객이 Apple(reportaproblem.apple.com)·Google Play 에 직접 환불을 요청합니다. 스토어 서버 알림이 등록돼 있어야 회수됩니다(3.3, 3.4).
 

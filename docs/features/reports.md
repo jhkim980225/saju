@@ -29,18 +29,18 @@
 
 ### 사는 곳과 여는 곳
 
-첫 화면(`/`)과 전체 운세(`/menu`) 위쪽의 그림 상품 카드 격자(`components/ProductCardGrid.tsx`, 2026-12-12 추가)가 아래 '사는 곳'으로 바로 보낸다. 미니 리포트·평생 사주분석서 → 내 사주(`/saju`), 연애·결혼운·재물·직업운 → `/saju#topic-reports`(주제별 리포트 묶음으로 내려간다), 신년운세 → `/yearly`, 궁합 → `/compatibility`, 질문 타로 → `/tarot`, 택일 → `/taekil` 이다. 저장한 사주가 없으면 `/saju`·`/yearly` 가 사주 입력(`/profiles/new?save=1&relation=self&next=…`)으로 먼저 보낸다. 카드의 가격은 `GET /products` 에서 읽고, 목록이 오기 전이거나 그 상품이 없으면(그해 신년운세 판매 전 등) 가격 칸을 비운다. 할인·기한 표시는 없고, 신년운세 카드에만 'NEW' 표시를 붙인다.
+첫 화면(`/`)과 전체 운세(`/menu`) 위쪽의 그림 상품 카드 격자(`components/ProductCardGrid.tsx`, 2026-12-12 추가, 오늘의 운세 맨 아래 '이런 운세는 어때요?'에는 앞 네 장만)가 아래 '사는 곳'으로 바로 보낸다. 미니 리포트·평생 사주분석서 → 내 사주(`/saju`), 연애·결혼운·재물·직업운 → `/saju#topic-reports`(주제별 리포트 묶음으로 내려간다), 신년운세 → `/yearly`, 궁합 → `/compatibility`, 질문 타로 → `/tarot`, 택일 → `/taekil` 이다. 저장한 사주가 없으면 `/saju`·`/yearly` 가 사주 입력(`/profiles/new?save=1&relation=self&next=…`)으로 먼저 보낸다. 카드의 가격은 `GET /products` 에서 읽고, 목록이 오기 전이거나 그 상품이 없으면(그해 신년운세 판매 전 등) 가격 칸을 비운다. 할인·기한 표시는 없고, 신년운세 카드에만 'NEW' 표시를 붙인다.
 
 | 리포트 | 사는 곳 | 여는 곳 |
 |---|---|---|
 | 미니 리포트 | 결과·내 사주의 재물·연애·직업 잠금 섹션, `/store` | 결과·내 사주 화면 그대로 |
-| 평생 사주분석서 | 잠금 섹션 결제 시트, `/store`(`?product=report_saju_lifetime` 이면 이 상품을 먼저 골라 둔다) | 내 사주 화면의 '보고서 열기' 카드(`OpenReportCard`), `/my/reports` |
+| 평생 사주분석서 | 잠금 섹션 결제 시트, 미니 리포트를 연 결과 화면의 직업 섹션 뒤 안내 카드, `/store`(`?product=report_saju_lifetime` 이면 이 상품을 먼저 골라 둔다) | 내 사주 화면의 '보고서 열기' 카드(`OpenReportCard`), `/my/reports` |
 | 신년운세 | `/yearly/:profileId` 결제 시트(신년운세 + 패키지), `/store` | `/yearly/:profileId` 의 열기 카드, `/my/reports` |
 | 궁합 리포트 | `/compatibility` 결제 시트(궁합 리포트 + 패키지), `/store` | `/compatibility` 의 열기 카드, `/my/reports` |
 | 연애·결혼운, 재물·직업운 | 내 사주·보관함의 주제별 리포트 카드(`TopicReportCards`), `/store` '주제별 리포트' 묶음 | 같은 카드, `/my/reports` |
 | 신년 패키지 | 위 결제 시트들, `/store` | 각 리포트 자리 |
 
-1. 상점(`/store`)에서 프로필이 필요한 상품은 누구의 리포트인지 먼저 고른다. 고르는 창 위쪽에 상품 이름·가격과 '결제한 뒤에는 사람을 바꿀 수 없다'는 안내를 보여 주고, 각 프로필은 '이 사람으로 결제' 카드로, 아래에는 다른 사람 사주 추가 링크(관계 기본값 가족, `next=/store`)를 둔다. 주제별 리포트는 이미 산 프로필이면 결제 없이 바로 연다.
+1. 상점(`/store`)에서 프로필이 필요한 상품은 누구의 리포트인지 먼저 고른다. 고르는 창 위쪽에 상품 이름·가격과 '결제한 뒤에는 사람을 바꿀 수 없다'는 안내를 보여 주고, 각 프로필은 '이 사람으로 결제' 카드로, 아래에는 다른 사람 사주 추가 링크(`/profiles/new?save=1&next=/store`, 관계는 미리 고르지 않아 저장할 때 직접 고른다, [saju.md](saju.md) 「프로필」)를 둔다. 저장한 사주가 하나도 없으면 '사주 추가하기' 버튼이 본인 사주 입력(`relation=self`)으로 보낸다. 주제별 리포트는 이미 산 프로필이면 결제 없이 바로 연다.
 2. 결제가 확정되면 서버가 산 리포트를 미리 만들어 보관함에 넣는다(`prewarm`). 사용자가 '리포트 열기'를 누르면 `POST /reports` 가 저장본을 돌려주고 `/reports/:id` 로 간다.
 3. `/reports/:id`(`ReportsPage.tsx`)는 규칙 기반 본문을 바로 보여 준다. 다듬는 중이면 'AI가 문장을 다듬고 있어요 n/전체' 진행률을 2초마다 `GET /reports/:id/progress` 로 받는다. 끝나면 최종본으로 바꾸되, 240px 넘게 내려 읽는 중이면 바로 바꾸지 않고 '바꿔 보기'를 띄운다.
 4. 사주분석서·연애·재물 리포트 위에는 근거 표(원국·오행·대운)를 붙인다. 이 표는 저장본이 아니라 프로필로 원국을 다시 계산해(`POST /saju/chart`) 그린다. 사주분석서는 '타고난 사주'·'분야별 운' 같은 탭으로 묶는다.
@@ -51,10 +51,10 @@
 
 | 구분 | 경로 |
 |---|---|
-| 화면 | `apps/web/src/pages/ReportsPage.tsx`(보관함·본문), `apps/web/src/pages/StorePage.tsx`, `apps/web/src/pages/MySajuPage.tsx`, `apps/web/src/pages/YearlyPage.tsx`, `apps/web/src/pages/CompatibilityPage.tsx` |
-| 컴포넌트 | `apps/web/src/components/OpenReportCard.tsx`(`useOpenReport`), `apps/web/src/components/TopicReportCards.tsx`(`useOwnedTopicReports`), `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/ReadingView.tsx` |
+| 화면 | `apps/web/src/pages/ReportsPage.tsx`(보관함·본문, 견본 `SampleReportPage`), `apps/web/src/pages/StorePage.tsx`, `apps/web/src/pages/MySajuPage.tsx`, `apps/web/src/pages/YearlyPage.tsx`, `apps/web/src/pages/CompatibilityPage.tsx` |
+| 컴포넌트 | `apps/web/src/components/OpenReportCard.tsx`(`useOpenReport`), `apps/web/src/components/TopicReportCards.tsx`(`useOwnedTopicReports`), `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/ReadingView.tsx`, `apps/web/src/components/SampleReportLink.tsx` |
 | 웹 로직 | `apps/web/src/hooks/usePurchase.ts`, `apps/web/src/native/`(앱 인쇄) |
-| API | `apps/api/src/modules/reports/routes.ts`, `apps/api/src/modules/reports/service.ts` |
+| API | `apps/api/src/modules/reports/routes.ts`, `apps/api/src/modules/reports/service.ts`, `apps/api/src/modules/saju/routes.ts`(견본 `/saju/sample-report`) |
 | 생성기 | `apps/api/src/modules/interpretation/report.ts`(`buildSajuAnalysis`, `buildYearlyReport`, `buildCompatibilityReport`), `apps/api/src/modules/interpretation/loveReport.ts`, `apps/api/src/modules/interpretation/careerWealthReport.ts`, `apps/api/src/modules/interpretation/topicReportKit.ts`, `apps/api/src/modules/interpretation/verdicts.ts`, `apps/api/src/modules/interpretation/content/reportPlain.ts`, `apps/api/src/modules/interpretation/content/loveReport.ts`, `apps/api/src/modules/interpretation/content/careerWealthReport.ts` |
 | AI | `apps/api/src/modules/ai/service.ts`(`enhanceSections`, `polishSections`, `chunkSections`, `REPORT_SYSTEM`), `apps/api/src/modules/interpretation/plainGuard.ts` |
 | 작업 처리 | `apps/api/src/worker.ts`(`queue` 처리기), `apps/api/wrangler.jsonc`(`queues`), `apps/api/src/services.ts`(`setFulfilledListener` 로 `prewarm` 연결) |
@@ -69,7 +69,9 @@
 
 - 본문은 `GET /saju/sample-report` 가 예시 사주(1994년 5월 17일 양력 오전 9시 30분, 여성, 실제 사용자와 상관없는 임의의 날짜)로 실제 리포트와 같은 `buildSajuAnalysis` 를 돌려 만든다. 잠금이 없고, AI 다듬기는 하지 않는다(비용이 들지 않게). 응답에 원국(`chart`)이 함께 있어 근거 표도 실제 리포트와 같이 그린다. `Cache-Control: public, max-age=3600`.
 - 화면은 `/reports/:id` 와 같은 컴포넌트(`ReportViewPage` 의 `sample`)다. 맨 위 배지·작성일 대신 '견본: 예시 사주로 만든 평생 사주분석서' 안내(누구의 사주인지, AI 다듬기를 거치지 않은 기본 본문이라는 점)를 두고, PDF 저장은 없다. 맨 아래 '내 사주로 받아 보기' 카드가 `/store?product=report_saju_lifetime` 으로 보낸다.
-- 견본 링크가 있는 곳은 [saju.md](saju.md) '평생 사주분석서로 넘어가는 안내'를 본다.
+- 견본 링크(`SampleReportLink`, '평생 사주분석서 견본 보기')가 있는 곳은 [saju.md](saju.md) '평생 사주분석서로 넘어가는 안내'를 본다.
+- 테스트: `apps/api/test/api.test.ts`(`GET /saju/sample-report`), `apps/web/src/pages/__tests__/StorePage.test.tsx`(상점의 견본 링크).
+
 ## API / 데이터 모델
 
 | 엔드포인트 | 인증 | 비고 |
@@ -77,6 +79,7 @@
 | `POST /reports` | ✓ | 만들기 또는 저장본 돌려주기. 권한이 없으면 402 + `details.productId` |
 | `GET /reports`, `GET /reports/:id` | ✓ | 보관함 목록·본문. 권한이 사라졌으면 목록에서 빠지고 본문은 402 |
 | `GET /reports/:id/progress` | ✓ | `{ status, progress }` 만 돌려준다. 본문은 읽지 않는다 |
+| `GET /saju/sample-report` | - | 평생 사주분석서 견본(위 「견본」). 저장하지 않고 요청마다 만든다 |
 
 요청·응답 형식은 [API.md 「유료 리포트 · AI 상담」](../API.md)을 본다. `reports` 테이블의 `generator` 는 `'rule' | 'ai' | 'polishing'` 이고, 다듬기 진행률과 담당 기한은 `polish_done`·`polish_total`·`polish_lease_until` 컬럼에 둔다. 요청마다 다른 Worker 인스턴스가 받을 수 있어 메모리가 아니라 DB 에 둔 것이다([architecture.md §4.2](../architecture.md)). 택일(`type='taekil'`)도 같은 테이블을 다른 뜻으로 쓴다([taekil.md](taekil.md)).
 
@@ -124,7 +127,7 @@
 ### 미완성·운영 확인 필요
 
 9. 남김(운영 일정): **2028 상품 준비 기한**(FEATURES §22 #10). 2027-09-30 까지 `report_newyear_2028`·`bundle_newyear_2028` 을 넣어야 한다. 해결(2026-11-26): 웹의 `ReadingView`·`CompatibilityPage` 는 이제 `bundle_newyear_<targetFortuneYear()>` 를 넘기므로 화면은 고칠 것이 없다. 상품이 없는 연도의 신년운세 리포트 요청은 400 이다([fortune.md](fortune.md) 이슈 2).
-10. 남김: **구독 판정은 죽은 코드다**(FEATURES §22 #11). `access`·`yearlyUnlocked`·`compatUnlocked`·`topicUnlocked`·`canView` 가 모두 `isPremium` 을 먼저 보지만 구독 상품이 없어 누구도 해당하지 않는다. PRD §2 의 "구독 안 함" 결정과 같아 동작 문제는 없고, 정리는 이번 범위에서 뺐다.
+10. 바뀜(2026-12-13): **구독 판정은 관리자 전체 이용에 쓰인다**(FEATURES §22 #11). `access`·`yearlyUnlocked`·`compatUnlocked`·`topicUnlocked`·`canView` 가 모두 `commerce.isPremium` 을 먼저 본다. 구독 상품이 없어 일반 사용자는 해당하지 않지만, 2026-12-13 부터 `role=admin` 계정은 `isPremium` 이 참이라 모든 리포트를 결제 없이 연다([payments.md](payments.md) 「관리자는 모든 기능을 연다」). 그래서 죽은 코드가 아니다. 남은 구독 잔재(기간 이용권 `premium_until`)는 PRD §2 의 "구독 안 함" 결정과 같아 동작 문제가 없다.
 11. TODO: 확인 필요. 그로블 결제창 15개는 2026-11-25 에 모두 연결하고 가격을 대조했다고 기록돼 있지만(FEATURES §22 #9), 링크 목록은 시크릿(`GROBLE_PRODUCT_LINKS`)이라 문서에서 확인할 수 없고, 웹훅의 `content.id` 가 링크 ID 와 같은지는 첫 실결제로 확인해야 한다([PAYMENTS.md §3.5](../PAYMENTS.md)).
 12. TODO: 확인 필요. 앱(인앱결제)에서 리포트 PDF 저장이 화면과 같게 나오는지는 실기기 확인 항목으로 남아 있다([QA.md §4](../QA.md)).
 13. 참고: 다듬기 작업 전체의 실행 시간에는 따로 상한이 없다. 덩어리 하나는 제한 시간 120초·재시도 2회로 끝나지만, 서버 전체 동시 상한을 기다리는 시간이 길어지면 Queue 소비자의 실행 시간 한도(15분)에 닿을 수 있다. 그때는 작업이 끊기고 담당 기한 늘리기도 멈추므로, 5분 뒤 다음 열람이 처음부터 다시 맡는다.

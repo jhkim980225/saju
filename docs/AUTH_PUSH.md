@@ -3,6 +3,17 @@
 인증·알림팀 문서. 서버 구현은 `apps/api/src/modules/auth/oauth.ts`(소셜 로그인), `apps/api/src/modules/push/service.ts`(FCM)에 있습니다.
 **키를 넣으면 동작하고, 키가 비어 있으면 해당 기능은 `501 NOT_CONFIGURED`를 반환합니다.**
 
+운영 상태(2026-12-14):
+
+| 항목 | 상태 |
+|---|---|
+| 카카오 로그인 | 2026-12-09 연결. 닉네임만 받음(`KAKAO_SCOPES` 운영 미설정 → 기본 `profile_nickname`) |
+| 구글 로그인 | 2026-12-09 연결 |
+| 네이버 로그인 | 운영 키는 들어감, 검수 전(멤버로 등록한 네이버 ID 만 로그인) |
+| Apple 로그인 | 꺼짐(키 없음) |
+| 메일(비밀번호 재설정·가입 인증번호) | 2026-12-13 Cloudflare Email Service(바인딩 `EMAIL` + `MAIL_FROM`)로 켬 |
+| 푸시(FCM) | 키 없음. `DAILY_PUSH_ENABLED=true` 지만 FCM 키가 없어 발송하지 않음. 앱 출시도 보류 |
+
 ---
 
 ## 1. 전체 흐름
@@ -18,7 +29,8 @@
 API   ── 코드 교환 · id_token 서명 검증 · 프로필 조회 → upsertSocialUser → 토큰 발급
 ```
 
-- `state`: 프론트가 8자 이상 난수를 만들어 `sessionStorage`에 저장하고, 콜백에서 받은 값과 **같은지 비교**한 뒤에만 callback API를 호출합니다(CSRF 방지).
+- `state`: 프론트가 UUID 를 만들어 저장소(웹 `localStorage`, 앱 Preferences)의 `yd.oauth` 에 저장하고, 콜백에서 받은 값과 **같은지 비교**한 뒤에만 callback API를 호출합니다(CSRF 방지, `apps/web/src/lib/socialLogin.ts`). 서버는 8~512자만 받습니다.
+- 로그인한 회원이 소셜 로그인을 더 붙이는 계정 연결은 같은 동의 화면을 거친 뒤 `POST /api/v1/auth/oauth/{provider}/link` 를 부릅니다(목록 `GET /auth/identities`, 해제 `DELETE /auth/identities/{provider}`, [features/auth.md](./features/auth.md) 「계정 연결」).
 - `redirectUri`: authorize 요청과 callback 요청에서 **글자 하나까지 같아야** 합니다. callback 요청에서 생략하면 서버가 `{PUBLIC_WEB_URL}/auth/callback/{provider}`를 씁니다.
 - 실패하면 `401 UNAUTHORIZED`가 오고, 메시지는 "카카오 로그인에 실패했어요. 다시 시도해 주세요." 형태입니다. 원인은 서버 쪽 `err.cause`에만 남고 클라이언트에는 보내지 않습니다.
 - 외부 호출 타임아웃은 10초입니다.
@@ -41,7 +53,7 @@ iOS의 Sign in with Apple이나 Android/iOS의 Google Sign-In SDK가 `idToken`�
 
 ```
 {PUBLIC_WEB_URL}/auth/callback/{provider}
-예) https://saju.example.com/auth/callback/kakao
+예) https://daldalsaju.com/auth/callback/kakao
     http://localhost:5173/auth/callback/kakao   ← 로컬 개발(Apple 제외)
 ```
 
@@ -49,7 +61,7 @@ iOS의 Sign in with Apple이나 Android/iOS의 Google Sign-In SDK가 `idToken`�
 
 ### 앱 (Capacitor)
 
-카카오·네이버·구글 웹 클라이언트는 커스텀 스킴(`myapp://`)을 Redirect URI로 받지 않습니다. 그래서 **HTTPS 웹 콜백을 그대로 쓰고 앱으로 되돌아오는 방식**을 권장합니다.
+카카오·네이버·구글 웹 클라이언트는 커스텀 스킴(`myapp://`)을 Redirect URI로 받지 않습니다. 그래서 **HTTPS 웹 콜백을 그대로 쓰고 앱으로 되돌아오는 방식**을 권장합니다. 지금 앱 코드는 1번 방식입니다: `redirectUri` 를 `{VITE_PUBLIC_WEB_URL}/auth/callback/{provider}` 로 두고 인증 URL 을 `@capacitor/browser` 로 엽니다(`apps/web/src/lib/socialLogin.ts`, `src/native/bootstrap.ts`). 앱 출시는 보류입니다.
 
 1. **권장 — Universal Links / App Links**
    - 앱이 `@capacitor/browser`(SFSafariViewController / Custom Tabs)로 authorize URL을 엽니다. `redirectUri`는 웹과 같은 `https://{도메인}/auth/callback/{provider}`입니다.
@@ -57,18 +69,18 @@ iOS의 Sign in with Apple이나 Android/iOS의 Google Sign-In SDK가 `idToken`�
    - 앱은 `App.addListener('appUrlOpen', …)`로 code와 state를 받아 callback API를 호출합니다. 이때 `redirectUri`는 authorize 때와 같은 HTTPS 주소를 씁니다.
    - 콘솔에 추가로 등록할 Redirect URI가 없습니다.
 2. **대안 — 웹 콜백 페이지에서 커스텀 스킴으로 넘기기**
-   - 웹 콜백 페이지가 앱 안(Capacitor UA 또는 `?app=1` 같은 표식)에서 열렸다고 판단하면 `com.example.saju://auth/callback/{provider}?code=…&state=…`로 이동시킵니다.
-   - Capacitor `App` 플러그인의 `appUrlOpen`으로 받습니다. Android `AndroidManifest.xml`의 intent-filter와 iOS `Info.plist`의 `CFBundleURLSchemes`에 스킴을 등록해야 합니다.
+   - 웹 콜백 페이지가 앱 안(Capacitor UA 또는 `?app=1` 같은 표식)에서 열렸다고 판단하면 `com.daldalsaju.app://auth/callback/{provider}?code=…&state=…`(또는 `VITE_APP_URL_SCHEME` 의 `daldalsaju://…`)로 이동시킵니다. 웹 콜백 페이지의 이 넘기기는 구현하지 않았고, 앱 쪽 수신(`src/native/navigation.ts`)은 두 스킴을 받습니다.
+   - Capacitor `App` 플러그인의 `appUrlOpen`으로 받습니다. Android `AndroidManifest.xml`의 intent-filter에는 두 스킴이 등록돼 있고, iOS는 `Info.plist`의 `CFBundleURLSchemes`에 등록해야 합니다.
 3. **네이티브 SDK** — Apple과 Google은 위의 idToken 방식을 씁니다. iOS 앱에 다른 소셜 로그인을 넣는다면 App Store 심사 지침 4.8에 따라 Sign in with Apple(또는 그에 준하는 로그인)을 함께 제공해야 합니다. 카카오·네이버 네이티브 SDK가 주는 access token 방식은 **현재 서버가 지원하지 않습니다**. code 방식(1번)을 쓰세요.
 
 ### Apple `form_post` 주의
 
 `scope=name email`을 요청하면 Apple은 `response_mode=form_post`를 강제합니다. 그래서 Redirect URI로 **POST(form)** 요청이 들어오는데, 정적 호스팅된 SPA는 POST를 받지 못합니다.
 
-해결책은 **POST를 받아 302로 넘겨주는 서버 엔드포인트**입니다(예: `POST /api/v1/auth/oauth/apple/form-post`, 라우트는 팀장 작업 범위).
-- 이 엔드포인트가 받은 `code`, `state`, `user`(최초 로그인 때만 오는 JSON)를 웹 콜백으로 넘깁니다: `{PUBLIC_WEB_URL}/auth/callback/apple?code=…&state=…&name=…`
-- Apple 콘솔의 Return URL에는 이 엔드포인트 주소를 등록합니다.
-- 그 주소를 authorize와 callback 요청의 `redirectUri`로 똑같이 씁니다.
+해결책은 **POST를 받아 302로 넘겨주는 서버 엔드포인트** `POST /api/v1/auth/oauth/apple/form-post` 이고, 구현돼 있습니다(`apps/api/src/modules/auth/routes.ts`).
+- 이 엔드포인트가 받은 `code`, `state`, `error`, `user`(최초 로그인 때만 오는 JSON, 성+이름을 붙여 `name` 으로)를 웹 콜백으로 넘깁니다: `{PUBLIC_WEB_URL}/auth/callback/apple?code=…&state=…&name=…`
+- Apple 콘솔의 Return URL에는 이 엔드포인트 주소(`https://daldalsaju.com/api/v1/auth/oauth/apple/form-post`)를 등록합니다.
+- 그 주소를 authorize와 callback 요청의 `redirectUri`로 똑같이 써야 합니다. 지금 웹(`lib/socialLogin.ts` 의 `callbackUri`)은 Apple 에도 `{웹 origin}/auth/callback/apple` 을 보내므로, Apple 로그인을 켜기 전에 이 부분을 맞춰야 합니다(운영에서 Apple 은 꺼져 있음).
 
 ---
 
@@ -130,11 +142,11 @@ iOS의 Sign in with Apple이나 Android/iOS의 Google Sign-In SDK가 `idToken`�
 
 1. **Membership**에서 Team ID를 확인해 `APPLE_TEAM_ID`에 넣습니다.
 2. **Identifiers → App IDs**
-   - 앱 번들 ID(예: `com.example.saju`)에서 **Sign In with Apple** capability를 체크합니다.
+   - 앱 번들 ID(`com.daldalsaju.app`)에서 **Sign In with Apple** capability를 체크합니다.
    - 이 번들 ID를 `APPLE_BUNDLE_ID`에 넣습니다(IAP 설정과 같은 값). 네이티브 id_token의 `aud`로 쓰입니다.
 3. **Identifiers → Services IDs → +**
-   - 웹용 ID(예: `com.example.saju.web`)를 만들고 Sign In with Apple을 켭니다.
-   - **Configure**에서 Primary App ID를 고르고, **Domains**(예: `saju.example.com`)와 **Return URLs**(HTTPS만, 2장의 form_post 엔드포인트)를 등록합니다.
+   - 웹용 ID(예: `com.daldalsaju.web`)를 만들고 Sign In with Apple을 켭니다.
+   - **Configure**에서 Primary App ID를 고르고, **Domains**(`daldalsaju.com`)와 **Return URLs**(HTTPS만, 2장의 form_post 엔드포인트)를 등록합니다.
    - 이 Services ID를 `APPLE_CLIENT_ID`에 넣습니다.
 4. **Keys → +**
    - **Sign in with Apple**을 체크하고 Configure에서 Primary App ID를 고릅니다.
@@ -169,12 +181,14 @@ PEM 키(`APPLE_PRIVATE_KEY`, `FCM_PRIVATE_KEY`)는 줄바꿈을 `\n`으로 이�
 | `FCM_PROJECT_ID` | 푸시 | 서비스 계정 JSON의 `project_id` |
 | `FCM_CLIENT_EMAIL` | 푸시 | 서비스 계정 JSON의 `client_email` |
 | `FCM_PRIVATE_KEY` | 푸시 | 서비스 계정 JSON의 `private_key` (JSON 안의 `\n` 문자열을 그대로 복사해도 됨) |
+| `DAILY_PUSH_ENABLED` | 푸시 | `true` 면 매일 08:00 KST 오늘의 운세 푸시. 운영은 `wrangler.jsonc` vars 에 `true` 지만 FCM 키 3개가 모두 있어야 실제로 보냄 |
+| `MAIL_FROM` | 메일 | 발신자(예: `달달사주 <no-reply@…>`). 없으면 메일이 꺼짐 |
+| `RESEND_API_KEY` | 선택 | Cloudflare 메일 바인딩(`EMAIL`, `wrangler.jsonc` 의 `send_email`)이 없을 때만 쓰는 Resend 키. 운영은 바인딩을 씀 |
 
-프론트(`apps/web/.env`, 웹 푸시용):
+프론트(`apps/web/.env`, 웹 푸시용 자리. **웹 푸시는 미구현이라 지금 코드는 이 값을 읽지 않습니다**, 6-1):
 
 ```
 VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
 VITE_FIREBASE_PROJECT_ID=
 VITE_FIREBASE_MESSAGING_SENDER_ID=
 VITE_FIREBASE_APP_ID=
@@ -189,7 +203,7 @@ VITE_FIREBASE_VAPID_KEY=        # 클라우드 메시징 → 웹 푸시 인증�
 2. 게스트 상태에서도 프로필, 리포트, 상담·타로 기록 같은 데이터가 이 계정에 쌓입니다. 결제는 회원만 할 수 있어서(게스트는 `POST /orders` 403) 구매 데이터는 쌓이지 않습니다.
 3. 소셜 로그인 callback(또는 `POST /auth/signup`)을 호출할 때 **게스트 access token을 `Authorization: Bearer`로 붙이면** 됩니다(`optionalAuth`).
    - `upsertSocialUser`가 게스트 행을 **그대로 소셜 회원으로 바꿉니다**. id가 유지되므로 데이터도 그대로 남습니다.
-   - 이때 가입 보너스 크레딧이 지급됩니다.
+   - 이때 `SIGNUP_BONUS_CREDITS`(기본 0)가 0보다 크면 가입 보너스 크레딧이 지급됩니다. 기본값이면 지급하지 않습니다.
 4. 응답으로 받은 새 access/refresh 토큰으로 교체하고, 이전 게스트 refresh 토큰은 버립니다.
 5. 예외 동작
    - **이미 같은 소셜 계정으로 가입된 회원**이 있으면 그 계정으로 로그인하고, 게스트 데이터(프로필·리포트·상담·타로 기록·무상 질문권)를 그 계정으로 옮깁니다(`mergeGuestInto`). 이메일·토스 로그인도 같습니다. 자세한 규칙은 [features/auth.md](./features/auth.md) 「게스트 병합」을 보세요.
@@ -253,11 +267,12 @@ VITE_FIREBASE_VAPID_KEY=        # 클라우드 메시징 → 웹 푸시 인증�
   - 정보통신망법 제50조에 따라 **광고성** 푸시는 별도 수신 동의, 야간(21시~08시) 추가 동의, "(광고)" 표기가 필요합니다. 순수 운세 안내가 아니라 상품 홍보가 들어가면 광고성으로 취급하세요.
 
 ```ts
-const { push } = app.ctx.services;
+const { push } = app.ctx.services; // 라우트 안에서는 RouteKit 의 ctx.services
 await push.sendToUser(userId, { title: '리포트가 준비됐어요', body: '지금 확인해 보세요', link: '/reports/abc' });
 // → { sent, failed, removed }
 
 // 매일 08:00 KST — Cron Trigger(`0 23 * * *`) → worker.ts scheduled() → jobs/dailyPush.ts 가 호출
+// (features.push && DAILY_PUSH_ENABLED 일 때만. 제목 '오늘의 한 줄이 도착했어요', 링크 /today)
 await push.sendDailyFortuneDigest((userId) => {
   // 해당 사용자의 대표 프로필로 오늘의 운세 한 줄 생성. 보낼 게 없으면 null
   return { title: '오늘의 운세', body: '…', link: '/today' };
@@ -272,9 +287,9 @@ await push.sendDailyFortuneDigest((userId) => {
 ## 7. 키 설정 후 점검 체크리스트
 
 - [ ] 각 콘솔에 등록한 Redirect URI와 실제로 보내는 `redirectUri`가 **완전히 같은지** 확인했다(슬래시와 http/https까지).
-- [ ] 카카오 동의항목(닉네임, 이메일)을 설정했다. Client Secret을 "사용함"으로 뒀다면 env에도 넣었다.
-- [ ] 네이버 앱은 검수를 마쳤다. 검수 전에는 멤버만 로그인할 수 있다.
-- [ ] 구글 OAuth 동의 화면을 프로덕션으로 게시했다.
+- [x] 카카오 동의항목(닉네임)을 설정했다. Client Secret을 "사용함"으로 뒀다면 env에도 넣었다. 이메일은 비즈 앱 전환 뒤(3-1 「이메일·카카오톡 채널 켜기」, 아직 안 함).
+- [ ] 네이버 앱은 검수를 마쳤다. 검수 전에는 멤버만 로그인할 수 있다(2026-12-14 운영 키는 들어갔고 검수 전).
+- [x] 구글 OAuth 동의 화면을 프로덕션으로 게시했다(2026-12-09, [LAUNCH_TODO.md](./LAUNCH_TODO.md) §4).
 - [ ] Apple: Return URL이 HTTPS이고 form_post를 받는 엔드포인트다. 이름 전달을 확인했다. 탈퇴 시 revoke를 처리할 계획이 있다.
 - [ ] PEM 키를 `\n` 한 줄 형식으로 넣었고, 배포 후 실제 로그인과 푸시가 1회 성공했다.
 - [ ] iOS는 APNs 키를 Firebase에 업로드했고, 앱이 **FCM 토큰**(APNs 토큰 아님)을 등록한다.

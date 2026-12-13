@@ -1,6 +1,6 @@
 # 문의하기
 
-> 기준일: 2026-12-13. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다.
+> 기준일: 2026-12-14. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다.
 
 ## 목적
 
@@ -8,15 +8,15 @@
 
 | 기능 | 운영 상태 |
 |---|---|
-| 문의 남기기·내 문의 내역·답변 보기(웹·앱) | 코드 완료. 운영 반영 전 마이그레이션 `0013_inquiries` 적용 필요 |
+| 문의 남기기·내 문의 내역·답변 보기(웹·앱) | 운영 중(2026-12-14 운영 D1 마이그레이션 목록에서 `0013_inquiries` 적용 확인) |
 | 관리자 문의 목록·답변·상태 변경 | 코드 완료 |
 | 새 문의 운영 알림(유형만) | 코드 완료(`OPS_ALERT_WEBHOOK_URL` 이 있으면 Discord 로 간다) |
-| 답변 안내 메일 | 코드 완료. 메일이 꺼져 있어(발신 도메인 미등록) 운영에서는 보내지 않는다 |
+| 답변 안내 메일 | 운영 중(2026-12-13 메일 발송을 켰다. 연락받을 이메일을 적은 문의만) |
 | 토스 미니앱 | 다루지 않음(설정 화면의 고객센터 묶음을 토스에서는 숨긴다) |
 
 ## 사용자 흐름
 
-1. **들어오는 곳**: 헤더의 ? 버튼과 마이 화면(별도 작업), 설정(`/my/settings`)의 '고객센터 > 문의하기'. 화면은 설정·결제 내역처럼 하단 탭 안에 있다.
+1. **들어오는 곳**: 머리말 오른쪽 버튼 묶음의 ? 버튼(`components/HeaderActions.tsx`, 첫 화면과 하단 탭 첫 화면들), ☰ 마이페이지 패널 메뉴의 '문의하기'(`components/MyDrawer.tsx`), 설정(`/my/settings`)의 '고객센터 > 문의하기'. 화면은 설정·결제 내역처럼 하단 탭 안에 있다.
 2. **`/support`**: 제목 '문의하기' 아래 "문의 유형을 골라 주세요"와 유형 세 가지(아이콘 + 이름 + 한 줄 설명 + 화살표).
    - 오류 문의(`error`): 화면이 열리지 않거나 결과가 이상하게 나올 때
    - 의견 보내기(`feedback`): 불편한 점이나 있었으면 하는 기능
@@ -41,7 +41,7 @@
 | 병합·탈퇴 | `apps/api/src/modules/users/service.ts`(`mergeGuestInto`, `deleteAccount`) |
 | 스키마 | `apps/api/src/db/schema.ts`(`inquiries`), `apps/api/drizzle/0013_inquiries.sql` |
 | 계약 | `packages/shared/src/support.ts`(`INQUIRY_TYPES`, `INQUIRY_STATUSES`, `inquiryCreateSchema`, `adminInquiryListQuery`, `adminInquiryUpdateSchema`, DTO) |
-| 웹 | `apps/web/src/pages/SupportPage.tsx`(`SupportPage`, `SupportWritePage`, `SupportDetailPage`), `apps/web/src/pages/admin/InquiriesPage.tsx`, `apps/web/src/pages/admin/AdminLayout.tsx`(메뉴), `apps/web/src/pages/SettingsPage.tsx`(고객센터), `apps/web/src/App.tsx`, `apps/web/src/lib/api.ts`, `apps/web/src/hooks/queries.ts`, `apps/web/src/i18n/ko.json`(`support.*`), `apps/web/src/lib/pageMeta.ts`(`/support` 색인 제외) |
+| 웹 | `apps/web/src/pages/SupportPage.tsx`(`SupportPage`, `SupportWritePage`, `SupportDetailPage`), `apps/web/src/pages/admin/InquiriesPage.tsx`, `apps/web/src/pages/admin/AdminLayout.tsx`(메뉴), `apps/web/src/pages/SettingsPage.tsx`(고객센터), `apps/web/src/components/HeaderActions.tsx`(? 버튼)·`MyDrawer.tsx`(패널 메뉴), `apps/web/src/App.tsx`, `apps/web/src/lib/api.ts`, `apps/web/src/hooks/queries.ts`, `apps/web/src/i18n/ko.json`(`support.*`), `apps/web/src/lib/pageMeta.ts`(`/support` 색인 제외) |
 | 처리방침 | `apps/web/src/lib/legal.ts`(1번 ⑦, 3번 보관 기간, 5번 ④ 메일, 개정 이력) |
 | 테스트 | `apps/api/test/support.test.ts`, `apps/web/src/pages/__tests__/SupportPage.test.tsx`, `apps/web/src/lib/__tests__/legal.test.ts`, `e2e/support.spec.ts` |
 
@@ -54,7 +54,7 @@
 | GET | `/support/inquiries/:id` | ✓ | 내 문의 `InquiryDto`(위 + `body`, `answer`, `contactEmail`, `order: { id, orderName, amount, status } | null`, `updatedAt`). 남의 문의 404 |
 | GET | `/admin/inquiries?type=&status=&q=&page=` | admin | `{ items: AdminInquiryRowDto[], total, page, pageSize: 50, openCount }`. `q` 는 회원 ID 앞부분, 회원 이메일·연락받을 이메일 일부 |
 | GET | `/admin/inquiries/:id` | admin | `AdminInquiryDetailDto`(본문·답변·연락받을 이메일·관련 주문 `AdminOrderRowDto`) |
-| PATCH | `/admin/inquiries/:id` | admin | `{ answer?, status? }`(하나는 있어야 함) → `AdminInquiryDetailDto`. 답변을 보내면 답변 시각을 새로 적고, 상태를 따로 고르지 않았으면 `answered`. 답변이 없는데 `answered` 로 바꾸면 400 |
+| PATCH | `/admin/inquiries/:id` | admin | `{ answer?, status? }`(하나는 있어야 함) → `AdminInquiryDetailDto`. 답변 내용이 바뀌었을 때만 답변 시각을 새로 적고(같은 답변을 다시 저장하면 그대로), 답변을 보내면서 상태를 따로 고르지 않았으면 `answered`. 답변이 없는데 `answered` 로 바꾸면 400 |
 
 사용자 응답의 시각은 ISO 문자열, 관리자 응답은 epoch ms 다(기존 주문·관리자 DTO 와 같은 규칙). 관리자 경로는 `adminLimit` 과 `Cache-Control: no-store` 를 쓴다.
 
@@ -83,8 +83,8 @@
 
 ## 주의사항 / 알려진 이슈
 
-1. 남김(운영 작업): 배포 전에 `npm run db:migrate:remote -w @saju/api` 로 `0013_inquiries` 를 적용한다.
+1. 해결(운영 반영): `0013_inquiries` 는 운영 D1 에 적용됐다(2026-12-14 `wrangler d1 migrations list --remote` 에 남은 마이그레이션 없음).
 2. 남김(운영 작업): 처리방침을 바꿨으므로 [legal.md](legal.md) 의 절차대로 `SERVICE_NOTICES` 공지를 띄운다. 개정 이력의 날짜는 2026-12-13 이고, 문서 아래 시행일은 더 늦은 2026-12-14 개정 그대로다.
-3. 답변 안내 메일은 메일이 켜진 뒤(`MAIL_FROM` + Cloudflare 바인딩 또는 Resend 키)에야 나간다. 그 전에는 운영자가 관리자 상세의 이메일로 직접 회신한다.
+3. 답변 안내 메일은 메일이 켜져 있을 때(`MAIL_FROM` + Cloudflare 바인딩 또는 Resend 키)만 나간다. 운영은 2026-12-13 에 켰다. 메일을 끄면 운영자가 관리자 상세의 이메일로 직접 회신한다.
 4. 사용자는 한 문의에 이어서 글을 쓸 수 없다. 더 물을 것이 있으면 새 문의를 남긴다. 사용자가 문의를 지우는 기능도 없다(탈퇴하면 지워진다).
 5. 이용약관 제6조(환불 절차)·제14조(문의)는 아직 이메일만 적고 문의하기 화면을 적지 않았다. 약관을 바꾸려면 7일 전 공지가 필요해서 이번에는 고치지 않았다.

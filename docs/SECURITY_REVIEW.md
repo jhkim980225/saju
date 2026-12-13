@@ -22,7 +22,7 @@ QA팀(보안·로직 리뷰어)이 인메모리 API 재현으로 확인한 15개
 | 15 | Low | 게스트 데이터: 기존 계정 로그인 시 유실 / 공용 기기 | 로그인·소셜 로그인 시 게스트 프로필·리포트·상담을 계정으로 병합 후 게스트 정리(같은 기기의 다음 게스트는 새 계정). 공용 기기에서 **가입 전** 게스트 데이터는 기기에 남는 특성은 게스트 모드의 한계로 문서화 | ✅ / 한계 고지 |
 
 > **Cloudflare Workers 전환(2026-11) 뒤 바뀐 구현** — 조치 내용(무엇을 막는지)은 같고 수단만 바뀌었다.
-> - 5번: 요청 수 제한은 Cloudflare Rate Limiting 바인딩으로, Cloudflare 가 붙이는 접속 IP(`cf-connecting-ip`) 기준이다. `TRUST_PROXY_HOPS`·`AUTH_RATE_LIMIT_PER_MIN` 은 없앴고, 인증·관리자 경로 별도 제한은 `wrangler.jsonc` 의 `ratelimits`(인증 60초 10회, 관리자 60초 20회)로 옮겼다. 운영 모드에서만 켜진다.
+> - 5번: 요청 수 제한은 Cloudflare Rate Limiting 바인딩으로, Cloudflare 가 붙이는 접속 IP(`cf-connecting-ip`) 기준이다. `TRUST_PROXY_HOPS`·`AUTH_RATE_LIMIT_PER_MIN` 은 없앴고, 인증·관리자 경로 별도 제한은 `wrangler.jsonc` 의 `ratelimits`(인증 60초 10회, 관리자 60초 20회. 관리자는 2026-12 운영 콘솔을 넓히며 60초 60회로 올렸다)로 옮겼다. 운영 모드에서만 켜진다.
 > - 1·7번: D1 에는 대화형 트랜잭션이 없어, 읽고 판단한 뒤 쓰기를 batch 하나로 실행하고 batch 맨 앞의 조건 확인 문장(guard — "주문이 아직 pending", "구매 횟수 < 한도")이 깨지면 batch 전체를 취소하고 다시 실행한다(`apps/api/src/db/atomic.ts`, [`architecture.md`](./architecture.md) §5.1).
 > - 8번: 리포트 중복 생성은 DB 유니크 인덱스 `reports_target_uq` 로 막는다(인스턴스 수와 무관).
 > - 회귀 테스트는 같고, 실제 D1 에서도 돈다(`TEST_D1=1`).
@@ -145,7 +145,7 @@ QA팀(보안·로직 리뷰어)이 인메모리 API 재현으로 확인한 15개
 - 인앱결제: 서버 acknowledge, RTDN 필수화, Apple 소비 정보 회신, 샌드박스 거래 지급 범위. 앱 출시 전에 한다.
 - `/.well-known/assetlinks.json`·`apple-app-site-association`. 앱 소셜 로그인을 켜기 전에 둔다.
 - 남의 이메일로 로그인 잠금, 세션 폐기 뒤 access 토큰 최대 1시간 유효, 게스트 기기 ID 재발급, 게스트 병합으로 광고 보상 한도 우회. 영향이 작아 남긴다.
-- 없는 `/assets/*` 주소가 index.html 을 1년 캐시하는 것. 새 화면은 새 이름의 파일을 부르므로 실제 영향이 없고, 고치려면 정적 파일 요청마다 Worker 를 거쳐야 해 남긴다.
+- ~~없는 `/assets/*` 주소가 index.html 을 1년 캐시하는 것~~: 배포 도중 요청한 브라우저가 화면이 깨지는 일이 실제로 생겨(2026-12) 고쳤다. `not_found_handling: none` 으로 정적 파일에 없는 주소만 Worker 로 받아, 코드 조각·파일 주소는 캐시하지 않는 404, 화면 주소는 index.html 을 낸다(`apps/api/src/worker.ts` 의 `assetFallback`).
 - 공개 저장소의 커밋 작성자 이메일. 바꾸려면 이력 재작성이 필요해 사용자 결정으로 남긴다.
 - 대시보드 WAF 요청 수 제한 규칙, 최소 TLS 1.2, Always Use HTTPS(운영자).
 

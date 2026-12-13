@@ -1,21 +1,21 @@
 # 운영 (알림 · 예약 실행 · 요청 처리 공통 규칙)
 
-> 기준일: 2026-11-26. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §0.3의 요청 수 제한·본문 크기·오류 형식 항목을 대체하고, [DEPLOY.md §4](../DEPLOY.md)의 운영 알림 설명을 코드 기준으로 보충한다. 시크릿 넣는 법, 배포, 백업·복구 명령은 DEPLOY.md 에 있다. 인증·세션 규칙은 [auth.md](auth.md), 결제 멱등성과 관리자 API 는 [payments.md](payments.md)에 있다.
+> 기준일: 2026-12-14. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §0.3의 요청 수 제한·본문 크기·오류 형식 항목을 대체하고, [DEPLOY.md §4](../DEPLOY.md)의 운영 알림 설명을 코드 기준으로 보충한다. 시크릿 넣는 법, 배포, 백업·복구 명령은 DEPLOY.md 에 있다. 인증·세션 규칙은 [auth.md](auth.md), 결제 멱등성과 관리자 API 는 [payments.md](payments.md)에 있다.
 
 ## 목적
 
-운영자 한 명이 관리 화면 없이 서비스를 지킬 수 있게 한다.
+운영자 한 명이 서비스를 지킬 수 있게 한다. 평소에는 Discord 알림과 어제 요약으로 지켜보고, 고객 응대(환불·질문권 지급·문의 답변)는 관리자 화면(`/admin`)에서 한다.
 
-- 돈과 장애에 관한 사건(가입, 결제, 환불, 부분 환불, 환불이 필요한 결제, 결제 확인 지연, AI 장애, 서버 오류, 결제 웹훅 검증 실패)과 새 문의(유형만)를 Discord 채널로 바로 알린다.
+- 돈과 장애에 관한 사건(가입, 결제, 환불, 부분 환불, 환불이 필요한 결제, 결제 확인 지연, 고객 환불 요청, AI 장애, 서버 오류, 결제 웹훅 검증 실패)과 새 문의(유형만)를 Discord 채널로 바로 알린다.
 - 매일 08:00 KST 에 어제 하루의 수치를 한 메시지로 요약한다.
 - 모든 요청에 같은 규칙(요청 수 제한, 본문 크기, 오류 형식, 로그의 개인정보 제거, 응답 뒤 작업)을 적용하고, 같은 요청이 두 번 와도 질문권을 두 번 쓰지 않게 한다.
-- 개인정보가 담길 수 있는 처리 기록(요청 ID 선점, 광고 보상, 결제 웹훅, 로그인 실패 집계)을 보관 기간이 지나면 지운다.
+- 개인정보가 담길 수 있는 처리 기록(요청 ID 선점, 광고 보상, 결제 웹훅, 로그인 실패 집계, 가입 이메일 인증, 출석, 오늘의 무료 질문, 처리를 마친 문의)을 보관 기간이 지나면 지운다.
 
 | 기능 | 운영 상태 |
 |---|---|
 | 운영 알림·어제 요약 | 운영 중. `OPS_ALERT_WEBHOOK_URL` 시크릿이 운영 Worker 에 들어 있다(2026-11-26 시크릿 이름 목록으로 확인). 없으면 로그(`[ops-alert]`)만 남는다 |
 | 예약 실행(`0 23 * * *`, `*/10 * * * *`) | 운영 중 |
-| 요청 수 제한 | 운영 중(운영 모드에서만). 세션 제한 바인딩 `RATE_LIMIT_SESSION` 은 다음 배포부터 |
+| 요청 수 제한 | 운영 중(운영 모드에서만) |
 | 요청 ID 멱등(AI 상담·AI 꿈풀이) | 운영 중 |
 | 서비스 공지(`SERVICE_NOTICES`) | 코드 있음. 운영 값은 비어 있다 |
 | 로그(observability) | 운영 중 |
@@ -39,6 +39,7 @@
 | 환불·결제 취소 | 결제사·스토어·토스·관리자 API 로 환불되어 지급분을 회수했을 때. 관리자의 질문권 팩 부분 취소는 "주문 금액 중 돌려준 금액"으로 적는다 | 없음 |
 | 부분 환불 | 결제사가 부분 환불을 알렸을 때. 자동으로 회수하지 않는다 | 회수할 질문권 확인 |
 | 환불 필요 | 중복 결제, 이미 가진 콘텐츠 재결제, 금액·상품 불일치, 구매 한도 초과. 지급하지 않았다 | 결제사 판매자 화면에서 그 결제 환불 |
+| 고객 환불 요청 | 고객이 결제 내역의 '환불 요청'을 눌렀을 때(주문마다 한 번). "🙋 환불 요청 · 상품 금액 · 사유 · 환불할 곳 · 주문"을 적는다([payments.md](payments.md)) | 그로블 판매자 화면(그로블 주문) 또는 관리자 환불 API 로 환불 |
 | 결제 확인 지연 | 결제 확인 화면에 머물러 결제를 기다린 주문(`awaitingAt`)에 30분이 지나도 결제 알림이 오지 않았을 때 | 그로블에서 결제 여부 확인, 결제됐으면 웹훅 설정 점검 |
 | 결제 웹훅 검증 실패 | 서명이 틀린 결제 알림을 거절했을 때(결제사별 30분 창에 1회) | 웹훅 시크릿이 결제사 설정과 같은지 확인 |
 | AI 장애 | Anthropic 잔액 부족·키 오류·요청 한도·서버 장애(종류별 30분 창에 1회) | 잔액 부족이면 콘솔에서 충전 |
@@ -53,7 +54,8 @@
 ### 관리자 화면(`/admin`)
 
 - 서비스의 하단 탭 대신 자체 틀(`pages/admin/AdminLayout.tsx`)을 쓴다. 서비스 화면은 PC 에서도 가운데 480px 모바일 틀이지만, 관리자 화면에 들어가면 `<html data-layout="wide">` 가 붙어 틀이 풀리고 화면 전체 폭을 쓴다(`App.tsx` RootLayout). 넓은 배치는 관리자 전용 폭 구간 `a-sm:`(640px)·`a-md:`(768px)·`a-lg:`(1024px)·`a-xl:`(1280px)으로만 나눈다(일반 `lg:` 등은 지워 두어 효과가 없다, [결정 기록](../decisions/2026-12-mobile-frame.md)). 1024px 이상은 왼쪽 사이드바(대시보드·회원·주문·문의, 아래에 로그인한 관리자 이메일과 '서비스로 돌아가기'), 그보다 좁으면 위쪽 메뉴 줄이다.
-- 관리자 계정(`role` admin)만 메뉴와 내용을 본다. 그 밖에는 '관리자 로그인' 칸(이메일·비밀번호만, 서비스 소개·소셜 버튼 없음)만 보인다. 관리자 계정은 이메일 계정이며, 관리자가 아닌 계정으로 로그인하면 "관리자 계정이 아니에요"를 알린다. 마이 메뉴 끝의 '운영 통계'도 관리자에게만 보인다.
+- 관리자 계정(`role` admin)만 메뉴와 내용을 본다. 그 밖에는 '관리자 로그인' 칸(이메일·비밀번호만, 서비스 소개·소셜 버튼 없음)만 보인다. 관리자 계정은 이메일 계정이며, 관리자가 아닌 계정으로 로그인하면 "관리자 계정이 아니에요"를 알린다. 마이 '내 활동' 메뉴의 '운영 통계'도 관리자에게만 보인다.
+- 관리자 계정은 서비스 화면에서도 결제 없이 모든 유료 콘텐츠를 열고, AI 상담·AI 꿈풀이에서 무료 질문·질문권을 쓰지 않는다(2026-12-13, 운영 점검용, [auth.md](auth.md) 「관리자 계정」).
 - 모든 `/admin` API 는 서버가 관리자인지 다시 확인한다(`x-admin-token` 도 받는다, `lib/admin.ts`). 요청 수 제한은 IP 당 60초 60회(`RATE_LIMIT_ADMIN`)다.
 - 검색에 노출하지 않는다(`NOINDEX_PREFIXES` 의 `/admin`, robots.txt Disallow).
 
@@ -84,14 +86,14 @@
 | 크론(UTC) | 하는 일 |
 |---|---|
 | `*/10 * * * *` | 결제 확인 지연 확인, 끝난 묶음 창 정리('N건 더' 알림) |
-| `0 23 * * *`(08:00 KST) | 어제 요약, 오래된 기록 정리(하루 집계·요청 ID 선점·광고 보상·결제 웹훅 기록·지난 로그인 실패 집계·출석·처리를 마친 문의), 오늘의 운세 푸시(조건부, [push.md](push.md)), 토스 환불 확인(조건부, [toss-miniapp.md](toss-miniapp.md)) |
+| `0 23 * * *`(08:00 KST) | 어제 요약, 오래된 기록 정리(하루 집계·요청 ID 선점·광고 보상·결제 웹훅 기록·지난 로그인 실패 집계·가입 이메일 인증·출석·오늘의 무료 질문·처리를 마친 문의), 오늘의 운세 푸시(조건부, [push.md](push.md)), 토스 환불 확인(조건부, [toss-miniapp.md](toss-miniapp.md)) |
 
 ## 관련 파일
 
 | 구분 | 경로 |
 |---|---|
-| 알림·집계·요약·정리 | `apps/api/src/modules/ops/service.ts`(`createOpsService`, `once`, `bump`, `refunded`, `partialRefund`, `inquiry`, `pushResult`, `dailySummaryText`, `checkPendingPayments`, `flushWindows`, `cleanup`, `routeOf`, `EVENT_RETENTION_MS`) |
-| 관리자 화면 | `apps/api/src/modules/ops/service.ts`(`stats`), `apps/api/src/modules/ops/routes.ts`(`GET /admin/stats`), `apps/api/src/modules/admin/`(회원·주문 조회), `apps/api/src/lib/admin.ts`(`adminGuard`), `apps/web/src/pages/admin/`(틀·대시보드·회원·회원 상세·주문), 테스트 `apps/api/test/admin-stats.test.ts`·`e2e/admin.spec.ts` |
+| 알림·집계·요약·정리 | `apps/api/src/modules/ops/service.ts`(`createOpsService`, `once`, `bump`, `refunded`, `partialRefund`, `inquiry`, `loginLocked`, `pushResult`, `dailySummaryText`, `checkPendingPayments`, `flushWindows`, `cleanup`, `routeOf`, `EVENT_RETENTION_MS`, `DAILY_FREE_CHAT_RETENTION_MS`) |
+| 관리자 화면 | `apps/api/src/modules/ops/service.ts`(`stats`), `apps/api/src/modules/ops/routes.ts`(`GET /admin/stats`), `apps/api/src/modules/admin/`(회원·주문 조회), `apps/api/src/lib/admin.ts`(`adminGuard`), `apps/web/src/pages/admin/`(틀·대시보드·회원·회원 상세·주문·문의), 문의 API `apps/api/src/modules/support/routes.ts`, 테스트 `apps/api/test/admin-stats.test.ts`·`e2e/admin.spec.ts` |
 | 알림 전송·응답 뒤 작업 | `apps/api/src/lib/alert.ts`(`createOpsAlert` 는 전달 여부를 돌려준다, `withBackground`, `background`, `flushBackground`) |
 | 요청 ID 선점 | `apps/api/src/lib/requestClaim.ts`(`createRequestClaims`, `userEventsWhere`, `REQUEST_CLAIM_PROVIDER`), 쓰는 곳 `apps/api/src/modules/chat/service.ts`(`send`), `apps/api/src/modules/dream/service.ts`(`interpret`), 탈퇴 때 지우는 곳 `apps/api/src/modules/users/service.ts`(`deleteAccount`) |
 | 요청 수 제한·공용 미들웨어 | `apps/api/src/lib/http.ts`(`rateLimit`, `clientIp`, `RouteKit.sessionLimit`), `apps/api/src/app.ts`(`buildApp`, `RATE_LIMIT_EXEMPT`, `onError`), `apps/api/src/modules/auth/routes.ts`(경로별 제한) |
@@ -99,7 +101,7 @@
 | 로그 개인정보 제거 | `apps/api/src/lib/log.ts`(`safeErrorText`) |
 | 진입점·예약 실행 | `apps/api/src/worker.ts`(`scheduled`, `DAILY_CRON`, `boot`), `apps/api/wrangler.jsonc`(`triggers`, `ratelimits`, `observability`) |
 | 설정 검증·공지 | `apps/api/src/config/env.ts`(`loadConfig`, `OPS_ALERT_WEBHOOK_URL`, `SERVICE_NOTICES`), `apps/api/src/modules/config/routes.ts`(`notices`), `apps/web/src/components/NoticeBar.tsx` |
-| 사건을 알리는 곳 | `apps/api/src/modules/users/service.ts`(가입), `apps/api/src/modules/commerce/service.ts`(결제·환불·부분 환불·환불 필요·웹훅 검증 실패), `apps/api/src/modules/ai/service.ts`(`aiFailureKind`, 택일 상세는 `taekil` 로 센다), `apps/api/src/modules/auth/loginThrottle.ts`(로그인 잠금), `apps/api/src/jobs/dailyPush.ts`(푸시 결과) |
+| 사건을 알리는 곳 | `apps/api/src/modules/users/service.ts`(가입), `apps/api/src/modules/commerce/service.ts`(결제·환불·부분 환불·환불 필요·고객 환불 요청·웹훅 검증 실패), `apps/api/src/modules/support/service.ts`(새 문의), `apps/api/src/modules/ai/service.ts`(`aiFailureKind`, 택일 상세는 `taekil` 로 센다), `apps/api/src/modules/auth/loginThrottle.ts`(로그인 잠금), `apps/api/src/jobs/dailyPush.ts`(푸시 결과) |
 | DB | `apps/api/src/db/schema.ts`(`opsCounters`, `users.registeredAt`, `webhookEvents`, `loginFailures`), `apps/api/drizzle/0004_ops_alerts.sql` |
 | 웹 요청 ID | `apps/web/src/lib/api.ts`(`chatSend`), `apps/web/src/pages/AskPage.tsx`, `apps/web/src/pages/DreamPages.tsx`, `apps/web/src/lib/uuid.ts` |
 | 테스트 | `apps/api/test/ops-alerts.test.ts`, `idempotency.test.ts`, `duplicate-payment.test.ts`, `rate-limit.test.ts` |
@@ -119,7 +121,7 @@
 
 - 알림에는 이메일·이름·연락처·생년월일·질문 내용을 넣지 않는다. 가입 방식, 상품, 금액, 결제사, 주문 번호, 결제 키, 전체 회원 수만 적는다.
 - 형식은 Discord 웹훅의 `{"content": "..."}` POST 이고, 앞에 `[달달사주]` 를 붙이며 1,900자에서 자른다. 전송은 5초 제한이고 실패해도 예외를 던지지 않는다. 알림이 결제 처리를 깨면 안 되기 때문이다. 같은 글은 언제나 `[ops-alert]` 로그로도 남는다. 전송 함수는 전달 여부를 돌려주고(웹훅 주소가 없으면 로그만 남기고 전달한 것으로 본다), 결제 확인 지연이 이 값을 쓴다.
-- 사용자 요청 중의 알림(가입, 결제 완료, 환불, 고객 환불 요청, 서버 오류, AI 장애)은 응답 뒤에 보낸다. 웹훅·예약 실행 안의 알림(환불 필요, 부분 환불, 웹훅 검증 실패, 결제 확인 지연, 어제 요약)은 보낼 때까지 기다린다.
+- 사용자 요청 중의 알림(가입, 결제 완료, 환불, 새 문의, 서버 오류, AI 장애)은 응답 뒤에 보낸다. 고객 환불 요청은 요청 안에서 보낸 뒤 응답한다. 웹훅·예약 실행 안의 알림(환불 필요, 부분 환불, 웹훅 검증 실패, 결제 확인 지연, 어제 요약)은 보낼 때까지 기다린다.
 
 **묶음 창**
 
@@ -149,7 +151,9 @@
 | 광고 보상(provider `admob`·`toss_ad`) | 30일 | 거래 ID 중복 차단. 토스 날짜 열기 기록은 당일에만 읽는다 |
 | 결제 웹훅·스토어 알림·환불 표시(그 밖의 provider) | 180일 | 늦은 재전송과 늦은 환불(카드 이의 제기 등)에도 같은 결제를 두 번 처리하지 않게 |
 | 로그인 실패 집계(`login_failures`) | 집계 창 시작 뒤 1일 | 15분 창이 지난 행은 없는 것과 같다 |
+| 가입 이메일 인증(`email_verifications`) | 인증번호와 가입용 토큰이 모두 만료되고 1일 | 만료된 행은 쓰이지 않는다([auth.md](auth.md)) |
 | 출석 기록(`attendance`) | 날짜(KST)가 40일(`ATTENDANCE_RETENTION_MS`) 지난 행 | 연속 출석 판단에는 어제 행만 쓴다([attendance.md](attendance.md)) |
+| 오늘의 무료 질문 기록(`daily_free_chats`) | 날짜(KST)가 7일(`DAILY_FREE_CHAT_RETENTION_MS`) 지난 행 | 오늘 남은 무료 질문 판단에는 오늘 행만 쓴다([ask.md](ask.md)) |
 | 처리를 마친 문의(`inquiries`, 상태 `answered`·`closed`) | 마지막으로 바뀐 때부터 3년(`INQUIRY_RETENTION_MS`). 답변 대기 문의는 지우지 않는다 | 전자상거래법의 소비자 불만·분쟁 처리 기록 보존 기간. 탈퇴하면 바로 지운다([support.md](support.md)) |
 
 **예약 실행**
@@ -175,7 +179,7 @@
 | 바인딩 | 경로 | 한도 |
 |---|---|---|
 | `RATE_LIMIT_API` | `/api/v1` 전체. 결제 웹훅(`/payments/webhooks/*`), 스토어 알림(`/payments/iap/notifications/*`), AdMob SSV(`/rewards/admob-ssv`)는 뺀다 | 60초 120회 |
-| `RATE_LIMIT_AUTH` | 가입·로그인·소셜 로그인 콜백·Apple form-post·토스 로그인·비밀번호 찾기·재설정·변경. 궁합 초대 조회·받기(`invite` 키)와 문의 남기기(`support` 키)도 같은 바인딩을 따로 센다 | 60초 10회 |
+| `RATE_LIMIT_AUTH` | 가입·가입 이메일 인증번호 보내기·확인·로그인·소셜 로그인 콜백·로그인 방법 연결·Apple form-post·토스 로그인·비밀번호 찾기·재설정·변경. 궁합 초대 조회·받기(`invite` 키)와 문의 남기기(`support` 키)도 같은 바인딩을 따로 센다 | 60초 10회 |
 | `RATE_LIMIT_SESSION` | 게스트 시작·토큰 갱신 | 60초 60회 |
 | `RATE_LIMIT_ADMIN` | 관리자 경로 | 60초 60회 |
 
@@ -188,7 +192,7 @@
 
 **로그·설정**
 
-- observability 를 켜 두었다. `npx wrangler tail` 이나 대시보드 Logs 에서 본다. 주요 접두어는 `[api]`, `[ops-alert]`, `[scheduled]`, `[background]`, `[push]`, `[rewards]`, `[toss]`, `[commerce]`, `[ai:<종류>]`, `[reports]`, `[config]` 다.
+- observability 를 켜 두었다. `npx wrangler tail` 이나 대시보드 Logs 에서 본다. 주요 접두어는 `[api]`, `[ops-alert]`, `[scheduled]`, `[background]`, `[push]`, `[rewards]`, `[toss]`, `[commerce]`, `[ai:<종류>]`, `[reports]`, `[config]`, `[support]` 다.
 - 예상하지 못한 오류 로그는 `safeErrorText` 로 drizzle 오류의 SQL 본문과 `params`(이메일·생년월일·질문이 들어 있다)를 지우고, 원인의 이름·메시지와 스택 앞 5줄만 남긴다. 서버 오류 알림도 이 글의 첫 줄 200자를 쓴다.
 - `Authorization` 헤더가 있는 요청의 응답은 따로 정하지 않았으면 `Cache-Control: private, no-store` 를 붙인다.
 - 운영 모드는 JWT 시크릿이 32자 미만이거나 `PAYMENT_PROVIDER=mock` 이면 기동하지 않는다. `ADMIN_API_TOKEN` 이 32자 미만이면 서버 전체를 멈추지 않고 관리자 API 만 끈다.

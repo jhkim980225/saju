@@ -6,7 +6,7 @@
 > - 서버 키 — 로컬: `apps/api/.env` (예시: `apps/api/.env.example`). `wrangler dev` 가 이 파일을 읽어 `wrangler.jsonc` 의 `vars` 위에 덮어씁니다.
 > - 서버 키 — 운영(Cloudflare Worker): 아래 표 "위치"의 구분대로 넣습니다. 설정 절차는 [`docs/DEPLOY.md`](./DEPLOY.md).
 >   - `api·secret`: 비밀 값. `apps/api` 에서 `npx wrangler secret put 이름` 으로 넣습니다(저장소에 남지 않음).
->   - `api·vars`: 비밀이 아닌 설정. `apps/api/wrangler.jsonc` 의 `vars` 에 적습니다. 지금 들어 있는 값은 `NODE_ENV`·`APP_NAME`·`PUBLIC_WEB_URL`·`CORS_ORIGINS`·`PAYMENT_PROVIDER`·`DAILY_PUSH_ENABLED` 이고, 나머지는 기본값과 다르게 쓸 때만 추가합니다.
+>   - `api·vars`: 비밀이 아닌 설정. `apps/api/wrangler.jsonc` 의 `vars` 에 적습니다. 지금 들어 있는 값은 `NODE_ENV`·`APP_NAME`·`PUBLIC_WEB_URL`·`CORS_ORIGINS`·`PAYMENT_PROVIDER`·`GROBLE_REF_PREFIX`(`saju`)·`DAILY_PUSH_ENABLED` 이고, 나머지는 기본값과 다르게 쓸 때만 추가합니다.
 > - 프론트 공개 키: `apps/web/.env` (예시: `apps/web/.env.example`) — 웹 빌드(`npm run deploy`) 때 번들에 들어갑니다. **`VITE_` 로 시작하는 값은 브라우저에 노출**되므로 비밀 키를 절대 넣지 마세요.
 > - 현재 어떤 연동이 켜져 있는지: `GET /api/v1/config` 의 `features`
 
@@ -80,7 +80,7 @@
 1. **Cloudflare Email Service(Email Sending)** — Worker 의 `send_email` 바인딩 `EMAIL`(`apps/api/wrangler.jsonc` 에 들어 있다). 바인딩 + `MAIL_FROM` 이면 켜지고 이 길로 보낸다. Workers 유료 요금제라 손님 주소로 보낼 수 있다(월 3,000통 포함).
 2. **Resend HTTPS API** — 바인딩이 없고 `RESEND_API_KEY` + `MAIL_FROM` 이 있을 때.
 
-바인딩은 이미 배포 설정에 있으므로 **운영에서 메일을 켜고 끄는 스위치는 `MAIL_FROM` 하나다**. 발신 도메인 등록 전에는 `MAIL_FROM` 을 넣지 않는다(메일이 켜지면 이메일 가입에 인증이 필수가 되는데, 메일이 가지 않으면 아무도 이메일로 가입하지 못한다).
+바인딩은 이미 배포 설정에 있으므로 **운영에서 메일을 켜고 끄는 스위치는 `MAIL_FROM` 하나다**. 발신 도메인 등록 전에는 `MAIL_FROM` 을 넣지 않는다(메일이 켜지면 이메일 가입에 인증이 필수가 되는데, 메일이 가지 않으면 아무도 이메일로 가입하지 못한다). 운영은 2026-12-13 에 `daldalsaju.com` 을 발신 도메인으로 등록하고 `MAIL_FROM` 을 넣어 켰다([LAUNCH_TODO.md](./LAUNCH_TODO.md) §6).
 
 | 키 | 위치 | 용도 | 발급처 | 없으면 |
 |---|---|---|---|---|
@@ -120,6 +120,7 @@
 | `VITE_KAKAO_PIXEL_ID` | web | 카카오 광고 전환 | 카카오모먼트 |
 | `VITE_KAKAO_JS_KEY` | web | 카카오톡 공유 | 카카오 디벨로퍼스 > 앱 > 플랫폼 키 > JavaScript 키 (+ 그 키의 JavaScript SDK 도메인 등록). CSP `form-action` 에 `https://*.kakao.com` 이 있어야 공유 창이 열린다(`public/_headers`) |
 | `VITE_BIZ_NAME`·`VITE_BIZ_REPRESENTATIVE`·`VITE_BIZ_REG_NO`·`VITE_BIZ_MAIL_ORDER_NO`·`VITE_BIZ_ADDRESS`·`VITE_BIZ_EMAIL`·`VITE_BIZ_PHONE`·`VITE_BIZ_PRIVACY_OFFICER`·`VITE_BIZ_EFFECTIVE_DATE` | web | 약관·처리방침·첫 화면 하단의 사업자 정보와 문의처(`src/lib/legal.ts`). 비어 있는 항목은 빼고 보인다. 문의처는 서버 `SUPPORT_EMAIL` 이 있으면 그 값이 먼저다(약관 본문 포함). 토스 빌드도 같은 값을 쓰고, 토스에서만 다른 항목은 `.env.toss` 의 `VITE_TOSS_BIZ_*` 로 덮어쓴다 | 운영자가 직접 적는다. 공개 저장소에 올리지 않는 `apps/web/.env` 에만 둔다 |
+| `VITE_ADMOB_TESTING` | web(`.env.app`) | `1`·`true` 면 광고 단위를 넣었어도 Google 테스트 단위를 쓴다(`src/native/env.ts`) | — |
 
 광고 정책(노출 위치·금지 위치·프리미엄 제외): [`docs/ADS_ANALYTICS.md`](./ADS_ANALYTICS.md)
 
@@ -138,8 +139,22 @@
 | 바인딩 | 대상 | 제한 |
 |---|---|---|
 | `RATE_LIMIT_API` | `/api/*` 전체. 결제 웹훅(`/payments/webhooks/*`)·스토어 알림(`/payments/iap/notifications/*`)·AdMob SSV(`/rewards/admob-ssv`)는 뺀다(서버 간 호출, 서명으로 따로 검증) | 60초에 120회 |
-| `RATE_LIMIT_AUTH` | 가입·로그인·소셜 로그인 콜백·토스 로그인·비밀번호 찾기·재설정·변경(무차별 대입 방지) | 60초에 10회 |
+| `RATE_LIMIT_AUTH` | 가입·로그인·소셜 로그인 콜백·토스 로그인·비밀번호 찾기·재설정·변경·가입 이메일 인증번호(무차별 대입 방지). 같은 바인딩을 다른 키로 따로 세는 궁합 초대 조회·수락(`invite:`)과 문의 남기기(`support:`)도 각각 60초 10회 | 60초에 10회 |
 | `RATE_LIMIT_SESSION` | 게스트 시작·토큰 갱신(한 IP 를 여럿이 쓰는 곳에서 막히지 않게) | 60초에 60회 |
-| `RATE_LIMIT_ADMIN` | 관리자 API(환불·질문권 지급) | 60초에 20회 |
+| `RATE_LIMIT_ADMIN` | 관리자 API(`/admin/*`: 통계·회원·주문·문의 조회와 답변, 환불·질문권 지급) | 60초에 60회 |
 
 DB 는 바인딩 `DB`(D1)로 연결되므로 주소 설정이 없다. Cloudflare 전환(2026-11) 때 `RATE_LIMIT_PER_MIN`·`AUTH_RATE_LIMIT_PER_MIN`·`TRUST_PROXY_HOPS`·`DATABASE_URL`·`PORT`·`HOST` 는 없앴다.
+
+## 9. 토스 미니앱 (보류)
+
+웹 출시 뒤로 미뤄 운영 Worker 에는 넣지 않았다. 켜지는 조건과 쓰임은 [`features/toss-miniapp.md`](./features/toss-miniapp.md).
+
+| 키 | 위치 | 용도 |
+|---|---|---|
+| `TOSS_MTLS` (바인딩) | api·wrangler.jsonc `mtls_certificates` | 토스 서버 호출용 mTLS 인증서. 지금 `wrangler.jsonc` 에 없다 |
+| `TOSS_API_BASE` | api·vars | 토스 API 주소(기본값 있음) |
+| `TOSS_USER_KEY_SECRET` | api·secret | 토스 사용자 식별값(anonKey) HMAC 키. 운영에서 없으면 토스 로그인을 켜지 않는다 |
+| `TOSS_IAP_SKUS` | api·secret 또는 vars | 토스 인앱결제 상품 연결(`상품ID=SKU`, 콤마 구분) |
+| `TOSS_DEV_MOCK` | api·vars(개발 전용) | 운영 모드가 아닐 때 바인딩 없이 토스 연동을 모의로 켠다 |
+| `VITE_TOSS_AD_REWARDED`, `VITE_TOSS_AD_BANNER_RESULT`, `VITE_TOSS_AD_BANNER_FEED` | web(토스 빌드) | 토스 광고 ID |
+| `VITE_TOSS_BIZ_*` | web(`.env.toss`) | 토스에서만 다른 사업자 정보 항목(나머지는 `VITE_BIZ_*`) |

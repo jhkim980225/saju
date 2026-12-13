@@ -1,12 +1,12 @@
 # 궁합
 
-> 기준일: 2026-11-26. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §5 를 대체한다. 유료 궁합 리포트 본문(`/reports/:id`)의 생성·AI 다듬기 규칙은 [reports.md](reports.md)에 있다.
+> 기준일: 2026-12-14. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §5 를 대체한다. 유료 궁합 리포트 본문(`/reports/:id`)의 생성·AI 다듬기 규칙은 [reports.md](reports.md)에 있다.
 
 ## 목적
 
 저장한 두 사람의 사주로 궁합 점수와 요약을 무료로 보여 주고, 상세 풀이와 궁합 리포트를 유료(`report_compat` 5,900원, 또는 2027 신년 패키지의 궁합 1회권)로 연다. 무료 화면은 규칙 기반이며 AI 를 쓰지 않는다.
 
-운영 상태: **운영 중**. 궁합 초대 링크(아래 절)는 코드 완료, 운영 반영 전(마이그레이션 `0008_compat_invites.sql` 적용 필요).
+운영 상태: **운영 중**. 궁합 초대 링크(아래 절)도 운영 중이다(마이그레이션 `0008_compat_invites.sql` 운영 D1 적용 확인, 2026-12-14).
 
 ## 사용자 흐름
 
@@ -60,7 +60,7 @@
 
 ### 권한과 1회권
 
-- **잠금 해제 조건**: 로그인한 사용자가 두 사람 모두 **프로필 ID** 로 요청하고, 그 조합의 권한이 있을 때만 풀린다. 한쪽이라도 `birth` 로 보내면 산 사람이라도 언제나 잠긴 응답이다. 웹 화면은 저장한 프로필만 쓴다.
+- **잠금 해제 조건**: 로그인한 사용자가 두 사람 모두 **프로필 ID** 로 요청하고, 그 조합의 권한이 있거나 `commerce.isPremium` 이 참(관리자 계정 등, [ask.md](ask.md) 「관리자는 모든 기능을 연다」)일 때만 풀린다. 한쪽이라도 `birth` 로 보내면 산 사람이라도 언제나 잠긴 응답이다. 웹 화면은 저장한 프로필만 쓴다.
 - **궁합 화면에서 사면**: 주문에 두 사람이 들어가므로 그 조합에 바로 권한이 걸리고, 결제 확정 직후 주문의 순서(`profileId` → `partnerProfileId`)대로 리포트를 미리 만든다.
 - **상점에서 사거나 패키지로 받으면**: 상대가 정해지지 않아 1회권으로 지급된다. 신년 패키지는 궁합 화면 결제 시트에서 사도 상대를 넘기지 않으므로 1회권이다. 1회권은 처음으로 잠긴 궁합을 열 때(`POST /reports`) 가장 오래된 것부터 하나 쓰이고 실제 권한으로 바뀐다(`redeemTicket`, `atomic()` 으로 같은 1회권을 두 요청이 쓰지 못하게 한다).
 - **1회권은 확인을 받고 쓴다**: 잠금을 눌렀을 때 1회권이 있으면 어느 두 사람에게 쓸지 화면이 먼저 묻는다. 한 번 쓴 1회권은 다른 조합으로 옮길 수 없다.
@@ -139,10 +139,10 @@ API 는 [API.md 「궁합 초대 링크」](../API.md#궁합-초대-링크): `PO
 | 웹 | `apps/web/src/lib/compatInvite.ts`, `apps/web/src/components/CompatInvitePanel.tsx`(진입 카드·시트·목록), `apps/web/src/pages/CompatInvitePage.tsx`(`InviteTokenPage`·`InvitePage`·`CompatInviteResultPage`), `CompatibilityPage.tsx`, `App.tsx`, `lib/analytics.ts`, `lib/pageMeta.ts`, `lib/legal.ts`(처리방침 4번) |
 | 테스트 | `apps/api/test/compat-invite.test.ts`(libSQL·`TEST_D1=1`), `apps/web/src/lib/__tests__/compatInvite.test.ts`, `apps/web/src/pages/__tests__/CompatInvitePage.test.tsx`, `e2e/compat-invite.spec.ts` |
 
-### 운영 반영 전 할 일
+### 운영 반영
 
-1. `npm run db:migrate:remote -w @saju/api` 로 `0008_compat_invites.sql` 을 운영 D1 에 적용한 뒤 배포한다(새 테이블과 인덱스만 만든다).
-2. 처리방침이 바뀌었으므로 7일 전 공지(`SERVICE_NOTICES`)와 시행일(`VITE_BIZ_EFFECTIVE_DATE`)을 맞춘다([legal.md](legal.md) 이슈 10).
+1. 완료: `0008_compat_invites.sql` 은 운영 D1 에 적용돼 있다(`wrangler d1 migrations list --remote` 에 남은 마이그레이션 없음, 2026-12-14 확인).
+2. 남음: 처리방침이 바뀌었으므로 7일 전 공지(`SERVICE_NOTICES`)와 시행일(`VITE_BIZ_EFFECTIVE_DATE`)을 맞춘다([legal.md](legal.md) 이슈 10).
 
 ### 남은 과제
 

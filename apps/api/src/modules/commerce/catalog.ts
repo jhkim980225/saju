@@ -1,5 +1,5 @@
 /**
- * 상품 카탈로그 — 마케팅팀 권장안(docs/research/03-pricing-payments-ads.md) 기준.
+ * 상품 카탈로그 — 처음 구성은 docs/research/03-pricing-payments-ads.md 의 권장안에서 시작했고, 지금 상품·가격은 이 파일이 기준이다(PRD §3).
  * 서버 기동/마이그레이션 시 DB 에 upsert 된다. 가격 변경은 이 파일만 수정하면 된다.
  *
  * grants 템플릿 규칙 (fulfillment 시 실제 권한 키로 변환):

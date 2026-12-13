@@ -29,6 +29,7 @@
                      │ modules: auth · users · profiles · saju · fortune · compatibility · │
                      │   reports · chat · tarot · dream · zodiac · tojeong · taekil ·     │
                      │   commerce · rewards · push · mail · ops · config · toss · support │
+                     │   admin · attendance · compatInvites                               │
                      │ interpretation(규칙 기반 해석·콘텐츠)   ai(Claude, 키 있을 때만)     │
                      │ Drizzle ── D1(SQLite) · Queues(리포트 다듬기) · Cron(요약·지연·푸시) │
                      └──────┬───────────────────────────┬────────────────────────────────┘
@@ -79,7 +80,7 @@ e2e/                     Playwright 시나리오
 
 1. **백그라운드 범위**: 요청의 `executionCtx.waitUntil` 을 `withBackground` 로 감싼다. 운영 알림처럼 응답을 늦추면 안 되는 작업은 `background(task)` 로 넘기고, Worker 는 응답 뒤에도 그 작업을 끝까지 실행한다. 테스트·Node 에는 executionCtx 가 없어서 작업을 모아 두었다가 `flushBackground()` 로 기다린다.
 2. `secureHeaders`, CORS(`CORS_ORIGINS`, Capacitor 앱 출처 포함), 본문 1MB 제한.
-3. `/api/v1` 아래: 요청 수 제한(운영에서만, 접속 IP 기준 60초 창으로 일반 120회, 인증 10회, 게스트 시작·토큰 갱신 60회, 관리자 20회. 결제 웹훅·스토어 알림·AdMob SSV 는 IP 제한에서 뺀다). 로그인한 요청의 응답에는 `Cache-Control: private, no-store` 를 붙인다.
+3. `/api/v1` 아래: 요청 수 제한(운영에서만, 접속 IP 기준 60초 창으로 일반 120회, 인증 10회, 게스트 시작·토큰 갱신 60회, 관리자 60회. 결제 웹훅·스토어 알림·AdMob SSV 는 IP 제한에서 뺀다). 로그인한 요청의 응답에는 `Cache-Control: private, no-store` 를 붙인다.
 4. 라우트별 인증: `authenticate`(토큰 필수, 게스트 토큰도 통과) 또는 `optionalAuth`(있으면 사용). 탈퇴한 계정의 토큰은 401 이다.
 5. 오류: `AppError` 는 `{ error: { code, message, details } }` 로 응답한다. 처리하지 못한 오류는 로그를 남기고 운영 알림(`ops.serverError`)을 보낸 뒤 500 을 돌려준다. 코드 목록은 [API.md](./API.md) 머리말에 있다.
 
@@ -113,6 +114,7 @@ Worker 의 `scheduled` 와 `queue` 도 같은 백그라운드 범위 안에서 �
 
 ### 4.4 권한(entitlement)과 질문권
 - 상품의 `grants` 템플릿이 지급할 때 실제 키로 바뀐다: `report:lifetime:<profileId>`, `report:mini:<profileId>`, `report:yearly:<profileId>:2027`, `report:compatibility:<a>:<b>`(정렬), `ticket:compatibility:<orderId>`(1회권, 사용할 때 실제 키로 교환).
+- 관리자 계정(`role=admin`)은 권한 키 없이 모든 유료 콘텐츠를 열고(`commerce.isPremium`), AI 상담·꿈풀이에서 질문권·오늘의 무료 질문을 쓰지 않는다(`commerce.isAdmin`, 2026-12-13, 운영 점검용).
 - 질문권: `users.credits`(합계) + `users.paidCredits`(유상분) + `credit_ledger`(원장, source=paid/free, channel=web/ios/android/toss/system). 사용할 때는 무상분부터 차감해서 환불할 수 있는 유상분을 남긴다.
 
 ## 5. 데이터 모델 (Drizzle, `apps/api/src/db/schema.ts`)
@@ -138,7 +140,7 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 - 지운 표: `0007_gifts.sql` 은 신년운세 선물하기의 `gifts` 표와 인덱스를 만들었고, 기능을 걷어내면서 `0010_drop_gifts.sql` 에서 표를 지웠다(SQLite 는 표를 지우면 그 인덱스도 함께 지운다). 운영에 이미 적용한 0007 은 고치거나 지우지 않고, 0010 은 배포한 뒤에 적용한다([decisions/2026-12-remove-gift.md](./decisions/2026-12-remove-gift.md)).
 - 상품 시드: Worker 인스턴스마다 첫 요청 때 `app_meta` 의 `catalog_hash` 와 카탈로그 해시를 비교해서, 바뀌었을 때만 `products` 를 다시 넣는다(`db/seed.ts`).
 
-## 6. 외부 연동과 운영 설정 상태 (2026-11-26)
+## 6. 외부 연동과 운영 설정 상태 (2026-12-14)
 
 기능이 켜지는 조건은 `apps/api/src/config/env.ts` 의 `features` 와 `GET /config` 응답(`modules/config/routes.ts`)이다. 키 목록과 발급처는 [ENV_KEYS.md](./ENV_KEYS.md).
 
@@ -148,15 +150,16 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 | 그로블 | 웹 결제 | 켜짐(`PAYMENT_PROVIDER=groble`) | `GROBLE_WEBHOOK_SECRET` + `GROBLE_PRODUCT_LINKS` |
 | 토스페이먼츠·포트원 | 웹 결제 대안 | 코드만 있음 | `PAYMENT_PROVIDER` 변경 + 각 키 |
 | App Store·Google Play | 앱 인앱결제, 스토어 환불 알림 | 앱 출시 전 | Apple 키 4종, Google 키 2종 |
-| 카카오·네이버·구글·Apple | 소셜 로그인 | 꺼짐(키 없음) | 제공자별 키 |
+| 카카오·네이버·구글·Apple | 소셜 로그인 | 카카오·구글 켜짐(2026-12-09, 카카오는 닉네임만, `KAKAO_SCOPES` 미설정), 네이버 켜짐(검수 전이라 등록한 ID 만 로그인), Apple 꺼짐 | 제공자별 키 |
 | Cloudflare Email Service(또는 Resend) | 비밀번호 재설정 메일, 가입 이메일 인증번호(켜지면 이메일 가입에 인증 필수) | 켜짐(2026-12-13, 발신 도메인 daldalsaju.com, 이메일 가입은 인증번호 필수) | `MAIL_FROM` + send_email 바인딩 `EMAIL`(또는 `RESEND_API_KEY`) |
 | FCM | 오늘의 운세 푸시(앱 전용) | 꺼짐(키 없음) | FCM 키 3종 + `DAILY_PUSH_ENABLED=true`(설정됨) |
 | AdSense·애드핏·AdMob | 웹 광고, 앱 보상형 광고 | 꺼짐 | 서버 `ADS_ENABLED` + 웹 빌드 `VITE_*` 키 |
-| GA4·메타·카카오 픽셀·카카오톡 공유 | 분석, 공유 | 꺼짐(웹 빌드에 키 없음) | `VITE_*` 키 |
+| GA4·메타·카카오 픽셀 | 분석 | 꺼짐(웹 빌드에 키 없음) | `VITE_*` 키 |
+| 카카오톡 공유 | 공유 | 켜짐(2026-12-09) | 웹 빌드 `VITE_KAKAO_JS_KEY` |
 | Discord 웹훅 | 운영 알림·어제 요약 | 켜짐 | `OPS_ALERT_WEBHOOK_URL` |
 | 토스 | 미니앱 로그인·결제·광고 | 보류 | Worker 의 `TOSS_MTLS` 바인딩(`wrangler.jsonc` 에 없음) |
 
-그 밖의 설정: 가입 보너스 질문권 `SIGNUP_BONUS_CREDITS` 는 0, 문의 이메일 `SUPPORT_EMAIL` 은 비어 있다.
+그 밖의 설정: 가입 보너스 질문권 `SIGNUP_BONUS_CREDITS` 는 0, 문의 이메일 `SUPPORT_EMAIL` 은 들어 있다(2026-12-11). 운영자가 할 일과 상태는 [LAUNCH_TODO.md](./LAUNCH_TODO.md).
 
 키가 없을 때의 원칙: 결제는 mock(운영 모드에서는 기동 차단), AI 는 규칙 기반, 나머지는 `NOT_CONFIGURED` 응답이나 화면에서 숨김으로 처리한다. 그래서 키 없이도 전체 흐름을 개발·테스트할 수 있다.
 
@@ -172,7 +175,7 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 
 ## 8. 운영 구성
 
-- **배포**: Worker `dalbit-saju` 하나가 웹과 API 를 함께 낸다. 웹은 Workers Static Assets(`apps/web/dist`)이고, 없는 주소는 `index.html`(SPA fallback), `html_handling: drop-trailing-slash` 로 사전 렌더링한 `<경로>/index.html` 을 `/경로` 로 낸다. `/api/*` 와 `/health` 만 Worker 코드가 먼저 받는다(`assets.run_worker_first`). 같은 출처라 웹에는 CORS 가 필요 없고, `CORS_ORIGINS` 는 Capacitor 앱을 위해 둔다. 절차는 [DEPLOY.md](./DEPLOY.md).
+- **배포**: Worker `dalbit-saju` 하나가 웹과 API 를 함께 낸다. 웹은 Workers Static Assets(`apps/web/dist`)이고, 정적 파일에 없는 주소는 `not_found_handling: none` 이라 Worker 코드로 와서 화면 주소는 `index.html`(SPA fallback), `/assets/*`·확장자가 있는 파일 주소는 캐시하지 않는 404 를 낸다(`worker.ts` 의 `assetFallback`). `html_handling: drop-trailing-slash` 로 사전 렌더링한 `<경로>/index.html` 을 `/경로` 로 낸다. `/api/*` 와 `/health` 만 Worker 코드가 먼저 받는다(`assets.run_worker_first`). 같은 출처라 웹에는 CORS 가 필요 없고, `CORS_ORIGINS` 는 Capacitor 앱을 위해 둔다. 절차는 [DEPLOY.md](./DEPLOY.md).
 - **Worker 진입점**(`src/worker.ts`): `fetch`(Hono 앱), `scheduled`(Cron), `queue`(리포트 다듬기, 큐 `dalbit-saju-jobs`, `max_batch_size` 1).
 - **Cron**: `*/10 * * * *` 결제 확인 지연·묶음 알림 정리, `0 23 * * *`(08:00 KST) 어제 요약·집계 정리·오늘의 운세 푸시·토스 환불 확인. 두 일정이 23:00 UTC 에 겹치므로 매일 실행은 10분 작업을 건너뛴다. 자세한 내용은 [features/ops.md](./features/ops.md).
 - **운영 모드**(`NODE_ENV=production`): JWT 시크릿(32자 이상)이 있고 `PAYMENT_PROVIDER` 가 mock 이 아니어야 기동한다.
@@ -190,5 +193,5 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 - 오류는 화면에 그대로 보일 수 있으므로 한국어 안내만 내보낸다.
   - API: 처리하지 못한 예외는 500 "일시적인 오류가 발생했어요…"이고 원인은 서버 로그와 운영 알림에만 남긴다. zod·Hono 의 영어 기본 문구는 한국어 안내로 바꾸고(`lib/validate.ts` 의 `GENERIC_INPUT_MESSAGE`), 404 문구에 요청 경로를 넣지 않는다. 회귀 테스트: `apps/api/test/error-messages.test.ts`.
   - 웹: 루트 라우트의 `errorElement`(`pages/RouteErrorPage.tsx`)가 React Router 기본 오류 화면(오류 내용과 스택이 보임) 대신 안내와 새로 고침 버튼을 보여 준다. 배포 뒤 지워진 코드 조각을 불러오다 난 오류면 30초에 한 번까지 자동으로 새로 고침한다. API 클라이언트는 JSON 이 아닌 응답(Cloudflare 오류 페이지 등)과 영어 문구를 상태 코드별 안내로 바꾸고, 화면은 `friendlyMessage()` 로 한국어 오류만 보여 준다. 회귀 테스트: `apps/web/src/lib/__tests__/errors.test.tsx`.
-  - 정적 파일: 소스맵을 만들지 않고(`vite.config.ts`), 없는 경로(`/.env`, `/.git/config` 등)는 모두 앱 첫 화면 HTML 로 응답한다.
+  - 정적 파일: 소스맵을 만들지 않고(`vite.config.ts`), 없는 경로는 내용을 드러내지 않는다. 화면 주소(`/.env`, `/.git/config` 처럼 확장자 꼴이 아닌 것 포함)는 앱 첫 화면 HTML, 없는 코드 조각(`/assets/*`)과 확장자가 있는 파일 주소는 캐시하지 않는 404 다.
 - 점검 이력은 [SECURITY_REVIEW.md](./SECURITY_REVIEW.md).

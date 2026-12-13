@@ -127,7 +127,7 @@ describe('물어보기 대화방', () => {
     expect(STORAGE_KEYS.chatContext).toBe('yd.chatContext');
     expect(JSON.parse(storage.get(STORAGE_KEYS.chatContext)!).p1).toEqual({ love: 'dating', work: 'private', focus: 'money', done: true });
 
-    // 가장 궁금한 것(돈·재물)의 인기 질문이 추천 질문 맨 앞에 온다
+    // 가장 궁금한 것(돈·재물)의 분야별 추천 질문이 추천 질문 맨 앞에 온다
     const chips = within(screen.getByRole('group', { name: '이런 걸 물어볼 수 있어요' })).getAllByRole('button');
     expect(chips[0]).toHaveTextContent('올해 돈 관리에서 주의할 점은 무엇일까요?');
     await user.click(chips[0]!);

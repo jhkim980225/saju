@@ -16,7 +16,7 @@
 | 웹 광고(AdSense·카카오 애드핏) | 키 없어 꺼짐(`ADS_ENABLED` 꺼짐, 웹 빌드에 광고 키 없음) |
 | 앱 보상형 광고(AdMob) | 앱 전용 |
 | 앱 배너·전면 광고 | 미구현(알려진 이슈 5) |
-| GA4·메타 픽셀·카카오 픽셀 | 키 없어 꺼짐(웹 빌드에 `apps/web/.env` 없음) |
+| GA4·메타 픽셀·카카오 픽셀 | 키 없어 꺼짐(웹 빌드 `apps/web/.env` 에 분석 키가 없음) |
 | 링크 복사·시스템 공유 | 운영 중 |
 | 결과 이미지 저장·공유(사주·궁합) | 웹 운영 중. 앱은 웹뷰가 파일 공유를 지원할 때만(Android 는 숨김) |
 | 카카오톡 공유 | 켜짐(2026-12-09, 카카오 앱 '달달사주' ID 1685745 의 JavaScript 키, SDK 도메인 daldalsaju.com·www·localhost:5173). 키는 gitignore 된 `apps/web/.env` 에 있다 |
@@ -27,8 +27,8 @@
 
 | placement | 화면 · 위치 |
 |---|---|
-| `result_bottom` | 사주 결과·내 사주 하단(잠긴 섹션이 있고 플러스가 아닐 때, `ReadingView`), 토정비결 결과 하단, 띠별·별자리 상세 하단(오늘의 운세 안내 카드 아래), 타로 결과 하단(잠겼거나 무료 리딩일 때, `TarotReadingView`) |
-| `home_infeed` | 오늘 탭, 운세 카드 아래·공유 버튼 위 |
+| `result_bottom` | 사주 결과·내 사주 하단(잠긴 섹션이 있고 전체 이용 계정(`isPremium`)이 아닐 때, `ReadingView`), 토정비결 결과 하단, 띠별·별자리 상세 하단(오늘의 운세 안내 카드 아래), 타로 결과 하단(잠겼거나 무료 리딩일 때, `TarotReadingView`) |
+| `home_infeed` | 오늘의 운세 화면(`/today`), 운세 본문 아래·공유 버튼 위 |
 | `web_content_mid` | 꿈해몽 사전 첫 화면과 키워드 화면의 본문 중간·하단, 띠별·별자리 허브(12개 목록 아래)와 상세(근거 카드 아래) |
 
 넣지 않는 곳: 생년월일 입력·입력 확인, 상점·결제·결제 결과·결제 내역·페이월 시트, 유료 리포트 뷰어와 잠금이 모두 풀린 결과, AI 상담·AI 꿈풀이 입력 주변, 로그인·가입·인증 콜백, 약관. AdSense 자동 광고는 이 금지 구역에도 광고를 넣으므로 켜지 않는다.
@@ -38,7 +38,7 @@
 1. 앱(Capacitor)이면 그리지 않는다. 앱 광고는 native 계층(AdMob) 몫이다.
 2. 그 자리의 웹 빌드 키(`VITE_ADSENSE_*` 또는 `VITE_ADFIT_*`)가 하나도 없으면 그리지 않고 `/config` 도 부르지 않는다.
 3. `/config` 의 `ads.enabled` 가 참이 아니면(불러오는 중 포함) 그리지 않는다. 서버는 `ADS_ENABLED=true` 이고 `ADS_PROVIDER` 가 `none` 이 아닐 때만 참을 준다. 배포 없이 끌 수 있는 스위치다.
-4. 플러스 사용자(`user.isPremium`)에게는 그리지 않는다.
+4. 전체 이용 계정(`user.isPremium`)에게는 그리지 않는다. 기간 이용권 상품이 없어 실제로는 관리자 계정(2026-12-13 부터 `/auth/me` 의 `isPremium` 이 참)만 해당한다.
 5. `ads.provider` 가 `adsense` 면 AdSense 키, `adfit` 이면 애드핏 키가 있어야 한다. 다른 매체로 대신하지 않고, `admob`·`none` 은 웹에서 그리지 않는다.
 6. 채울 광고가 없거나(AdSense `data-ad-status="unfilled"`, 애드핏 `data-ad-onfail`) 스크립트가 막히면 빈 상자 대신 자리를 접는다.
 
@@ -46,7 +46,7 @@
 
 ### 앱 보상형 광고
 
-1. AI 상담(`AskPage`)과 AI 꿈풀이(`DreamPages`)에서 AI 가 켜져 있고 질문권이 1 미만이면 `RewardedAdCard` 가 보인다. 앱에서만 그리고, `GET /rewards/status` 의 남은 횟수가 0이면 숨긴다.
+1. AI 상담(`AskPage`)과 AI 꿈풀이(`DreamPages`)에서 AI 가 켜져 있고 질문권이 한 번에 쓰는 양(`ai.creditCost`, 기본 1)보다 적으면 `RewardedAdCard` 가 보인다. AI 상담은 회원 하루 무료 질문이 남아 있으면 보이지 않고, 관리자 계정에는 두 화면 모두 보이지 않는다. 앱에서만 그리고, `GET /rewards/status` 의 남은 횟수가 0이면 숨긴다.
 2. 사용자가 '보기'를 눌렀을 때만 광고를 띄운다. 앱은 SSV 옵션에 서버 사용자 ID(`ssv.userId`)를 넣고, 서버가 알려 준 하루 한도(`limit`)를 `showRewardedAd({ dailyLimit })` 로 넘긴다.
 3. 광고를 끝까지 보면 Google 이 `GET /rewards/admob-ssv` 를 부르고, 서버가 서명을 확인한 뒤 무상 질문권을 준다. 앱이 보내는 "보상 받음" 값만으로는 주지 않는다.
 4. 앱은 2초·4초·8초 뒤 지갑과 남은 횟수를 다시 불러온다.
@@ -59,7 +59,7 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 
 ### 공유
 
-공유 시트(`ShareSheet`)는 사주 결과·내 사주(`ReadingView`), 오늘의 운세, 궁합, 토정비결, 타로 결과에 있다. 사주 요약 화면은 공유 대신 '텍스트로 복사'를 준다. 선택지는 카카오톡(웹 빌드에 `VITE_KAKAO_JS_KEY` 가 있을 때만), 이미지 저장(사주 결과·내 사주·궁합), 링크 복사, 시스템 공유(브라우저·앱이 지원할 때)다.
+공유 시트(`ShareSheet`)는 사주 결과·내 사주(`ReadingView`), 오늘의 운세, 첫 화면 '오늘의 운세 뽑기' 결과(`FortuneDraw`, [fortune.md](fortune.md)), 궁합, 궁합 초대(`CompatInvitePanel`, [compatibility.md](compatibility.md#궁합-초대-링크)), 토정비결, 타로 결과에 있다. 사주 요약 화면은 공유 대신 '텍스트로 복사'를 준다. 선택지는 카카오톡(웹 빌드에 `VITE_KAKAO_JS_KEY` 가 있을 때만), 이미지 저장(사주 결과·내 사주·궁합), 링크 복사, 시스템 공유(브라우저·앱이 지원할 때)다.
 
 **결과 이미지 카드**(2026-12-03): '이미지 저장'을 누르면 기기에서 1080×1920 PNG(인스타 스토리 비율)를 그려 미리보기를 보여 준다. 미리보기 아래에서 '이미지 보내기'(파일 공유를 지원하는 브라우저·웹뷰)나 '기기에 저장'(웹 PNG 내려받기)을 고른다. 파일 공유는 사용자 동작 안에서 바로 불러야 해서, 그림을 만드는 첫 누름과 보내는 두 번째 누름으로 나눴다.
 
@@ -137,7 +137,7 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 
 ## 주의사항 / 알려진 이슈
 
-1. **모두 꺼져 있다**: 웹 광고·분석 3종·카카오톡 공유는 키가 없다. 분석이 꺼져 있어 `purchase` 같은 전환이 기록되지 않는다. 남김(외부 작업): 매체 키 발급과 웹 빌드 설정은 운영자가 한다([ADS_ANALYTICS.md](../ADS_ANALYTICS.md)).
+1. **광고·분석은 꺼져 있다**: 웹 광고·분석 3종은 키가 없다(카카오톡 공유는 2026-12-09 에 켰다). 분석이 꺼져 있어 `purchase` 같은 전환이 기록되지 않는다. 남김(외부 작업): 매체 키 발급과 웹 빌드 설정은 운영자가 한다([ADS_ANALYTICS.md](../ADS_ANALYTICS.md)).
 2. 문서만 고침(2026-11-26): **광고 자리 목록이 문서와 다르던 문제**. [ADS_ANALYTICS.md §1.1](../ADS_ANALYTICS.md)에 띠별·별자리 상세 하단과 타로 결과 하단의 `result_bottom` 을 넣었다. 이 문서의 표가 코드 기준이다.
 3. 문서만 고침(2026-11-26): **ADS_ANALYTICS 의 앱 광고 키 이름**. §1.5 를 실제 이름 `VITE_ADMOB_UNIT_REWARDED_CHAT_{IOS,ANDROID}`, `VITE_ADMOB_UNIT_BANNER_RESULT_{IOS,ANDROID}`, `VITE_ADMOB_TESTING`(`apps/web/src/native/env.ts`)으로 고쳤다.
 4. 문서만 고침(2026-11-26): **ADS_ANALYTICS §4 의 낡은 처리방침 문구**. §4 를 "처리방침은 `apps/web/src/lib/legal.ts` 의 7번(행태정보와 쿠키)·8번(카카오톡 공유)과 5·6번(FCM·AdMob 포함)에 반영됐다"로 바꿨다.
@@ -149,7 +149,7 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 10. 해결(2026-11-26): **웹 결제 전환이 빠지거나 겹치던 문제**. 같은 주문의 `purchase` 는 기기에서 한 번만 보내고(카카오 픽셀 포함), 결제 확인 화면을 닫아 빠진 그로블 결제는 다음 시작 때 주문 목록으로 확인해 보낸다. 다른 기기에서 확인하거나 하루가 지나면 복구하지 않는다.
 11. **타로 이벤트는 GA4 로만 간다**: `tarot_drawn`·`tarot_daily_drawn`·`tarot_result_viewed` 는 메타·카카오 픽셀에 대응 이벤트가 없다. 의도된 동작으로 유지: 전환이 아닌 이용 이벤트라 GA4 로만 본다. 문서만 고침(2026-11-26): ADS_ANALYTICS §3 표에 세 이벤트를 넣었다.
 12. 해결(2026-11-26): **공유 제목에 이름과 일주가 들어가던 문제**. 사주 결과·오늘의 운세·궁합 공유 문구에서 프로필 이름과 일주를 뺐다. 처리방침 8번도 "결과 제목(사주 풀이의 별칭 등)·요약·링크, 이름과 생년월일·태어난 시각은 공유하지 않음"으로 맞췄다.
-13. **CSP 를 강화할 때 광고·분석 도메인을 함께 넣어야 한다**: 지금 `apps/web/public/_headers` 의 CSP 는 `script-src` 를 걸지 않아 광고·분석 스크립트를 막지 않는다. `script-src`·`frame-src`·`connect-src` 를 넣으려면 [ADS_ANALYTICS.md §6](../ADS_ANALYTICS.md)의 도메인 목록을 함께 넣는다. 남김: CSP 강화는 보안 점검 범위다.
+13. **CSP 를 강화할 때 광고·분석 도메인을 함께 넣어야 한다**: 지금 `apps/web/public/_headers` 의 CSP 는 `script-src` 를 걸지 않아 광고·분석 스크립트를 막지 않는다. `form-action` 은 `'self' https://*.kakao.com` 이다(2026-12-09): 카카오 SDK 가 공유 창에 `sharer.kakao.com` 으로 폼을 보내고 그 요청이 카카오 로그인 주소로 다시 이동하므로, `'self'` 만 두면 카카오톡 공유 창이 빈 화면으로 열린다. `script-src`·`frame-src`·`connect-src` 를 넣으려면 [ADS_ANALYTICS.md §6](../ADS_ANALYTICS.md)의 도메인 목록을 함께 넣는다. 남김: CSP 강화는 보안 점검 범위다.
 14. **ads.txt·app-ads.txt 가 없다**: 남김(외부 작업): 게시할 내용(AdSense 게시자 ID·AdMob 앱 ID)이 아직 없어 빈 파일을 만들지 않는다. AdSense 승인 뒤 `apps/web/public/ads.txt` 에, 앱 출시 전 개발자 웹사이트에 `app-ads.txt` 를 게시한다([ADS_ANALYTICS.md §5](../ADS_ANALYTICS.md), [APP_PORTING.md §9](../APP_PORTING.md)).
 15. **결과 이미지 카드에는 일주 이름(사주)과 두 사람의 이름(궁합)이 들어간다**: 12번에서 링크 공유 문구에서는 뺐지만, 이미지 카드는 사용자가 미리보기로 내용을 보고 직접 보내는 것이라 넣었다(2026-12-03). 미리보기 아래에 무엇이 들어가는지 적는다. 이미지는 서버나 카카오를 거치지 않아 처리방침 8번(카카오톡 공유)과 관계없다. 일주(60갑자 중 하나)는 생일 범위를 좁힐 수 있으므로, 빼기로 하면 `lib/shareCard.ts` 의 `ilju` 만 비우면 된다.
 16. **Android 앱에는 이미지 저장이 없다**: Android WebView 는 Web Share API 가 없고, `@capacitor/share` 로 파일을 보내려면 파일 저장 플러그인(`@capacitor/filesystem`)이 필요하다. 남김(새 의존성): 앱에서도 쓰려면 플러그인을 넣고 `native.shareFile` 을 만들어 PNG 를 캐시 폴더에 쓴 뒤 `Share.share({ files })` 로 보낸다.

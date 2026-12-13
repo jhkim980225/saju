@@ -4,6 +4,7 @@
 - 오류 형식: `{ "error": { "code": "VALIDATION_ERROR|UNAUTHORIZED|FORBIDDEN|NOT_FOUND|CONFLICT|PAYMENT_REQUIRED|INSUFFICIENT_CREDITS|NOT_CONFIGURED|PAYMENT_FAILED|RATE_LIMITED|INTERNAL_ERROR", "message": "사용자에게 보여줄 한국어 문장", "details": … } }`
 - 요청 스키마·응답 타입: `packages/shared/src/index.ts` (zod / TS 타입)
 - 인증 열: `-` 불필요, `opt` 선택(있으면 개인화), `✓` 필수, `admin` 관리자
+- 관리자 계정(`role=admin`)은 운영 점검을 위해 모든 유료 콘텐츠(사주 풀이·리포트·타로 깊은 풀이·택일 상세)를 권한 없이 열고, AI 상담·꿈풀이에서 질문권·오늘의 무료 질문을 쓰지 않는다(`commerce.isPremium`·`isAdmin`, 2026-12-13). 아래 표의 '권한' 은 이 경우를 따로 적지 않는다
 
 ## 공통
 | 메서드 | 경로 | 인증 | 설명 |
@@ -43,7 +44,7 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | POST | `/saju/chart` | opt | `{ birth }` 또는 `{ profileId }` → `SajuChart`(원국·오행·십신·신살·대운 등) |
-| POST | `/saju/reading` | opt | 기본 풀이. 권한에 따라 유료 섹션 `locked` (미니: 재물·연애·직업 / 평생: 전체) |
+| POST | `/saju/reading` | opt | 기본 풀이. 권한에 따라 유료 섹션 `locked` (미니: 재물·연애·직업 / 평생: 전체, 관리자는 전체) |
 | POST | `/saju/years?from&to` | opt | 연도별 세운 점수. 기본 범위는 올해(KST) −2 ~ +7, 최대 30년 |
 | GET | `/saju/manse?date=YYYY-MM-DD` | - | 만세력: 년·월·일 간지, 음력, 그 해 24절기 |
 | GET | `/fortune/daily?profileId&date` | ✓ | 오늘의 운세(대표 프로필 기본) |
@@ -67,7 +68,7 @@
 | GET | `/tarot/daily?profileId?` | ✓ | 오늘의 카드 — 같은 사람·같은 날(KST)은 같은 카드. 저장한 사주가 있으면 사주 결합 근거 포함, 전부 무료. `profileId` 를 주면 이미 저장된 오늘의 카드도 그 프로필로 사주 결합을 바꾼다(카드는 그대로) |
 | POST | `/tarot/shuffle` | ✓ | `{ spread: three|feelings5|reunion5|yesno|choice|compat|celtic, topic, question?, optionA?, optionB?, partnerProfileId? }` → `{ deckToken(30분), deckSize: 78, existingReadingId }`. 카드 순서는 보내지 않음. 오늘 같은 질문으로 뽑은 리딩이 있으면 `existingReadingId` |
 | POST | `/tarot/readings` | ✓ | `{ deckToken, picks: number[](0~77, 펼침 순서), spread, topic, question?, profileId?, optionA?, optionB?, partnerProfileId? }` → 리딩. 같은 날 같은 질문·이미 쓴 토큰은 **409 (details.readingId)**, 오늘 뽑고 지운 질문은 409 `details.reason='DELETED_TODAY'`, 장수·주제 불일치·만료 토큰·예·아니오 빈 질문은 400 |
-| GET | `/tarot/readings`, `/tarot/readings/:id` | ✓ | 기록(최근 100개 + 그보다 오래된 구매 리딩) / 리딩 — 권한(`tarot:reading:<id>` 또는 플러스)이 없으면 자리별 풀이·이야기·행동·사주 근거는 첫 문단 미리보기(`locked`)이고 최상위 `basis` 는 `null`. 사주 근거는 뽑을 때 저장한 프로필로만 만든다 |
+| GET | `/tarot/readings`, `/tarot/readings/:id` | ✓ | 기록(최근 100개 + 그보다 오래된 구매 리딩) / 리딩 — 권한(`tarot:reading:<id>`, 또는 관리자·기간 이용권 `users.premiumUntil`. 기간 이용권은 지금 파는 상품이 없다)이 없으면 자리별 풀이·이야기·행동·사주 근거는 첫 문단 미리보기(`locked`)이고 최상위 `basis` 는 `null`. 사주 근거는 뽑을 때 저장한 프로필로만 만든다 |
 | DELETE | `/tarot/readings/:id` | ✓ | 기록 지우기. 오늘 뽑은 리딩(오늘의 카드 제외)은 내용만 비운 표지로 남겨 예·아니오 하루 횟수와 같은 질문 판정에 계속 들어간다 |
 
 - 결제: `POST /orders { productId: tarot_question_3 | tarot_love_5 | tarot_choice_3 | tarot_compat_5 | tarot_celtic_10, readingId }` (IAP 는 `/payments/iap/verify` 에 `readingId`). 리딩과 상품의 펼침 방식이 맞아야 하며, 지급 권한은 `tarot:reading:<readingId>` + 질문권(켈틱 크로스 3회, 나머지 1회).
@@ -207,7 +208,7 @@
 |---|---|---|---|
 | POST | `/taekil` | ✓ | `{ profileId, purpose: move|contract|exam|wedding|opening|travel, from, to }`(기간, 최대 92일) 또는 `{ ..., dates: string[] }`(후보 2~10개), 결혼만 `partnerProfileId?`. 날짜는 `YYYY-MM-DD`(KST), 오늘~2년 안. → **201** `TaekilResultDto`(무료 미리보기). 같은 입력(목적·사람과 그 출생 정보·방식·날짜)은 저장본을 돌려주고, 프로필의 출생 정보를 고친 뒤에는 새로 계산한다. 새로 만드는 것은 사용자마다 하루(KST) 30건까지 — 넘으면 **429** `RATE_LIMITED`(`details.limit`) |
 | GET | `/taekil` | ✓ | 내 택일 목록(`TaekilSummaryDto[]`, `locked` 포함, 최근 100건 + 그보다 오래된 구매 결과) — 보관함은 `locked=false` 만 보여 준다 |
-| GET | `/taekil/:id` | ✓ | 결과. 권한(`taekil:reading:<id>` 또는 플러스)이 없으면 `locked: true` |
+| GET | `/taekil/:id` | ✓ | 결과. 권한(`taekil:reading:<id>`, 또는 관리자·기간 이용권 `users.premiumUntil`)이 없으면 `locked: true` |
 
 - 무료(`locked: true`): 날짜마다 `grade`·`gradeLabel`·`rank`, `top`(추천 Top 3 날짜), `counts`, `headline`, `basis`. 날짜의 `score`·`officer`·`tianShen`·`summary`·`reasons`·`dropReason`·`goodHours` 는 `null`, 섹션 4개(`taekil_overview`·`taekil_advice`·`taekil_turn`·`taekil_dropped`)는 `locked` + 소개(종합 분석만 첫 문단)
 - 상세: 위 필드 전부 + 섹션 본문. AI 키가 있으면 종합 분석·조언·'날짜를 바꿀 수 없을 때'만 한 번 다듬어 저장(`generator: 'ai'`), 날짜별 근거는 규칙 계산 그대로

@@ -6,6 +6,12 @@
 - 짝 문서: `02-ui-ux-analysis.md`(디자인 방향 "먹과 여백"), `04-copywriting-guide.md`(보이스 "다정한 해석가"), `copy-tarot-ko.json`(이 문서의 UI 문구 리소스)
 - 범위 밖: 가격(금액)·상품 구성 확정(마케팅·광고팀), 카드별 해석 본문 78장×정/역(콘텐츠 작업), 서버 API 설계. 가격 자리는 `{{price}}`로 비워 두었습니다.
 
+> **현재 결정과 다른 점**(2026-12-14 덧붙임): 이 문서는 2026-10-12 조사 기록이라 본문은 고치지 않았습니다.
+> - §6.4 의 '먹선 카드' 대신 1909년 웨이트-스미스 원판 스캔을 쓰고 있고([2026-10-waite-smith-tarot-art.md](../decisions/2026-10-waite-smith-tarot-art.md)), 웹툰풍 덱으로 바꾸는 작업이 진행 중입니다([TAROT_ART.md](../TAROT_ART.md)).
+> - §7.3 의 '가이드 캐릭터 비권장'과 달리 2026-12-13 부터 타로 화면에 AI 상담사 '서'를 둡니다. 'AI 상담사'라고 밝히고 경력·후기·숫자는 붙이지 않습니다([2026-12-role-ai-counselors.md](../decisions/2026-12-role-ai-counselors.md)).
+> - 화면 테마는 "먹과 여백"이 아니라 "밤하늘과 달빛"이고([2026-10-night-sky-theme.md](../decisions/2026-10-night-sky-theme.md)), PC 에서도 480px 모바일 틀이라 §11 의 데스크톱 배치는 쓰지 않습니다([2026-12-mobile-frame.md](../decisions/2026-12-mobile-frame.md)).
+> - 서비스명은 여덟자가 아니라 달달사주이고, 화면 문구는 `copy-tarot-ko.json` 이 아니라 `apps/web/src/i18n/ko.json` 에 있습니다.
+
 ---
 
 ## 0. 요약 (TL;DR)

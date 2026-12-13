@@ -27,7 +27,7 @@ import { STORAGE_KEYS, storage } from '@/lib/storage';
 import ko from '@/i18n/ko.json';
 
 const SUGGESTIONS = ['career', 'money', 'workStyle', 'relationship'] as const;
-/** 인기 질문 분야(맞춤 정보의 '가장 궁금한 것'과 같은 열쇠) */
+/** 분야별 추천 질문 분야(맞춤 정보의 '가장 궁금한 것'과 같은 열쇠) */
 const POPULAR = Object.fromEntries(Object.entries(ko.ask.popular).map(([k, v]) => [k, Object.values(v)])) as Record<keyof typeof ko.ask.popular, string[]>;
 const POPULAR_GROUPS = Object.keys(POPULAR) as (keyof typeof POPULAR)[];
 
@@ -52,7 +52,7 @@ const barChipClass = 'inline-flex h-9 shrink-0 items-center gap-1 rounded-full b
 
 /**
  * 물어보기 — AI 상담 대화방(메신저 형식).
- * 머리말(상담사 사진·이름·부제) → 오늘 무료·질문권 알약 → 날짜 구분선과 말풍선(먼저 건네는 인사·맞춤 질문 카드 포함) → 입력창 위 추천 질문·프로필·인기 질문.
+ * 머리말(상담사 사진·이름·부제) → 오늘 무료·질문권 알약 → 날짜 구분선과 말풍선(먼저 건네는 인사·맞춤 질문 카드 포함) → 입력창 위 추천 질문·프로필·분야별 추천 질문('추천 질문' 시트).
  * 인사와 맞춤 질문 카드는 화면에서만 그리고 서버에 저장하지 않는다(질문권을 쓰지 않는다).
  */
 export function AskPage() {
@@ -310,7 +310,7 @@ export function AskPage() {
             <div ref={bottom} style={{ scrollMarginBottom: dock }} />
             <div aria-hidden style={{ height: dock }} />
 
-            {/* 입력창 — 하단 탭 위에 고정. 위에 추천 질문·상담 대상·인기 질문, 아래에 AI 상담 안내 */}
+            {/* 입력창 — 하단 탭 위에 고정. 위에 추천 질문·상담 대상·분야별 추천 질문, 아래에 AI 상담 안내 */}
             <form
               ref={composer}
               className="safe-bottom fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-canvas"
