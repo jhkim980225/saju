@@ -17,6 +17,7 @@ import { OpenReportCard, ReportCtaCard } from './OpenReportCard';
 import { PaywallSheet } from './PaywallSheet';
 import { PillarTable } from './PillarTable';
 import { ReadingSectionCard, navLabel } from './ReadingSection';
+import { SampleReportLink } from './SampleReportLink';
 import { ShareSheet } from './ShareSheet';
 import { TopicReportCards } from './TopicReportCards';
 import { Badge, Button, Card, cx } from './ui';
@@ -90,6 +91,8 @@ export function ReadingView({
   const timeText = chart.hourKnown ? `${pad(chart.input.hour!)}:${pad(chart.input.minute ?? 0)}` : '시간 모름';
 
   const lifetime = productById.get('report_saju_lifetime');
+  // 미니 리포트로 재물·연애·직업을 연 사람 — 나머지(평생 사주분석서)로 넘어가는 안내를 직업 섹션 뒤에 둔다
+  const miniOpened = anyLocked && reading.sections.some((s) => s.key === 'career' && !s.locked);
   const reportCard = profileId && !anyLocked ? { dto: { type: 'lifetime' as const, profileId }, title: `${honorOf(name)} 사주분석서`, body: `사주 원국과 오행 분포, 대운(10년 단위의 흐름), 올해·내년 운세, 열두 달의 흐름을 한 권으로 정리했어요. ${IS_TOSS ? 'A4 20쪽 안팎이에요.' : 'A4 20쪽 안팎이며 PDF로 저장할 수 있어요.'}` } : null;
 
   // 데스크톱(lg↑): 12칸 격자 — 맨 위 머리글(12칸), 왼쪽 8칸에 목차 칩·요약·섹션 카드, 오른쪽 4칸에 원국·오행·대운·리포트 안내.
@@ -201,7 +204,34 @@ export function ReadingView({
         <div className="mt-2 lg:mt-0">
           {sections.map((s) => (
             <div key={s.key}>
-              <ReadingSectionCard section={s} onUnlock={openPaywall} price={s.locked ? ((p) => p && won(p.price))(unlockProductOf(s)) : undefined} productName={s.locked ? unlockProductOf(s)?.name : undefined} card />
+              <ReadingSectionCard
+                section={s}
+                onUnlock={openPaywall}
+                price={s.locked ? ((p) => p && won(p.price))(unlockProductOf(s)) : undefined}
+                productName={s.locked ? unlockProductOf(s)?.name : undefined}
+                card
+                preview={
+                  s.key === 'daeun' ? (
+                    // 대운 칸(시작 나이·글자·시기의 성격)은 원국에서 바로 나오는 무료 정보다 — PC 는 오른쪽 보조 영역에 늘 있다
+                    <div className="mt-5 lg:hidden">
+                      <DaeunTimeline chart={chart} />
+                      <p className="mt-3 text-sm text-ink-3">{t('paywall.daeunPreview')}</p>
+                    </div>
+                  ) : undefined
+                }
+              />
+              {s.key === 'career' && miniOpened && lifetime && (
+                <Card className="mb-6 border-gold/40 lg:mb-0 lg:mt-5 lg:p-8">
+                  <h2 className="font-serif text-lg font-semibold lg:text-[22px]">{t('paywall.lifetimeNextTitle')}</h2>
+                  <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('paywall.lifetimeNextBody')}</p>
+                  <SampleReportLink className="mt-4" />
+                  {lifetime.purchasable && (
+                    <Button block className="mt-3 lg:h-14 lg:text-[17px]" onClick={() => openPaywall()}>
+                      {t('paywall.ctaProduct', { product: lifetime.name, price: won(lifetime.price) })}
+                    </Button>
+                  )}
+                </Card>
+              )}
               {s.key === 'love' && reading.idealMatch && <IdealMatchCard match={reading.idealMatch} />}
               {s.key === 'daeun' && !s.locked && (
                 // PC 에서는 오른쪽 보조 영역의 대운 카드가 대신한다
@@ -232,9 +262,12 @@ export function ReadingView({
           </Link>
         </div>
         {anyLocked && (
-          <Button block size="lg" className="mt-3 lg:h-15" onClick={() => openPaywall()}>
-            {t('paywall.ctaNoPrice')}
-          </Button>
+          <>
+            <Button block size="lg" className="mt-3 lg:h-15" onClick={() => openPaywall()}>
+              {t('paywall.ctaNoPrice')}
+            </Button>
+            <SampleReportLink className="mt-3" />
+          </>
         )}
 
         {anyLocked && !isPremiumUser && (

@@ -9,6 +9,7 @@ import { isNativeApp } from '@/lib/platform';
 import { BottomSheet } from './BottomSheet';
 import { TermsConsent } from './TermsConsent';
 import { ProductPicker, useEnsureSelection } from './ProductPicker';
+import { SampleReportLink } from './SampleReportLink';
 import { Button } from './ui';
 import { friendlyMessage } from '@/lib/api';
 
@@ -93,6 +94,8 @@ export function PaywallSheet({
       {/* 후보가 여럿이면(단품·패키지, 질문권 10회·30회) 라디오로 골라 아래 버튼 하나로 결제한다 — 상점과 같은 목록 */}
       <ProductPicker products={candidates} value={selected} onChange={setSelected} label={t('store.pickLabel')} art={false} className="mt-5" />
       {products && candidates.length === 0 && <p className="mt-5 text-sm text-ink-3">지금 구매할 수 있는 상품이 없어요.</p>}
+      {/* 평생 사주분석서(또는 그것이 든 패키지)를 고르면 받을 문서의 견본을 먼저 볼 수 있게 한다 */}
+      {product?.grants.includes('report:lifetime') && <SampleReportLink className="mt-3" />}
 
       {error && (
         <p role="alert" className="mt-4 rounded-xl bg-subtle p-3 text-sm text-danger">

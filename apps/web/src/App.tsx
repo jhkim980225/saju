@@ -52,6 +52,7 @@ const CompatInviteResultPage = lazyPage(() => import('./pages/CompatInvitePage')
 const PaymentsPage = lazyPage(() => import('./pages/PaymentsPage'), 'PaymentsPage');
 const ReportsPage = lazyPage(() => import('./pages/ReportsPage'), 'ReportsPage');
 const ReportViewPage = lazyPage(() => import('./pages/ReportsPage'), 'ReportViewPage');
+const SampleReportPage = lazyPage(() => import('./pages/ReportsPage'), 'SampleReportPage');
 const ResultPage = lazyPage(() => import('./pages/ResultPage'), 'ResultPage');
 const SummaryPage = lazyPage(() => import('./pages/SummaryPage'), 'SummaryPage');
 const StorePage = lazyPage(() => import('./pages/StorePage'), 'StorePage');
@@ -140,6 +141,7 @@ export const routes = [
       { path: '/profiles/new', element: <BirthFormPage /> },
       { path: '/profiles/:id/edit', element: <BirthFormPage /> },
       { path: '/saju/:profileId/summary', element: <SummaryPage /> },
+      { path: '/reports/sample', element: <SampleReportPage /> },
       { path: '/reports/:id', element: <ReportViewPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/signup', element: <SignupPage /> },

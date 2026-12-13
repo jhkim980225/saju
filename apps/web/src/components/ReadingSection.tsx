@@ -1,5 +1,6 @@
 import type { ReadingSection } from '@saju/shared';
 import { Lock } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { t } from '@/lib/copy';
 import { BasisNote, Button, ScoreBar, cx } from './ui';
 
@@ -67,7 +68,7 @@ export function navLabel(s: ReadingSection): string {
 }
 
 /** card: PC(lg↑)에서 회색 바탕 위 흰 카드로 그린다(모바일은 그대로 구분선 목록) — 사주 결과·신년운세·궁합 화면용 */
-export function ReadingSectionCard({ section, onUnlock, price, productName, compactLock, card }: { section: ReadingSection; onUnlock?: (s: ReadingSection) => void; price?: string; /** 버튼에 적을 상품 이름 — 같은 화면에서 990원·9,900원 버튼이 섞여도 무엇을 사는지 보이게 */ productName?: string; compactLock?: boolean; card?: boolean }) {
+export function ReadingSectionCard({ section, onUnlock, price, productName, compactLock, card, preview }: { section: ReadingSection; onUnlock?: (s: ReadingSection) => void; price?: string; /** 버튼에 적을 상품 이름 — 같은 화면에서 990원·9,900원 버튼이 섞여도 무엇을 사는지 보이게 */ productName?: string; compactLock?: boolean; card?: boolean; /** 잠긴 섹션에서 본문 미리보기와 잠금 안내 사이에 보여 줄 무료 내용(대운 칸 등) */ preview?: ReactNode }) {
   // 리포트 맨 앞 '한눈에 보기'(points)는 리포트가 정한 제목 그대로('한눈에 보는 서윤님')
   const { label, title } = section.points?.length ? { label: '', title: section.title } : sectionLabels(section);
   const locked = Boolean(section.locked);
@@ -114,6 +115,7 @@ export function ReadingSectionCard({ section, onUnlock, price, productName, comp
           <p key={i}>{p}</p>
         ))}
       </div>
+      {locked && preview}
       {!locked && section.tips && section.tips.length > 0 && (
         <ul className="mt-4 space-y-2">
           {section.tips.map((tip) => (

@@ -347,3 +347,16 @@ describe('웹훅 위조 방지', () => {
     expect(res.statusCode).toBe(404);
   });
 });
+
+describe('평생 사주분석서 견본', () => {
+  it('로그인 없이 예시 사주로 만든 전체 본문(잠금 없음)과 원국을 돌려준다', async () => {
+    const res = await api('GET', '/saju/sample-report');
+    expect(res.status).toBe(200);
+    expect(res.body.title).toBe('평생 사주분석서 견본');
+    expect(res.body.subject).toContain('예시 사주');
+    const keys = (res.body.sections as { key: string; locked?: boolean }[]).map((s) => s.key);
+    for (const k of ['overview', 'wealth', 'love', 'career', 'health', 'daeun', 'months', 'closing']) expect(keys).toContain(k);
+    expect((res.body.sections as { locked?: boolean }[]).some((s) => s.locked)).toBe(false);
+    expect(res.body.chart.daeun.periods.length).toBeGreaterThan(0);
+  });
+});

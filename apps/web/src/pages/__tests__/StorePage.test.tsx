@@ -59,9 +59,9 @@ const PRODUCTS = [
 ];
 const PROFILE = { id: 'p1', name: '민수', relation: 'self', zodiac: '용', birth: { year: 1988, month: 5, day: 3 } } as unknown as ProfileDto;
 
-function renderStore() {
+function renderStore(url = '/store') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, { initialEntries: ['/store'] }, h(StorePage))));
+  return render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, { initialEntries: [url] }, h(StorePage))));
 }
 /** 모바일 묶음(먼저 그려진 쪽) */
 const group = async (title: string) => (await screen.findAllByRole('region', { name: title }))[0]!;
@@ -79,6 +79,18 @@ afterEach(() => {
 });
 
 describe('상점 — 골라서 결제', () => {
+  it('평생 사주분석서를 고르면 견본 링크가 나오고, ?product= 로 온 상품을 먼저 골라 둔다', async () => {
+    m.products.mockResolvedValue(PRODUCTS.map((p) => (p.id === 'report_saju_mini' ? { ...p, purchasable: true } : p)));
+    renderStore('/store?product=report_saju_lifetime');
+    const saju = await group('사주 리포트');
+    expect(within(saju).getByRole('radio', { name: /평생 사주분석서/ })).toHaveAttribute('aria-checked', 'true');
+    expect(within(saju).getByRole('link', { name: /평생 사주분석서 견본 보기/ })).toHaveAttribute('href', '/reports/sample');
+
+    // 미니 리포트를 고르면 견본 링크는 사라진다(견본은 평생 사주분석서의 것)
+    await userEvent.setup().click(within(saju).getByRole('radio', { name: /첫 사주 미니 리포트/ }));
+    expect(within(saju).queryByRole('link', { name: /견본 보기/ })).not.toBeInTheDocument();
+  });
+
   it('상품마다 구매 버튼을 두지 않고, 묶음마다 결제 버튼 하나에 고른 상품 이름을 쓴다', async () => {
     renderStore();
     const chat = await group('AI 상담 질문권');

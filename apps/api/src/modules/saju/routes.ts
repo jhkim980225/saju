@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { calculateSaju, computePillars, dayPillarOf, ganzhiHanja, isValidSolarDate, solarTermsOfYear, solarToLunar, utcToZoned, yearPillarOf, type SajuChart } from '@saju/core';
-import { chartRequestSchema, type ManseDto } from '@saju/shared';
+import { chartRequestSchema, type ManseDto, type SampleReportDto } from '@saju/shared';
 import { unauthorized } from '../../lib/errors.js';
 import { readJson, type AppContext, type AppEnv, type AuthUser, type RouteKit } from '../../lib/http.js';
 import { parse } from '../../lib/validate.js';
 import { buildBasicReading, yearList, type ReadingAccess } from '../interpretation/reading.js';
+import { buildSajuAnalysis } from '../interpretation/report.js';
 import { birthDtoToInput } from '../profiles/service.js';
 
 /** birth 또는 profileId 로 원국 계산. profileId 는 로그인 필요 */
@@ -39,6 +40,10 @@ export const dateQuery = z
     return d.year >= 1900 && d.year <= 2100 && isValidSolarDate(d.year, d.month, d.day);
   }, '존재하지 않는 날짜예요.');
 
+/** 견본 리포트의 예시 사주 — 실제 사용자와 상관없는 임의의 날짜다 */
+const SAMPLE_BIRTH = { calendar: 'solar', year: 1994, month: 5, day: 17, isLeapMonth: false, hour: 9, minute: 30, gender: 'female' } as const;
+const SAMPLE_SUBJECT = '1994년 5월 17일(양력) 오전 9시 30분에 태어난 여성의 예시 사주';
+
 export function sajuRoutes({ ctx, optionalAuth }: RouteKit) {
   const app = new Hono<AppEnv>();
 
@@ -59,6 +64,22 @@ export function sajuRoutes({ ctx, optionalAuth }: RouteKit) {
       await ctx.services.commerce.markOpened(user.id, access === 'full' ? [`report:lifetime:${profileId}`, `report:mini:${profileId}`] : [`report:mini:${profileId}`]);
     }
     return c.json(buildBasicReading(chart, { access, name }));
+  });
+
+  /**
+   * 평생 사주분석서 견본 — 예시 사주(고정)로 실제 리포트와 같은 규칙 기반 본문을 만든다. 로그인·결제 없이 누구나 본다.
+   * 예시 사람의 사주라 사는 사람의 풀이를 미리 내주는 것이 아니다. AI 다듬기는 하지 않는다(비용이 들지 않게).
+   */
+  app.get('/sample-report', (c) => {
+    const chart = calculateSaju(birthDtoToInput(SAMPLE_BIRTH));
+    const body: SampleReportDto = {
+      title: '평생 사주분석서 견본',
+      subject: SAMPLE_SUBJECT,
+      sections: buildSajuAnalysis(chart, new Date(), null),
+      chart,
+    };
+    c.header('Cache-Control', 'public, max-age=3600');
+    return c.json(body);
   });
 
   /** 세운 목록 (연도별 점수) */

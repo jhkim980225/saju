@@ -1,13 +1,14 @@
 import type { ProductDto } from '@saju/shared';
 import { ArrowLeft, ChevronRight, Loader2, Plus } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { TermsConsent } from '@/components/TermsConsent';
 import { CREDITS_ANCHOR } from '@/components/MyDrawer';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
 import { useOpenReport } from '@/components/OpenReportCard';
 import { ProductPicker, defaultSelection, hasProductArt, isSelectable, useEnsureSelection } from '@/components/ProductPicker';
+import { SampleReportLink } from '@/components/SampleReportLink';
 import { TOPIC_REPORTS, TOPIC_REPORTS_ANCHOR, isTopicReportProduct, useOwnedTopicReports } from '@/components/TopicReportCards';
 import { Button, IconButton, PageHeader, Spinner, cx } from '@/components/ui';
 import { useProducts, useProfiles } from '@/hooks/queries';
@@ -41,9 +42,9 @@ const PC_GROUPS: { title: string; match: (p: ProductDto) => boolean }[] = [
  * 버튼에는 고른 상품 이름이 들어가고, 바로 아래에 결제 전 약관 동의 문구를 둔다.
  * 고르는 값은 묶음마다 따로 둔다. 모바일·PC 배치가 같은 상품을 다른 묶음으로 나눠 그리므로 서로 섞이지 않게 묶음 안에 둔다.
  */
-function StoreGroup({ title, items, busy, onBuy, pc, anchor }: { title: string; items: ProductDto[]; busy: string | null; onBuy: (p: ProductDto) => void; pc?: boolean; anchor?: string }) {
+function StoreGroup({ title, items, busy, onBuy, pc, anchor, initial }: { title: string; items: ProductDto[]; busy: string | null; onBuy: (p: ProductDto) => void; pc?: boolean; anchor?: string; /** 주소의 ?product= — 견본 화면 등에서 고르고 온 상품을 먼저 골라 둔다 */ initial?: string | null }) {
   const headingId = useId();
-  const [selected, setSelected] = useState<string | null>(() => defaultSelection(items));
+  const [selected, setSelected] = useState<string | null>(() => (items.some((p) => p.id === initial && isSelectable(p)) ? initial! : defaultSelection(items)));
   useEnsureSelection(items, selected, setSelected);
   const product = items.find((p) => p.id === selected && isSelectable(p));
   return (
@@ -58,6 +59,8 @@ function StoreGroup({ title, items, busy, onBuy, pc, anchor }: { title: string; 
         </Button>
         <TermsConsent className="mt-2 text-center text-xs leading-relaxed text-ink-3" />
       </div>
+      {/* 견본 링크는 결제 버튼 아래에 둔다 — 목록에서 Tab 한 번이면 결제 버튼으로 가는 키보드 순서를 지키려고 */}
+      {product?.grants.includes('report:lifetime') && <SampleReportLink className="mt-3" />}
     </section>
   );
 }
@@ -79,6 +82,8 @@ export function StorePage() {
   }, [error]);
   // /store#credits — 상품 목록을 받은 뒤 질문권 묶음으로 옮긴다
   const { hash } = useLocation();
+  const [params] = useSearchParams();
+  const initial = params.get('product');
   useEffect(() => {
     if (!data || hash !== `#${CREDITS_ANCHOR}`) return;
     document.getElementById(CREDITS_ANCHOR)?.scrollIntoView?.({ block: 'start' });
@@ -140,7 +145,7 @@ export function StorePage() {
             // 타로 깊은 풀이처럼 리딩 하나를 여는 상품은 그 결과 화면에서만 판다
             const items = (data ?? []).filter((p) => g.match(p) && !p.requiresReading);
             if (items.length === 0) return null;
-            return <StoreGroup key={g.title} anchor={g.anchor} title={g.title} items={items} busy={busy} onBuy={onClick} />;
+            return <StoreGroup key={g.title} anchor={g.anchor} title={g.title} items={items} busy={busy} onBuy={onClick} initial={initial} />;
           })}
         </div>
         {/* PC: 묶음별 카드 3열 — 묶음 카드 안에 고르기 목록과 결제 버튼 */}
@@ -148,7 +153,7 @@ export function StorePage() {
           {PC_GROUPS.map((g) => {
             const items = (data ?? []).filter((p) => g.match(p) && !p.requiresReading);
             if (items.length === 0) return null;
-            return <StoreGroup key={g.title} title={g.title} items={items} busy={busy} onBuy={onClick} pc />;
+            return <StoreGroup key={g.title} title={g.title} items={items} busy={busy} onBuy={onClick} initial={initial} pc />;
           })}
           {!IS_TOSS && readingGroups.length > 0 && (
             <section className="flex flex-col rounded-3xl border border-line bg-surface p-7">

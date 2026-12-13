@@ -150,6 +150,17 @@ test('첫 사주 미니 리포트(990원): 재물·연애·직업만 열리고, 
   for (const key of ['wealth', 'love', 'career']) await expect(locked(key)).toHaveCount(0);
   for (const key of ['health', 'daeun']) await expect(locked(key)).toHaveCount(1);
 
+  // 미니 리포트를 연 사람에게는 직업 섹션 뒤에 평생 사주분석서 안내와 견본 링크가 나온다
+  await expect(page.getByRole('heading', { name: '재물·연애·직업 다음은 10년 단위의 흐름이에요' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '평생 사주분석서 열기 · 9,900원' }).first()).toBeVisible();
+  await page.getByRole('link', { name: /평생 사주분석서 견본 보기/ }).first().click();
+  await expect(page).toHaveURL(/\/reports\/sample$/);
+  await expect(page.getByText('견본: 예시 사주로 만든 평생 사주분석서')).toBeVisible();
+  await expect(page.getByRole('tab', { name: '대운' })).toBeVisible();
+  await page.getByRole('link', { name: '평생 사주분석서 고르러 가기' }).click();
+  await expect(page).toHaveURL(/\/store\?product=report_saju_lifetime$/);
+  await expect(page.getByRole('radio', { name: /^평생 사주분석서/ }).first()).toHaveAttribute('aria-checked', 'true');
+
   // 계정당 1회: 상점에서 구매 완료로 표시하고 고를 수 없다 — 고를 수 있는 다음 상품(평생 사주분석서)이 골라져 있다
   await page.goto('/store');
   const mini = page.getByRole('radio', { name: /^첫 사주 미니 리포트/ });

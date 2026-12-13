@@ -47,7 +47,7 @@ export const CATALOG: CatalogItem[] = [
   {
     id: 'report_saju_lifetime',
     name: '평생 사주분석서',
-    description: '타고난 성향과 다섯 가지 기운(나무·불·흙·쇠·물)의 균형, 80년 동안 10년마다 바뀌는 큰 흐름, 한 해 열두 달 흐름까지 A4 20쪽에 담았어요. PDF로 저장할 수 있고, AI 상담 질문권 3회가 함께 들어 있어요.',
+    description: '재물·연애·직업·건강 풀이에 더해 80년 동안 10년마다 바뀌는 큰 흐름(대운), 올해·내년 운세, 열두 달 흐름까지 A4 20쪽 안팎에 담았어요. PDF로 저장할 수 있고, AI 상담 질문권 3회가 함께 들어 있어요.',
     type: 'one_time',
     price: 9900,
     credits: 3,

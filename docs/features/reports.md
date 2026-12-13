@@ -34,7 +34,7 @@
 | 리포트 | 사는 곳 | 여는 곳 |
 |---|---|---|
 | 미니 리포트 | 결과·내 사주의 재물·연애·직업 잠금 섹션, `/store` | 결과·내 사주 화면 그대로 |
-| 평생 사주분석서 | 잠금 섹션 결제 시트, `/store` | 내 사주 화면의 '보고서 열기' 카드(`OpenReportCard`), `/my/reports` |
+| 평생 사주분석서 | 잠금 섹션 결제 시트, `/store`(`?product=report_saju_lifetime` 이면 이 상품을 먼저 골라 둔다) | 내 사주 화면의 '보고서 열기' 카드(`OpenReportCard`), `/my/reports` |
 | 신년운세 | `/yearly/:profileId` 결제 시트(신년운세 + 패키지), `/store` | `/yearly/:profileId` 의 열기 카드, `/my/reports` |
 | 궁합 리포트 | `/compatibility` 결제 시트(궁합 리포트 + 패키지), `/store` | `/compatibility` 의 열기 카드, `/my/reports` |
 | 연애·결혼운, 재물·직업운 | 내 사주·보관함의 주제별 리포트 카드(`TopicReportCards`), `/store` '주제별 리포트' 묶음 | 같은 카드, `/my/reports` |
@@ -62,6 +62,14 @@
 | 데이터 | `apps/api/src/db/schema.ts`(`reports`), `apps/api/drizzle/0000_init.sql`(`reports_target_uq`) |
 | 테스트 | `apps/api/test/report.test.ts`, `apps/api/test/report-polish.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/report-consistency.test.ts`, `apps/api/test/topic-report.test.ts`, `apps/api/test/topic-report-api.test.ts`, `apps/api/test/plain-report.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/catalog.test.ts`, `e2e/report.spec.ts`, `e2e/topic-report.spec.ts`, `e2e/purchase.spec.ts` |
 
+
+## 견본
+
+`/reports/sample`(`SampleReportPage`, 2026-12-14)은 평생 사주분석서 견본을 로그인 없이 보여 준다. 9,900원을 내기 전에 받을 문서의 차례와 분량을 확인하게 하려는 것이다.
+
+- 본문은 `GET /saju/sample-report` 가 예시 사주(1994년 5월 17일 양력 오전 9시 30분, 여성, 실제 사용자와 상관없는 임의의 날짜)로 실제 리포트와 같은 `buildSajuAnalysis` 를 돌려 만든다. 잠금이 없고, AI 다듬기는 하지 않는다(비용이 들지 않게). 응답에 원국(`chart`)이 함께 있어 근거 표도 실제 리포트와 같이 그린다. `Cache-Control: public, max-age=3600`.
+- 화면은 `/reports/:id` 와 같은 컴포넌트(`ReportViewPage` 의 `sample`)다. 맨 위 배지·작성일 대신 '견본: 예시 사주로 만든 평생 사주분석서' 안내(누구의 사주인지, AI 다듬기를 거치지 않은 기본 본문이라는 점)를 두고, PDF 저장은 없다. 맨 아래 '내 사주로 받아 보기' 카드가 `/store?product=report_saju_lifetime` 으로 보낸다.
+- 견본 링크가 있는 곳은 [saju.md](saju.md) '평생 사주분석서로 넘어가는 안내'를 본다.
 ## API / 데이터 모델
 
 | 엔드포인트 | 인증 | 비고 |

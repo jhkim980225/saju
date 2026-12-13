@@ -38,6 +38,7 @@ import type {
   ReportDto,
   ReportProgressDto,
   ReportSummaryDto,
+  SampleReportDto,
   SajuChart,
   SignupDto,
   SendEmailCodeResultDto,
@@ -228,6 +229,8 @@ export const api = {
   // 사주
   chart: (body: { birth?: BirthInputDto; profileId?: string }) => post<SajuChart>('/saju/chart', body),
   reading: (body: { birth?: BirthInputDto; profileId?: string; name?: string }) => post<ReadingDto>('/saju/reading', body),
+  /** 평생 사주분석서 견본(예시 사주) — 로그인 없이 */
+  sampleReport: () => get<SampleReportDto>('/saju/sample-report', 'none'),
   years: (body: { birth?: BirthInputDto; profileId?: string }) =>
     post<{ year: number; ganzhi: string; hangul: string; tenGod: string; score: number; grade: string; gradeLabel: string; yearName: string; theme: string }[]>('/saju/years', body),
   manse: (date?: string) => get<ManseDto>(`/saju/manse${date ? `?date=${date}` : ''}`, 'none'),

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReportDto, ReportType } from '@saju/shared';
-import { ArrowLeft, ChevronRight, Loader2, Printer } from 'lucide-react';
+import type { ReportDto, ReportType, SampleReportDto } from '@saju/shared';
+import { ArrowLeft, ChevronRight, FileText, Loader2, Printer } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
@@ -283,21 +283,69 @@ function ReportAsideNav({ sections, lead, tabs, activeTab, onSelectTab }: { sect
   );
 }
 
+/** 견본 머리말 — 누구의 사주인지, 실제로 받게 되는 문서와 무엇이 같은지 */
+function SampleNotice({ subject }: { subject: string }) {
+  return (
+    <div className="mt-3 rounded-2xl border border-gold/40 bg-surface p-4">
+      <p className="flex items-center gap-2 text-sm font-semibold text-gold">
+        <FileText className="size-4" aria-hidden />
+        {t('sampleReport.badge')}
+      </p>
+      <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{t('sampleReport.notice', { subject })}</p>
+    </div>
+  );
+}
+
+/** 견본 맨 아래 — 내 사주로 받아 보러 상점의 평생 사주분석서로 */
+function SampleBuyCard() {
+  return (
+    <Card className="mt-8 border-line-strong">
+      <p className="font-serif text-lg font-semibold">{t('sampleReport.ctaTitle')}</p>
+      <p className="mt-1 text-sm leading-relaxed text-ink-2">{t('sampleReport.ctaBody')}</p>
+      <Link to="/store?product=report_saju_lifetime" className="mt-4 inline-flex h-12 w-full items-center justify-center rounded-full bg-action font-semibold text-on-action">
+        {t('sampleReport.ctaButton')}
+      </Link>
+    </Card>
+  );
+}
+
 /** 화면 위에 붙는 막대 높이 — PageHeader(56px). PC 도 모바일 틀이라 화면 폭과 상관없이 같다 */
 const stickyTop = () => 56;
 
-export function ReportViewPage() {
+/** 견본(예시 사주)을 보관함 리포트와 같은 모양으로 바꾼다 — 같은 화면으로 그리려고 */
+const sampleAsReport = (s: SampleReportDto): ReportDto => ({
+  id: 'sample',
+  type: 'lifetime',
+  title: s.title,
+  profileId: '',
+  partnerProfileId: null,
+  year: null,
+  sections: s.sections,
+  generator: 'rule',
+  status: 'ready',
+  progress: null,
+  createdAt: new Date().toISOString(),
+});
+
+/** 평생 사주분석서 견본(`/reports/sample`) — 예시 사주로 만든 전체 본문을 로그인 없이 보여 준다 */
+export function SampleReportPage() {
+  return <ReportViewPage sample />;
+}
+
+export function ReportViewPage({ sample = false }: { sample?: boolean } = {}) {
   const navigate = useNavigate();
   const { id } = useParams();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['report', id], queryFn: () => api.report(id!), enabled: Boolean(id) });
-  const report = q.data;
+  const q = useQuery({ queryKey: ['report', id], queryFn: () => api.report(id!), enabled: !sample && Boolean(id) });
+  const sq = useQuery({ queryKey: ['report-sample'], queryFn: api.sampleReport, enabled: sample, staleTime: 60 * 60 * 1000 });
+  const report = sample ? (sq.data ? sampleAsReport(sq.data) : undefined) : q.data;
   // 한 사람의 사주로 쓴 리포트(사주분석서·연애·결혼운·재물·직업운)는 근거가 되는 여덟 글자 표·다섯 기운 도넛·10년 흐름 타임라인을 함께 보여 준다
-  const chart = useQuery({
+  const profileChart = useQuery({
     queryKey: ['chart', report?.profileId],
     queryFn: () => api.chart({ profileId: report!.profileId }),
-    enabled: report?.type === 'lifetime' || report?.type === 'love' || report?.type === 'career_wealth',
+    enabled: !sample && (report?.type === 'lifetime' || report?.type === 'love' || report?.type === 'career_wealth'),
   });
+  const chart = sample ? { data: sq.data?.chart } : profileChart;
 
   // 규칙 기반 본문을 먼저 보여 주고, AI 가 다듬는 동안 본문 없이 진행만 폴링한다
   const polishing = report?.status === 'polishing';
@@ -414,7 +462,7 @@ export function ReportViewPage() {
         // PC 에서는 제목을 본문 카드 맨 위(아래 h1)에 크게 두므로 머리말 제목은 화면 읽기 프로그램용으로만 남긴다
         title={<span className="lg:sr-only">{report?.title ?? '리포트'}</span>}
         right={
-          report && !IS_TOSS ? (
+          report && !IS_TOSS && !sample ? (
             <IconButton label="PDF로 저장" onClick={savePdf}>
               <Printer className="size-5" />
             </IconButton>
@@ -423,20 +471,24 @@ export function ReportViewPage() {
         width="wide"
       />
       <Page width="wide" className="pb-10 print:px-0">
-        {q.isLoading && <Spinner />}
-        {q.error && <ErrorState title={t('error.notFound.title')} />}
+        {(sample ? sq.isLoading : q.isLoading) && <Spinner />}
+        {(sample ? sq.error : q.error) && <ErrorState title={t('error.notFound.title')} />}
         {report && (
           // PC: 읽기 폭(최대 800px) 본문 카드 + 오른쪽 목차. 인쇄할 때는 본문만 한 줄로 찍는다
           <div className="lg:grid lg:grid-cols-[minmax(0,50rem)_17rem] lg:items-start lg:justify-center lg:gap-8 print:block">
             <div className="lg:min-w-0 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:px-10 lg:pb-10 lg:pt-8 print:rounded-none print:border-0 print:bg-transparent print:p-0">
               <h1 className="mt-2 font-serif text-2xl font-semibold leading-snug lg:mt-0 lg:text-[2rem] lg:font-bold lg:leading-tight lg:tracking-tight">{report.title}</h1>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Badge>{TYPE_LABEL[report.type]}</Badge>
-                {report.generator === 'ai' && <Badge tone="gold">{t('result.aiBadge')}</Badge>}
-                <span className="text-xs text-ink-3">{formatDateKo(report.createdAt)} 작성</span>
-              </div>
-              {/* 토스 미니앱 첫 버전에는 PDF 저장이 없다 */}
-              <div className={IS_TOSS ? 'hidden' : 'print:hidden'}>
+              {sample && sq.data ? (
+                <SampleNotice subject={sq.data.subject} />
+              ) : (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Badge>{TYPE_LABEL[report.type]}</Badge>
+                  {report.generator === 'ai' && <Badge tone="gold">{t('result.aiBadge')}</Badge>}
+                  <span className="text-xs text-ink-3">{formatDateKo(report.createdAt)} 작성</span>
+                </div>
+              )}
+              {/* 토스 미니앱 첫 버전에는 PDF 저장이 없다. 견본은 사는 문서가 아니라 PDF 저장을 두지 않는다 */}
+              <div className={IS_TOSS || sample ? 'hidden' : 'print:hidden'}>
                 <Button variant="secondary" size="sm" className="mt-4" onClick={savePdf}>
                   <Printer className="size-4" aria-hidden />
                   PDF로 저장
@@ -536,6 +588,7 @@ export function ReportViewPage() {
               ) : (
                 rest.map((s) => <ReadingSectionCard key={s.key} section={s} />)
               )}
+              {sample && <SampleBuyCard />}
               <p className="mt-6 text-xs text-ink-3">{t('disclaimer.standard')}</p>
               {report.type === 'career_wealth' && <p className="mt-1 text-xs text-ink-3">{t('disclaimer.finance')}</p>}
               {report.generator === 'ai' && <p className="mt-1 text-xs text-ink-3">{t('disclaimer.ai')}</p>}

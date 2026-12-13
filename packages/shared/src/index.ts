@@ -484,6 +484,18 @@ export interface ReportDto {
   createdAt: string;
 }
 
+/**
+ * GET /saju/sample-report — 평생 사주분석서 견본. 예시 사주 하나로 만든 규칙 기반 본문 전체(로그인 불필요).
+ * 사기 전에 어떤 문서를 받게 되는지 보여 주려는 것이며, 실제 리포트와 같은 함수(buildSajuAnalysis)로 만든다.
+ */
+export interface SampleReportDto {
+  title: string;
+  /** 예시 사주 설명 — 어느 날 몇 시에 태어난 사람의 사주인지 */
+  subject: string;
+  sections: ReadingSection[];
+  chart: SajuChart;
+}
+
 /** GET /reports/:id/progress — 다듬는 동안 본문 없이 진행 상황만 폴링한다 */
 export type ReportProgressDto = Pick<ReportDto, 'status' | 'progress'>;
 
