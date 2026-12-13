@@ -77,6 +77,23 @@ export function AskPage() {
   const [contexts, setContexts] = useState(readChatContexts);
   const [editingContext, setEditingContext] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
+  // 하단 고정 입력 영역(추천 질문·상담 대상·입력창·안내)의 실제 높이 + 하단 탭까지의 거리.
+  // 글꼴 크기·화면 폭·오류 문구에 따라 높이가 달라지므로 재서 대화 목록 아래 여백과 스크롤 기준으로 쓴다
+  const composer = useRef<HTMLFormElement>(null);
+  const [dock, setDock] = useState(360);
+  useEffect(() => {
+    const el = composer.current;
+    if (!el) return;
+    const measure = () => setDock(Math.ceil(window.innerHeight - el.getBoundingClientRect().top) + 16);
+    measure();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  });
   const purchase = usePurchase();
   const today = todayKst();
   const ctx: StoredChatContext = (profile && contexts[profile.id]) || {};
@@ -119,7 +136,7 @@ export function AskPage() {
   const messages = [...(history.data ?? []), ...(optimistic ? [optimistic] : [])];
   useEffect(() => {
     bottom.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, send.isPending, editingContext]);
+  }, [messages.length, send.isPending, editingContext, dock]);
 
   const submit = (msg: string) => {
     const m = msg.trim();
@@ -180,7 +197,7 @@ export function AskPage() {
   return (
     <div className="flex min-h-page flex-col">
       <PageHeader title={t('ask.title')} width="wide" actions={<HeaderActions credits={false} />} />
-      <Page width="wide" className="flex-1 pb-72">
+      <Page width="wide" className="flex-1">
         <div className="mb-3">
           <AskSegment />
         </div>
@@ -290,10 +307,12 @@ export function AskPage() {
               </div>
             )}
             {/* 아래로 내릴 때 하단 고정 입력 영역(추천 질문·입력창·안내)과 하단 탭에 가리지 않게 여백을 둔다 */}
-            <div ref={bottom} className="scroll-mb-[17rem]" />
+            <div ref={bottom} style={{ scrollMarginBottom: dock }} />
+            <div aria-hidden style={{ height: dock }} />
 
             {/* 입력창 — 하단 탭 위에 고정. 위에 추천 질문·상담 대상·인기 질문, 아래에 AI 상담 안내 */}
             <form
+              ref={composer}
               className="safe-bottom fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-canvas"
               onSubmit={(e) => {
                 e.preventDefault();
