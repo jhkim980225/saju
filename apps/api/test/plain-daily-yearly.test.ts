@@ -238,3 +238,32 @@ describe('이름이 API 까지 이어진다', () => {
     expect(JSON.stringify(yearly.sections.map((s: ReadingSection) => s.paragraphs))).toContain('서윤님');
   });
 });
+
+describe('신년운세 잘 풀리는 일 — 점수 구간과 같은 말', () => {
+  it('70점 이상만 순조롭다고 하고, 보통 구간은 무난하다, 50점 아래면 앞서는 분야가 없다고 한다', () => {
+    const plainToKey: Record<string, 'wealth' | 'love' | 'career' | 'health'> = { '돈 모으기와 거래': 'wealth', '연애와 대인 관계': 'love', '일과 직장': 'career', '몸 컨디션': 'health' };
+    const seen = new Set<string>();
+    for (const chart of charts) {
+      for (const year of [2026, 2027, 2028]) {
+        const y = buildYearlyFortune(chart, year, true, null);
+        const text = y.keyPoints!.find((k) => k.label === '잘 풀리는 일')!.text;
+        const scores = y.evaluation.scores as Record<string, number>;
+        const best = Math.max(...(['wealth', 'love', 'career', 'health'] as const).map((k) => scores[k]!));
+        const key = Object.entries(plainToKey).find(([p]) => text.startsWith(p))?.[1];
+        if (text.includes('순조로운')) {
+          expect(best).toBeGreaterThanOrEqual(70);
+          seen.add('good');
+        } else if (text.includes('무난한')) {
+          expect(best).toBeGreaterThanOrEqual(50);
+          expect(best).toBeLessThan(70);
+          seen.add('even');
+        } else {
+          expect(text).toBe('두드러지게 앞서는 분야는 없어요');
+          seen.add('none');
+        }
+        if (key) expect(scores[key]).toBe(best);
+      }
+    }
+    expect(seen.has('good') || seen.has('even')).toBe(true);
+  });
+});

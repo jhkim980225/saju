@@ -997,7 +997,13 @@ export function buildYearlyFortune(chart: SajuChart, year: number, unlocked: boo
       { label: '올해의 기운', text: `${tgLabel(stg)}의 해예요` },
       {
         label: '잘 풀리는 일',
-        text: ev.scores[best] >= 50 ? `${josa(YEAR_CATEGORY_PLAIN[best].good, '이', '가')} 가장 순조로운 편이에요` : `${josa(YEAR_CATEGORY_PLAIN[best].label, '이', '가')} 상대적으로 무난한 편이에요`,
+        // 오늘의 운세와 같은 점수 구간을 쓴다: 70점 이상만 '순조롭다'고 하고, 보통 구간(50~69)은 '무난하다'고 한다
+        text:
+          ev.scores[best] >= 70
+            ? `${josa(YEAR_CATEGORY_PLAIN[best].good, '이', '가')} 가장 순조로운 편이에요`
+            : ev.scores[best] >= 50
+              ? `${josa(YEAR_CATEGORY_PLAIN[best].good, '이', '가')} 큰 기복 없이 무난한 편이에요`
+              : '두드러지게 앞서는 분야는 없어요',
       },
       { label: '조심할 것', text: ev.scores[worst] >= 70 ? '크게 조심할 일은 없어요' : YEAR_CATEGORY_PLAIN[worst].watch },
       { label: '해 볼 일', text: plain.yearTip },
