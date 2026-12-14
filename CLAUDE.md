@@ -70,6 +70,19 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 - 커밋·푸시·배포·운영 DB 변경은 요청이 있을 때만 한다.
 - 신년운세 상품은 2027년분만 있다. 2027-09-30 까지 2028년 상품과 결제창을 추가해야 한다([docs/features/reports.md](docs/features/reports.md)).
 
+## 프로젝트 스킬 (.claude/skills)
+
+반복되는 작업 절차는 스킬로 둔다. 해당 작업을 시작하기 전에 읽는다.
+
+| 스킬 | 쓰는 때 |
+|---|---|
+| `daldal-feature` | 기능·화면·API 추가나 큰 변경 |
+| `daldal-product-change` | 상품·가격·지급 권한·결제창 연결 변경 |
+| `daldal-content-writing` | 풀이·안내 문장, ko.json 문구, AI 지시문 작성 |
+| `daldal-release` | 검사 → 커밋·푸시 → 마이그레이션 → 배포 → 운영 확인 |
+| `daldal-screens-sync` | UI 변경 뒤 claude.ai 디자인 아티팩트 갱신(캡처 스크립트 포함) |
+| `daldal-docs-audit` | 문서 전체를 코드와 대조해 맞추기 |
+
 ## 문서 인덱스
 
 ### 구조와 결정
