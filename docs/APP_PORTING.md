@@ -550,6 +550,8 @@ finishPurchase(receipt)           iOS finishTransaction / Android consumePurchas
 ## 10. 아이콘 · 스플래시
 
 원본 로고: 저장소 루트 `image/달달사주_ 황금 초승달 로고.png`(남색 밤하늘 + 황금 초승달 + 붓글씨 "달달사주", 1254×1254).
+
+외부 콘솔(네이버·구글·카카오 로그인, Google Play, 토스)에 올릴 크기별 로고는 `image/app-logo/` 에 있다. 파일과 쓰는 곳은 그 폴더의 README.md 를 본다.
 여기서 잘라 낸 결과물(2026-10-16):
 
 | 파일 | 쓰임 |
