@@ -124,6 +124,7 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 | [ACCURACY_REVIEW.md](docs/ACCURACY_REVIEW.md) | 명리학 설명 정확성 점검 |
 | [PAYMENTS.md](docs/PAYMENTS.md) | 결제사·스토어 연동 절차, 웹훅, 심사 |
 | [AUTH_PUSH.md](docs/AUTH_PUSH.md) | 소셜 로그인·FCM 설정 절차 |
+| [NAVER_LOGIN_REVIEW.md](docs/NAVER_LOGIN_REVIEW.md) | 네이버 로그인 검수 신청 준비(제공 정보 활용처·적용 형태 캡처, 국외이전 입력) |
 | [ADS_ANALYTICS.md](docs/ADS_ANALYTICS.md) | 광고·분석·공유 키 발급과 이벤트 표 |
 | [APP_PORTING.md](docs/APP_PORTING.md) | Capacitor 앱 빌드·딥링크·심사 대응 |
 | [ENV_KEYS.md](docs/ENV_KEYS.md) | 환경 변수·외부 키 전체 목록 |
