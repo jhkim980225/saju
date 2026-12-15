@@ -7,7 +7,7 @@ import { useProducts } from '@/hooks/queries';
 import { t } from '@/lib/copy';
 import { targetFortuneYear, won } from '@/lib/format';
 import { IS_TOSS } from '@/lib/platform';
-import { FREE_BANNER_IMAGES, PRODUCT_CARD_IMAGES, type FreeBannerKey, type ProductCardKey } from './productCards';
+import { FREE_BANNER_IMAGES, FREE_CARD_IMAGES, GUIDE_BANNER_IMAGES, GUIDE_BANNER_KEYS, PRODUCT_CARD_IMAGES, type FreeBannerKey, type FreeCardKey, type GuideBannerKey, type ProductCardKey } from './productCards';
 import { cx } from './ui';
 
 /* ── 카드 공통 — 그림이 카드 전체를 채우고(세로 3:4), 아래쪽을 밤하늘 남색으로 덮어 그 위에 흰 글자를 올린다 ── */
@@ -89,7 +89,65 @@ export function ProductCardGrid({ title, className, limit }: { title?: string; c
           );
         })}
       </ul>
-      {cards.some((c) => PRODUCT_CARD_IMAGES[c.key]) && <p className="mt-2 text-right text-[11px] text-ink-3">{t('productCards.aiArt')}</p>}
+    </section>
+  );
+}
+
+/* ── 무료 카드 9장 — 전체 운세 아래쪽. 상품 카드와 같은 그림 카드를 3열로 작게 그리고, 가격 대신 '무료' 표시를 붙인다 ── */
+
+/**
+ * 이름은 그 화면에서 결제 없이 볼 수 있는 범위만 말한다(신년운세는 총운과 첫 두 달, 궁합은 점수와 요약,
+ * 타로는 오늘의 카드, 좋은 날 고르기는 날짜별 등급과 추천 3일). 유료 범위는 각 화면 아래의 결제 안내가 맡는다.
+ */
+export const FREE_CARDS: { key: FreeCardKey; to: string }[] = [
+  { key: 'today', to: '/today' },
+  { key: 'yearly', to: '/yearly' },
+  { key: 'compat', to: '/compatibility' },
+  { key: 'tarot', to: '/tarot' },
+  { key: 'tojeong', to: '/tojeong' },
+  { key: 'dream', to: '/dream' },
+  { key: 'zodiac', to: '/zodiac' },
+  { key: 'taekil', to: '/taekil' },
+  { key: 'manse', to: '/manse' },
+];
+
+// 토스 미니앱 첫 버전에는 타로가 없다
+const freeCards = () => FREE_CARDS.filter((c) => !(IS_TOSS && c.key === 'tarot'));
+
+/**
+ * 무료 카드 그림이 모두 준비됐는지 — 한 장이라도 없으면 전체 운세는 예전 아이콘 버튼 묶음(MoreMenu)을 그대로 쓴다.
+ * 그림 없는 남색 카드가 여러 장 늘어서는 화면을 운영에 내보내지 않으려는 것이다.
+ */
+export function freeCardArtReady(images: Partial<Record<FreeCardKey, string>> = FREE_CARD_IMAGES): boolean {
+  return freeCards().every((c) => Boolean(images[c.key]));
+}
+
+export function FreeCardGrid({ className }: { className?: string }) {
+  const titleId = useId();
+  return (
+    <section className={className} aria-labelledby={titleId}>
+      <h2 id={titleId} className="text-lg font-semibold">
+        {t('productCards.freeCards.title')}
+      </h2>
+      {/* 아홉 장이라 3열 — 상품 카드(2열)보다 작게 그려 유료·무료를 한눈에 구분한다. 좁은 칸이라 설명 줄은 두지 않고 이름이 무료 범위를 말한다 */}
+      <ul className="mt-3 grid grid-cols-3 gap-2.5" aria-label={t('productCards.freeCards.listLabel')}>
+        {freeCards().map((c) => (
+          <li key={c.key}>
+            <Link to={c.to} data-free-card={c.key} className={cx('relative block aspect-[3/4] overflow-hidden rounded-2xl text-white shadow-[0_6px_18px_rgba(6,11,36,0.16)] transition-[filter] hover:brightness-110', NIGHT_FILL)}>
+              {FREE_CARD_IMAGES[c.key] ? (
+                <img src={FREE_CARD_IMAGES[c.key]} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+              ) : (
+                <span aria-hidden className="absolute inset-x-0 top-[20%] grid place-items-center">
+                  <Moon className="size-9 text-[#f2c66d]" strokeWidth={1.3} />
+                </span>
+              )}
+              <span aria-hidden className={cx('absolute inset-0', CARD_SHADE)} />
+              <span className="absolute left-2 top-2 rounded-full bg-[#e8c47c] px-2 py-0.5 text-[11px] font-bold text-[#060b24]">{t('productCards.freeCards.tag')}</span>
+              <strong className="absolute inset-x-0 bottom-0 block px-2.5 pb-2.5 text-[13px] font-bold leading-snug break-keep [text-shadow:0_1px_6px_rgba(6,11,36,0.6)]">{t(`productCards.freeCards.items.${c.key}`, { year: targetFortuneYear() })}</strong>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -131,5 +189,35 @@ export function FreeBanners({ className }: { className?: string }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/* ── 안내 배너 2개(사주 기초·계산 방법과 검증) — 전체 운세 맨 아래. 무료 배너와 같은 모양이고 표시(tag)는 없다 ── */
+
+const GUIDE_BANNERS: { key: GuideBannerKey; to: string }[] = [
+  { key: 'basics', to: '/basics' },
+  { key: 'accuracy', to: '/accuracy' },
+];
+
+/** 안내 배너 그림 두 장이 모두 있는지 — 한 장이라도 없으면 전체 운세는 예전 한 줄 바로가기(BasicsLink·AccuracyLink)를 쓴다 */
+export function guideBannerArtReady(images: Partial<Record<GuideBannerKey, string>> = GUIDE_BANNER_IMAGES): boolean {
+  return GUIDE_BANNER_KEYS.every((k) => Boolean(images[k]));
+}
+
+export function GuideBanners({ className }: { className?: string }) {
+  return (
+    <ul className={cx('space-y-3', className)} aria-label={t('productCards.guideLabel')}>
+      {GUIDE_BANNERS.map((b) => (
+        <li key={b.key}>
+          <Link to={b.to} data-banner={b.key} className={cx('relative flex min-h-[7.5rem] overflow-hidden rounded-3xl text-white shadow-[0_8px_24px_rgba(6,11,36,0.18)] transition-[filter] hover:brightness-110', NIGHT_FILL)}>
+            {GUIDE_BANNER_IMAGES[b.key] && <img src={GUIDE_BANNER_IMAGES[b.key]} alt="" loading="lazy" decoding="async" className="absolute inset-y-0 right-0 h-full w-[62%] object-cover" style={BANNER_FADE} />}
+            <span className="relative mt-auto block w-[62%] p-4 pr-1">
+              <strong className="block text-[17px] font-bold leading-snug">{t(`menu.items.${b.key}.name`)}</strong>
+              <span className="mt-0.5 block text-[13px] leading-snug text-white/80 break-keep">{t(`menu.items.${b.key}.desc`)}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

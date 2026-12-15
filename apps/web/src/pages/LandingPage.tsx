@@ -14,11 +14,11 @@ import { Button, cx } from '@/components/ui';
 import { useProfiles } from '@/hooks/queries';
 import { t } from '@/lib/copy';
 import { pickProfile } from '@/lib/freeFortune';
-import { bizInfoCheckUrl, footerBusinessLine } from '@/lib/legal';
+import { bizInfoCheckUrl, footerBusinessRows } from '@/lib/legal';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { BirthForm } from './BirthFormPage';
 
-const BIZ_LINE = footerBusinessLine();
+const BIZ_ROWS = footerBusinessRows();
 const BIZ_CHECK_URL = bizInfoCheckUrl();
 /** '무료로 내 사주 보기' 카드 id */
 const FORM_ANCHOR = 'saju-form';
@@ -69,13 +69,31 @@ export function LandingPage() {
 
         <SajuEntryCard registered={registered} />
 
-        <Steps />
         <MoreMenu className="mt-10" />
         <Faq />
 
         <footer className="mt-12 space-y-2 border-t border-line pt-6 text-xs leading-relaxed text-ink-3">
           <p>{t('disclaimer.standard')}</p>
-          <p className="flex flex-wrap gap-x-3 gap-y-1">
+          {/* 전자상거래법상 첫 화면에 표시할 사업자 정보 — apps/web/.env 의 VITE_BIZ_* 가 있을 때만. 항목 묶음마다 줄을 바꾼다 */}
+          {BIZ_ROWS.length > 0 && (
+            <ul className="space-y-0.5">
+              {BIZ_ROWS.map((r) => (
+                <li key={r.key} className="break-keep">
+                  {r.text}
+                  {r.key === 'reg' && BIZ_CHECK_URL && (
+                    <>
+                      {' · '}
+                      <a href={BIZ_CHECK_URL} target="_blank" rel="noopener noreferrer" className="underline">
+                        {t('my.bizCheck')}
+                      </a>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* 약관·방침·환불 규정·상품 정보 링크는 맨 아래 */}
+          <p className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
             <Link to="/legal/terms" className="underline">
               {t('my.terms')}
             </Link>
@@ -89,20 +107,6 @@ export function LandingPage() {
               {t('my.productInfo')}
             </Link>
           </p>
-          {/* 전자상거래법상 첫 화면에 표시할 사업자 정보 — apps/web/.env 의 VITE_BIZ_* 가 있을 때만 */}
-          {BIZ_LINE && (
-            <p>
-              {BIZ_LINE}
-              {BIZ_CHECK_URL && (
-                <>
-                  {' · '}
-                  <a href={BIZ_CHECK_URL} target="_blank" rel="noopener noreferrer" className="underline">
-                    {t('my.bizCheck')}
-                  </a>
-                </>
-              )}
-            </p>
-          )}
         </footer>
       </Page>
       <BasicsDialog open={basics} onClose={() => setBasics(false)} />
@@ -153,36 +157,6 @@ function SajuEntryCard({ registered }: { registered: boolean }) {
       <BottomSheet open={open} onClose={() => setOpen(false)} title={t('landing.formTitle')}>
         <BirthForm variant="embedded" />
       </BottomSheet>
-    </section>
-  );
-}
-
-/** '이렇게 풀어 드려요' — 계산 → 구조 분석 → 풀이·리포트 순서와 계산 방법 공개 화면 링크 */
-function Steps() {
-  const steps = ['calc', 'analyze', 'report'] as const;
-  return (
-    <section className="mt-10" aria-labelledby="landing-steps">
-      <h2 id="landing-steps" className="text-lg font-semibold">
-        {t('landing.sectionsPreviewTitle')}
-      </h2>
-      <p className="mt-1 text-sm leading-relaxed text-ink-2">{t('landing.stepsBody')}</p>
-      <ol className="mt-3 space-y-2">
-        {steps.map((k, i) => (
-          <li key={k} className="flex items-start gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5">
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-action text-sm font-bold text-on-action" aria-hidden>
-              {i + 1}
-            </span>
-            <span>
-              <strong className="block text-[15px]">{t(`landing.steps.${k}.title`)}</strong>
-              <span className="mt-0.5 block text-sm leading-relaxed text-ink-2">{t(`landing.steps.${k}.body`)}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <Link to="/accuracy" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink">
-        {t('landing.accuracyLink')}
-        <ChevronRight className="size-4 text-gold" aria-hidden />
-      </Link>
     </section>
   );
 }

@@ -69,10 +69,21 @@ export function businessLine(b: BusinessInfo = BUSINESS, keys: BizKey[] = ['NAME
   return parts.length ? parts.join(' · ') : null;
 }
 
-/** 화면 하단 사업자 정보 줄 — 사업자 정보 뒤에 호스팅 서비스 제공자를 붙인다. 사업자 정보가 없으면 null */
-export function footerBusinessLine(b: BusinessInfo = BUSINESS): string | null {
-  const line = businessLine(b);
-  return line ? `${line} · ${HOSTING_PROVIDER}` : null;
+/**
+ * 화면 하단 사업자 정보를 줄 단위로 — 한 줄로 이으면 좁은 화면에서 주소·번호 중간이 끊겨 읽기 어렵다.
+ * 상호·대표자 / 사업자등록번호·통신판매업 신고번호 / 주소 / 이메일·전화 / 호스팅 서비스 제공자. 값이 없는 줄은 뺀다. 사업자 정보가 하나도 없으면 빈 배열.
+ * key 는 화면이 줄을 구분할 때 쓴다(예: 'reg' 줄 끝에 사업자정보 확인 링크를 붙인다).
+ */
+export function footerBusinessRows(b: BusinessInfo = BUSINESS): { key: 'name' | 'reg' | 'address' | 'contact' | 'hosting'; text: string }[] {
+  if (!businessLine(b)) return [];
+  const rows: { key: 'name' | 'reg' | 'address' | 'contact' | 'hosting'; text: string | null }[] = [
+    { key: 'name', text: businessLine(b, ['NAME', 'REPRESENTATIVE']) },
+    { key: 'reg', text: businessLine(b, ['REG_NO', 'MAIL_ORDER_NO']) },
+    { key: 'address', text: businessLine(b, ['ADDRESS']) },
+    { key: 'contact', text: businessLine(b, ['EMAIL', 'PHONE']) },
+    { key: 'hosting', text: HOSTING_PROVIDER },
+  ];
+  return rows.filter((r): r is { key: (typeof rows)[number]['key']; text: string } => Boolean(r.text));
 }
 
 /** 문의 이메일 — 서버 SUPPORT_EMAIL 이 먼저, 없으면 사업자 이메일 */

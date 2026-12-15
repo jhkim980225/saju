@@ -2,7 +2,7 @@
  * 웹 약관·처리방침 본문 — 문의처 우선순위(서버 SUPPORT_EMAIL → 사업자 이메일), 위탁·국외 이전 목록, 공지 통로 문구.
  */
 import { describe, expect, it } from 'vitest';
-import { BUSINESS, bizInfoCheckUrl, webPrivacy, webRefund, webTerms, type BusinessInfo } from '../legal';
+import { BUSINESS, HOSTING_PROVIDER, bizInfoCheckUrl, footerBusinessRows, webPrivacy, webRefund, webTerms, type BusinessInfo } from '../legal';
 
 const EMPTY: BusinessInfo = { ...BUSINESS, NAME: '', REPRESENTATIVE: '', REG_NO: '', MAIL_ORDER_NO: '', ADDRESS: '', EMAIL: '', PHONE: '', PRIVACY_OFFICER: '' };
 const text = (body: string[]) => body.join('\n');
@@ -67,6 +67,23 @@ describe('청약 철회·환불 규정', () => {
     expect(refund).toContain(terms.find((p) => p.startsWith('제6조')));
     expect(refund.some((p) => p.startsWith('제4조') || p.startsWith('제7조'))).toBe(false);
     expect(text(refund)).toContain('이메일(help@example.com)');
+  });
+});
+
+describe('화면 하단 사업자 정보 줄', () => {
+  it('항목 묶음마다 한 줄씩 나누고, 값이 없는 줄은 뺀다', () => {
+    const rows = footerBusinessRows({ ...EMPTY, NAME: '예시상사', REPRESENTATIVE: '홍길동', REG_NO: '123-45-67890', ADDRESS: '서울특별시 예시구 예시로 1', EMAIL: 'help@example.com' });
+    expect(rows).toEqual([
+      { key: 'name', text: '상호 예시상사 · 대표자 홍길동' },
+      { key: 'reg', text: '사업자등록번호 123-45-67890' },
+      { key: 'address', text: '주소 서울특별시 예시구 예시로 1' },
+      { key: 'contact', text: '이메일 help@example.com' },
+      { key: 'hosting', text: HOSTING_PROVIDER },
+    ]);
+  });
+
+  it('사업자 정보가 하나도 없으면 호스팅 줄도 내지 않는다', () => {
+    expect(footerBusinessRows(EMPTY)).toEqual([]);
   });
 });
 

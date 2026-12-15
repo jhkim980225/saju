@@ -10,9 +10,20 @@ for (const [path, url] of Object.entries(files)) byKey[path.replace(/^.*\/|\.[a-
 
 export type ProductCardKey = 'mini' | 'yearly' | 'love' | 'compat' | 'wealth' | 'lifetime' | 'tarot' | 'taekil';
 export type FreeBannerKey = 'ask' | 'today';
+/** 전체 운세의 무료 카드 — 그림 파일은 `free-<키>.webp`(세로 3:4, 768×1024). 규칙·장면: docs/FREE_CARD_ART.md */
+export type FreeCardKey = 'today' | 'yearly' | 'compat' | 'tarot' | 'tojeong' | 'dream' | 'zodiac' | 'taekil' | 'manse';
+export const FREE_CARD_KEYS: FreeCardKey[] = ['today', 'yearly', 'compat', 'tarot', 'tojeong', 'dream', 'zodiac', 'taekil', 'manse'];
 
 /** 상품 카드 그림(세로 3:4) */
 export const PRODUCT_CARD_IMAGES = byKey as Partial<Record<ProductCardKey, string>>;
+
+/** 무료 카드 그림(세로 3:4) — 상품 카드와 키가 겹치므로(yearly·compat·tarot·taekil) 파일 이름에 `free-` 를 붙인다 */
+export const FREE_CARD_IMAGES: Partial<Record<FreeCardKey, string>> = Object.fromEntries(FREE_CARD_KEYS.map((k) => [k, byKey[`free-${k}`]]));
+
+/** 전체 운세 아래쪽 안내 배너(사주 기초·계산 방법과 검증) — 그림 파일은 `guide-<키>.webp`(가로 2:1, 주인공은 오른쪽 절반) */
+export type GuideBannerKey = 'basics' | 'accuracy';
+export const GUIDE_BANNER_KEYS: GuideBannerKey[] = ['basics', 'accuracy'];
+export const GUIDE_BANNER_IMAGES: Partial<Record<GuideBannerKey, string>> = Object.fromEntries(GUIDE_BANNER_KEYS.map((k) => [k, byKey[`guide-${k}`]]));
 
 /** 무료 배너 그림(가로 2:1) */
 export const FREE_BANNER_IMAGES = byKey as Partial<Record<FreeBannerKey, string>>;

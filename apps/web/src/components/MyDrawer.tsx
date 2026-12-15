@@ -14,7 +14,7 @@ import { relationText, SOCIAL_PROVIDER_LABEL, type SocialProvider, type UserDto 
 import { useProfiles, useWallet } from '@/hooks/queries';
 import { useLogout } from '@/hooks/useLogout';
 import { honorOf, t } from '@/lib/copy';
-import { bizInfoCheckUrl, footerBusinessLine } from '@/lib/legal';
+import { bizInfoCheckUrl, footerBusinessRows } from '@/lib/legal';
 import { IS_TOSS } from '@/lib/platform';
 import { isMember, useSession } from '@/lib/session';
 import { useSheetHistory } from '@/lib/tossBridge';
@@ -23,7 +23,7 @@ import { cx } from './ui';
 /** 이용권 화면에서 질문권 묶음의 위치 — 머리말 질문권 알약과 이 패널의 '질문권 사러 가기'가 /store#credits 로 가고, StorePage 가 이 id 로 스크롤한다 */
 export const CREDITS_ANCHOR = 'credits';
 
-const BIZ_LINE = footerBusinessLine();
+const BIZ_ROWS = footerBusinessRows();
 const BIZ_CHECK_URL = bizInfoCheckUrl();
 
 /** 패널 안에서 Tab 으로 오갈 수 있는 요소 */
@@ -302,7 +302,15 @@ function DrawerFooter() {
         )}
       </ul>
       {/* 사업자 정보 — apps/web/.env 의 VITE_BIZ_* 가 있을 때만(첫 화면 바닥글과 같은 값) */}
-      {BIZ_LINE && <p className="mt-3">{BIZ_LINE}</p>}
+      {BIZ_ROWS.length > 0 && (
+        <ul className="mt-3 space-y-0.5">
+          {BIZ_ROWS.map((r) => (
+            <li key={r.key} className="break-keep">
+              {r.text}
+            </li>
+          ))}
+        </ul>
+      )}
     </footer>
   );
 }

@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { AccuracyLink, BasicsLink, FortuneDirectory, MoreMenu, RelatedLinks } from '@/components/MoreMenu';
-import { ProductCardGrid } from '@/components/ProductCardGrid';
+import { FreeCardGrid, freeCardArtReady, GuideBanners, guideBannerArtReady, ProductCardGrid } from '@/components/ProductCardGrid';
 import { TaekilEntryCard } from '@/components/TaekilEntryCard';
 import { Card, IconButton, PageHeader, Spinner, TextInput, cx, type PageWidth } from '@/components/ui';
 import { useConfig } from '@/hooks/queries';
@@ -34,7 +34,7 @@ function BackHeader({ title, width = 'medium' }: { title: string; width?: PageWi
 }
 
 /**
- * 전체 운세 — 위쪽에 첫 화면과 같은 그림 상품 카드 격자, 아래에 첫 화면·오늘 탭 아래와 같은 버튼 묶음.
+ * 전체 운세 — 위쪽에 첫 화면과 같은 그림 상품 카드 격자, 아래에 무료 카드 격자(그림이 모두 준비되기 전에는 첫 화면·오늘 탭 아래와 같은 버튼 묶음)와 안내 배너 두 개(그림이 없으면 한 줄 바로가기).
  * 아래 lg: 블록(묶음별 4열 카드)은 PC 도 모바일 틀을 쓰게 된 뒤로 보이지 않는다(docs/decisions/2026-12-mobile-frame.md).
  */
 export function MenuPage() {
@@ -44,9 +44,16 @@ export function MenuPage() {
       <Page width="wide">
         <div className="lg:hidden">
           <ProductCardGrid className="mt-4" />
-          <MoreMenu title="무엇을 볼까요?" className="mt-9" />
-          <BasicsLink className="mt-6" />
-          <AccuracyLink className="mt-2" />
+          {/* 무료 카드 그림 9장이 모두 있으면 그림 카드로, 아직이면 예전 아이콘 버튼 묶음으로 */}
+          {freeCardArtReady() ? <FreeCardGrid className="mt-9" /> : <MoreMenu title="무엇을 볼까요?" className="mt-9" />}
+          {guideBannerArtReady() ? (
+            <GuideBanners className="mt-6" />
+          ) : (
+            <>
+              <BasicsLink className="mt-6" />
+              <AccuracyLink className="mt-2" />
+            </>
+          )}
         </div>
         <div className="hidden lg:block">
           <p className="text-base text-ink-2">{t('menu.intro')}</p>
