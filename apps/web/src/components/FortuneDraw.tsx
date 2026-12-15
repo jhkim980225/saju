@@ -5,12 +5,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { qk, useProfiles } from '@/hooks/queries';
 import { api } from '@/lib/api';
-import type { BirthDraft } from '@/lib/birth';
+import { draftProfileFields, sameBirth } from '@/lib/birth';
+import { deviceDraft } from '@/lib/deviceDraft';
 import { t } from '@/lib/copy';
 import { todayKst } from '@/lib/format';
 import { draftOwner, drawFromDaily, saveDraw, todaysDraw, type DrawRecord } from '@/lib/fortuneDraw';
 import { pickProfile } from '@/lib/freeFortune';
-import { useSession } from '@/lib/session';
+import { isMember, useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { BirthForm } from '@/pages/BirthFormPage';
 import { BottomSheet } from './BottomSheet';
@@ -27,7 +28,8 @@ type Phase = 'idle' | 'shaking' | 'rising' | 'open';
 
 const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const readDraft = () => storage.getJSON<BirthDraft>(STORAGE_KEYS.birthDraft);
+// 회원은 계정에 저장한 사주만 쓴다 — 기기에 남은 입력값은 가입하지 않은 방문자·게스트에게만 쓴다(lib/deviceDraft.ts)
+const readDraft = deviceDraft;
 
 /** 지금 이 기기의 사람 — 저장해 둔 운세가 같은 사람의 것인지 가릴 때 쓴다 */
 function currentOwner() {
@@ -39,6 +41,8 @@ function currentOwner() {
  * 첫 화면 '오늘의 운세 뽑기' — 점통(버튼)을 누르면 흔들린 뒤 점대 하나가 올라오고 오늘의 운세 요약 카드가 펼쳐진다.
  * - 저장한 사주(프로필) → 이 기기에 입력해 둔 생년월일 순서로 오늘의 운세(/fortune/daily)를 오늘의 운세 화면과 같은 쿼리 키로 불러
  *   점수·등급·한 줄·행운의 숫자·색·물건을 보여 주고, '운세 더보기'로 /today 에 넘긴다(캐시를 함께 쓴다).
+ * - 로그인한 회원은 저장한 사주만 쓴다. 기기에 입력값이 남아 있어도 저장한 사주가 없으면 '사주가 없는' 것으로 본다.
+ *   회원이 팝업에서 넣은 생년월일은 계정의 내 사주로 저장한 뒤 뽑는다(기기 입력값은 남기지 않는다).
  * - 사주가 없으면 짧게 흔든 뒤 그 자리에서 사주 입력 팝업을 연다(이때는 서버를 부르지 않는다). 팝업에서 생년월일을 넣고 누르면
  *   입력값을 이 기기에 저장하고(birthDraft) 팝업을 닫은 뒤 바로 점대를 뽑아 오늘의 운세 카드를 펼친다. 화면을 옮기지 않는다.
  * - 하루에 한 번: 같은 날(KST) 다시 누르면 저장해 둔 결과를 그대로 보여 주고, 화면을 다시 열어도 펼친 채로 보여 준다.
@@ -224,10 +228,25 @@ export function FortuneDraw({ className, inHero = false, onRegistered }: { class
           variant="embedded"
           idPrefix="draw-"
           submitText={t('fortuneDraw.formSubmit')}
-          onAnonymousSubmit={() => {
+          onAnonymousSubmit={(entered) => {
             setFormOpen(false);
-            onRegistered?.();
-            void draw(true);
+            void (async () => {
+              if (isMember(useSession.getState().user)) {
+                // 회원 — 방금 넣은 값을 계정의 내 사주로 저장한다. 같은 출생 정보가 이미 있으면 다시 만들지 않는다
+                try {
+                  const list = await qc.fetchQuery({ queryKey: qk.profiles, queryFn: api.profiles, staleTime: 0 });
+                  if (!list.some((p) => sameBirth(p.birth, entered.dto))) await api.createProfile({ ...draftProfileFields(entered.form.name, list), birth: entered.dto });
+                  storage.remove(STORAGE_KEYS.birthDraft);
+                  await qc.invalidateQueries({ queryKey: qk.profiles });
+                } catch {
+                  if (alive.current) setFailed(true);
+                  return;
+                }
+              }
+              if (!alive.current) return;
+              onRegistered?.();
+              void draw(true);
+            })();
           }}
         />
       </BottomSheet>

@@ -22,7 +22,7 @@ import { useProducts, useProfiles } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { api } from '@/lib/api';
 import { track } from '@/lib/analytics';
-import type { BirthDraft } from '@/lib/birth';
+import { deviceDraft } from '@/lib/deviceDraft';
 import { t } from '@/lib/copy';
 import { isoDate, targetFortuneYear, todayKst, weekdayOf, won } from '@/lib/format';
 import { zodiacPath } from '@/lib/freeFortune';
@@ -57,7 +57,8 @@ export function TodayPage() {
   // 출석 체크 — 이 화면을 열면 하루에 한 번 자동으로 출석한다(사주 입력 전이어도 센다). 카드는 운세 본문과 함께 보인다
   const attendance = useAttendance(gate.ready);
   const profiles = useProfiles();
-  const draft = storage.getJSON<BirthDraft>(STORAGE_KEYS.birthDraft);
+  // 회원은 저장한 사주만 — 기기에 남은 입력값은 가입하지 않은 방문자·게스트에게만 쓴다
+  const draft = deviceDraft();
   const list = profiles.data ?? [];
   const activeId = storage.get(STORAGE_KEYS.activeProfile);
   const [profileId, setProfileId] = useState<string | undefined>(undefined);

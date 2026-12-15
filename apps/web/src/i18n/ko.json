@@ -617,6 +617,11 @@
   "my": {
     "savedProfiles": "저장한 사주",
     "addProfile": "사주 추가하기",
+    "selfSlot": {
+      "title": "나(본인)",
+      "body": "내 사주를 저장하면 오늘의 운세와 사주 풀이를 바로 볼 수 있어요.",
+      "cta": "등록하기"
+    },
     "payments": "결제 내역",
     "shortcuts": "바로 가기",
     "notifications": "알림 설정",

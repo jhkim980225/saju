@@ -14,7 +14,7 @@ import { useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { FortuneDraw } from '../FortuneDraw';
 
-const mocks = vi.hoisted(() => ({ profiles: vi.fn(), dailyByProfile: vi.fn(), dailyByBirth: vi.fn() }));
+const mocks = vi.hoisted(() => ({ profiles: vi.fn(), dailyByProfile: vi.fn(), dailyByBirth: vi.fn(), createProfile: vi.fn() }));
 vi.mock('@/lib/api', async (orig) => {
   const real = await orig<typeof import('@/lib/api')>();
   return { ...real, api: { ...real.api, ...mocks } };
@@ -171,6 +171,40 @@ describe('FortuneDraw', () => {
     expect(screen.getByText('하준님의 오늘')).toBeTruthy();
     expect(mocks.dailyByBirth).toHaveBeenCalledWith(draft.dto, todayKst().iso, '하준');
     expect(screen.getByRole('link', { name: /운세 더보기/ })).toHaveAttribute('href', '/today');
+  });
+
+  it('로그인한 회원은 기기에 입력값이 남아 있어도 저장한 사주가 없으면 팝업을 연다 — 남의 입력값으로 뽑지 않는다', async () => {
+    useSession.setState({ accessToken: 't', refreshToken: 'r', user: member });
+    storage.setJSON(STORAGE_KEYS.birthDraft, draft);
+    mocks.profiles.mockResolvedValue([]);
+    renderDraw();
+    await waitFor(() => expect(screen.getByText(/생년월일을 넣으면/)).toBeTruthy());
+    fireEvent.click(drawButton());
+    expect(await screen.findByRole('dialog', { name: '내 사주 입력하기' })).toBeTruthy();
+    expect(mocks.dailyByBirth).not.toHaveBeenCalled();
+  });
+
+  it('회원이 팝업에서 사주를 넣으면 계정의 내 사주로 저장한 뒤 그 사주로 뽑고, 기기 입력값은 남기지 않는다', async () => {
+    useSession.setState({ accessToken: 't', refreshToken: 'r', user: member });
+    mocks.profiles.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue([profile]);
+    mocks.createProfile.mockResolvedValue(profile);
+    mocks.dailyByProfile.mockResolvedValue(daily('차분히 정리하기 좋은 날이에요'));
+    const user = userEvent.setup();
+    renderDraw();
+    await waitFor(() => expect(screen.getByText(/생년월일을 넣으면/)).toBeTruthy());
+    await user.click(drawButton());
+    const dialog = await screen.findByRole('dialog', { name: '내 사주 입력하기' });
+    await user.click(within(dialog).getByRole('radio', { name: '여성' }));
+    await user.type(dialog.querySelector('#draw-birthDate') as HTMLInputElement, '19950314');
+    await user.click(within(dialog).getByRole('button', { name: '시간을 몰라요' }));
+    await user.click(within(dialog).getByRole('button', { name: '오늘의 운세 보기' }));
+    const card = await screen.findByRole('article');
+    expect(within(card).getByText('차분히 정리하기 좋은 날이에요')).toBeTruthy();
+    expect(mocks.createProfile).toHaveBeenCalledWith(expect.objectContaining({ relation: 'self', birth: expect.objectContaining({ year: 1995, month: 3, day: 14, gender: 'female' }) }));
+    expect(mocks.dailyByBirth).not.toHaveBeenCalled();
+    expect(mocks.dailyByProfile).toHaveBeenCalledWith('p1', todayKst().iso);
+    expect(storage.getJSON(STORAGE_KEYS.birthDraft)).toBeNull();
+    expect(storage.getJSON<DrawRecord>(FORTUNE_DRAW_KEY)).toMatchObject({ kind: 'profile' });
   });
 
   it('서버에 닿지 못하면 숫자를 만들지 않고 다시 누르게 안내한다', async () => {

@@ -22,6 +22,7 @@ import { isMember, useSession } from '@/lib/session';
 import { startSocial } from '@/lib/socialLogin';
 import { useTheme, type ThemeMode } from '@/lib/theme';
 import { useGoBack } from '@/hooks/useGoBack';
+import { clearDeviceSaju } from '@/lib/deviceDraft';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -62,6 +63,7 @@ export function SettingsPage() {
     mutationFn: () => api.deleteMe(),
     onSuccess: () => {
       clear();
+      clearDeviceSaju();
       qc.clear();
       toast('탈퇴했어요. 그동안 이용해 주셔서 고마워요.');
       navigate('/', { replace: true });

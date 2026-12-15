@@ -126,3 +126,13 @@ test('액세스 토큰이 만료돼도 refresh token 으로 자동 갱신해 화
   expect(stored.accessToken).not.toBe('expired.invalid.token');
   expect(stored.refreshToken).not.toBe(tokens.refreshToken); // 회전
 });
+
+// 질문권은 계정에 쌓이는 것이라 로그인 전에는 보여 주지 않는다(2026-12-15 운영자 지적)
+test('로그인 전 마이: 질문권 칸과 출석 보상 안내가 없고 로그인·가입 안내만 보인다', async ({ page }) => {
+  await page.goto('/my');
+  await expect(page.getByRole('button', { name: '로그인', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '가입하기' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '저장한 사주 (0)' })).toBeVisible();
+  await expect(page.getByText('AI 상담 질문권')).toHaveCount(0);
+  await expect(page.getByText('오늘의 운세를 7일 연속으로 보면 질문권 1회를 무료로 받아요.')).toHaveCount(0);
+});

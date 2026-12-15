@@ -9,7 +9,8 @@ import { ShareSheet } from '@/components/ShareSheet';
 import { Badge, Button, Card, Chip, ErrorState, Field, IconButton, PageHeader, Segmented, Spinner, TextInput, cx } from '@/components/ui';
 import { useProfiles } from '@/hooks/queries';
 import { ApiError } from '@/lib/api';
-import { formatDateDigits, type BirthDraft } from '@/lib/birth';
+import { formatDateDigits } from '@/lib/birth';
+import { deviceDraft } from '@/lib/deviceDraft';
 import { honorOf, t } from '@/lib/copy';
 import { useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
@@ -61,7 +62,8 @@ export function TojeongPage() {
   const profiles = useProfiles();
   const list = profiles.data ?? [];
   const settled = !token || profiles.isFetched || profiles.isError;
-  const draft = useMemo(() => storage.getJSON<BirthDraft>(STORAGE_KEYS.birthDraft), []);
+  // 회원은 저장한 사주만 — 기기에 남은 입력값은 가입하지 않은 방문자·게스트에게만 쓴다
+  const draft = useMemo(() => deviceDraft(), []);
   const saved = useMemo(() => storage.getJSON<TojeongBirthDto>(TOJEONG_BIRTH_KEY), []);
 
   const [chosen, setChosen] = useState<Source | null>(null);

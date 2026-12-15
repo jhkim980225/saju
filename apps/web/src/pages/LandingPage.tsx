@@ -15,7 +15,8 @@ import { useProfiles } from '@/hooks/queries';
 import { t } from '@/lib/copy';
 import { pickProfile } from '@/lib/freeFortune';
 import { bizInfoCheckUrl, footerBusinessRows } from '@/lib/legal';
-import { STORAGE_KEYS, storage } from '@/lib/storage';
+import { deviceDraft } from '@/lib/deviceDraft';
+import { isMember, useSession } from '@/lib/session';
 import { BirthForm } from './BirthFormPage';
 
 const BIZ_ROWS = footerBusinessRows();
@@ -120,13 +121,16 @@ export function LandingPage() {
  * - 저장한 사주가 있으면(회원): '내 사주 풀이 보기' → /saju
  * - 이 기기에 입력해 둔 생년월일이 있으면: '내 사주 풀이 보기' → /result (다시 입력하지 않는다), 아래에 '다른 생년월일로 보기'(팝업)
  * - 둘 다 없으면: '내 사주 입력하기'(팝업)
+ * - 로그인한 회원은 기기 입력값을 쓰지 않는다. 저장한 사주가 없으면 '내 사주 입력하기'가 사주 저장 화면(/profiles/new)으로 간다
  */
 function SajuEntryCard({ registered }: { registered: boolean }) {
   const [open, setOpen] = useState(false);
   const profiles = useProfiles();
   const hasProfile = Boolean(profiles.data && pickProfile(profiles.data));
   // registered 가 바뀌면 다시 그려지며 저장소를 새로 읽는다
-  const hasDraft = registered || Boolean(storage.getJSON(STORAGE_KEYS.birthDraft));
+  const member = useSession((s) => isMember(s.user));
+  // 회원은 저장한 사주만 본다 — 기기에 남은 입력값으로 '내 사주 풀이 보기'를 띄우지 않는다
+  const hasDraft = !member && (registered || Boolean(deviceDraft()));
   const linkClass = 'flex h-14 w-full items-center justify-center rounded-full bg-action px-6 text-[17px] font-semibold text-on-action hover:opacity-85';
   return (
     <section id={FORM_ANCHOR} aria-labelledby="landing-form-title" className="mt-9 scroll-mt-4 rounded-3xl border border-line bg-surface p-5 shadow-[0_12px_40px_rgba(3,6,18,0.10)]">
@@ -148,6 +152,10 @@ function SajuEntryCard({ registered }: { registered: boolean }) {
               {t('landing.formOther')}
             </button>
           </>
+        ) : member ? (
+          <Link to="/profiles/new?save=1&relation=self&next=/saju" className={linkClass}>
+            {t('landing.formCta')}
+          </Link>
         ) : (
           <Button block size="lg" onClick={() => setOpen(true)}>
             {t('landing.formCta')}

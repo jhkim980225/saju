@@ -9,6 +9,7 @@ import { Button, Field, IconButton, PageHeader, Spinner, TextInput } from '@/com
 import { qk, useConfig } from '@/hooks/queries';
 import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { track } from '@/lib/analytics';
+import { adoptDeviceDraft } from '@/lib/deviceDraft';
 import { t } from '@/lib/copy';
 import { isInAppBrowser } from '@/lib/platform';
 import { storage } from '@/lib/storage';
@@ -297,6 +298,7 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
           ? await api.login({ email, password })
           : await api.signup({ email, password, nickname: nickname || undefined, marketingConsent: marketing, ...(verifyRequired && verificationToken ? { emailVerificationToken: verificationToken } : {}) });
       setTokens(tokens);
+      await adoptDeviceDraft();
       rememberLogin('email');
       track(mode === 'login' ? 'login' : 'signup', { method: 'email' });
       await qc.invalidateQueries();
@@ -515,6 +517,7 @@ export function OAuthCallbackPage() {
       .oauthCallback(provider!, body)
       .then(async (tokens) => {
         setTokens(tokens);
+        await adoptDeviceDraft();
         rememberLogin(provider as SocialProvider);
         // 소셜로 처음 가입했으면 가입 전환(signup)으로 센다(서버가 isNewUser 로 알려 준다)
         track(tokens.isNewUser ? 'signup' : 'login', { method: provider });

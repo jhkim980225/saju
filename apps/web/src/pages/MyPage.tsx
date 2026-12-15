@@ -91,14 +91,15 @@ export function MyPage() {
               </div>
             </div>
           )}
-          {!IS_TOSS && wallet.data && (
+          {/* 질문권은 계정에 쌓이는 것이라 회원에게만 보여 준다(토스는 토스 계정으로 자동 로그인) — 로그인 전에는 로그인·가입 안내만 둔다 */}
+          {!IS_TOSS && member && wallet.data && (
             <Link to="/my/payments" className="mt-4 flex items-center justify-between rounded-xl bg-subtle px-4 py-3 text-sm lg:mt-5 lg:py-4 lg:text-[15px]">
               <span>AI 상담 질문권</span>
               <span className="tabular font-semibold lg:text-lg">{wallet.data.credits}회</span>
             </Link>
           )}
           {/* 출석 보상 안내 — 오늘의 운세를 7일 연속으로 열면 무상 질문권 1회(docs/features/attendance.md) */}
-          {!IS_TOSS && wallet.data && (
+          {!IS_TOSS && member && wallet.data && (
             <Link to="/today" className="mt-2 block text-xs leading-relaxed text-ink-3 hover:text-ink-2">
               {t('attendance.myHint')}
             </Link>
@@ -114,6 +115,18 @@ export function MyPage() {
               + {t('my.addProfile')}
             </Link>
           </div>
+          {/* 내 사주(본인)가 아직 없으면 맨 위에 자리를 보여 준다 — 오늘의 운세·사주 풀이·점통이 모두 이 사주를 쓴다 */}
+          {profiles.data && !profiles.data.some((p) => p.isPrimary || p.relation === 'self') && (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl border border-dashed border-line-strong px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{t('my.selfSlot.title')}</p>
+                <p className="mt-0.5 text-sm leading-relaxed text-ink-3">{t('my.selfSlot.body')}</p>
+              </div>
+              <Link to="/profiles/new?save=1&relation=self&next=/my" className="shrink-0 rounded-full bg-action px-4 py-2 text-sm font-semibold text-on-action hover:opacity-85">
+                {t('my.selfSlot.cta')}
+              </Link>
+            </div>
+          )}
           {profiles.data && profiles.data.length === 0 && <p className="mt-3 text-sm text-ink-3">{t('empty.savedProfiles.body')}</p>}
           <ul className="mt-3 divide-y divide-line lg:mt-4">
             {profiles.data?.map((p) => (

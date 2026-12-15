@@ -14,7 +14,7 @@ import {
 } from '@saju/shared';
 import { useProfiles } from '@/hooks/queries';
 import { api } from './api';
-import type { BirthDraft } from './birth';
+import { deviceDraft } from './deviceDraft';
 import { useSession } from './session';
 import { STORAGE_KEYS, storage } from './storage';
 
@@ -57,14 +57,14 @@ export function pickProfile(list: ProfileDto[]): ProfileDto | undefined {
 }
 
 /**
- * 내 띠·내 별자리 — 저장한 사주(대표·선택 프로필)가 있으면 그것으로, 없으면 이 기기에 입력해 둔 생년월일로.
+ * 내 띠·내 별자리 — 저장한 사주(대표·선택 프로필)가 있으면 그것으로, 없으면 이 기기에 입력해 둔 생년월일로(회원은 저장한 사주만).
  * 띠는 사주와 같은 입춘 기준(프로필의 zodiac), 별자리는 양력 생일 기준(음력이면 서버에서 양력으로 바꾼 날짜).
  */
 export function useOwnSigns(): { animal: ZodiacAnimal | null; sign: StarSign | null; name: string | null; loading: boolean } {
   const token = useSession((s) => s.accessToken);
   const profiles = useProfiles();
   const profile = pickProfile(profiles.data ?? []);
-  const draft = profile || (token && !profiles.isFetched) ? null : storage.getJSON<BirthDraft>(STORAGE_KEYS.birthDraft);
+  const draft = profile || (token && !profiles.isFetched) ? null : deviceDraft();
 
   // 음력 프로필·입력해 둔 생년월일은 원국 계산으로 양력 날짜와 입춘 기준 띠를 얻는다
   const needChart = Boolean((profile && profile.birth.calendar === 'lunar') || (!profile && draft));
