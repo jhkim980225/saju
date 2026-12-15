@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, ChevronDown, Loader2, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, Loader2 } from 'lucide-react';
 import { Suspense, lazy, useEffect, useId, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { BirthInput } from '@saju/core';
@@ -11,7 +11,7 @@ import { BasicsLink } from '@/components/MoreMenu';
 import { Button, Chip, Field, IconButton, PageHeader, Segmented, TextInput, cx } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { track } from '@/lib/analytics';
-import { CITIES, EMPTY_FORM, HOUR_RANGES, REQUIRED_FIELDS, cityById, formatDateDigits, formatTimeDigits, previewInput, profileToForm, requiredProgress, validateBirthForm, type BirthDraft, type BirthFormState, type FormErrors } from '@/lib/birth';
+import { EMPTY_FORM, HOUR_RANGES, REQUIRED_FIELDS, cityById, formatDateDigits, formatTimeDigits, previewInput, profileToForm, requiredProgress, validateBirthForm, type BirthDraft, type BirthFormState, type FormErrors } from '@/lib/birth';
 import { t } from '@/lib/copy';
 import { targetFortuneYear } from '@/lib/format';
 import { ensureSession } from '@/lib/session';
@@ -38,11 +38,12 @@ export function BirthFormPage() {
 }
 
 /**
- * 사주 입력 폼 — 다른 사주 서비스처럼 이름 → 성별 → 생년월일 → 시간 → 출생지 순서로 짧게.
+ * 사주 입력 폼 — 이름 → 성별 → 생년월일 → 시간 순서로 짧게. 태어난 곳은 묻지 않는다(2026-12-15 운영자 결정, 서울 경도 기준으로 계산.
+ *   예전에 다른 도시로 저장한 사주는 수정해도 그 도시를 그대로 둔다 — form.cityId 는 남아 있다).
  * - page: 입력 화면. 위에 제목·필수 항목 수, 아래에 고정 버튼
  * - embedded: 첫 화면에 바로 넣는 폼(비회원). 버튼이 폼 안에 있다
  * - banner: PC 오늘 화면(사주 입력 전)의 남색 배너 안에 넣는 짧은 폼 — 양력 생년월일·시간·성별만 받고,
- *   검증·저장은 다른 모드와 같은 submit 을 쓴다. 음력·출생지는 '내 사주 입력하기'(전체 입력 화면)로 보낸다
+ *   검증·저장은 다른 모드와 같은 submit 을 쓴다. 음력은 '내 사주 입력하기'(전체 입력 화면)로 보낸다
  * 팝업 안에 넣을 때(첫 화면 '오늘의 운세 뽑기'): variant='embedded' 에 idPrefix(같은 화면의 다른 폼과 id 가 겹치지 않게),
  * onAnonymousSubmit(입력값을 이 기기에 저장한 뒤 /confirm 으로 가지 않고 부른다), submitText(버튼 문구)를 준다
  */
@@ -81,7 +82,6 @@ export function BirthForm({
   const [errors, setErrors] = useState<FormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [citySheet, setCitySheet] = useState(false);
   const [hourSheet, setHourSheet] = useState(false);
   /** 저장 전 확인 창에 보여 줄 입력값 */
   const [confirming, setConfirming] = useState<BirthDto | null>(null);
@@ -287,13 +287,6 @@ export function BirthForm({
         </Suspense>
       )}
 
-      <Field label={t('form.birthPlace.label')} helper={t('form.birthPlace.fieldHelper')}>
-        <button type="button" onClick={() => setCitySheet(true)} className="flex h-13 w-full items-center justify-between rounded-xl border border-line-strong bg-surface px-4 text-left text-base">
-          {city.name}
-          <ChevronDown className="size-5 text-ink-3" aria-hidden />
-        </button>
-      </Field>
-
       {page && (
         <div>
           <button type="button" onClick={() => setAdvanced((v) => !v)} aria-expanded={advanced} className="flex items-center gap-1 text-[15px] font-medium text-ink-2">
@@ -355,7 +348,8 @@ export function BirthForm({
     ['생년월일', `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')} (${d.calendar === 'lunar' ? (d.isLeapMonth ? '음력, 윤달' : '음력') : '양력'})`],
     ['태어난 시간', d.hour === null || d.hour === undefined ? '모름' : `${String(d.hour).padStart(2, '0')}:${String(d.minute ?? 0).padStart(2, '0')}`],
     ['성별', d.gender === 'male' ? t('form.gender.male') : t('form.gender.female')],
-    ['태어난 곳', city.name],
+    // 예전에 서울이 아닌 도시로 저장한 사주만 — 새로 넣는 사주는 태어난 곳을 묻지 않는다
+    ...(form.cityId !== 'seoul' ? [['태어난 곳', city.name] as [string, string]] : []),
   ];
 
   const sheets = (
@@ -392,7 +386,6 @@ export function BirthForm({
           </div>
         )}
       </BottomSheet>
-      <CitySheet open={citySheet} onClose={() => setCitySheet(false)} value={form.cityId} onPick={(id) => set('cityId', id)} />
       <BottomSheet open={hourSheet} onClose={() => setHourSheet(false)} title={t('form.birthTime.rangeSheetTitle')}>
         <p className="text-sm text-ink-2">{t('form.birthTime.rangeSheetHelper')}</p>
         <ul className="mt-3 divide-y divide-line">
@@ -577,47 +570,7 @@ function FormGuide() {
           ))}
         </dl>
       </section>
-      <section className="rounded-3xl border border-line bg-surface p-7" aria-labelledby="form-guide-place">
-        <h2 id="form-guide-place" className="text-lg font-bold">
-          {t('form.birthPlace.label')}
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-ink-2">{t('form.birthPlace.helper')}</p>
-      </section>
       <BasicsLink />
     </aside>
-  );
-}
-
-function CitySheet({ open, onClose, value, onPick }: { open: boolean; onClose: () => void; value: string; onPick: (id: string) => void }) {
-  const [q, setQ] = useState('');
-  const list = useMemo(() => CITIES.filter((c) => c.name.includes(q.trim())), [q]);
-  return (
-    <BottomSheet open={open} onClose={onClose} title={t('form.birthPlace.label')}>
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-ink-3" aria-hidden />
-        <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('form.birthPlace.placeholder')} className="pl-10" aria-label={t('form.birthPlace.placeholder')} />
-      </div>
-      {list.length === 0 && <p className="py-6 text-center text-sm text-ink-3">{t('form.birthPlace.searchEmpty')}</p>}
-      <ul className="mt-2 divide-y divide-line">
-        {list.map((c, i) => (
-          <li key={c.id}>
-            {c.abroad && !list[i - 1]?.abroad && <p className="pt-4 text-xs font-semibold text-ink-3">{t('form.birthPlace.abroad')}</p>}
-            <button
-              type="button"
-              className={cx('flex w-full items-center justify-between py-3.5 text-left text-[15px]', c.id === value && 'font-semibold')}
-              onClick={() => {
-                onPick(c.id);
-                onClose();
-              }}
-            >
-              {c.name}
-              <span className="tabular text-xs text-ink-3">
-                {c.longitude.toFixed(2)}° {c.abroad ? `· ${c.timeZone}` : ''}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </BottomSheet>
   );
 }

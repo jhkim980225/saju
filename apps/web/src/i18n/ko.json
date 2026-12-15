@@ -51,7 +51,7 @@
     "valueProps": {
       "transparent": {
         "title": "계산은 정확하게, 근거는 투명하게",
-        "body": "태어난 곳의 경도와 출생 당시의 서머타임까지 반영해 계산하고, 시간을 어떻게 보정했는지도 그대로 보여 드립니다."
+        "body": "표준시와 실제 태양 시각의 차이, 출생 당시의 서머타임까지 반영해 계산하고, 시간을 어떻게 보정했는지도 그대로 보여 드립니다."
       },
       "readable": {
         "title": "용어는 쉽게, 해석은 정확하게",
@@ -167,20 +167,11 @@
       "male": "남성",
       "helper": "대운(10년 단위로 바뀌는 운의 흐름)의 진행 방향을 정할 때 필요해요."
     },
-    "birthPlace": {
-      "label": "태어난 곳",
-      "placeholder": "도시 이름을 검색하세요",
-      "defaultValue": "서울특별시",
-      "helper": "태어난 곳의 실제 태양 시각에 맞춰 시간을 보정해 계산해요. 잘 모르면 그대로 두셔도 돼요.",
-      "fieldHelper": "몰라도 괜찮아요. 서울 기준으로 계산해요. 태어난 곳은 시간 보정에만 쓰여서 주로 시주에 영향을 줘요.",
-      "abroad": "해외에서 태어났어요",
-      "searchEmpty": "찾는 지역이 없어요. 가까운 도시를 골라 주세요."
-    },
     "advanced": {
       "toggle": "고급 설정",
       "toggleHint": "잘 모르면 그대로 두세요",
       "longitude": "시간 맞추는 방식",
-      "longitudeHelper": "사주는 시계 시각이 아니라 실제 태양의 위치를 기준으로 시간을 봐요. 기본은 태어난 곳의 경도만큼 보정하고, '더 정밀하게'는 계절에 따라 달라지는 태양의 움직임(균시차)까지 반영해요. 서머타임 기간은 자동으로 반영돼요.",
+      "longitudeHelper": "사주는 시계 시각이 아니라 실제 태양의 위치를 기준으로 시간을 봐요. 기본은 서울의 경도만큼 보정하고, '더 정밀하게'는 계절에 따라 달라지는 태양의 움직임(균시차)까지 반영해요. 서머타임 기간은 자동으로 반영돼요.",
       "longitudeLmt": "기본",
       "longitudeTrueSolar": "더 정밀하게",
       "longitudeClock": "시계 그대로",
@@ -216,13 +207,17 @@
     "leapSuffix": "(윤달)",
     "detailLine": "{{time}} · {{place}} · {{gender}}",
     "timeUnknownLine": "태어난 시간 모름 · {{place}} · {{gender}}",
+    "detailLineNoPlace": "{{time}} · {{gender}}",
+    "timeUnknownLineNoPlace": "태어난 시간 모름 · {{gender}}",
     "correction": "시간 보정 {{minutes}}분 ({{reason}})",
     "correctionReasonLongitude": "지역 경도",
     "correctionReasonDst": "서머타임",
     "correctionPlain": "태어난 시간을 경도 보정 시각 {{time}} 기준으로 계산해요",
-    "correctionWhy": "사주는 시계 시각이 아니라 태어난 곳의 실제 태양 위치를 기준으로 시간을 봐요. 표준시는 나라 전체가 같은 기준을 쓰지만, 실제 태양 시각은 경도에 따라 지역마다 조금씩 달라요.",
+    "correctionWhy": "사주는 시계 시각이 아니라 실제 태양의 위치를 기준으로 시간을 봐요. 표준시는 나라 전체가 같은 기준을 쓰지만, 실제 태양 시각은 경도에 따라 조금씩 달라요.",
     "correctionEarlier": "{{place}}에서는 실제 태양 시각이 시계보다 {{minutes}}분가량 늦어, 그만큼 앞당겨 계산했어요.",
     "correctionLater": "{{place}}에서는 실제 태양 시각이 시계보다 {{minutes}}분가량 빨라, 그만큼 늦춰 계산했어요.",
+    "correctionEarlierSeoul": "서울의 경도를 기준으로 하면 실제 태양 시각이 시계보다 {{minutes}}분가량 늦어, 그만큼 앞당겨 계산했어요.",
+    "correctionLaterSeoul": "서울의 경도를 기준으로 하면 실제 태양 시각이 시계보다 {{minutes}}분가량 빨라, 그만큼 늦춰 계산했어요.",
     "correctionWhyDst": "출생 당시는 여름철에 시계를 1시간 앞당겨 쓰던 서머타임 기간이어서, 그 1시간도 함께 되돌려 계산했어요.",
     "edit": "수정하기",
     "submit": "사주 풀이 보기"
@@ -245,7 +240,7 @@
     "inputSummary": "{{calendar}} {{date}} {{time}} · {{place}}",
     "correctionBadge": "보정 {{minutes}}분",
     "correctionBadgePlain": "경도 보정 시각 {{time}}",
-    "correctionBadgeHint": "사주는 시계 시각이 아니라 태어난 곳의 실제 태양 시각을 기준으로 해요. 그래서 태어난 시간을 {{minutes}}분 보정해 계산했어요.",
+    "correctionBadgeHint": "사주는 시계 시각이 아니라 실제 태양 시각을 기준으로 해요. 그래서 태어난 시간을 {{minutes}}분 보정해 계산했어요.",
     "editInput": "입력 정보 수정",
     "aiBadge": "AI가 쓴 풀이",
     "summaryLabel": "세 줄 요약",
@@ -463,7 +458,7 @@
       "introTitle": "오늘의 흐름을 살펴볼까요?",
       "bannerTitle": "내 사주로 보는\n오늘의 운세",
       "bannerCta": "내 사주로 오늘의 운세 보기",
-      "bannerDetail": "음력 생일이거나 태어난 곳까지 넣으려면",
+      "bannerDetail": "음력 생일로 넣으려면",
       "iljinLabel": "오늘의 일진",
       "iljinBody": "일진은 그날의 간지(천간과 지지를 짝지은 두 글자)예요. 오늘의 일진이 내 사주, 특히 일간(나를 나타내는 글자)과 어떤 관계인지에 따라 하루의 흐름을 풀이해요.",
       "yearPillar": "해의 간지",

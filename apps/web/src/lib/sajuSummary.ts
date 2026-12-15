@@ -208,7 +208,7 @@ export function chartToAiPrompt(c: SajuChart, now = new Date()): string {
   const correction =
     !c.hourKnown
       ? '태어난 시간 모름: 시주 없이 계산하고, 년주·월주·대운은 생일 정오 기준'
-      : `${i.timeCorrection === 'lmt' ? '출생지 경도 보정(지방평균태양시)' : i.timeCorrection === 'trueSolar' ? '출생지 경도와 균시차 보정(진태양시)' : '보정 없음(시계 시각 그대로)'}${c.correctionMinutes !== 0 ? ` · 기록된 시각보다 ${Math.abs(c.correctionMinutes)}분 ${c.correctionMinutes < 0 ? '이른' : '늦은'} 시각으로 시주를 정함(서머타임·옛 표준시 차이가 있으면 포함)` : ''}`;
+      : `${i.timeCorrection === 'lmt' ? '경도 보정(지방평균태양시)' : i.timeCorrection === 'trueSolar' ? '경도와 균시차 보정(진태양시)' : '보정 없음(시계 시각 그대로)'}${c.correctionMinutes !== 0 ? ` · 기록된 시각보다 ${Math.abs(c.correctionMinutes)}분 ${c.correctionMinutes < 0 ? '이른' : '늦은'} 시각으로 시주를 정함(서머타임·옛 표준시 차이가 있으면 포함)` : ''}`;
   lines.push('', '[계산 기준]');
   lines.push('년주는 입춘, 월주는 12절의 절입 시각 기준(음력 달·설날 기준 아님)');
   lines.push(`시간 보정: ${correction}`);

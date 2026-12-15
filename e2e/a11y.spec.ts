@@ -49,10 +49,6 @@ test('비회원 화면: 랜딩·입력(시트 포함)·확인·결과·로그인
   await page.goto('/input');
   await expect(page.getByRole('heading', { name: '사주 정보 입력' })).toBeVisible();
   await checkScreen(page, '입력');
-  await page.getByRole('button', { name: '서울특별시', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await checkScreen(page, '입력 - 출생지 시트');
-  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '시간대로 고르기' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await checkScreen(page, '입력 - 시간대 시트');

@@ -125,8 +125,6 @@ export interface BirthFormInput {
   /** 'HH:MM' 또는 null(시간 모름) */
   time: string | null;
   gender: 'female' | 'male';
-  /** 도시 검색어 (기본 서울특별시) */
-  city?: string;
 }
 
 /** 출생 정보 폼(/input, /profiles/new) 입력 — 제출은 하지 않는다 */
@@ -141,13 +139,6 @@ export async function fillBirthForm(page: Page, f: BirthFormInput) {
     await page.getByPlaceholder('예) 14:30').fill(f.time);
   }
   await page.getByRole('radio', { name: f.gender === 'female' ? '여성' : '남성', exact: true }).click();
-  if (f.city) {
-    await page.getByRole('button', { name: '서울특별시', exact: true }).click();
-    const sheet = page.getByRole('dialog');
-    await sheet.getByPlaceholder('도시 이름을 검색하세요').fill(f.city);
-    await sheet.getByRole('button', { name: new RegExp(f.city) }).first().click();
-    await expect(sheet).toBeHidden();
-  }
 }
 
 /** 비회원 흐름: 랜딩 없이 /input 에서 입력 → 확인 → 결과까지 */

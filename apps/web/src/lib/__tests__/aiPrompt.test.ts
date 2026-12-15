@@ -33,7 +33,7 @@ describe('chartToAiPrompt', () => {
     expect(text).toContain(`대운수 ${chart.daeun.startAge}`);
     for (const d of chart.daeun.periods) expect(text).toContain(`${d.startAge}세~: ${d.ganzhi.hanja}`);
     expect(text.match(/← 지금/g)).toHaveLength(1);
-    expect(text).toContain('출생지 경도 보정(지방평균태양시) · 기록된 시각보다 32분 이른 시각');
+    expect(text).toContain('경도 보정(지방평균태양시) · 기록된 시각보다 32분 이른 시각');
     expect(text).toContain('통자시');
     expect(text).toContain('입춘');
   });

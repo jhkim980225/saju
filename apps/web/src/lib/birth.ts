@@ -190,7 +190,7 @@ export function validateBirthForm(f: BirthFormState, now = new Date()): { errors
   };
 }
 
-/** 필수 항목(생년월일·시간·성별) 중 채운 수. 태어난 곳은 모르면 서울 기준으로 계산하므로 필수에 넣지 않는다 */
+/** 필수 항목(생년월일·시간·성별) 중 채운 수. 태어난 곳은 묻지 않는다(서울 기준으로 계산) */
 export const REQUIRED_FIELDS = 3;
 export const requiredProgress = (f: BirthFormState) => [f.date.replace(/\D/g, '').length === 8, f.timeUnknown || /^\d{2}:\d{2}$/.test(f.time), f.gender !== ''].filter(Boolean).length;
 

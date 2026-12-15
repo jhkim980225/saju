@@ -1,7 +1,7 @@
 /**
  * 추가 시나리오 — 저장한 사주 수정·삭제
  */
-import { buyViaApi, createProfileViaApi, expect, guestViaApi, injectSession, signupViaApi, test } from './support/fixtures';
+import { apiCall, BIRTH_ME, buyViaApi, createProfileViaApi, expect, guestViaApi, injectSession, signupViaApi, test } from './support/fixtures';
 
 test('저장한 사주 수정: 기존 값이 채워지고, 저장 후 새 일주로 계산된다', async ({ page, api }) => {
   const guest = await guestViaApi(api);
@@ -14,7 +14,8 @@ test('저장한 사주 수정: 기존 값이 채워지고, 저장 후 새 일주
   await expect(page.getByPlaceholder('예) 19950314')).toHaveValue('1995.03.14');
   await expect(page.getByPlaceholder('예) 14:30')).toHaveValue('14:30');
   await expect(page.getByRole('radio', { name: '여성', exact: true })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('button', { name: '서울특별시', exact: true })).toBeVisible();
+  // 태어난 곳은 묻지 않는다(서울 기준으로 계산)
+  await expect(page.getByText('태어난 곳')).toHaveCount(0);
 
   // 만세력 미리보기: 갑진(甲辰)일주
   const preview = page.getByRole('region', { name: '만세력 미리보기' });
@@ -33,6 +34,26 @@ test('저장한 사주 수정: 기존 값이 채워지고, 저장 후 새 일주
   await page.reload(); // 캐시와 무관하게 서버 계산 결과 확인 (캐시 문제는 아래 fixme 참고)
   await expect(page.getByText(/^을사일주 · /)).toBeVisible();
   await expect(page.getByText('양력 1995.3.15 14:30')).toBeVisible();
+});
+
+// 태어난 곳 입력 칸을 없애기 전에 해외 도시로 저장한 사주는, 수정해도 그 도시의 시간대·경도를 그대로 쓴다
+test('예전에 해외 도시로 저장한 사주: 수정 화면에 태어난 곳 칸은 없고, 저장해도 도시가 유지된다', async ({ page, api }) => {
+  const guest = await guestViaApi(api);
+  const me = await createProfileViaApi(api, guest.accessToken, '서윤', { ...BIRTH_ME, timeZone: 'America/New_York', longitude: -74.006 });
+  await injectSession(page, guest);
+
+  await page.goto(`/profiles/${me.id}/edit`);
+  await expect(page.getByRole('heading', { name: '사주 정보 수정' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '뉴욕 (미국)', exact: true })).toHaveCount(0);
+  await page.getByPlaceholder('예) 19950314').fill('19950315');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' });
+  await expect(confirm).toContainText('뉴욕 (미국)');
+  await confirm.getByRole('button', { name: '맞아요' }).click();
+  await expect(page).toHaveURL(new RegExp(`/saju/${me.id}$`));
+
+  const saved = await apiCall<{ birth: { timeZone: string; longitude: number; day: number } }[]>(api, 'GET', '/profiles', { token: guest.accessToken });
+  expect(saved[0]!.birth).toMatchObject({ timeZone: 'America/New_York', longitude: -74.006, day: 15 });
 });
 
 // BUG-02: 사주 정보를 수정해 저장하면 /saju/:id 로 돌아오지만, 직전에 본 풀이가 캐시(staleTime 30초)에 남아

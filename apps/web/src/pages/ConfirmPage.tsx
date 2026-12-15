@@ -36,13 +36,14 @@ function bornInDst(timeZone: string, birthUtc: string, correctionMinutes: number
 }
 
 /** 왜 시간이 바뀌는지 — 해의 위치 차이(경도)와 서머타임을 나눠서 말한다 */
-function correctionWhy(c: { input: { timeZone: string }; birthUtc: string; correctionMinutes: number }, place: string): string {
+function correctionWhy(c: { input: { timeZone: string }; birthUtc: string; correctionMinutes: number }, place: string | null): string {
   const dst = bornInDst(c.input.timeZone, c.birthUtc, c.correctionMinutes);
   // 서머타임 1시간을 뺀 나머지가 해의 위치 차이
   const sun = dst ? c.correctionMinutes + 60 : c.correctionMinutes;
   const parts = [t('confirm.correctionWhy')];
-  if (sun < 0) parts.push(t('confirm.correctionEarlier', { place, minutes: -sun }));
-  if (sun > 0) parts.push(t('confirm.correctionLater', { place, minutes: sun }));
+  // place 가 없으면 서울 경도 기준(태어난 곳을 묻지 않는 지금의 기본)
+  if (sun < 0) parts.push(place ? t('confirm.correctionEarlier', { place, minutes: -sun }) : t('confirm.correctionEarlierSeoul', { minutes: -sun }));
+  if (sun > 0) parts.push(place ? t('confirm.correctionLater', { place, minutes: sun }) : t('confirm.correctionLaterSeoul', { minutes: sun }));
   if (dst) parts.push(t('confirm.correctionWhyDst'));
   return parts.join(' ');
 }
@@ -89,7 +90,8 @@ export function ConfirmPage() {
   if (!draft) return <Navigate to="/input" replace />;
   const { form, dto } = draft;
   const name = form.name.trim() || t('common.me');
-  const city = cityById(form.cityId);
+  // 태어난 곳은 이제 묻지 않는다(서울 기준). 예전에 다른 도시를 골라 둔 입력값만 도시 이름을 보여 준다
+  const place = form.cityId && form.cityId !== 'seoul' ? cityById(form.cityId).name : null;
   const gender = dto.gender === 'female' ? t('form.gender.female') : t('form.gender.male');
   const c = q.data;
 
@@ -129,14 +131,18 @@ export function ConfirmPage() {
                 )}
                 <p className="text-[15px] text-ink-2">
                   {dto.hour === null || dto.hour === undefined
-                    ? t('confirm.timeUnknownLine', { place: city.name, gender })
-                    : t('confirm.detailLine', { time: `${pad(dto.hour)}:${pad(dto.minute ?? 0)}`, place: city.name, gender })}
+                    ? place
+                      ? t('confirm.timeUnknownLine', { place, gender })
+                      : t('confirm.timeUnknownLineNoPlace', { gender })
+                    : place
+                      ? t('confirm.detailLine', { time: `${pad(dto.hour)}:${pad(dto.minute ?? 0)}`, place, gender })
+                      : t('confirm.detailLineNoPlace', { time: `${pad(dto.hour)}:${pad(dto.minute ?? 0)}`, gender })}
                 </p>
                 {c.hourKnown && c.correctionMinutes !== 0 && c.correctedTime && (
                   // 왜 시간이 바뀌는지 먼저 말한다 — '경도 보정' 같은 용어 대신
                   <div className="rounded-lg bg-subtle p-3 text-sm leading-relaxed">
                     <p className="font-semibold text-info">{t('confirm.correctionPlain', { time: `${pad(c.correctedTime.hour)}:${pad(c.correctedTime.minute)}` })}</p>
-                    <p className="mt-1 text-ink-2">{correctionWhy(c, city.name)}</p>
+                    <p className="mt-1 text-ink-2">{correctionWhy(c, place)}</p>
                   </div>
                 )}
                 {c.warnings.map((w) => (
