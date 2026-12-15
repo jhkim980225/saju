@@ -40,8 +40,11 @@ async function checkScreen(page: Page, screen: string) {
 
 test('비회원 화면: 랜딩·입력(시트 포함)·확인·결과·로그인·가입·만세력·상점·404', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: '무료 사주 보기' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '내 사주 입력하기' })).toBeVisible();
   await checkScreen(page, '랜딩');
+  await page.getByRole('button', { name: '내 사주 입력하기' }).click();
+  await expect(page.getByRole('dialog', { name: '무료로 내 사주 보기' }).getByRole('button', { name: '무료 사주 보기' })).toBeVisible();
+  await checkScreen(page, '랜딩 입력 팝업');
 
   await page.goto('/input');
   await expect(page.getByRole('heading', { name: '사주 정보 입력' })).toBeVisible();

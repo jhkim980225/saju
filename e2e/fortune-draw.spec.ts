@@ -26,6 +26,14 @@ test('사주 없이 — 안내가 보이고, 누르면 사주 입력 팝업이 �
   await expect(card).toContainText('하준님의 오늘', { timeout: 10_000 });
   await expect(card.getByTestId('draw-score')).toHaveText(/^\d{1,3}\s*\/ 100$/);
   await expect(card.getByRole('link', { name: '운세 더보기' })).toBeVisible();
+
+  // 아래 '무료로 내 사주 보기' 카드는 다시 입력받지 않고 바로 풀이로 보낸다
+  const entry = page.getByRole('region', { name: '무료로 내 사주 보기' });
+  await expect(entry.getByRole('button', { name: '내 사주 입력하기' })).toHaveCount(0);
+  await expect(entry.getByRole('button', { name: '다른 생년월일로 보기' })).toBeVisible();
+  await entry.getByRole('link', { name: '내 사주 풀이 보기' }).click();
+  await expect(page).toHaveURL(/\/result$/);
+  await expect(page.getByRole('heading', { name: '하준님의 사주' })).toBeVisible();
 });
 
 test('저장한 사주가 있으면 점수·등급·행운 세 칸, 새로고침해도 같은 결과, 운세 더보기', async ({ page, request }) => {

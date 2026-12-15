@@ -45,7 +45,7 @@ function currentOwner() {
  * - prefers-reduced-motion 이면 흔들기·올라오기 없이 바로 결과를 보여 준다.
  * 머리말(남색 #060b24) 바로 아래에 붙도록 같은 남색 띠로 그리고, 그림의 남보라 바탕은 뒤쪽 원형 빛과 가장자리 흐림(mask)으로 섞는다.
  */
-export function FortuneDraw({ className, inHero = false }: { className?: string; /** 첫 화면 머리말 인물 그림(진) 위에 얹을 때 — 남색 띠·뒤쪽 빛 없이 점통을 먼저, 제목을 그 아래에 둔다 */ inHero?: boolean }) {
+export function FortuneDraw({ className, inHero = false, onRegistered }: { className?: string; /** 입력 팝업에서 생년월일을 넣었을 때 */ onRegistered?: () => void; /** 첫 화면 머리말 인물 그림(진) 위에 얹을 때 — 남색 띠·뒤쪽 빛 없이 점통을 먼저, 제목을 그 아래에 둔다 */ inHero?: boolean }) {
   const titleId = useId();
   const hintId = useId();
   const qc = useQueryClient();
@@ -226,6 +226,7 @@ export function FortuneDraw({ className, inHero = false }: { className?: string;
           submitText={t('fortuneDraw.formSubmit')}
           onAnonymousSubmit={() => {
             setFormOpen(false);
+            onRegistered?.();
             void draw(true);
           }}
         />

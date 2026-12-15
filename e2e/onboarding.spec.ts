@@ -1,5 +1,5 @@
 /**
- * 시나리오 1 — 비회원 핵심 흐름: 랜딩에서 바로 입력(양력/시간/성별) → 확인(음력 변환·경도 보정) → 결과(8글자·잠금 섹션)
+ * 시나리오 1 — 비회원 핵심 흐름: 랜딩의 '내 사주 입력하기' 버튼으로 연 팝업에서 입력(양력/시간/성별) → 확인(음력 변환·경도 보정) → 결과(8글자·잠금 섹션)
  */
 import { expect, fillBirthForm, fullReadingButton, goToResult, lockedSections, pillarTile, test } from './support/fixtures';
 
@@ -8,8 +8,13 @@ test('랜딩(바로 입력) → 확인 → 결과: 甲辰 일주 8글자와 잠�
   await expect(page.getByRole('heading', { level: 1 })).toContainText('생년월일로 보는 나의 사주');
   await expect(page.getByRole('heading', { name: '다른 운세 보기' })).toBeVisible();
 
-  // 첫 화면 폼 — 비어 있는 채로 누르면 필수 항목을 알려 준다
-  await page.getByRole('button', { name: '무료 사주 보기' }).click();
+  // 첫 화면에는 폼 대신 카드와 버튼만 있고, 누르면 입력 팝업이 열린다
+  await expect(page.locator('#name')).toHaveCount(0);
+  await page.getByRole('region', { name: '무료로 내 사주 보기' }).getByRole('button', { name: '내 사주 입력하기' }).click();
+  const sheet = page.getByRole('dialog', { name: '무료로 내 사주 보기' });
+  await expect(sheet).toBeVisible();
+  // 비어 있는 채로 누르면 필수 항목을 알려 준다
+  await sheet.getByRole('button', { name: '무료 사주 보기' }).click();
   await expect(page.getByRole('alert').first()).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 

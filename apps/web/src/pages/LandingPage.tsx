@@ -3,29 +3,35 @@ import { Link } from 'react-router';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Page } from '@/components/AppShell';
 import { BasicsDialog } from '@/components/BasicsDialog';
+import { BottomSheet } from '@/components/BottomSheet';
 import { FortuneDraw } from '@/components/FortuneDraw';
 import { MoreMenu } from '@/components/MoreMenu';
 import { FreeBanners, ProductCardGrid } from '@/components/ProductCardGrid';
 import { HeaderActions } from '@/components/HeaderActions';
 import { HERO_IMAGE } from '@/components/productCards';
 import { MoonEmblem, Wordmark } from '@/components/Seal';
-import { cx } from '@/components/ui';
+import { Button, cx } from '@/components/ui';
+import { useProfiles } from '@/hooks/queries';
 import { t } from '@/lib/copy';
+import { pickProfile } from '@/lib/freeFortune';
 import { bizInfoCheckUrl, footerBusinessLine } from '@/lib/legal';
+import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { BirthForm } from './BirthFormPage';
 
 const BIZ_LINE = footerBusinessLine();
 const BIZ_CHECK_URL = bizInfoCheckUrl();
-/** 머리말의 '무료로 내 사주 보기'가 내려가는 입력 카드 위치 */
+/** '무료로 내 사주 보기' 카드 id */
 const FORM_ANCHOR = 'saju-form';
 
 /**
  * 첫 화면 — PC 도 가운데 480px 모바일 틀이라 한 가지 배치만 쓴다(docs/decisions/2026-12-mobile-frame.md).
  * 위에서 아래로: 밤하늘 머리말(인물 '진' 그림 + 그 아래 오늘의 운세 뽑기 점통, 제목은 sr-only) → 그림 상품 카드 2열 격자 → 무료 배너 2개
- * → 무료 사주 입력 폼 → 풀이 순서 설명 → 다른 운세 → 자주 묻는 질문 → 사업자 정보.
+ * → '무료로 내 사주 보기' 카드(버튼을 누르면 사주 입력 팝업) → 풀이 순서 설명 → 다른 운세 → 자주 묻는 질문 → 사업자 정보.
  */
 export function LandingPage() {
   const [basics, setBasics] = useState(false);
+  /** 점통 팝업에서 방금 생년월일을 넣었다 — 아래 카드를 바로 '내 사주 풀이 보기'로 바꾼다 */
+  const [registered, setRegistered] = useState(false);
   return (
     <div className="min-h-page pb-12">
       <div className={cx('night-sky relative overflow-hidden', HERO_IMAGE ? 'pb-7' : 'pb-8')}>
@@ -48,7 +54,7 @@ export function LandingPage() {
             제목은 화면 읽기 프로그램과 검색용으로만 남긴다 */}
         <h1 className="sr-only">{t('landing.heroTitle')}</h1>
         {!HERO_IMAGE && <MoonEmblem className="relative mx-auto w-[150px]" />}
-        <FortuneDraw inHero className={HERO_IMAGE ? 'pt-[290px]' : 'pt-4'} />
+        <FortuneDraw inHero className={HERO_IMAGE ? 'pt-[290px]' : 'pt-4'} onRegistered={() => setRegistered(true)} />
         <div className="relative mt-1 flex flex-col items-center gap-2 px-5">
           <button type="button" onClick={() => setBasics(true)} className="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-[#c9c1ae]">
             사주가 처음이라면 사주 기초부터 보기
@@ -61,12 +67,7 @@ export function LandingPage() {
         <ProductCardGrid className="mt-7" />
         <FreeBanners className="mt-9" />
 
-        <section id={FORM_ANCHOR} aria-labelledby="landing-form-title" className="mt-9 scroll-mt-4 rounded-3xl border border-line bg-surface p-5 shadow-[0_12px_40px_rgba(3,6,18,0.10)]">
-          <h2 id="landing-form-title" className="mb-4 text-lg font-semibold">
-            {t('landing.formTitle')}
-          </h2>
-          <BirthForm variant="embedded" />
-        </section>
+        <SajuEntryCard registered={registered} />
 
         <Steps />
         <MoreMenu className="mt-10" />
@@ -109,7 +110,53 @@ export function LandingPage() {
   );
 }
 
-/** 밤하늘 머리말 — 머리말 그림(HERO_IMAGE)이 있으면 그림 아래쪽에 글자를 올리고, 없으면 달 그림을 작게 둔다 */
+/**
+ * '무료로 내 사주 보기' 카드 — 2026-12-15 까지는 이 자리에 입력 폼 전체가 펼쳐져 있었다. 맨 위 점통이 팝업으로 입력을 받게 되면서
+ * 버튼 하나로 줄였다(운영자 결정). 버튼을 누르면 같은 폼이 팝업으로 열리고, 넣으면 지금까지처럼 /confirm → /result 로 간다.
+ * - 저장한 사주가 있으면(회원): '내 사주 풀이 보기' → /saju
+ * - 이 기기에 입력해 둔 생년월일이 있으면: '내 사주 풀이 보기' → /result (다시 입력하지 않는다), 아래에 '다른 생년월일로 보기'(팝업)
+ * - 둘 다 없으면: '내 사주 입력하기'(팝업)
+ */
+function SajuEntryCard({ registered }: { registered: boolean }) {
+  const [open, setOpen] = useState(false);
+  const profiles = useProfiles();
+  const hasProfile = Boolean(profiles.data && pickProfile(profiles.data));
+  // registered 가 바뀌면 다시 그려지며 저장소를 새로 읽는다
+  const hasDraft = registered || Boolean(storage.getJSON(STORAGE_KEYS.birthDraft));
+  const linkClass = 'flex h-14 w-full items-center justify-center rounded-full bg-action px-6 text-[17px] font-semibold text-on-action hover:opacity-85';
+  return (
+    <section id={FORM_ANCHOR} aria-labelledby="landing-form-title" className="mt-9 scroll-mt-4 rounded-3xl border border-line bg-surface p-5 shadow-[0_12px_40px_rgba(3,6,18,0.10)]">
+      <h2 id="landing-form-title" className="text-lg font-semibold">
+        {t('landing.formTitle')}
+      </h2>
+      <p className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{t(hasProfile ? 'landing.formBodyProfile' : hasDraft ? 'landing.formBodySaved' : 'landing.formBody')}</p>
+      <div className="mt-4">
+        {hasProfile ? (
+          <Link to="/saju" className={linkClass}>
+            {t('landing.formCtaSaved')}
+          </Link>
+        ) : hasDraft ? (
+          <>
+            <Link to="/result" className={linkClass}>
+              {t('landing.formCtaSaved')}
+            </Link>
+            <button type="button" onClick={() => setOpen(true)} className="mx-auto mt-3 block min-h-11 px-3 text-sm font-medium text-ink-2 underline underline-offset-2">
+              {t('landing.formOther')}
+            </button>
+          </>
+        ) : (
+          <Button block size="lg" onClick={() => setOpen(true)}>
+            {t('landing.formCta')}
+          </Button>
+        )}
+      </div>
+      <BottomSheet open={open} onClose={() => setOpen(false)} title={t('landing.formTitle')}>
+        <BirthForm variant="embedded" />
+      </BottomSheet>
+    </section>
+  );
+}
+
 /** '이렇게 풀어 드려요' — 계산 → 구조 분석 → 풀이·리포트 순서와 계산 방법 공개 화면 링크 */
 function Steps() {
   const steps = ['calc', 'analyze', 'report'] as const;

@@ -47,15 +47,12 @@ test('전문가 보기 표의 용어를 누르면 뜻이 뜨고, 사주 기초 �
 
 test('첫 화면에서는 사주 기초가 팝업으로 열리고, 전체 운세에서는 화면으로 간다', async ({ page }) => {
   await page.goto('/');
-  // 입력하던 값이 그대로 남아 있어야 한다
-  await page.locator('#name').fill('서윤');
   await page.getByRole('button', { name: /사주 기초(부터| 자세히)? 보기/ }).click();
   const basics = page.getByRole('dialog', { name: '사주 기초' });
   await expect(basics.getByRole('heading', { name: "사주를 해석하는 기준은 일간이에요" })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   await basics.getByRole('button', { name: '시트 닫기' }).last().click();
   await expect(basics).toBeHidden();
-  await expect(page.locator('#name')).toHaveValue('서윤');
 
   await page.goto('/menu');
   await page.getByRole('link', { name: /사주 기초/ }).click();

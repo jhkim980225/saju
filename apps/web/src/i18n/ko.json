@@ -107,7 +107,13 @@
       }
     },
     "refundLink": "청약 철회·환불 규정 보기",
-    "formTitle": "무료로 내 사주 보기"
+    "formTitle": "무료로 내 사주 보기",
+    "formBody": "생년월일을 넣으면 사주 여덟 글자와 기본 풀이를 바로 보여 드려요.",
+    "formBodySaved": "입력해 둔 생년월일로 사주 풀이를 바로 볼 수 있어요.",
+    "formBodyProfile": "저장한 사주의 풀이를 바로 볼 수 있어요.",
+    "formCta": "내 사주 입력하기",
+    "formCtaSaved": "내 사주 풀이 보기",
+    "formOther": "다른 생년월일로 보기"
   },
   "form": {
     "title": "사주 정보 입력",
