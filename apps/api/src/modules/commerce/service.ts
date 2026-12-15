@@ -822,7 +822,13 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
           }
           expectOrderStatus(u, order.id, ['paid']);
           for (const m of moves) u.write(db.update(entitlements).set({ key: m.to }).where(and(eq(entitlements.userId, userId), eq(entitlements.orderId, order.id), eq(entitlements.key, m.from))));
-          u.write(db.update(orders).set({ metadata, updatedAt: Date.now() }).where(and(eq(orders.id, order.id), eq(orders.status, 'paid'))));
+          // 다른 쓰기(환불 요청 표시 등)가 넣은 값을 덮어쓰지 않게 metadata 전체가 아니라 두 값만 바꾼다
+          u.write(
+            db
+              .update(orders)
+              .set({ metadata: sql`json_remove(json_set(coalesce(${orders.metadata}, '{}'), '$.profileId', ${profileId}), '$.pendingTarget')`, updatedAt: Date.now() })
+              .where(and(eq(orders.id, order.id), eq(orders.status, 'paid'))),
+          );
           return true;
         });
         if (!done) continue;

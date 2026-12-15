@@ -27,7 +27,8 @@ test('사주가 없는 회원: 상점에서 바로 결제 → 완료 화면에�
   await page.getByRole('dialog', { name: '입력하신 내용이 맞나요?' }).getByRole('button', { name: '맞아요' }).click();
 
   // 보관함으로 돌아오고, 방금 저장한 사주로 리포트가 열려 있다
-  await expect(page).toHaveURL(/\/my\/reports$/);
+  // 사주 입력 화면의 주소도 'next=/my/reports' 로 끝나므로 경로로 확인한다
+  await page.waitForURL((url) => url.pathname === '/my/reports');
   const after = await apiCall<{ productId: string; needsProfile?: boolean }[]>(api, 'GET', '/orders', { token: tokens.accessToken });
   expect(after).toEqual([expect.objectContaining({ productId: 'report_career_wealth', needsProfile: false })]);
   const profiles = await apiCall<{ id: string }[]>(api, 'GET', '/profiles', { token: tokens.accessToken });
