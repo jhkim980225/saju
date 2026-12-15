@@ -43,8 +43,8 @@ function StoreList({ items, busy, onBuy, initial }: { items: ProductDto[]; busy:
         itemId={(p) => (p.id === firstCredit ? CREDITS_ANCHOR : undefined)}
         className="lg:grid lg:grid-cols-3 lg:items-start lg:gap-3 lg:space-y-0"
       />
-      {/* 목록이 길어 결제 버튼이 화면 아래로 밀리므로, 모바일에서는 버튼을 화면 아래쪽에 붙여 둔다. 하단 탭 막대(높이 약 84px)에 가리지 않게 그 위에 붙인다 */}
-      <div className="sticky bottom-[calc(84px+env(safe-area-inset-bottom))] z-10 -mx-5 mt-4 bg-canvas/95 px-5 pb-3 pt-3 backdrop-blur lg:static lg:mx-auto lg:mt-6 lg:max-w-md lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+      {/* 목록이 길어 결제 버튼이 화면 아래로 밀리므로, 모바일에서는 버튼을 화면 아래쪽에 붙여 둔다. 하단 탭 막대(높이 약 84px)에 가리지 않게 아래 여백을 그만큼 두고, 바탕은 화면 맨 아래까지 채워 목록이 비쳐 보이지 않게 한다 */}
+      <div className="sticky bottom-0 z-10 -mx-5 mt-4 bg-canvas/95 px-5 pb-[calc(92px+env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:static lg:mx-auto lg:mt-6 lg:max-w-md lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
         <Button block size="lg" disabled={!product || busy !== null} loading={product !== undefined && busy === product.id} onClick={() => product && onBuy(product)}>
           {product ? t('store.payButton', { product: product.name }) : t('store.payNone')}
         </Button>
