@@ -28,6 +28,7 @@ description: 달달사주에 새 기능·화면·API 를 추가하거나 기존 
    - 화면 문구는 모두 `i18n/ko.json` 에. 문체는 `daldal-content-writing` 스킬.
    - 새 경로는 `App.tsx` 라우트에 lazy 로 넣는다. 구체 경로(`/reports/sample`)는 매개변수 경로(`/reports/:id`)보다 앞에 둔다.
    - 서비스 화면은 PC 에서도 가운데 480px 모바일 틀이다. 키보드 Tab 순서와 접근성 이름(aria-label)을 확인한다.
+   - 화면 위쪽 뒤로가기 버튼은 `navigate(-1)` 을 직접 쓰지 않고 `hooks/useGoBack.ts` 의 `useGoBack(돌아갈 화면)` 을 쓴다. 링크나 검색으로 바로 들어온 화면에는 앱 안 이동 기록이 없어서 `navigate(-1)` 이 아무 일도 하지 않는다.
    - 검색에 노출할 화면이면 사전 렌더링·sitemap·noindex 설정을 `docs/features/seo.md` 기준으로 정한다. 토스 빌드에서 막을 경로면 `TOSS_EXCLUDED_PATHS` 에 넣는다.
 6. **테스트.**
    - API: `apps/api/test/*.test.ts` (libSQL 인메모리, `TEST_D1=1` 이면 실제 D1). 동시성이 있으면 동시 요청 테스트를 넣는다.

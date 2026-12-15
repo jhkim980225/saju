@@ -15,6 +15,7 @@ import { storage } from '@/lib/storage';
 import { callbackUri, lastLogin, OAUTH_KEY, rememberLogin, startSocial, type SavedOAuth } from '@/lib/socialLogin';
 import { toast } from '@/components/Toast';
 import { useSession } from '@/lib/session';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const SOCIAL_LABEL: Record<SocialProvider, string> = { kakao: '카카오로 계속하기', naver: '네이버로 계속하기', google: 'Google로 계속하기', apple: 'Apple로 계속하기' };
 const SOCIAL_STYLE: Record<SocialProvider, string> = {
@@ -254,6 +255,7 @@ function EmailVerifyField({ email, onEmailChange, verified, onVerified }: { emai
 
 function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const navigate = useNavigate();
+  const goBack = useGoBack('/today');
   const qc = useQueryClient();
   const [params] = useSearchParams();
   const next = params.get('next') || '/today';
@@ -317,7 +319,7 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
     <div className="min-h-page">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

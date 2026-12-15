@@ -28,17 +28,18 @@ import { t } from '@/lib/copy';
 import { formatDateKo, won } from '@/lib/format';
 import { BUSINESS } from '@/lib/legal';
 import { ensureSession, isMember, useSession } from '@/lib/session';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const TYPE_ICON: Record<InquiryType, LucideIcon> = { error: CircleAlert, feedback: MessageSquareText, refund: ReceiptText };
 
 const isInquiryType = (v: string | null): v is InquiryType => (INQUIRY_TYPES as readonly string[]).includes(v ?? '');
 
-function BackHeader({ title }: { title: string }) {
-  const navigate = useNavigate();
+function BackHeader({ title, fallback = '/support' }: { title: string; fallback?: string }) {
+  const goBack = useGoBack(fallback);
   return (
     <PageHeader
       left={
-        <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+        <IconButton label={t('common.back')} onClick={goBack}>
           <ArrowLeft className="size-6" />
         </IconButton>
       }
@@ -99,7 +100,7 @@ export function SupportPage() {
   const items = token ? (list.data ?? []) : [];
   return (
     <div className="min-h-page">
-      <BackHeader title={t('support.title')} />
+      <BackHeader title={t('support.title')} fallback="/my" />
       <Page className="space-y-7 pb-10">
         <section aria-labelledby="support-types">
           <h2 id="support-types" className="mb-3 px-1 text-lg font-semibold">

@@ -1,6 +1,5 @@
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { AccuracyLink, RelatedLinks } from '@/components/MoreMenu';
 import { ServiceNote as Note } from '@/components/TermSheet';
@@ -8,6 +7,7 @@ import { Card, IconButton, PageHeader, cx } from '@/components/ui';
 import { t } from '@/lib/copy';
 import { ELEMENT_META, ELEMENT_ORDER } from '@/lib/format';
 import { NAPEUM, RELATIONS, ROWS, SHINSAL, STAGES, STRENGTH_PARTS, TEN_GODS, TEN_GOD_GROUPS, type Term } from '@/lib/sajuBasics';
+import { useGoBack } from '@/hooks/useGoBack';
 
 type El = keyof typeof ELEMENT_META;
 /** 천간 열 개 — 글자·읽기·오행·음양 (packages/saju-core constants 의 STEMS 와 같다) */
@@ -38,12 +38,12 @@ const sectionId = (n: number) => `basics-${n}`;
  * 용어 설명은 lib/sajuBasics.ts 와 같은 것을 쓴다.
  */
 export function BasicsPage() {
-  const navigate = useNavigate();
+  const goBack = useGoBack('/today');
   return (
     <div className="min-h-page pb-16">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

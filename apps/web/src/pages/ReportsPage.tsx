@@ -19,11 +19,13 @@ import { formatDateKo } from '@/lib/format';
 import { IS_TOSS, isNativeApp, nativePlatform } from '@/lib/platform';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { printCurrentPage } from '@/native';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const TYPE_LABEL: Record<ReportType, string> = { lifetime: '사주분석서', yearly: '신년운세', compatibility: '궁합', love: '연애·결혼운', career_wealth: '재물·직업운' };
 
 export function ReportsPage() {
   const navigate = useNavigate();
+  const goBack = useGoBack('/my');
   // 처음 들어온 방문자는 세션이 없으므로 게스트 세션을 만든 뒤에 목록을 부른다(다른 탭 화면과 같은 방식)
   const gate = useSessionGate();
   const q = useQuery({ queryKey: qk.reports, queryFn: api.reports, enabled: gate.ready });
@@ -41,7 +43,7 @@ export function ReportsPage() {
     <div className="min-h-page">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }
@@ -333,7 +335,7 @@ export function SampleReportPage() {
 }
 
 export function ReportViewPage({ sample = false }: { sample?: boolean } = {}) {
-  const navigate = useNavigate();
+  const goBack = useGoBack(sample ? '/store' : '/reports');
   const { id } = useParams();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['report', id], queryFn: () => api.report(id!), enabled: !sample && Boolean(id) });
@@ -455,7 +457,7 @@ export function ReportViewPage({ sample = false }: { sample?: boolean } = {}) {
     <div className="min-h-page">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

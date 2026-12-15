@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { RelatedLinks } from '@/components/MoreMenu';
 import { ServiceNote as Note } from '@/components/TermSheet';
@@ -9,6 +9,7 @@ import { ACCURACY_META, ACCURACY_PATH, VERIFIED_ON, VERIFY_HIGHLIGHTS, VERIFY_RO
 import { t } from '@/lib/copy';
 import { usePageMeta } from '@/lib/pageMeta';
 import { useDesktop } from '@/lib/useDesktop';
+import { useGoBack } from '@/hooks/useGoBack';
 
 /** 항목 주제 — 본문 번호(01~10) 순서. PC 오른쪽 목차도 이 목록으로 만든다 */
 const TOPICS = ['계산 원칙', '년주·월주와 절기', '일주와 시주', '음력 변환', '표준시와 서머타임', '출생지 경도 보정', '자시와 시간 모름', '독립 검증 결과', '다른 곳과 결과가 다를 때', '계산 범위와 한계'];
@@ -20,14 +21,14 @@ const sectionId = (n: number) => `accuracy-${n}`;
  * PC: 본문 8칸 + 오른쪽 목차·검증 요약 4칸. 모바일: 검증 요약을 본문 위에 한 번만 그린다(useDesktop).
  */
 export function AccuracyPage() {
-  const navigate = useNavigate();
+  const goBack = useGoBack('/today');
   const desktop = useDesktop();
   usePageMeta({ ...ACCURACY_META, path: ACCURACY_PATH });
   return (
     <div className="min-h-page pb-16">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

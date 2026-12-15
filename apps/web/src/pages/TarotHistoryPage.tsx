@@ -12,6 +12,7 @@ import { t } from '@/lib/copy';
 import { isMember, useSession } from '@/lib/session';
 import { isPaidSpread } from '@/lib/tarot';
 import { tarotHistoryKey } from './TarotHomePage';
+import { useGoBack } from '@/hooks/useGoBack';
 
 /** 깊은 풀이를 연 리딩 — 무료 펼침(오늘의 카드·예·아니오)은 잠금이 없어도 깊은 풀이가 아니다 */
 const isDeep = (h: TarotHistoryItemDto) => isPaidSpread(h.spread) && !h.locked;
@@ -39,6 +40,7 @@ function frequentCard(items: TarotHistoryItemDto[], month: string): string | nul
 /** 타로 기록 (/tarot/history) */
 export function TarotHistoryPage() {
   const navigate = useNavigate();
+  const goBack = useGoBack('/tarot');
   const gate = useSessionGate();
   const user = useSession((s) => s.user);
   const token = useSession((s) => s.accessToken);
@@ -53,7 +55,7 @@ export function TarotHistoryPage() {
     <div className="min-h-page">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

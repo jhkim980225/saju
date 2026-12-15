@@ -43,6 +43,8 @@ export function BirthFormPage() {
  * - embedded: 첫 화면에 바로 넣는 폼(비회원). 버튼이 폼 안에 있다
  * - banner: PC 오늘 화면(사주 입력 전)의 남색 배너 안에 넣는 짧은 폼 — 양력 생년월일·시간·성별만 받고,
  *   검증·저장은 다른 모드와 같은 submit 을 쓴다. 음력·출생지는 '내 사주 입력하기'(전체 입력 화면)로 보낸다
+ * 팝업 안에 넣을 때(첫 화면 '오늘의 운세 뽑기'): variant='embedded' 에 idPrefix(같은 화면의 다른 폼과 id 가 겹치지 않게),
+ * onAnonymousSubmit(입력값을 이 기기에 저장한 뒤 /confirm 으로 가지 않고 부른다), submitText(버튼 문구)를 준다
  */
 export function BirthForm({
   variant,
@@ -50,12 +52,21 @@ export function BirthForm({
   editId,
   next,
   initialRelation = 'self',
+  idPrefix = '',
+  onAnonymousSubmit,
+  submitText,
 }: {
   variant: 'page' | 'embedded' | 'banner';
   mode?: Mode;
   editId?: string;
   next?: string | null;
   initialRelation?: ProfileRelation | null;
+  /** 입력 칸 id 앞에 붙이는 말 — 한 화면에 폼이 둘일 때 */
+  idPrefix?: string;
+  /** 익명 입력을 마쳤을 때 — 주면 /confirm 으로 가지 않는다 */
+  onAnonymousSubmit?: (draft: BirthDraft) => void;
+  /** 제출 버튼 문구(embedded) */
+  submitText?: string;
 }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -140,7 +151,8 @@ export function BirthForm({
     track('birth_submitted', { mode, calendar: dto.calendar, timeKnown: dto.hour !== null, from: variant });
     if (mode === 'anonymous') {
       storage.setJSON(STORAGE_KEYS.birthDraft, { form, dto, remember });
-      navigate('/confirm');
+      if (onAnonymousSubmit) onAnonymousSubmit({ form, dto });
+      else navigate('/confirm');
       return;
     }
     // 저장하기 전에 입력한 내용을 한 번 더 보여 준다(익명 흐름은 /confirm 화면이 같은 일을 한다)
@@ -156,10 +168,10 @@ export function BirthForm({
   }, [previewKey]);
 
   const title = mode === 'edit' ? '사주 정보 수정' : mode === 'create' ? '사주 추가하기' : t('form.title');
-  const submitLabel = variant === 'banner' ? t('today.pc.bannerCta') : mode === 'anonymous' ? (page ? t('form.submit') : '무료 사주 보기') : t('common.save');
+  const submitLabel = variant === 'banner' ? t('today.pc.bannerCta') : mode === 'anonymous' ? (page ? t('form.submit') : (submitText ?? '무료 사주 보기')) : t('common.save');
 
   const fields = (
-    <form id="birth-form" onSubmit={submit} noValidate className={page ? 'mt-6 space-y-6 lg:mt-0' : 'space-y-5'}>
+    <form id={`${idPrefix}birth-form`} onSubmit={submit} noValidate className={page ? 'mt-6 space-y-6 lg:mt-0' : 'space-y-5'}>
       {mode !== 'anonymous' && (
         <Field label="관계" error={relationError}>
           <div className="flex flex-wrap gap-2">
@@ -190,8 +202,8 @@ export function BirthForm({
         </Field>
       )}
 
-      <Field label={t('form.name.label')} error={errors.name} htmlFor="name">
-        <TextInput id="name" value={form.name} maxLength={12} placeholder={t('form.name.placeholder')} onChange={(e) => set('name', e.target.value)} onBlur={() => onBlurValidate('name')} invalid={Boolean(errors.name)} />
+      <Field label={t('form.name.label')} error={errors.name} htmlFor={`${idPrefix}name`}>
+        <TextInput id={`${idPrefix}name`} value={form.name} maxLength={12} placeholder={t('form.name.placeholder')} onChange={(e) => set('name', e.target.value)} onBlur={() => onBlurValidate('name')} invalid={Boolean(errors.name)} />
       </Field>
 
       <Field label={t('form.gender.label')} required error={errors.gender}>
@@ -209,7 +221,7 @@ export function BirthForm({
         />
       </Field>
 
-      <Field label="생년월일" required error={errors.date} htmlFor="birthDate">
+      <Field label="생년월일" required error={errors.date} htmlFor={`${idPrefix}birthDate`}>
         <Segmented
           name={t('form.calendar.label')}
           value={form.calendar}
@@ -221,7 +233,7 @@ export function BirthForm({
         />
         <div className="relative">
           <TextInput
-            id="birthDate"
+            id={`${idPrefix}birthDate`}
             inputMode="numeric"
             pattern="[0-9.]*"
             autoComplete="bday"
@@ -243,10 +255,10 @@ export function BirthForm({
         )}
       </Field>
 
-      <Field label={t('form.birthTime.label')} required error={errors.time} helper={form.timeUnknown ? t('form.birthTime.unknownHelper') : undefined} htmlFor="birthTime">
+      <Field label={t('form.birthTime.label')} required error={errors.time} helper={form.timeUnknown ? t('form.birthTime.unknownHelper') : undefined} htmlFor={`${idPrefix}birthTime`}>
         {!form.timeUnknown && (
           <TextInput
-            id="birthTime"
+            id={`${idPrefix}birthTime`}
             inputMode="numeric"
             placeholder={t('form.birthTime.placeholder')}
             value={form.time}
@@ -533,7 +545,7 @@ export function BirthForm({
             {fields}
             <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas lg:static lg:border-0 lg:bg-transparent">
               <div className="mx-auto max-w-xl px-5 py-3 lg:max-w-none lg:px-0 lg:pb-0 lg:pt-8">
-                <Button type="submit" form="birth-form" block size="lg" loading={busy} disabled={progress < REQUIRED_FIELDS} className="lg:h-[60px] lg:text-lg">
+                <Button type="submit" form={`${idPrefix}birth-form`} block size="lg" loading={busy} disabled={progress < REQUIRED_FIELDS} className="lg:h-[60px] lg:text-lg">
                   {submitLabel}
                 </Button>
               </div>

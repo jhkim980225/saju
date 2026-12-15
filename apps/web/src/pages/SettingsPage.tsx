@@ -21,6 +21,7 @@ import { IS_TOSS, native, nativePlatform } from '@/lib/platform';
 import { isMember, useSession } from '@/lib/session';
 import { startSocial } from '@/lib/socialLogin';
 import { useTheme, type ThemeMode } from '@/lib/theme';
+import { useGoBack } from '@/hooks/useGoBack';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -33,6 +34,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export function SettingsPage() {
   const navigate = useNavigate();
+  const goBack = useGoBack('/my');
   const qc = useQueryClient();
   const user = useSession((s) => s.user);
   const clear = useSession((s) => s.clear);
@@ -89,7 +91,7 @@ export function SettingsPage() {
     <div className="min-h-page">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

@@ -12,6 +12,7 @@ import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { t } from '@/lib/copy';
 import { storage } from '@/lib/storage';
 import { TAROT_DRAFT_KEY, draftError, type TarotDraft } from '@/lib/tarot';
+import { useGoBack } from '@/hooks/useGoBack';
 
 
 const EXPERT = /병원|아프|건강|수술|임신|소송|재판|법적|투자|주식|코인|대출|부동산/;
@@ -86,6 +87,7 @@ function PairPicker({ me, partner, onChange }: { me?: string; partner?: string; 
 /** 질문 입력 — 펼침 방식은 주제에 따라 정해진다 (양자택일은 선택지 A·B, 궁합 타로는 상대도 함께) */
 export function TarotAskPage() {
   const navigate = useNavigate();
+  const goBack = useGoBack('/tarot');
   const gate = useSessionGate();
   const [params] = useSearchParams();
   const topic = params.get('topic') as TarotTopic | null;
@@ -133,7 +135,7 @@ export function TarotAskPage() {
     <div className="min-h-page pb-40 lg:pb-16">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

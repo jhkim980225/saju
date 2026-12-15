@@ -4,6 +4,7 @@
 import type { DailyFortuneDto } from '@saju/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,19 +50,12 @@ function renderDraw() {
 }
 
 const drawButton = () => screen.getByRole('button', { name: /오늘의 운세 뽑기|오늘 뽑은 운세 다시 보기/ });
-const scrollIntoView = vi.fn();
 
 beforeEach(() => {
   setReducedMotion(true);
-  // 첫 화면 입력 카드 자리
-  const form = document.createElement('section');
-  form.id = 'saju-form';
-  form.scrollIntoView = scrollIntoView;
-  document.body.appendChild(form);
 });
 afterEach(() => {
   cleanup();
-  document.getElementById('saju-form')?.remove();
   vi.clearAllMocks();
   storage.remove(FORTUNE_DRAW_KEY);
   storage.remove(STORAGE_KEYS.birthDraft);
@@ -70,19 +64,42 @@ afterEach(() => {
 });
 
 describe('FortuneDraw', () => {
-  it('사주가 없으면 안내를 띄우고, 누르면 입력 카드로 내려간다 — 서버를 부르지 않는다', async () => {
+  it('사주가 없으면 안내를 띄우고, 누르면 사주 입력 팝업이 열린다 — 서버를 부르지 않는다', async () => {
     renderDraw();
     expect(screen.getByRole('heading', { name: '오늘의 운세 뽑기' })).toBeTruthy();
     expect(screen.getByText('점통을 누르면 내 사주로 본 오늘의 운세가 나와요.')).toBeTruthy();
     expect(drawButton()).toHaveAccessibleName('점통을 흔들어 오늘의 운세 뽑기');
     expect(drawButton()).toHaveAccessibleDescription(/생년월일을 넣으면 내 사주로 본 오늘의 운세를 뽑을 수 있어요/);
+    expect(drawButton()).toHaveAccessibleDescription(/점통을 누르면 입력 창이 열려요/);
     fireEvent.click(drawButton());
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+    const dialog = await screen.findByRole('dialog', { name: '내 사주 입력하기' });
+    expect(dialog.querySelector('#draw-birthDate')).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: '오늘의 운세 보기' })).toBeTruthy();
     expect(drawButton()).toHaveAttribute('data-phase', 'idle');
     expect(screen.queryByRole('article')).toBeNull();
     expect(mocks.profiles).not.toHaveBeenCalled();
     expect(mocks.dailyByBirth).not.toHaveBeenCalled();
     expect(storage.getJSON(FORTUNE_DRAW_KEY)).toBeNull();
+  });
+
+  it('팝업에서 사주를 넣으면 팝업이 닫히고 그 자리에서 오늘의 운세 카드가 펼쳐진다', async () => {
+    mocks.dailyByBirth.mockResolvedValue(daily('차분히 정리하기 좋은 날이에요'));
+    const user = userEvent.setup();
+    renderDraw();
+    await user.click(drawButton());
+    const dialog = await screen.findByRole('dialog', { name: '내 사주 입력하기' });
+    await user.type(within(dialog).getByLabelText('이름'), '하준');
+    await user.click(within(dialog).getByRole('radio', { name: '남성' }));
+    await user.type(dialog.querySelector('#draw-birthDate') as HTMLInputElement, '19900501');
+    await user.click(within(dialog).getByRole('button', { name: '시간을 몰라요' }));
+    await user.click(within(dialog).getByRole('button', { name: '오늘의 운세 보기' }));
+    const card = await screen.findByRole('article');
+    expect(within(card).getByText('차분히 정리하기 좋은 날이에요')).toBeTruthy();
+    expect(within(card).getByText('하준님의 오늘')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mocks.dailyByBirth).toHaveBeenCalledWith(expect.objectContaining({ calendar: 'solar', year: 1990, month: 5, day: 1, gender: 'male' }), todayKst().iso, '하준');
+    expect(storage.getJSON<{ dto: { year: number } }>(STORAGE_KEYS.birthDraft)?.dto.year).toBe(1990);
+    expect(storage.getJSON<DrawRecord>(FORTUNE_DRAW_KEY)).toMatchObject({ kind: 'draft', score: 72 });
   });
 
   it('저장한 사주가 있으면 점수·등급·한 줄·행운 세 칸과 운세 더보기, 두 번째는 서버를 다시 부르지 않는다', async () => {
@@ -102,7 +119,7 @@ describe('FortuneDraw', () => {
     expect(within(card).getByRole('link', { name: /운세 더보기/ })).toHaveAttribute('href', '/today');
     expect(within(card).getByRole('button', { name: /공유하기/ })).toBeTruthy();
     expect(screen.queryByText(/생년월일을 넣으면/)).toBeNull();
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(mocks.dailyByProfile).toHaveBeenCalledWith('p1', todayKst().iso);
     expect(card.closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
     expect(storage.getJSON<DrawRecord>(FORTUNE_DRAW_KEY)).toMatchObject({ kind: 'profile', owner: 'u1:p1', score: 72 });

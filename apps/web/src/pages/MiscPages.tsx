@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { AccuracyLink, BasicsLink, FortuneDirectory, MoreMenu, RelatedLinks } from '@/components/MoreMenu';
@@ -16,13 +16,14 @@ import { ganzhiKo, yearNickname } from '@/lib/ganzhi';
 import { webLegalDocs } from '@/lib/legal';
 import { IS_TOSS } from '@/lib/platform';
 import { legalDocOverride } from '@/lib/tossBridge';
+import { useGoBack } from '@/hooks/useGoBack';
 
 function BackHeader({ title, width = 'medium' }: { title: string; width?: PageWidth }) {
-  const navigate = useNavigate();
+  const goBack = useGoBack('/today');
   return (
     <PageHeader
       left={
-        <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+        <IconButton label={t('common.back')} onClick={goBack}>
           <ArrowLeft className="size-6" />
         </IconButton>
       }

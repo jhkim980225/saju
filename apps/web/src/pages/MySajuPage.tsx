@@ -13,10 +13,12 @@ import { targetFortuneYear } from '@/lib/format';
 import { t } from '@/lib/copy';
 import { useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
+import { useGoBack } from '@/hooks/useGoBack';
 
 /** 탭: 내 사주 — 대표(또는 선택한) 프로필의 풀이 */
 export function MySajuPage() {
   const navigate = useNavigate();
+  const goBack = useGoBack('/my');
   const params = useParams();
   const token = useSession((s) => s.accessToken);
   const user = useSession((s) => s.user);
@@ -50,7 +52,7 @@ export function MySajuPage() {
       <PageHeader
         left={
           isDetail ? (
-            <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+            <IconButton label={t('common.back')} onClick={goBack}>
               <ArrowLeft className="size-6" />
             </IconButton>
           ) : undefined

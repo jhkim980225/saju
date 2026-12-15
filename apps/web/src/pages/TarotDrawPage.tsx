@@ -14,6 +14,7 @@ import { t } from '@/lib/copy';
 import { useSession } from '@/lib/session';
 import { storage } from '@/lib/storage';
 import { TAROT_DRAFT_KEY, draftExtras, type TarotDraft } from '@/lib/tarot';
+import { useGoBack } from '@/hooks/useGoBack';
 
 type Step = 'shuffle' | 'pick' | 'reveal';
 const STEPS: { key: Step; label: string }[] = [
@@ -38,6 +39,7 @@ function randomPicks(taken: number[], n: number, size: number): number[] {
 /** 섞기 → 고르기 → 펼치기 */
 export function TarotDrawPage() {
   const navigate = useNavigate();
+  const goBack = useGoBack('/tarot');
   const qc = useQueryClient();
   const gate = useSessionGate();
   const token = useSession((s) => s.accessToken);
@@ -183,7 +185,7 @@ export function TarotDrawPage() {
     <div className="min-h-page pb-44 lg:pb-16">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

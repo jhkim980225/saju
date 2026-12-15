@@ -14,12 +14,17 @@ export function BottomSheet({ open, onClose, title, children, footer, size = 'de
   useSheetHistory(open, onClose);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // 시트 위에 시트가 겹쳐 열렸으면(팝업 안 입력 폼의 '시간대로 고르기' 등) 맨 위 시트만 닫는다
+    const isTop = () => {
+      const all = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      return Boolean(panel.current && all[all.length - 1]?.contains(panel.current));
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isTop() && onClose();
     window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     panel.current?.focus();
-    const onBack = () => onClose();
+    const onBack = () => isTop() && onClose();
     window.addEventListener('yd:back', onBack);
     return () => {
       window.removeEventListener('keydown', onKey);

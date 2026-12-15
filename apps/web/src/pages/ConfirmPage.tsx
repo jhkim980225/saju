@@ -9,6 +9,7 @@ import { cityById, type BirthDraft } from '@/lib/birth';
 import { t } from '@/lib/copy';
 import { weekdayOf } from '@/lib/format';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -82,6 +83,7 @@ function ConfirmGuide() {
 
 export function ConfirmPage() {
   const navigate = useNavigate();
+  const goBack = useGoBack('/today');
   const draft = storage.getJSON<BirthDraft>(STORAGE_KEYS.birthDraft);
   const q = useQuery({ queryKey: ['chart', draft?.dto], queryFn: () => api.chart({ birth: draft!.dto }), enabled: Boolean(draft), retry: false });
   if (!draft) return <Navigate to="/input" replace />;
@@ -95,7 +97,7 @@ export function ConfirmPage() {
     <div className="min-h-page pb-32 lg:pb-16">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

@@ -17,6 +17,7 @@ import { t } from '@/lib/copy';
 import { IS_TOSS } from '@/lib/platform';
 import { won } from '@/lib/format';
 import { friendlyMessage } from '@/lib/api';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const GROUPS: { title: string; match: (p: ProductDto) => boolean; anchor?: string }[] = [
   { title: '사주 리포트', match: (p) => p.type === 'one_time' && !isTopicReportProduct(p) },
@@ -67,6 +68,7 @@ function StoreGroup({ title, items, busy, onBuy, pc, anchor, initial }: { title:
 
 export function StorePage() {
   const navigate = useNavigate();
+  const goBack = useGoBack('/today');
   const { data, isLoading } = useProducts();
   const profiles = useProfiles();
   const purchase = usePurchase();
@@ -125,7 +127,7 @@ export function StorePage() {
     <div className="min-h-page">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

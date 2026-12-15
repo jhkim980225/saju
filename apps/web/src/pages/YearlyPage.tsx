@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ProductDto } from '@saju/shared';
 import { ArrowLeft, Lock } from 'lucide-react';
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { KeyPointsCard } from '@/components/KeyPointsCard';
 import { OpenReportCard } from '@/components/OpenReportCard';
@@ -17,6 +17,7 @@ import { honorOf, t } from '@/lib/copy';
 import { targetFortuneYear, won } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
+import { useGoBack } from '@/hooks/useGoBack';
 
 /** /yearly — 메뉴의 신년운세 버튼. 저장한 사주가 있으면 그 사주로, 없으면 사주부터 저장하고 돌아온다 */
 export function YearlyEntryPage() {
@@ -32,7 +33,7 @@ export function YearlyEntryPage() {
 
 /** 신년운세 — 미구매 시 총운·첫 두 달 공개 */
 export function YearlyPage() {
-  const navigate = useNavigate();
+  const goBack = useGoBack('/today');
   const { profileId } = useParams();
   const [params] = useSearchParams();
   const year = Number(params.get('year')) || targetFortuneYear();
@@ -62,7 +63,7 @@ export function YearlyPage() {
     <div className="min-h-page">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

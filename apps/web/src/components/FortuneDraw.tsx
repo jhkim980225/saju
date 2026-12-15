@@ -12,12 +12,12 @@ import { draftOwner, drawFromDaily, saveDraw, todaysDraw, type DrawRecord } from
 import { pickProfile } from '@/lib/freeFortune';
 import { useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
+import { BirthForm } from '@/pages/BirthFormPage';
+import { BottomSheet } from './BottomSheet';
 import { DRAW_IMAGE } from './productCards';
 import { ShareSheet } from './ShareSheet';
 import { cx } from './ui';
 
-/** 첫 화면 입력 카드 id — LandingPage 의 FORM_ANCHOR 와 같다 */
-const FORM_ID = 'saju-form';
 /** 흔들기·점대가 올라오는 시간(ms) — index.css 의 draw-shake·draw-rise 와 맞춘다. 사주가 없을 때는 짧게 흔든다 */
 const SHAKE_MS = 900;
 const SHORT_SHAKE_MS = 450;
@@ -35,16 +35,12 @@ function currentOwner() {
   return { userId: useSession.getState().user?.id ?? null, draft: draft ? draftOwner(draft.dto) : null };
 }
 
-/** 첫 화면 입력 카드로 내려간다 */
-function goToForm(calm: boolean) {
-  document.getElementById(FORM_ID)?.scrollIntoView?.({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
-}
-
 /**
  * 첫 화면 '오늘의 운세 뽑기' — 점통(버튼)을 누르면 흔들린 뒤 점대 하나가 올라오고 오늘의 운세 요약 카드가 펼쳐진다.
  * - 저장한 사주(프로필) → 이 기기에 입력해 둔 생년월일 순서로 오늘의 운세(/fortune/daily)를 오늘의 운세 화면과 같은 쿼리 키로 불러
  *   점수·등급·한 줄·행운의 숫자·색·물건을 보여 주고, '운세 더보기'로 /today 에 넘긴다(캐시를 함께 쓴다).
- * - 사주가 없으면 짧게 흔든 뒤 첫 화면 입력 카드(#saju-form)로 내려간다. 이때는 서버를 부르지 않는다(로그인 전 방문자).
+ * - 사주가 없으면 짧게 흔든 뒤 그 자리에서 사주 입력 팝업을 연다(이때는 서버를 부르지 않는다). 팝업에서 생년월일을 넣고 누르면
+ *   입력값을 이 기기에 저장하고(birthDraft) 팝업을 닫은 뒤 바로 점대를 뽑아 오늘의 운세 카드를 펼친다. 화면을 옮기지 않는다.
  * - 하루에 한 번: 같은 날(KST) 다시 누르면 저장해 둔 결과를 그대로 보여 주고, 화면을 다시 열어도 펼친 채로 보여 준다.
  * - prefers-reduced-motion 이면 흔들기·올라오기 없이 바로 결과를 보여 준다.
  * 머리말(남색 #060b24) 바로 아래에 붙도록 같은 남색 띠로 그리고, 그림의 남보라 바탕은 뒤쪽 원형 빛과 가장자리 흐림(mask)으로 섞는다.
@@ -64,6 +60,8 @@ export function FortuneDraw({ className, inHero = false }: { className?: string;
   const [shortShake, setShortShake] = useState(false);
   const [failed, setFailed] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  /** 사주가 없을 때 여는 입력 팝업 */
+  const [formOpen, setFormOpen] = useState(false);
   /** 누를 때마다 늘려 달 효과(MoonBurst)를 key 로 다시 그린다. 0 이면 아직 안 누름 */
   const [burst, setBurst] = useState(0);
   const busy = phase === 'shaking' || phase === 'rising';
@@ -100,19 +98,20 @@ export function FortuneDraw({ className, inHero = false }: { className?: string;
     return null;
   }
 
-  async function draw() {
+  /** registered: 방금 팝업에서 사주를 넣었다 — 이 렌더의 noSaju 는 아직 예전 값이라 건너뛴다 */
+  async function draw(registered = false) {
     if (busy) return;
     const calm = reducedMotion();
     if (!calm) setBurst((n) => n + 1);
     setFailed(false);
-    // 사주가 없으면 짧게 흔든 뒤 입력 카드로
-    if (noSaju) {
+    // 사주가 없으면 짧게 흔든 뒤 입력 팝업을 연다
+    if (noSaju && !registered) {
       setShortShake(true);
       setPhase('shaking');
       if (!calm) await wait(SHORT_SHAKE_MS);
       if (!alive.current) return;
       setPhase('idle');
-      goToForm(calm);
+      setFormOpen(true);
       return;
     }
     setShortShake(false);
@@ -131,7 +130,7 @@ export function FortuneDraw({ className, inHero = false }: { className?: string;
     if (!alive.current) return;
     if (!next) {
       setPhase('idle');
-      goToForm(calm);
+      setFormOpen(true);
       return;
     }
     saveDraw(next);
@@ -156,7 +155,7 @@ export function FortuneDraw({ className, inHero = false }: { className?: string;
 
         <button
           type="button"
-          onClick={draw}
+          onClick={() => void draw()}
           aria-label={t(record ? 'fortuneDraw.againLabel' : 'fortuneDraw.drawLabel')}
           aria-describedby={noSaju ? hintId : undefined}
           aria-busy={busy || undefined}
@@ -218,6 +217,19 @@ export function FortuneDraw({ className, inHero = false }: { className?: string;
           {phase === 'open' && record && <DrawCard record={record} onShare={() => setShareOpen(true)} />}
         </div>
       </div>
+      {/* 사주 입력 팝업 — 넣고 나면 닫고 바로 뽑는다. 첫 화면 아래쪽 입력 폼과 id 가 겹치지 않게 접두어를 붙인다 */}
+      <BottomSheet open={formOpen} onClose={() => setFormOpen(false)} title={t('fortuneDraw.formTitle')}>
+        <p className="mb-4 text-sm leading-relaxed text-ink-2">{t('fortuneDraw.formBody')}</p>
+        <BirthForm
+          variant="embedded"
+          idPrefix="draw-"
+          submitText={t('fortuneDraw.formSubmit')}
+          onAnonymousSubmit={() => {
+            setFormOpen(false);
+            void draw(true);
+          }}
+        />
+      </BottomSheet>
       {/* 카드는 펼치는 애니메이션(transform) 안에 있으므로, 공유 시트는 카드 밖에 둔다 */}
       {record && (
         <ShareSheet

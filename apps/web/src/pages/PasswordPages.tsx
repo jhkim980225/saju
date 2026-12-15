@@ -13,17 +13,18 @@ import { ApiError, api } from '@/lib/api';
 import { t } from '@/lib/copy';
 import { BUSINESS } from '@/lib/legal';
 import { useSession } from '@/lib/session';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const INVALID_LINK = '재설정 링크가 올바르지 않습니다. 메일의 링크를 다시 확인하거나 새로 요청해 주세요.';
 /** 서버가 발급하는 토큰은 base64url 43자 — 그보다 짧으면 서버에 묻지 않고 안내 */
 const MIN_TOKEN_LENGTH = 16;
 
 function BackHeader({ title }: { title: string }) {
-  const navigate = useNavigate();
+  const goBack = useGoBack('/login');
   return (
     <PageHeader
       left={
-        <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+        <IconButton label={t('common.back')} onClick={goBack}>
           <ArrowLeft className="size-6" />
         </IconButton>
       }

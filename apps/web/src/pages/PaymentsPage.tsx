@@ -13,6 +13,7 @@ import { api, friendlyMessage } from '@/lib/api';
 import { t } from '@/lib/copy';
 import { formatDateKo, won } from '@/lib/format';
 import { IS_TOSS } from '@/lib/platform';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const STATUS_LABEL = { pending: '결제 대기', paid: '결제 완료', failed: '실패', canceled: '취소', refunded: '환불' } as const;
 const REASON_LABEL: Record<string, string> = { purchase: '구매', consume: '사용', refund: '환불', bonus: '지급', admin: '운영' };
@@ -85,6 +86,7 @@ function RefundRequestSheet({ order, supportEmail, onClose }: { order: OrderDto 
 
 export function PaymentsPage() {
   const navigate = useNavigate();
+  const goBack = useGoBack('/my');
   const orders = useQuery({ queryKey: qk.orders, queryFn: api.orders });
   const [refunding, setRefunding] = useState<OrderDto | null>(null);
   const wallet = useWallet();
@@ -97,7 +99,7 @@ export function PaymentsPage() {
     <div className="min-h-page">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }

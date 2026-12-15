@@ -14,12 +14,14 @@ import { t } from '@/lib/copy';
 import { todayKst, won } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { addDaysIso, dateKo, dateShort, diffDays, monthOf, monthsLater, nextRange, selectableRange, selectionError, toggleDate, type MonthRef } from '@/lib/taekil';
+import { useGoBack } from '@/hooks/useGoBack';
 
 const isPurpose = (v: string | null): v is TaekilPurposeId => Boolean(v && (TAEKIL_PURPOSE_IDS as readonly string[]).includes(v));
 
 /** 택일 — 목적·사주·날짜를 고르면 무료 미리보기 결과로 이동 (/taekil) */
 export function TaekilPage() {
   const navigate = useNavigate();
+  const goBack = useGoBack('/today');
   const qc = useQueryClient();
   const gate = useSessionGate();
   const token = useSession((s) => s.accessToken);
@@ -96,7 +98,7 @@ export function TaekilPage() {
     <div className="min-h-page">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => navigate(-1)}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }
