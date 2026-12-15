@@ -43,9 +43,6 @@ function productArt(p: ProductDto): string | undefined {
   return undefined;
 }
 
-/** 그림을 보여 주는 상품 목록이 있으면 화면 아래에 'AI로 만든 그림' 안내를 붙인다 */
-export const hasProductArt = (products: ProductDto[]) => products.some((p) => productArt(p) !== undefined);
-
 /**
  * 상품 고르기 목록 — 한 줄에 그림·이름·배지·가격, 오른쪽에 라디오 원. 한 줄을 누르면 테두리가 강조되고 설명이 펼쳐진다.
  * 결제 버튼은 목록 아래에 하나만 두고(상점 묶음, 결제 시트 아래쪽) 고른 상품으로 결제한다.

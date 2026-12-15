@@ -7,7 +7,7 @@ import { CREDITS_ANCHOR } from '@/components/MyDrawer';
 import { Page } from '@/components/AppShell';
 import { BottomSheet } from '@/components/BottomSheet';
 import { useOpenReport } from '@/components/OpenReportCard';
-import { ProductPicker, defaultSelection, hasProductArt, isSelectable, useEnsureSelection } from '@/components/ProductPicker';
+import { ProductPicker, defaultSelection, isSelectable, useEnsureSelection } from '@/components/ProductPicker';
 import { SampleReportLink } from '@/components/SampleReportLink';
 import { TOPIC_REPORTS, TOPIC_REPORTS_ANCHOR, isTopicReportProduct, useOwnedTopicReports } from '@/components/TopicReportCards';
 import { Button, IconButton, PageHeader, Spinner, cx } from '@/components/ui';
@@ -182,7 +182,6 @@ export function StorePage() {
         </div>
         <p className="text-xs leading-relaxed text-ink-3">
           {t('store.vatNote')}
-          {hasProductArt(data ?? []) && ` ${t('store.aiArt')}`}
         </p>
       </Page>
 
