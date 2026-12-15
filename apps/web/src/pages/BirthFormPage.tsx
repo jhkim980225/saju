@@ -9,6 +9,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { BirthDateButton } from '@/components/BirthDatePicker';
 import { BasicsLink } from '@/components/MoreMenu';
 import { Button, Chip, Field, IconButton, PageHeader, Segmented, TextInput, cx } from '@/components/ui';
+import { PendingSaveNotice } from '@/components/PendingReportNotice';
 import { ApiError, api } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { EMPTY_FORM, HOUR_RANGES, REQUIRED_FIELDS, cityById, formatDateDigits, formatTimeDigits, previewInput, profileToForm, requiredProgress, validateBirthForm, type BirthDraft, type BirthFormState, type FormErrors } from '@/lib/birth';
@@ -534,6 +535,7 @@ export function BirthForm({
         {/* PC: 가운데 폼 카드(7칸) + 옆 설명(5칸). 모바일은 한 줄로 그대로, 아래 버튼 막대는 화면 아래에 고정된다 */}
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:pt-4">
           <div className="lg:col-span-7 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-8">
+            {mode !== 'edit' && mode !== 'anonymous' && <PendingSaveNotice className="mb-5 mt-2 lg:mt-0" />}
             {next === '/yearly' && <p className="mt-2 text-[15px] text-ink-2 lg:mb-6 lg:mt-0">사주를 저장하면 바로 {targetFortuneYear()} 신년운세를 보여 드려요.</p>}
             {fields}
             <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas lg:static lg:border-0 lg:bg-transparent">

@@ -72,11 +72,10 @@ test('재물·직업운 — 상점에서 프로필을 골라 결제하고, 산 �
   });
 
   await page.goto('/store');
-  await expect(page.getByRole('heading', { name: '주제별 리포트' })).toBeVisible();
-  const topics = page.getByRole('region', { name: '주제별 리포트' });
+  const topics = page.getByRole('region', { name: '상품', exact: true });
   const item = topics.getByRole('radio', { name: /^재물·직업운 리포트/ });
   await expect(item).toContainText('4,900원');
-  // 묶음 첫 상품(연애·결혼운)이 골라져 있으므로 재물·직업운을 고른 뒤 결제 버튼을 누른다
+  // 목록 첫 상품이 골라져 있으므로 재물·직업운을 고른 뒤 결제 버튼을 누른다
   await item.click();
   await topics.getByRole('button', { name: '재물·직업운 리포트 결제하기' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /도윤/ }).click();

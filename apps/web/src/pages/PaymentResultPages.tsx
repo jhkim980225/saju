@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import type { PaymentProvider, PaymentResultDto } from '@saju/shared';
 import { Page } from '@/components/AppShell';
 import { Button, Spinner, cx } from '@/components/ui';
+import { PENDING_ADD_PATH } from '@/components/PendingReportNotice';
 import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/copy';
@@ -33,6 +34,8 @@ export function PaymentSuccessPage() {
   const resuming = params.get('resume') === '1' && Boolean(pending?.resume);
   const [reopening, setReopening] = useState(false);
   const [reopenError, setReopenError] = useState<string | null>(null);
+  /** 사주 없이 먼저 결제한 주문이 확정됐다(웹훅으로 확정되는 결제) — 완료 화면이 사주 입력으로 안내한다 */
+  const [paidWithoutProfile, setPaidWithoutProfile] = useState(false);
   const ran = useRef(false);
   const alive = useRef(true);
   useEffect(() => {
@@ -53,6 +56,7 @@ export function PaymentSuccessPage() {
           track('purchase', { product: order.productId, price: order.amount, orderId: order.id, channel: 'web' });
           clearPendingCheckout();
           await qc.invalidateQueries();
+          setPaidWithoutProfile(order.needsProfile === true);
           setState({ status: 'done' });
           return;
         }
@@ -102,6 +106,7 @@ export function PaymentSuccessPage() {
   }, [navigate, params, pending, qc, waitForWebhook]);
 
   const goBack = () => navigate(pending?.returnTo ?? '/my/payments', { replace: true });
+  const needsProfile = state.status === 'done' && (paidWithoutProfile || state.result?.order.needsProfile === true);
 
   /**
    * '결제하지 않고 돌아가기' — 결제창 진입 페이지에서 결제하지 않고 돌아온 경우다. 주문을 failed(USER_CANCEL)로 닫아
@@ -180,10 +185,11 @@ export function PaymentSuccessPage() {
           <div className="animate-fade space-y-4">
             <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
             <h1 className="font-serif text-2xl font-semibold">{t('payment.successTitle')}</h1>
-            <p className="text-ink-2">{pending?.profileName ? t('payment.successBody', { name: pending.profileName }) : '구매한 콘텐츠를 지금 바로 볼 수 있어요.'}</p>
+            {/* 사주 없이 먼저 결제한 주문 — 사주를 저장해야 리포트가 열린다 */}
+            <p className="text-ink-2">{needsProfile ? t('pendingReport.successBody') : pending?.profileName ? t('payment.successBody', { name: pending.profileName }) : '구매한 콘텐츠를 지금 바로 볼 수 있어요.'}</p>
             {state.result && state.result.granted.credits > 0 && <p className="text-sm text-ink-2">AI 상담 질문권 {state.result.granted.credits}회가 지급됐어요.</p>}
-            <Button size="lg" block onClick={goBack}>
-              {t('payment.successCta')}
+            <Button size="lg" block onClick={needsProfile ? () => navigate(PENDING_ADD_PATH, { replace: true }) : goBack}>
+              {needsProfile ? t('pendingReport.addCta') : t('payment.successCta')}
             </Button>
             <p className="text-xs text-ink-3">{t('payment.receiptNote')}</p>
           </div>

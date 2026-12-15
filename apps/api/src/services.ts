@@ -19,6 +19,7 @@ import { createPushService } from './modules/push/service.js';
 import { createReportService, type StartJob } from './modules/reports/service.js';
 import { createRewardsService } from './modules/rewards/service.js';
 import { createAttendanceService } from './modules/attendance/service.js';
+import { createDailyTicketService } from './modules/dailyTicket/service.js';
 import { createSupportService } from './modules/support/service.js';
 import { createTarotService } from './modules/tarot/service.js';
 import { createUserService } from './modules/users/service.js';
@@ -78,6 +79,8 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const rewards = createRewardsService(config, db, commerce);
   // 출석 체크 — 7일 연속 출석에 무상 질문권(원장 memo '출석 보상', 광고 보상과 따로 센다)
   const attendance = createAttendanceService(db, commerce);
+  // 매일 저녁 질문권 — 매일 20:00 KST 예약 실행이 회원에게 무상 질문권 1회(무상 잔액 2회 미만일 때만, 원장 ref_type 'daily_ticket')
+  const dailyTicket = createDailyTicketService(db);
   // 문의하기 — 새 문의는 유형만 운영 알림으로, 답변이 달리면 연락받을 이메일로 안내 메일(메일이 켜져 있을 때)
   const support = createSupportService(config, db, ops, mail, admin);
   const tarot = createTarotService(config, db, profiles, commerce, ai);
@@ -93,7 +96,7 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const tossAuth = createTossAuthService(config, toss, users);
   const tossIap = createTossIapService(config, db, commerce, toss);
   const tossRewards = createTossRewardsService(config, db, commerce, rewards, toss);
-  return { ops, admin, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, compatInvites, ai, reports, chat, push, rewards, attendance, support, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
+  return { ops, admin, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, compatInvites, ai, reports, chat, push, rewards, attendance, dailyTicket, support, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
 }
 
 export type Services = ReturnType<typeof createServices>;

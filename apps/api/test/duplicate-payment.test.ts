@@ -263,8 +263,6 @@ describe('AI 상담·꿈풀이 — 같은 요청 ID 는 한 번만 차감', () =
   const funded = async (n: number) => {
     const m = await member();
     await app.ctx.services.commerce.grantFreeCredits(m.userId, n, '테스트 지급');
-    // 회원의 오늘 무료 질문(DAILY_FREE_CHAT)은 미리 써 둔다 — 이 파일은 질문권 차감·환급을 본다
-    await app.ctx.services.commerce.useDailyFreeChat(m.userId, `pre-free-${m.userId}`);
     return m;
   };
   const consumes = async (userId: string) => (await db.select().from(creditLedger).where(and(eq(creditLedger.userId, userId), eq(creditLedger.reason, 'consume')))).length;

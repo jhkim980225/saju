@@ -11,6 +11,7 @@ import { ReadingSectionCard } from '@/components/ReadingSection';
 import { toast } from '@/components/Toast';
 import { TopicReportCards } from '@/components/TopicReportCards';
 import { Badge, Button, Card, Chip, EmptyState, ErrorState, IconButton, PageHeader, Spinner, cx } from '@/components/ui';
+import { PendingReportNotice } from '@/components/PendingReportNotice';
 import { qk, useProfiles } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { api } from '@/lib/api';
@@ -54,6 +55,7 @@ export function ReportsPage() {
       <Page width="wide" className="pb-10 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="lg:col-span-8">
           {gate.failed && <SessionGateError onRetry={gate.retry} />}
+          <PendingReportNotice className="mb-4" />
           {(q.isLoading || (!gate.ready && !gate.failed)) && <Spinner />}
           {/* 목록을 못 불러오면(연결 끊김·세션 없음) 빈 화면 대신 다시 시도 안내를 보인다 */}
           {q.isError && <ErrorState title={t('error.server.title')} body={t('error.server.body')} onRetry={() => q.refetch()} />}

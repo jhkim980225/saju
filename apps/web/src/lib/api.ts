@@ -289,6 +289,8 @@ export const api = {
   order: (id: string) => get<OrderDto>(`/orders/${encodeURIComponent(id)}`, 'required'),
   requestRefund: (id: string, reason: RefundReason) => post<OrderDto>(`/orders/${encodeURIComponent(id)}/refund-request`, { reason }, 'required'),
   createOrder: (dto: OrderCreateDto) => post<CheckoutDto>('/orders', dto, 'required'),
+  /** 사주 없이 먼저 결제한 리포트를 이 사주로 연다 */
+  assignPendingTargets: (profileId: string) => post<{ assigned: number }>('/orders/pending-targets/assign', { profileId }, 'required'),
   confirmPayment: (dto: PaymentConfirmDto) => post<PaymentResultDto>('/payments/confirm', dto, 'required'),
   failPayment: (orderId: string, code?: string, message?: string) => post<OrderDto>('/payments/fail', { orderId, code, message }, 'required'),
   verifyIap: (body: { platform: 'ios' | 'android'; productId: string; receipt: string; profileId?: string; readingId?: string }) =>

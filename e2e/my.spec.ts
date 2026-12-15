@@ -135,4 +135,5 @@ test('로그인 전 마이: 질문권 칸과 출석 보상 안내가 없고 로�
   await expect(page.getByRole('heading', { name: '저장한 사주 (0)' })).toBeVisible();
   await expect(page.getByText('AI 상담 질문권')).toHaveCount(0);
   await expect(page.getByText('오늘의 운세를 7일 연속으로 보면 질문권 1회를 무료로 받아요.')).toHaveCount(0);
+  await expect(page.getByText(/매일 저녁 8시에 질문권/)).toHaveCount(0);
 });

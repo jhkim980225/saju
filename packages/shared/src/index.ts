@@ -539,8 +539,13 @@ export const chatContextSchema = z.object({
 });
 export type ChatContextDto = z.infer<typeof chatContextSchema>;
 
-/** 회원이 하루(KST 0시 기준)에 질문권 없이 물을 수 있는 횟수. 쌓이지 않는다 */
-export const DAILY_FREE_CHAT = 1;
+/**
+ * 매일 저녁 질문권(docs/features/ask.md 「매일 저녁 질문권」) — 매일 20:00 KST 에 회원에게 주는 무상 질문권 수.
+ * 예전의 '오늘의 무료 질문'(회원이 하루 1번 질문권 없이 묻기)을 2026-12-15 에 이것으로 바꿨다
+ */
+export const DAILY_TICKET_CREDITS = 1;
+/** 매일 저녁 질문권을 받을 수 있는 무상 질문권 잔액 상한 — 무상 잔액이 이 수보다 적은 회원에게만 준다(유상 잔액은 세지 않는다) */
+export const DAILY_TICKET_FREE_CAP = 2;
 
 export const chatSendSchema = z.object({
   profileId: idString,
@@ -559,18 +564,6 @@ export interface ChatReplyDto {
   reply: ChatMessageDto;
   creditsLeft: number;
   generator: 'rule' | 'ai';
-  /** 이번 질문에 오늘의 무료 질문을 썼는지(썼으면 질문권은 줄지 않는다) */
-  usedFree?: boolean;
-  /** 오늘 남은 무료 질문 수(게스트는 0) */
-  freeChatLeft?: number;
-}
-
-/** 오늘의 무료 질문 — 회원만. KST 0시에 limit 으로 다시 채워진다 */
-export interface DailyFreeChatDto {
-  limit: number;
-  remaining: number;
-  /** 다음 충전 시각(ISO, KST 0시) */
-  resetsAt: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -628,6 +621,9 @@ export const REFUND_REASON_LABEL: Record<RefundReason, string> = {
 export const REFUND_UNOPENED_DAYS = 7;
 export const refundRequestSchema = z.object({ reason: z.enum(REFUND_REASONS) });
 
+/** 사주 없이 먼저 결제한 주문에 사주를 정한다 */
+export const pendingTargetAssignSchema = z.object({ profileId: idString });
+
 export const orderCreateSchema = z.object({
   productId: idString,
   /** 단건 상품이 적용될 프로필(리포트 대상) */
@@ -659,6 +655,8 @@ export interface OrderDto {
   refundRequestedAt: string | null;
   /** 지금 이 주문으로 요청할 수 있는 환불 사유(없으면 빈 배열 — 버튼을 숨긴다). 목록(GET /orders)에서만 채우고 단건 조회는 빈 배열이다 */
   refundReasons: RefundReason[];
+  /** 사주 없이 먼저 결제해 리포트 대상이 아직 정해지지 않은 주문 — 사주를 저장하거나 골라야 리포트가 열린다(POST /orders/pending-targets/assign) */
+  needsProfile?: boolean;
 }
 
 /** 주문 생성 결과 — 클라이언트는 provider 에 맞는 결제창을 띄운다 */
@@ -731,8 +729,6 @@ export interface WalletDto {
   freeCredits: number;
   ledger: { id: string; delta: number; reason: string; source: 'paid' | 'free'; memo: string | null; balanceAfter: number; createdAt: string }[];
   entitlements: { key: string; expiresAt: string | null; createdAt: string }[];
-  /** 오늘의 무료 질문(회원만, 게스트는 null) */
-  dailyFreeChat?: DailyFreeChatDto | null;
 }
 
 // ---------------------------------------------------------------------------

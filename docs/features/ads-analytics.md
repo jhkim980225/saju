@@ -46,7 +46,7 @@
 
 ### 앱 보상형 광고
 
-1. AI 상담(`AskPage`)과 AI 꿈풀이(`DreamPages`)에서 AI 가 켜져 있고 질문권이 한 번에 쓰는 양(`ai.creditCost`, 기본 1)보다 적으면 `RewardedAdCard` 가 보인다. AI 상담은 회원 하루 무료 질문이 남아 있으면 보이지 않고, 관리자 계정에는 두 화면 모두 보이지 않는다. 앱에서만 그리고, `GET /rewards/status` 의 남은 횟수가 0이면 숨긴다.
+1. AI 상담(`AskPage`)과 AI 꿈풀이(`DreamPages`)에서 AI 가 켜져 있고 질문권이 한 번에 쓰는 양(`ai.creditCost`, 기본 1)보다 적으면 `RewardedAdCard` 가 보인다. 관리자 계정에는 두 화면 모두 보이지 않는다(회원 하루 무료 질문이 남아 있으면 숨기던 조건은 2026-12-15 에 그 기능과 함께 없앴다). 앱에서만 그리고, `GET /rewards/status` 의 남은 횟수가 0이면 숨긴다.
 2. 사용자가 '보기'를 눌렀을 때만 광고를 띄운다. 앱은 SSV 옵션에 서버 사용자 ID(`ssv.userId`)를 넣고, 서버가 알려 준 하루 한도(`limit`)를 `showRewardedAd({ dailyLimit })` 로 넘긴다.
 3. 광고를 끝까지 보면 Google 이 `GET /rewards/admob-ssv` 를 부르고, 서버가 서명을 확인한 뒤 무상 질문권을 준다. 앱이 보내는 "보상 받음" 값만으로는 주지 않는다.
 4. 앱은 2초·4초·8초 뒤 지갑과 남은 횟수를 다시 불러온다.

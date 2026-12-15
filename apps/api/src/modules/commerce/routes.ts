@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { iapCheckSchema, iapVerifySchema, idString, orderCreateSchema, paymentConfirmSchema, refundRequestSchema, tossIapIntentSchema, tossIapVerifySchema } from '@saju/shared';
+import { iapCheckSchema, iapVerifySchema, idString, orderCreateSchema, paymentConfirmSchema, pendingTargetAssignSchema, refundRequestSchema, tossIapIntentSchema, tossIapVerifySchema } from '@saju/shared';
 import { adminGuard } from '../../lib/admin.js';
 import { AppError } from '../../lib/errors.js';
 import { headersOf, readJson, requireUser, type AppEnv, type Ctx, type RouteKit } from '../../lib/http.js';
@@ -24,6 +24,11 @@ export function commerceRoutes({ ctx, authenticate, optionalAuth, adminLimit }: 
     return c.json(await commerce.createOrder(requireUser(c).id, body), 201);
   });
   app.get('/orders', authenticate, async (c) => c.json(await commerce.listOrders(requireUser(c).id)));
+  /** 사주 없이 먼저 결제한 주문에 사주를 정한다 — 사주를 처음 저장하면 자동으로 정해지고(POST /profiles), 사주가 여럿이면 여기서 고른다 */
+  app.post('/orders/pending-targets/assign', authenticate, async (c) => {
+    const body = parse(pendingTargetAssignSchema, await readJson(c));
+    return c.json(await commerce.assignPendingTargets(requireUser(c).id, body.profileId));
+  });
   /** 환불 요청 — 운영자에게 알리고 주문에 표시만 한다(실제 환불은 운영자가 결제사에서) */
   app.post('/orders/:id/refund-request', authenticate, async (c) => {
     const { id } = parse(idParam, c.req.param());

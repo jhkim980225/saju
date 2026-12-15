@@ -1,29 +1,29 @@
 # AI 상담 · 질문권 사용
 
-> 기준일: 2026-12-14. 질문권 상품·원장·환불은 [payments.md](./payments.md)에서 다룬다. 이 문서는 질문권을 **쓰는** 규칙만 다룬다.
+> 기준일: 2026-12-15. 질문권 상품·원장·환불은 [payments.md](./payments.md)에서 다룬다. 이 문서는 질문권을 **쓰는** 규칙만 다룬다.
 
 ## 목적
 
-저장한 사주(프로필)의 계산 결과를 근거로 AI 상담가가 사용자의 질문에 답한다. 질문 1개에 질문권 1회를 쓴다. 회원은 하루(KST)에 1번 질문권 없이 물을 수 있다(오늘의 무료 질문). 같은 질문권을 AI 꿈풀이([dream.md](./dream.md))에서도 쓰므로, 차감·환급 규칙은 이 문서가 두 기능의 기준이다.
+저장한 사주(프로필)의 계산 결과를 근거로 AI 상담가가 사용자의 질문에 답한다. 질문 1개에 질문권 1회를 쓴다. 질문권 없이 묻는 길은 없고, 회원에게는 매일 20:00 KST 에 무상 질문권 1회를 준다(매일 저녁 질문권, 무상 잔액 2회까지 — 2026-12-15 에 예전의 '오늘의 무료 질문'을 이것으로 바꿨다). 같은 질문권을 AI 꿈풀이([dream.md](./dream.md))에서도 쓰므로, 차감·환급 규칙은 이 문서가 두 기능의 기준이다.
 
 운영 상태는 **운영 중**(AI 켜짐)이다. 질문권이 한 번 묻는 데 드는 수보다 적을 때 보이는 보상형 광고 카드는 **앱 전용**이다.
 
 ## 사용자 흐름
 
-1. 하단 탭 '물어보기'(`/ask`)와 첫 화면의 무료 배너 'AI 상담'으로 들어온다. 배너는 상담 자체가 무료라고 하지 않고, '무료 질문권' 표시와 함께 오늘의 운세를 7일 연속으로 보면 질문권 1회를 무료로 받는다고 안내한다([attendance.md](./attendance.md)). 위쪽 전환(`AskSegment`)으로 타로(`/tarot`)와 오간다.
+1. 하단 탭 '물어보기'(`/ask`)와 첫 화면의 무료 배너 'AI 상담'으로 들어온다. 배너는 상담 자체가 무료라고 하지 않고, '무료 질문권' 표시와 함께 "회원은 매일 저녁 8시에 질문권 1회를 무료로 받아요."라고 안내한다(2026-12-15, 그 전에는 7일 연속 출석 보상을 안내했다. 출석 보상 안내는 오늘의 운세·마이 화면에 그대로 있다 — [attendance.md](./attendance.md)). 위쪽 전환(`AskSegment`)으로 타로(`/tarot`)와 오간다.
 2. 저장한 프로필이 있어야 쓸 수 있다. 대화는 프로필마다 따로 쌓인다. 처음 고르는 프로필은 마지막으로 쓴 프로필(`activeProfile`) → 대표 프로필 → 첫 프로필 순서다.
 3. 화면은 메신저 대화방 형식이다(2026-12-13). 운영자가 참고로 본 다른 서비스 상담 화면의 **구조만** 따랐고 그림·문구·말투는 쓰지 않는다. 말투는 차분한 '~요' 설명체이고, 상담사 경력 같은 꾸민 설정을 두지 않으며 AI 상담이라는 점을 밝힌다.
    - **머리말**: 상담사 동그란 사진(첫 화면 머리말 그림 `HERO_IMAGE` 를 얼굴 쪽으로 잘라 씀, 없으면 달 아이콘. `components/Counselor.tsx` 의 `CounselorAvatar`), 이름 '진'(첫 화면 인물과 같은 이름, 2026-12-13 에 '달달 상담'에서 바꿈), 부제 'AI 사주 상담 · 내 사주 풀이를 바탕으로 답해요', 오른쪽 ⋮ 상담 메뉴(맞춤 정보 바꾸기·대화 지우기). 화면 머리말의 ?·☰(`HeaderActions`)는 그대로다.
-   - **상태 알약**(AI 가 켜져 있을 때만): 회원은 '오늘 무료 n/1'(`GET /wallet` 의 `dailyFreeChat`), 게스트는 '로그인하면 매일 1회 무료'(→ `/login?next=/ask`), 그리고 '질문권 n'(누르면 질문권 결제 시트). 값이 응답에 없으면 그 알약을 숨긴다. AI 가 꺼져 있으면 알약 대신 "질문권은 차감되지 않아요" 안내를 보인다.
+   - **이용 현황**(AI 가 켜져 있을 때만): '질문권 n' 알약(누르면 질문권 결제 시트, 게스트에게도 보인다)과 그 아래 매일 저녁 질문권 안내 한 줄. 회원에게는 "매일 저녁 8시에 질문권 1회를 드려요. 무료로 받은 질문권은 2회까지 모여요."(`ask.dailyTicket.member`, 숫자는 `DAILY_TICKET_CREDITS`·`DAILY_TICKET_FREE_CAP`), 게스트에게는 "가입하면 매일 저녁 8시에 질문권 1회를 받아요."(`ask.dailyTicket.guest`, 가입 화면 `/signup?next=/ask` 로 가는 링크)를 보인다. 지갑을 받지 못하면 알약만 숨긴다. AI 가 꺼져 있으면 이 영역 대신 "질문권은 차감되지 않아요" 안내를 보인다. 예전의 '오늘 무료 n/1' 알약과 '로그인하면 매일 1회 무료' 알약은 2026-12-15 에 없앴다.
    - **말풍선**: KST 날짜 구분선(예: 12월 13일 일요일), 상담사 말풍선은 왼쪽에 작은 사진과 이름, 내 말풍선은 오른쪽. 말풍선 아래에 시각(오전 3:35)이 있고, 상담사 답에는 '복사' 버튼(클립보드에 복사한 뒤 짧게 알림)이 있다.
 4. **먼저 건네는 인사**: 오늘 날짜 구분선 바로 아래에 상담사 말풍선으로 인사한다. 그 프로필의 오늘의 운세(`GET /fortune/daily`, 오늘의 운세 화면과 같은 쿼리 키라 캐시를 함께 씀)에서 분야 점수가 가장 높은 분야(재물·연애·일·건강·공부)에 맞춘 문장이다(`ask.greeting.*`). 운세를 받지 못하면 일반 인사를 보인다. 화면에서만 그리고 서버에 저장하지 않으며 질문권을 쓰지 않는다.
 5. **맞춤 질문 카드(처음 한 번)**: 인사 아래 상담사 카드가 세 가지를 차례로 묻는다(진행 막대 1/3~3/3). 요즘 곁에 있는 사람(`love`), 지금 하는 일(`work`), 요즘 가장 궁금한 것(`focus`)이고, 선택지는 `CHAT_CONTEXT_OPTIONS`·`CHAT_CONTEXT_LABEL` 이며 '말하고 싶지 않아요'(`private`)가 있다. 카드 아래에 '질문권을 쓰지 않아요 · 오른쪽 위 메뉴에서 언제든 바꿀 수 있어요'를 둔다.
    - 답은 이 기기에만 프로필마다 저장한다(`yd.chatContext`, `{ [profileId]: { love, work, focus, done } }`). 세 가지를 끝까지 답하면 카드를 다시 띄우지 않는다. ⋮ 메뉴의 '맞춤 정보 바꾸기'로 대화 끝에 카드를 다시 열어 고칠 수 있다.
    - 질문을 보낼 때 답한 칸만 `POST /chat` 의 `context` 로 함께 보낸다. 하나도 답하지 않았으면 보내지 않는다.
 6. **입력창 위 영역**(하단 탭 위에 고정): 추천 질문 칩 가로 스크롤(기존 추천 질문, `focus` 가 있으면 그 분야의 추천 질문을 앞에), '나 · 이름' 프로필 칩(누르면 프로필 고르기 시트), '+ 궁금한 사람 추가'(→ `/profiles/new?save=1&next=/ask`), '추천 질문'(분야별 질문 목록 시트 '분야별 추천 질문', `ask.popular.*`). 이용 수치를 근거로 한 목록이 아니므로 '인기'라고 부르지 않는다(2026-12-14, 판매 근거 없는 '인기' 배지를 뺀 원칙과 같다). 칩과 시트의 질문은 누르면 바로 보낸다. 직접 질문은 최대 500자다. 입력창 아래에 '진은 AI 상담사예요. 중요한 결정은 한 번 더 확인해 주세요.'를 둔다.
-7. 답이 오면 응답의 `usedFree` 가 true 일 때 '오늘의 무료 질문을 썼어요'를 짧게 알리고, 대화와 지갑(질문권 잔액·오늘 남은 무료 질문)을 다시 받는다. `usedFree`·`freeChatLeft`·`dailyFreeChat` 이 없는 서버 응답에서도 화면은 그대로 동작한다.
+7. 답이 오면 대화와 지갑(질문권 잔액)을 다시 받는다. 예전의 '오늘의 무료 질문을 썼어요' 알림은 없앴다(응답의 `usedFree`·`freeChatLeft` 도 없다).
 8. 질문권이 모자라면 서버가 402 `INSUFFICIENT_CREDITS` 를 주고, 화면은 질문권 결제 시트(`chat_pack_10`, `chat_pack_30` 차례, 값싼 10회를 골라 둔다. 상점과 같은 규칙이고 꿈풀이도 같다)를 연다. 사주를 저장하지 않았으면 빈 화면에 '진에게 물어보려면 내 사주가 필요해요'(`ask.noProfileTitle`)와 입력 버튼을 보여 준다.
-9. 앱에서는 질문권이 한 번 묻는 데 드는 수(`GET /config` 의 `ai.creditCost`, 서버 `AI_CHAT_CREDIT_COST`)보다 적고 오늘 남은 무료 질문도 없으면 보상형 광고 카드가 보인다. 광고를 끝까지 보면 서버 콜백을 거쳐 무상 질문권 1회가 들어온다.
+9. 앱에서는 질문권이 한 번 묻는 데 드는 수(`GET /config` 의 `ai.creditCost`, 서버 `AI_CHAT_CREDIT_COST`)보다 적으면 보상형 광고 카드가 보인다. 광고를 끝까지 보면 서버 콜백을 거쳐 무상 질문권 1회가 들어온다.
 10. 마지막 사용자 질문에 자해·자살을 암시하는 말이 있으면 화면이 자살예방상담전화 109 안내를 띄운다. 판정 기준은 꿈풀이·타로 질문과 같은 공용 패턴(`CRISIS_PATTERN`)이다.
 11. 대화가 있으면 아래쪽 '대화 지우기'(⋮ 메뉴에도 있음)로 지금 고른 프로필과 나눈 대화를 모두 지울 수 있다. 확인 시트를 거쳐 `DELETE /chat` 을 부른다. 이미 쓴 질문권은 돌아오지 않는다.
 
@@ -33,15 +33,16 @@
 |---|---|
 | 라우트·서비스 | `apps/api/src/modules/chat/routes.ts`, `apps/api/src/modules/chat/service.ts`(`chartSummary`, `ruleBasedAnswer`, `createChatService`) |
 | AI 호출 | `apps/api/src/modules/ai/service.ts`(`CHAT_SYSTEM`, `chat`, `chatContextText`, `AiFailure`, `isRefundableAiFailure`) |
-| 오늘의 무료 질문 | `apps/api/src/modules/commerce/service.ts`(`dailyFreeChat`, `useDailyFreeChat`, `restoreDailyFreeChat`, `FREE_CHAT_RESTORE_DAILY_LIMIT`), 테이블 `daily_free_chats`(`apps/api/drizzle/0015_daily_free_chat.sql`) |
+| 매일 저녁 질문권 | `apps/api/src/modules/dailyTicket/service.ts`(`createDailyTicketService`, `grant`, `DAILY_TICKET_MEMO`, `DAILY_TICKET_REF`, `DAILY_TICKET_CHUNK`), `apps/api/src/jobs/dailyTicket.ts`(`runDailyTicket`), `apps/api/src/worker.ts`(`EVENING_TICKET_CRON`), `apps/api/wrangler.jsonc`(`triggers.crons` 의 `0 11 * * *`), `packages/shared/src/index.ts`(`DAILY_TICKET_CREDITS`, `DAILY_TICKET_FREE_CAP`) |
+| 쓰지 않는 표 | `daily_free_chats`(`apps/api/drizzle/0015_daily_free_chat.sql`, `apps/api/src/db/schema.ts` 의 `dailyFreeChats`) — 예전 '오늘의 무료 질문' 기록. 새 행을 쓰지 않고 표만 남겼다(아래 「매일 저녁 질문권」) |
 | AI 출력 문체 검사 | `apps/api/src/modules/ai/plainOutput.ts`(`cleanAiText`, `cleanAiParagraphs`) |
 | 위기 표현 | `packages/shared/src/crisis.ts`(`CRISIS_PATTERN`, `CRISIS_LINE`) |
 | 질문권 차감·환급 | `apps/api/src/modules/commerce/service.ts`(`consumeCredits`, `refundAiFailure`, `AI_REFUND_DAILY_LIMIT`) |
 | 같은 요청 한 번만 처리 | `apps/api/src/lib/requestClaim.ts` |
 | 보상형 광고 | `apps/api/src/modules/rewards/routes.ts`, `apps/api/src/modules/rewards/service.ts`, `apps/web/src/components/RewardedAdCard.tsx` |
-| 요청 스키마 | `packages/shared/src/index.ts`(`chatSendSchema`, `chatContextSchema`, `CHAT_CONTEXT_OPTIONS`, `CHAT_CONTEXT_LABEL`, `DAILY_FREE_CHAT`, `requestIdSchema`) |
+| 요청 스키마 | `packages/shared/src/index.ts`(`chatSendSchema`, `chatContextSchema`, `CHAT_CONTEXT_OPTIONS`, `CHAT_CONTEXT_LABEL`, `requestIdSchema`) |
 | 화면 | `apps/web/src/pages/AskPage.tsx`, `apps/web/src/components/AskChat.tsx`(상담사 사진·날짜 구분선·맞춤 질문 카드), `apps/web/src/lib/askChat.ts`(날짜·시각 표시, 맞춤 정보 저장, 가장 좋은 분야), `apps/web/src/components/AskSegment.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/lib/api.ts`(`chatSend`, `chatClear`) |
-| 테스트 | `apps/api/test/daily-free-chat.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/idempotency.test.ts`, `apps/api/test/rewards.test.ts`, `apps/web/src/pages/__tests__/AskPage.test.tsx`, `apps/web/src/components/__tests__/Counselor.test.tsx`(상담사 넷의 그림·얼굴 자리), `e2e/ask.spec.ts` |
+| 테스트 | `apps/api/test/daily-ticket.test.ts`(매일 저녁 질문권 지급), `apps/api/test/ask-chat.test.ts`(질문권 없으면 402·맞춤 정보·관리자), `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/idempotency.test.ts`, `apps/api/test/rewards.test.ts`, `apps/web/src/pages/__tests__/AskPage.test.tsx`, `apps/web/src/components/__tests__/Counselor.test.tsx`(상담사 넷의 그림·얼굴 자리), `e2e/ask.spec.ts` |
 
 ## API / 데이터 모델
 
@@ -50,21 +51,30 @@
 - 대화는 `chat_messages` 에 사용자 질문과 답을 한 줄씩 저장한다. 프로필 ID 에는 외래 키가 없으므로, 프로필을 지울 때 `profiles/service.ts` 의 `remove` 가 그 프로필의 대화를 같은 묶음에서 지운다.
 - 질문권 원장(`credit_ledger`)의 차감 줄은 `ref_type` 으로 쓴 곳을 구분한다. 상담은 `chat`, 꿈풀이는 `dream` 이고 `ref_id` 는 질문(또는 꿈풀이) ID 다.
 - `requestId` 를 보내면 `webhook_events` 에 `chat:<사용자 ID>:<요청 ID>` 행을 먼저 넣고, 처리가 끝나면 답변 ID 와 생성 방식만 적어 둔다.
-- 오늘의 무료 질문은 `daily_free_chats` 에 쓴 질문마다 한 행(사용자·KST 날짜·질문 ID·되돌린 시각)으로 센다. 질문 내용은 담지 않고, 정리 작업이 7일 지난 행을 지운다. `GET /wallet` 의 `dailyFreeChat` 과 `POST /chat` 응답의 `usedFree`·`freeChatLeft` 로 화면에 알린다.
+- 매일 저녁 질문권은 표를 따로 두지 않고 질문권 원장(`credit_ledger`)에 `reason='bonus'`, `source='free'`, `channel='system'`, `memo='매일 저녁 질문권'`, `ref_type='daily_ticket'`, `ref_id=<지급한 KST 날짜>` 로 남긴다. 그날 이미 받았는지는 이 줄이 있는지로 판정한다. `GET /wallet` 의 `dailyFreeChat` 과 `POST /chat` 응답의 `usedFree`·`freeChatLeft` 는 2026-12-15 에 없앴다.
 - 질문권 잔액은 `users.credits`(합계)·`users.paidCredits`(유상분)와 원장 `credit_ledger` 로 관리한다. 구조는 [payments.md](./payments.md)와 [../architecture.md](../architecture.md)를 본다.
 
 ## 비즈니스 규칙 & 엣지케이스
 
-- **관리자는 모든 기능을 연다**(2026-12-13): `role=admin` 계정은 `commerce.isPremium` 이 늘 참이라 리포트·신년운세·궁합·유료 타로·택일 상세가 전부 열리고, `/auth/me` 의 `isPremium` 도 참이다(기간 `premiumUntil` 은 없음). AI 상담·꿈풀이는 `commerce.isAdmin` 이면 오늘 무료 질문도 질문권도 쓰지 않는다(원장에 줄이 남지 않음). 웹은 관리자에게 보상형 광고 카드를 띄우지 않고 마이에 '관리자 · 전체 이용' 배지를 단다. 운영 점검용이며 관리자 계정 비밀번호 관리가 곧 유료 콘텐츠 관리다. 테스트 `apps/api/test/daily-free-chat.test.ts` 「관리자는 모든 기능을 연다」.
+- **관리자는 모든 기능을 연다**(2026-12-13): `role=admin` 계정은 `commerce.isPremium` 이 늘 참이라 리포트·신년운세·궁합·유료 타로·택일 상세가 전부 열리고, `/auth/me` 의 `isPremium` 도 참이다(기간 `premiumUntil` 은 없음). AI 상담·꿈풀이는 `commerce.isAdmin` 이면 질문권을 쓰지 않는다(원장에 차감 줄이 남지 않음). 매일 저녁 질문권은 관리자도 회원이라 받지만, 쓰지 않으므로 무상 2회에서 멈춘다. 웹은 관리자에게 보상형 광고 카드를 띄우지 않고 마이에 '관리자 · 전체 이용' 배지를 단다. 운영 점검용이며 관리자 계정 비밀번호 관리가 곧 유료 콘텐츠 관리다. 테스트 `apps/api/test/ask-chat.test.ts` 「관리자는 모든 기능을 연다」.
 
-### 오늘의 무료 질문(회원)
+### 매일 저녁 질문권(회원)
 
-- 회원(게스트가 아닌 사용자)은 KST 하루에 `DAILY_FREE_CHAT`(1)번 질문권 없이 AI 상담을 한다. 쌓이지 않고 KST 0시에 다시 1이 된다. 게스트는 무료가 없다(가입을 권하는 혜택).
-- AI 를 부르기 전, 질문권보다 **먼저** 오늘의 무료를 쓴다. 쓰면 질문권은 줄지 않고 응답이 `usedFree: true` 다. 다 썼으면 아래 질문권 차감 규칙 그대로다. AI 가 꺼져 있어 질문권을 쓰지 않는 경우에는 무료도 쓰지 않는다.
-- 동시에 여러 질문이 와도 무료는 한 번만 쓰인다. `atomic()` 묶음 실행 시점에 '그날 되돌리지 않은 행 수 < 한도'를 다시 확인한다. 같은 `requestId` 재요청은 처음 처리 결과(`usedFree` 포함)를 돌려주므로 무료를 다시 쓰지 않는다.
-- 무료는 질문권 원장(`credit_ledger`)에 남지 않는다. 질문권이 아니어서 잔액·환불과 섞이지 않게 하려는 것이다.
-- 무료로 물은 질문이 장애(`unavailable`)·문체 검사 탈락(`filtered`)으로 실패하면 **오늘 무료를 되돌린다**(행에 되돌린 시각을 적는다). 질문권을 새로 주지 않는다. 되돌리기는 하루(KST) `FREE_CHAT_RESTORE_DAILY_LIMIT`(5)번까지이고 질문권 환급 상한(`AI_REFUND_DAILY_LIMIT`)과 따로 센다. 탈락을 되풀이해도 무료 AI 호출이 하루 최대 6번으로 묶인다. 거절(`refused`)은 질문권과 같이 되돌리지 않는다.
-- 비용: 회원 1명당 하루 최대 약 2원([../COSTS.md §2](../COSTS.md)).
+2026-12-15 운영자 결정으로 예전의 '오늘의 무료 질문'(회원이 KST 하루에 1번 질문권 없이 묻기, 자정에 초기화)을 없애고 이것으로 바꿨다([../decisions/2026-12-daily-evening-ticket.md](../decisions/2026-12-daily-evening-ticket.md)).
+
+- **무엇을**: 매일 20:00 KST 에 회원에게 무상 질문권 `DAILY_TICKET_CREDITS`(1)회를 자동으로 준다. Cloudflare Cron 은 UTC 기준이라 `0 11 * * *` 이다(`wrangler.jsonc`, `worker.ts` 의 `EVENING_TICKET_CRON`).
+- **누구에게**: 회원(`provider` 가 `guest` 가 아님)이고 탈퇴하지 않은 계정(`deleted_at` 없음). 게스트, 탈퇴한 회원, 로그인으로 회원에 합쳐진 게스트(게스트 행에 `deleted_at` 이 적힌다)는 받지 않는다. 관리자도 회원이라 받는다.
+- **한도**: 무상 질문권 잔액(`credits - paid_credits`)이 `DAILY_TICKET_FREE_CAP`(2)회보다 적을 때만 준다. 그래서 이 지급으로는 무상분이 2회까지만 쌓인다. 유상 잔액은 세지 않는다(유상 30회·무상 0회인 회원도 받는다). 출석·광고·상품에 딸린 무상 질문권도 무상 잔액에 들어가므로, 그렇게 무상이 2회 이상인 날에는 받지 않는다.
+- **하루 한 번(멱등)**: 원장에 `ref_type='daily_ticket'`, `ref_id=<그날 KST 날짜>` 줄이 있는 회원은 그날 다시 받지 않는다. 예약 실행이 같은 날 두 번 돌거나 동시에 돌아도 한 사람에게 하루 1회다. 날짜는 실행 시각의 KST 날짜다.
+- **묶음 처리**: 대상 회원을 ID 순서로 `DAILY_TICKET_CHUNK`(500)명씩 읽고, 묶음마다 `atomic()` 한 번으로 지급한다(전제 확인 1 + 잔액 갱신 1 + 원장 넣기 1). 전제는 "이 묶음의 회원이 실행 시점에도 모두 대상(무상 잔액 2회 미만·오늘 지급 줄 없음)"이고, 그사이 누가 질문권을 받았거나 다른 실행이 먼저 지급했으면 묶음을 취소하고 그 묶음을 다시 읽는다. 잔액 갱신과 원장 줄이 늘 같은 사람들에게 함께 들어간다. D1 은 한 문장의 인자가 100개까지라 회원 ID 를 JSON 배열 인자 하나로 넘겨 `json_each` 로 푼다. 묶음마다 D1 문장 4개를 쓰므로 대상 회원이 약 12만 명을 넘기 전에 묶음 크기를 키운다.
+- **쓰는 법**: 받은 질문권은 다른 무상 질문권과 같다. AI 상담과 AI 꿈풀이에서 쓰고, 유효기간이 없으며, 차감은 무상분부터, 서비스 쪽 장애·문체 검사 탈락이면 아래 환급 규칙대로 돌려받는다. 게스트 병합·탈퇴·환불 규칙도 다른 무상 질문권과 같다.
+- **질문권 없이 묻는 길은 없다**: 회원도 게스트도 질문권이 모자라면 402 `INSUFFICIENT_CREDITS` 다. 서버의 `dailyFreeChat`·`useDailyFreeChat`·`restoreDailyFreeChat` 과 응답의 `usedFree`·`freeChatLeft`·`dailyFreeChat` 은 없앴다.
+- **새로 가입한 회원**: 가입한 뒤 처음 오는 20:00 KST 에 첫 질문권을 받는다(19:50 에 가입하면 10분 뒤, 20:10 에 가입하면 다음 날 20:00). 가입 보너스(`SIGNUP_BONUS_CREDITS`)는 0 그대로다.
+- **실행이 빠진 날**: 20:00 실행이 통째로 실패하면 그날 몫은 건너뛴다(다음 날 두 번 주지 않는다). 같은 날 안에 다시 실행하면 받지 못한 회원만 받는다. 일부 묶음만 실패하면 운영 알림이 간다([ops.md](./ops.md)).
+- **기록**: 로그와 운영 집계에는 받은 회원 수만 남긴다. 다음 날 어제 요약에 "매일 저녁 질문권 · n명에게 1회씩 지급"으로 나온다.
+- **쓰지 않는 표 `daily_free_chats`**: 예전 무료 질문 기록 표다. 새 행을 쓰지 않는다. 표를 지우는 마이그레이션은 만들지 않았다 — 배포와 운영 DB 적용 순서를 따로 맞춰야 하는 일을 만들지 않고, 운영에 남아 있는 행은 정리 작업(7일 지난 행)과 탈퇴 처리가 계속 지우게 하려는 것이다. 그래서 스키마 정의(`dailyFreeChats`)와 `ops.cleanup`·`users.deleteAccount` 의 삭제 문장은 남아 있다. 배포 뒤 7일이 지나면 표는 비게 된다.
+- 비용: 회원 1명당 하루 최대 약 2원으로 예전과 같다([../COSTS.md §2](../COSTS.md)).
+- 테스트: `apps/api/test/daily-ticket.test.ts`.
 
 ### 상담 맞춤 정보
 
@@ -98,7 +108,6 @@
 | 문체 검사 탈락(`filtered`) | 응답은 왔지만 위 문체 검사에서 빼야 할 문장이 많음 | 규칙 기반 답변 | 장애와 같이 **돌려준다**(같은 하루 상한). 서비스 쪽 품질 문제라서다 |
 
 - 이 환급 규칙(서비스 쪽 장애·문체 검사 탈락일 때만, 하루 5번까지)은 의도한 정책이다. 거절은 돌려주지 않는다.
-- 오늘의 무료로 물은 질문이 실패하면 질문권이 아니라 그 무료를 되돌린다(위 「오늘의 무료 질문」, 따로 하루 5번까지).
 - AI 가 꺼져 있으면(키 없음) 질문권을 쓰지 않고 규칙 기반 답변을 준다. 화면은 "질문권은 차감되지 않아요" 안내를 보인다.
 - 환급은 **차감한 몫 그대로** 돌려준다. 같은 `ref_id` 로 차감한 원장 줄을 찾아 무상분은 무상으로, 유상분은 유상으로 되돌린다(환불할 수 있는 유상 잔액이 무상으로 바뀌지 않게). 같은 `ref_id` 는 한 번만 돌려준다.
 
@@ -122,13 +131,13 @@
 
 ### 보상형 광고(앱 전용)
 
-- AI 상담·AI 꿈풀이 화면에서 AI 가 켜져 있고 질문권이 한 번 쓰는 수(`ai.creditCost`) 미만이며 오늘 남은 보상이 있을 때만 앱에 카드가 보인다. 상담은 오늘 무료 질문이 남아 있으면 띄우지 않고, 관리자 계정에는 두 화면 모두 띄우지 않는다. 웹에서는 그리지 않는다.
+- AI 상담·AI 꿈풀이 화면에서 AI 가 켜져 있고 질문권이 한 번 쓰는 수(`ai.creditCost`) 미만이며 오늘 남은 보상이 있을 때만 앱에 카드가 보인다. 관리자 계정에는 두 화면 모두 띄우지 않는다. 웹에서는 그리지 않는다.
 - 광고를 끝까지 보면 AdMob 이 서버 콜백(SSV)을 부르고, 서버가 Google 서명을 확인한 뒤 무상 질문권 1회(`REWARDED_AD_CREDITS`)를 준다. 하루(KST) 3회(`REWARDED_AD_DAILY_LIMIT`)이고 거래 ID 로 중복 지급을 막는다.
 - 운영에서 허용 광고 단위(`ADMOB_REWARDED_AD_UNITS`)가 비어 있으면 지급하지 않는다. 앱은 시청 뒤 2·4·8초 간격으로 지갑을 다시 불러온다.
 
 ### 비용
 
-- 건당 추정 비용은 약 2원이다(입력 6천·출력 1천 토큰). 회원의 오늘의 무료 질문은 1명당 하루 최대 약 2원이다. 근거는 [../COSTS.md §2](../COSTS.md).
+- 건당 추정 비용은 약 2원이다(입력 6천·출력 1천 토큰). 매일 저녁 질문권은 회원 1명당 하루 1회라 하루 최대 약 2원이다. 근거는 [../COSTS.md §2](../COSTS.md).
 - 질문을 보내면 분석 이벤트 `chat_sent` 를 남긴다. 분석은 키가 없어 꺼져 있다([ads-analytics.md](./ads-analytics.md)).
 
 ## 상담사
@@ -157,3 +166,4 @@
 7. 해결(2026-11-26): 장애 환급은 차감한 몫 그대로 돌려준다. 같은 `ref_id` 의 차감 원장을 찾아 유상분은 유상으로 되돌리므로 환불할 수 있는 유상 잔액이 무상으로 바뀌지 않는다. 같은 차감을 두 번 돌려주지 않고, 하루 상한은 `ref_id` 단위로 센다.
 8. 해결(2026-11-26): 상담·꿈풀이·타로 이야기의 AI 출력에 문체 검사(`ai/plainOutput.ts`)를 적용한다. 한자·'당신'·비유·유아적인 표현이 든 문장을 빼고, 많이 빠지면 AI 답을 쓰지 않고 규칙 기반 결과를 준다(상담·꿈풀이는 질문권 환급). 초안이 없으므로 리포트처럼 '새로 들인 용어'를 막지는 않는다.
 9. 해결(2026-11-26): `GET /config` 가 `ai.creditCost`(`AI_CHAT_CREDIT_COST`)를 내려 주고, 상담·꿈풀이 화면은 잔액이 이보다 적을 때 보상형 광고 카드를 보인다. 차감량을 2 이상으로 바꿔도 질문할 수 없는 잔액에서 카드가 보인다.
+10. 변경(2026-12-15): 회원의 '오늘의 무료 질문'(하루 1번 질문권 없이 묻기)을 없애고 매일 20:00 KST 무상 질문권 1회 지급으로 바꿨다. 스키마 변경과 마이그레이션은 없다(`daily_free_chats` 표는 쓰지 않은 채 남긴다). 예약 실행이 하나 늘었으므로(`0 11 * * *`) 배포해야 켜진다.

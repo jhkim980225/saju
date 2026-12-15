@@ -282,9 +282,11 @@ export const attendance = sqliteTable(
 );
 
 /**
- * 오늘의 무료 질문(docs/features/ask.md) — 회원이 KST 하루에 DAILY_FREE_CHAT 번 질문권 없이 AI 상담을 쓴 기록. 쓴 질문마다 한 행.
- * 남은 수는 그날(date) refunded_at 이 빈 행 수로 센다. AI 장애·문체 검사 탈락으로 답하지 못하면 refunded_at 을 적어 그날 무료를 되돌린다.
- * 질문 내용은 담지 않는다(ref_id 는 질문 ID). 오래된 행은 정리 작업(ops.cleanup)이 지운다
+ * 쓰지 않는 표 — 예전의 '오늘의 무료 질문'(회원이 KST 하루에 1번 질문권 없이 AI 상담을 쓴 기록, 쓴 질문마다 한 행).
+ * 2026-12-15 에 이 기능을 없애고 매일 20:00 KST 무상 질문권 지급(modules/dailyTicket/service.ts)으로 바꾸면서 새 행을 쓰지 않는다.
+ * 표와 이 정의는 남겨 둔다: 표를 지우는 마이그레이션을 배포와 따로 맞춰 적용해야 하는 일을 만들지 않고, 운영에 남아 있는 행을
+ * 정리 작업(ops.cleanup, 7일 지난 행)과 탈퇴 처리(users.deleteAccount)가 계속 지우게 하려는 것이다(docs/decisions/2026-12-daily-evening-ticket.md).
+ * 질문 내용은 담지 않는다(ref_id 는 질문 ID)
  */
 export const dailyFreeChats = sqliteTable(
   'daily_free_chats',

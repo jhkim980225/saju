@@ -63,11 +63,13 @@ test('만세력: 날짜별 간지와 그 해의 24절기', async ({ page }) => {
 test('상점: 판매 상품·가격 (일회성 판매만, 출시 예정 없음)', async ({ page }) => {
   await page.goto('/store');
   await expect(page.getByRole('heading', { name: '이용권 · 리포트' })).toBeVisible();
-  for (const g of ['사주 리포트', '주제별 리포트', 'AI 상담 질문권']) await expect(page.getByRole('heading', { level: 2, name: g })).toBeVisible();
+  // 묶음 제목 없이 한 목록에 진열한다(2026-12-15)
+  for (const g of ['사주 리포트', '주제별 리포트', 'AI 상담 질문권']) await expect(page.getByRole('heading', { level: 2, name: g })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup')).toHaveCount(1);
   // 플러스 구독·질문권 100회는 팔지 않는다(2026-10-15 결정)
   await expect(page.getByRole('heading', { level: 2, name: '플러스 구독' })).toHaveCount(0);
 
-  // 상품은 묶음마다 라디오 한 줄씩 — 이름으로 시작하는 줄을 찾는다('2027 신년 패키지' 설명에도 '2027 신년운세'가 들어 있어 부분 일치로는 두 줄이 잡힌다)
+  // 상품마다 라디오 한 줄씩 — 이름으로 시작하는 줄을 찾는다('2027 신년 패키지' 설명에도 '2027 신년운세'가 들어 있어 부분 일치로는 두 줄이 잡힌다)
   const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const card = (name: string) => page.getByRole('radio', { name: new RegExp(`^${escape(name)}`) });
   const onSale: [string, string][] = [
@@ -85,9 +87,9 @@ test('상점: 판매 상품·가격 (일회성 판매만, 출시 예정 없음)'
     await expect(card(name)).toContainText(price);
     await expect(card(name)).toBeEnabled();
   }
-  // 상품마다 구매 버튼을 두지 않고, 묶음마다 고른 상품으로 결제하는 버튼 하나만 둔다
+  // 상품마다 구매 버튼을 두지 않고, 고른 상품으로 결제하는 버튼 하나만 둔다
   await expect(page.getByRole('button', { name: '구매하기' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /결제하기$/ })).toHaveCount(3);
+  await expect(page.getByRole('button', { name: /결제하기$/ })).toHaveCount(1);
   await expect(page.getByText('준비 중')).toHaveCount(0);
   for (const name of ['AI 상담 질문권 100회', '플러스 월 구독', '플러스 연 구독']) await expect(card(name)).toHaveCount(0);
   // 가격은 판매가 하나만 보인다 — 정가 취소선·할인 배지 없음(2026-11-26 결정)

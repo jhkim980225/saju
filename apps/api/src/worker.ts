@@ -2,7 +2,7 @@
  * Cloudflare Worker 진입점 — 웹(정적 파일)과 API 를 한 Worker 로 낸다(wrangler.jsonc).
  *  - fetch: /api/*·/health 는 이 코드가 먼저 받는다(assets.run_worker_first). 나머지 주소는 정적 파일(apps/web/dist)이고,
  *    정적 파일에 없을 때만 이 코드로 와서 화면 주소는 index.html, 파일 주소는 404 를 낸다(assetFallback)
- *  - scheduled: 매일 08:00 KST 오늘의 운세 푸시·운영 하루 요약, 10분마다 결제 확인 지연·묶음 알림 정리
+ *  - scheduled: 매일 08:00 KST 오늘의 운세 푸시·운영 하루 요약, 매일 20:00 KST 회원 무상 질문권 지급, 10분마다 결제 확인 지연·묶음 알림 정리
  *  - queue: 리포트 AI 다듬기(응답 뒤 작업)
  */
 import { buildApp, type App } from './app.js';
@@ -11,6 +11,7 @@ import { loadConfig } from './config/env.js';
 import { d1Db } from './db/client.js';
 import { ensureCatalog } from './db/seed.js';
 import { runDailyPush } from './jobs/dailyPush.js';
+import { runDailyTicket } from './jobs/dailyTicket.js';
 import type { BackgroundJob } from './modules/reports/service.js';
 
 export interface Env {
@@ -54,6 +55,8 @@ async function assetFallback(request: Request, assets: Fetcher, url: URL): Promi
 
 /** 매일 08:00 KST(23:00 UTC) 예약 실행 — wrangler.jsonc triggers.crons 와 같은 글이어야 한다 */
 const DAILY_CRON = '0 23 * * *';
+/** 매일 20:00 KST(11:00 UTC) 예약 실행 — 회원에게 무상 질문권 1회(jobs/dailyTicket.ts). wrangler.jsonc triggers.crons 와 같은 글이어야 한다 */
+const EVENING_TICKET_CRON = '0 11 * * *';
 
 /** 예약 작업 하나 — 실패해도 다음 작업은 이어서 한다 */
 async function run(name: string, task: () => Promise<unknown>) {
@@ -119,7 +122,12 @@ export default {
     await withBackground(
       (task) => ctx.waitUntil(task),
       async () => {
-        // 10분마다 — 결제 확인 지연, 끝난 묶음 창의 'N건 더' 알림. 23:00 UTC 에는 두 예약이 함께 실행되므로 하루 작업 쪽에서는 하지 않는다
+        // 매일 20:00 KST — 회원에게 무상 질문권 1회. 같은 날 다시 실행돼도 한 사람에게 하루 1회다(원장의 그날 지급 줄로 판정)
+        if (controller.cron === EVENING_TICKET_CRON) {
+          await run('매일 저녁 질문권', () => runDailyTicket(services));
+          return;
+        }
+        // 10분마다 — 결제 확인 지연, 끝난 묶음 창의 'N건 더' 알림. 23:00·11:00 UTC 에는 예약이 따로 함께 실행되므로 하루 작업 쪽에서는 하지 않는다
         if (controller.cron !== DAILY_CRON) {
           await run('결제 확인 지연', () => services.ops.checkPendingPayments());
           await run('묶음 알림 정리', () => services.ops.flushWindows());

@@ -63,8 +63,9 @@ describe('상품', () => {
     expect(cw.description).toMatch(/10년/);
   });
 
-  it('대상 프로필 없이 주문할 수 없다', async () => {
+  it('저장한 사주가 있으면 대상 프로필 없이 주문할 수 없다(사주가 없는 회원의 먼저 결제는 pending-target.test.ts)', async () => {
     const token = await member();
+    await profile(token);
     const r = await api('POST', '/orders', { token, body: { productId: 'report_love' } });
     expect(r.status).toBe(400);
   });

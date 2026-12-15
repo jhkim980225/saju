@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CRISIS_PATTERN, type ChatMessageDto, type DailyFortuneDto, type ProductDto } from '@saju/shared';
+import { CRISIS_PATTERN, DAILY_TICKET_CREDITS, DAILY_TICKET_FREE_CAP, type ChatMessageDto, type DailyFortuneDto, type ProductDto } from '@saju/shared';
 import { relationText } from '@saju/shared/profile';
 import { ChevronDown, Copy, EllipsisVertical, MessageCircleQuestion, Plus, SendHorizontal, Ticket, Trash2 } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -52,7 +52,7 @@ const barChipClass = 'inline-flex h-9 shrink-0 items-center gap-1 rounded-full b
 
 /**
  * 물어보기 — AI 상담 대화방(메신저 형식).
- * 머리말(상담사 사진·이름·부제) → 오늘 무료·질문권 알약 → 날짜 구분선과 말풍선(먼저 건네는 인사·맞춤 질문 카드 포함) → 입력창 위 추천 질문·프로필·분야별 추천 질문('추천 질문' 시트).
+ * 머리말(상담사 사진·이름·부제) → 질문권 알약과 매일 저녁 질문권 안내 → 날짜 구분선과 말풍선(먼저 건네는 인사·맞춤 질문 카드 포함) → 입력창 위 추천 질문·프로필·분야별 추천 질문('추천 질문' 시트).
  * 인사와 맞춤 질문 카드는 화면에서만 그리고 서버에 저장하지 않는다(질문권을 쓰지 않는다).
  */
 export function AskPage() {
@@ -109,11 +109,10 @@ export function AskPage() {
   const send = useMutation({
     mutationFn: (message: string) => api.chatSend(profile!.id, message, uuid(), contextForSend(ctx)),
     onMutate: (message) => setOptimistic({ id: 'pending', role: 'user', content: message, createdAt: new Date().toISOString() }),
-    onSuccess: async (data) => {
+    onSuccess: async () => {
       track('chat_sent');
-      if (data.usedFree) toast(t('ask.free.used'));
       await qc.invalidateQueries({ queryKey: ['chat', profile?.id] });
-      // 질문권 잔액과 오늘 남은 무료 질문(지갑 응답의 dailyFreeChat)을 새로 받는다
+      // 질문권 잔액을 새로 받는다
       await qc.invalidateQueries({ queryKey: qk.wallet });
     },
     onError: (e) => {
@@ -148,7 +147,6 @@ export function AskPage() {
   // 한 번 묻는 데 드는 질문권(AI_CHAT_CREDIT_COST) — 잔액이 이보다 적으면 질문할 수 없으니 보상형 광고 카드를 보여 준다
   const creditCost = config.data?.ai.creditCost ?? 1;
   const lastUser = [...messages].reverse().find((m) => m.role === 'user');
-  const freeChat = wallet.data?.dailyFreeChat;
 
   const onPurchase = async (product: ProductDto) => {
     await purchase({ product, returnTo: '/ask' });
@@ -220,21 +218,21 @@ export function AskPage() {
               </button>
             </div>
 
-            {/* 상태 알약 — 오늘 무료(회원)·로그인 안내(게스트)·질문권. 값이 없으면 숨긴다 */}
+            {/* 이용 현황 — 질문권 알약과 매일 저녁 질문권 안내(회원: 저녁 8시에 1회·무상 2회까지, 게스트: 가입 안내). 잔액을 받지 못하면 알약을 숨긴다 */}
             {aiEnabled && (
-              <div role="group" aria-label={t('ask.room.status')} className="mt-3 flex flex-wrap items-center gap-2">
-                {member && freeChat && <span className={pillClass}>{t('ask.free.pill', { remaining: freeChat.remaining, limit: freeChat.limit })}</span>}
-                {user && !member && (
-                  <Link to="/login?next=/ask" className={cx(pillClass, 'text-info')}>
-                    {t('ask.free.guest')}
-                  </Link>
-                )}
+              <div role="group" aria-label={t('ask.room.status')} className="mt-3">
                 {wallet.data && (
                   // 질문권 알약 — 그 자리에서 질문권을 사는 창(PaywallSheet)을 연다(게스트도 보인다)
                   <button type="button" onClick={() => setPaywall(true)} className={pillClass}>
                     <Ticket className="size-3.5 text-gold" aria-hidden />
                     질문권 {wallet.data.credits}
                   </button>
+                )}
+                {member && <p className="mt-2 text-xs leading-relaxed text-ink-3">{t('ask.dailyTicket.member', { credits: DAILY_TICKET_CREDITS, cap: DAILY_TICKET_FREE_CAP })}</p>}
+                {user && !member && (
+                  <Link to="/signup?next=/ask" className="mt-2 inline-block text-xs leading-relaxed text-info underline">
+                    {t('ask.dailyTicket.guest', { credits: DAILY_TICKET_CREDITS })}
+                  </Link>
                 )}
               </div>
             )}
@@ -295,7 +293,7 @@ export function AskPage() {
                 )}
               </ol>
             )}
-            {aiEnabled && user?.role !== 'admin' && wallet.data && wallet.data.credits < creditCost && !(freeChat && freeChat.remaining > 0) && <RewardedAdCard />}
+            {aiEnabled && user?.role !== 'admin' && wallet.data && wallet.data.credits < creditCost && <RewardedAdCard />}
             {lastUser && CRISIS_PATTERN.test(lastUser.content) && <p className="mt-4 rounded-xl bg-subtle p-3 text-sm text-info">{t('ask.crisisNote')}</p>}
             {send.error && !(send.error instanceof ApiError && send.error.code === 'INSUFFICIENT_CREDITS') && <p className="mt-3 text-sm text-danger">{friendlyMessage(send.error)}</p>}
             {(history.data?.length ?? 0) > 0 && (

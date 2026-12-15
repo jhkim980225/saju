@@ -1,7 +1,7 @@
 /**
  * 머리말 오른쪽 버튼 묶음과 마이페이지 패널 — [질문권 알약] [? 문의하기] [☰ 마이페이지 열기].
  * - 첫 화면과 하단 탭 첫 화면들(오늘·내 사주·궁합·물어보기·타로·마이·전체 운세)에 같은 버튼이 있고, 관리자 화면에는 없다.
- * - 질문권 알약은 회원에게만 보이고 누르면 이용권 화면의 질문권 묶음(/store#credits)으로 간다.
+ * - 질문권 알약은 회원에게만 보이고 누르면 이용권 화면의 첫 질문권 상품(/store#credits)으로 간다.
  * - ☰ 로 여는 패널은 모바일 틀 안 오른쪽에 그리고, Esc·배경 누르기로 닫힌다. 게스트는 로그인·회원가입, 회원은 로그인 방법·이메일·로그아웃·회원탈퇴를 본다.
  * docs/features/saju.md 「마이페이지 패널」, docs/features/auth.md 「로그인 진입점」
  */
@@ -97,10 +97,12 @@ test('회원: 탭 첫 화면마다 같은 버튼 묶음이 있고, 질문권 알
   await expect(drawer.getByRole('button', { name: '로그아웃' })).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // 알약 → 이용권 화면의 질문권 묶음
+  // 알약 → 이용권 화면의 첫 질문권 상품(골라진 채로 보인다)
   await actions(page).getByRole('link', { name: /질문권 \d+회/ }).click();
   await expect(page).toHaveURL(/\/store#credits$/);
-  await expect(page.getByRole('heading', { name: 'AI 상담 질문권' })).toBeInViewport();
+  const pack = page.getByRole('radio', { name: /^AI 상담 질문권 10회/ });
+  await expect(pack).toHaveAttribute('aria-checked', 'true');
+  await expect(pack).toBeInViewport();
 });
 
 test('회원: 패널의 회원탈퇴는 설정의 탈퇴 확인 창을 바로 연다', async ({ page, api }) => {

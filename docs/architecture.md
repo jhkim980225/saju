@@ -114,12 +114,12 @@ Worker 의 `scheduled` 와 `queue` 도 같은 백그라운드 범위 안에서 �
 
 ### 4.4 권한(entitlement)과 질문권
 - 상품의 `grants` 템플릿이 지급할 때 실제 키로 바뀐다: `report:lifetime:<profileId>`, `report:mini:<profileId>`, `report:yearly:<profileId>:2027`, `report:compatibility:<a>:<b>`(정렬), `ticket:compatibility:<orderId>`(1회권, 사용할 때 실제 키로 교환).
-- 관리자 계정(`role=admin`)은 권한 키 없이 모든 유료 콘텐츠를 열고(`commerce.isPremium`), AI 상담·꿈풀이에서 질문권·오늘의 무료 질문을 쓰지 않는다(`commerce.isAdmin`, 2026-12-13, 운영 점검용).
+- 관리자 계정(`role=admin`)은 권한 키 없이 모든 유료 콘텐츠를 열고(`commerce.isPremium`), AI 상담·꿈풀이에서 질문권을 쓰지 않는다(`commerce.isAdmin`, 2026-12-13, 운영 점검용).
 - 질문권: `users.credits`(합계) + `users.paidCredits`(유상분) + `credit_ledger`(원장, source=paid/free, channel=web/ios/android/toss/system). 사용할 때는 무상분부터 차감해서 환불할 수 있는 유상분을 남긴다.
 
 ## 5. 데이터 모델 (Drizzle, `apps/api/src/db/schema.ts`)
 
-`users` · `user_identities`(나중에 연결한 소셜 로그인, 계정 연결 — [features/auth.md](./features/auth.md)) · `refresh_tokens`(해시 저장, 회전·재사용 탐지) · `password_resets` · `email_verifications`(가입 이메일 인증번호, 이메일·번호·토큰은 해시만) · `profiles`(출생 정보, 관계 `relation` 과 '직접 입력' 관계 이름 `relation_label`(0014) — [features/saju.md](./features/saju.md)) · `products` · `orders` · `credit_ledger` · `entitlements` · `compat_invites`(궁합 초대 링크, 초대한 사람·사주와 받은 사람·사주를 잇는 행, 링크 토큰은 해시만, 두 사주는 각자의 계정에 두고 결과는 볼 때마다 계산 — [features/compatibility.md](./features/compatibility.md#궁합-초대-링크)) · `attendance`(출석 체크, 사용자·KST 날짜당 한 행, 그날까지의 연속 일수와 그날 준 출석 보상 질문권 수, 40일 뒤 정리 — [features/attendance.md](./features/attendance.md)) · `inquiries`(문의하기, 사용자·유형·본문·연락받을 이메일(선택)·관련 주문(선택)·상태·답변, 게스트 포함, 로그인하면 회원으로 옮기고 탈퇴하면 지우며 처리를 마친 문의는 3년 뒤 정리 — [features/support.md](./features/support.md)) · `daily_free_chats`(회원 오늘의 무료 질문, 쓴 질문마다 한 행, 사용자·KST 날짜·질문 ID·되돌린 시각, 7일 뒤 정리 — [features/ask.md](./features/ask.md)) · `reports` · `chat_messages` · `tarot_readings` · `push_tokens` · `webhook_events` · `app_meta`(카탈로그 해시) · `login_failures`(로그인 실패 잠금) · `ops_counters`(운영 집계·알림 묶음 창) · `atomic_guards`(원자적 쓰기의 조건 확인용, 행은 남지 않음)
+`users` · `user_identities`(나중에 연결한 소셜 로그인, 계정 연결 — [features/auth.md](./features/auth.md)) · `refresh_tokens`(해시 저장, 회전·재사용 탐지) · `password_resets` · `email_verifications`(가입 이메일 인증번호, 이메일·번호·토큰은 해시만) · `profiles`(출생 정보, 관계 `relation` 과 '직접 입력' 관계 이름 `relation_label`(0014) — [features/saju.md](./features/saju.md)) · `products` · `orders` · `credit_ledger` · `entitlements` · `compat_invites`(궁합 초대 링크, 초대한 사람·사주와 받은 사람·사주를 잇는 행, 링크 토큰은 해시만, 두 사주는 각자의 계정에 두고 결과는 볼 때마다 계산 — [features/compatibility.md](./features/compatibility.md#궁합-초대-링크)) · `attendance`(출석 체크, 사용자·KST 날짜당 한 행, 그날까지의 연속 일수와 그날 준 출석 보상 질문권 수, 40일 뒤 정리 — [features/attendance.md](./features/attendance.md)) · `inquiries`(문의하기, 사용자·유형·본문·연락받을 이메일(선택)·관련 주문(선택)·상태·답변, 게스트 포함, 로그인하면 회원으로 옮기고 탈퇴하면 지우며 처리를 마친 문의는 3년 뒤 정리 — [features/support.md](./features/support.md)) · `daily_free_chats`(쓰지 않는 표: 예전의 회원 오늘의 무료 질문 기록. 2026-12-15 에 매일 저녁 질문권으로 바꾸면서 새 행을 쓰지 않고, 남은 행은 7일 뒤 정리된다. 표는 지우지 않았다 — [features/ask.md](./features/ask.md) 「매일 저녁 질문권」) · `reports` · `chat_messages` · `tarot_readings` · `push_tokens` · `webhook_events` · `app_meta`(카탈로그 해시) · `login_failures`(로그인 실패 잠금) · `ops_counters`(운영 집계·알림 묶음 창) · `atomic_guards`(원자적 쓰기의 조건 확인용, 행은 남지 않음)
 
 - 금액은 원 단위 정수, 시각은 epoch ms(`integer`), JSON 은 `text`(drizzle json 모드)다. ID 는 시간순 UUIDv7(`lib/ids.ts`)이라 같은 ms 에 만든 행도 순서대로 정렬된다.
 - `reports_target_uq`: 같은 대상(사람·종류·연도·상대)의 리포트는 하나만 만든다(택일 제외). 결제 직후 미리 만들기와 첫 열람이 겹쳐도 한 번만 생성된다.
@@ -128,10 +128,11 @@ Worker 의 `scheduled` 와 `queue` 도 같은 백그라운드 범위 안에서 �
 ### 5.1 D1 동시성
 D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는 한 번에 실행되고 한 문장이라도 실패하면 전체가 취소된다. `db/atomic.ts` 의 `atomic()` 은 이 성질로 낙관적 동시성 제어를 한다.
 - 먼저 읽고 판단한 뒤, 모든 쓰기를 batch 하나로 실행한다. 궁합 초대 받기("초대가 대기·같은 토큰·기한 전")와 초대 만들기("연결 전 초대 수가 그대로")도 이 방식이다.
-- batch 맨 앞에 판단의 전제를 다시 확인하는 문장(guard)을 둔다. 예: "주문이 아직 pending", "무상 질문권이 n 이상", "오늘 출석 행 없음·최근 7일 출석 지급 없음·이번 달 출석 지급 5번 미만", "사용자별 구매 횟수 < 한도", "1회권이 아직 있음", "재설정 토큰 미사용", "가입 인증 토큰 미사용·만료 전", "같은 이메일 인증번호 60초 안 발송 없음·1시간 5번 미만". guard 는 `insert into atomic_guards select null where (조건) is not 1` 이라서 조건이 깨졌으면 NOT NULL 위반으로 batch 전체가 취소되고, 처음부터 다시 실행한다(최대 12번, 넘으면 409).
+- batch 맨 앞에 판단의 전제를 다시 확인하는 문장(guard)을 둔다. 예: "주문이 아직 pending", "무상 질문권이 n 이상", "오늘 출석 행 없음·최근 7일 출석 지급 없음·이번 달 출석 지급 5번 미만", "매일 저녁 질문권 묶음의 회원이 모두 아직 대상(무상 잔액 2회 미만·오늘 지급 줄 없음)", "사용자별 구매 횟수 < 한도", "1회권이 아직 있음", "재설정 토큰 미사용", "가입 인증 토큰 미사용·만료 전", "같은 이메일 인증번호 60초 안 발송 없음·1시간 5번 미만". guard 는 `insert into atomic_guards select null where (조건) is not 1` 이라서 조건이 깨졌으면 NOT NULL 위반으로 batch 전체가 취소되고, 처음부터 다시 실행한다(최대 12번, 넘으면 409).
 - 잔액은 상대 SQL(`credits = credits + ?`)로 갱신하고, 원장의 `balance_after` 는 같은 batch 안의 서브쿼리로 계산한다.
 - 중복 생성은 유니크 인덱스와 `ON CONFLICT DO NOTHING` 으로 막는다(`reports_target_uq`, `webhook_events`, 광고 보상).
 - 함정: drizzle 의 D1 batch 는 인자가 있는 원시 문장 ``db.run(sql`…`)`` 을 실행하지 못한다(drizzle 버그). batch 에 넣는 쓰기는 쿼리 빌더(`insert … select(sql)`, 값에 SQL 서브쿼리를 넣는 `values`)로 쓴다.
+- 여러 사용자를 한 번에 쓰는 묶음 지급(매일 저녁 질문권, `modules/dailyTicket/service.ts`)은 사용자 ID 를 `IN (?, ?, …)` 으로 넘기지 않는다. D1 은 한 문장의 인자가 100개까지라서, ID 목록을 JSON 배열 인자 하나로 넘기고 `json_each` 로 푼다. 전제 확인은 "묶음의 모든 사용자가 아직 대상"을 한 문장으로 세고, 잔액은 상대 SQL 로 올린 뒤 같은 batch 의 `insert … select` 가 갱신된 잔액을 원장에 적는다.
 - 회귀 테스트: `apps/api/test/concurrency.test.ts`. 실제 D1 로 돌리려면 `TEST_D1=1 npm test -w @saju/api`(CI 가 이 방식으로 한 번 더 돈다).
 
 ### 5.2 마이그레이션과 시드

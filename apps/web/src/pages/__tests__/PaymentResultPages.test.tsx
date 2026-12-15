@@ -46,7 +46,7 @@ function renderPage(url = '/payments/success?provider=groble') {
       h(
         MemoryRouter,
         { initialEntries: [url] },
-        h(Routes, null, h(Route, { path: '/payments/success', element: h(PaymentSuccessPage) }), h(Route, { path: '/today', element: h('p', null, '오늘 화면') })),
+        h(Routes, null, h(Route, { path: '/payments/success', element: h(PaymentSuccessPage) }), h(Route, { path: '/today', element: h('p', null, '오늘 화면') }), h(Route, { path: '/profiles/new', element: h('p', null, '사주 입력 화면') })),
       ),
     ),
   );
@@ -76,6 +76,15 @@ describe('그로블 결제 결과 — 웹훅 확정 대기', () => {
     expect(m.order).toHaveBeenCalledWith(ORDER_ID);
     expect(m.confirmPayment).not.toHaveBeenCalled();
     expect(storage.getJSON(STORAGE_KEYS.pendingCheckout)).toBeNull();
+  });
+
+  it('사주 없이 먼저 결제한 주문이면 완료 화면이 사주 입력으로 안내한다', async () => {
+    m.order.mockResolvedValue({ ...order('paid'), productId: 'report_love', orderName: '연애·결혼운 리포트', needsProfile: true });
+    renderPage();
+    expect(await screen.findByRole('heading', { name: '결제가 완료됐어요' })).toBeInTheDocument();
+    expect(screen.getByText(/이제 사주를 저장하면 리포트가 바로 열려요/)).toBeInTheDocument();
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: '내 사주 입력하기' }));
+    expect(await screen.findByText('사주 입력 화면')).toBeInTheDocument();
   });
 
   it('웹훅이 금액·상품 불일치로 실패 처리한 주문은 고객센터 안내', async () => {

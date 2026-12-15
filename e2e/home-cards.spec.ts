@@ -59,7 +59,8 @@ test('무료 배너 — 오늘의 운세와 AI 상담', async ({ page }) => {
   const ask = page.getByRole('link', { name: /^무료 질문권\s*AI 상담/ });
   await expect(today).toHaveAttribute('href', '/today');
   await expect(ask).toHaveAttribute('href', '/ask');
-  await expect(ask).toContainText('7일 연속');
+  // 회원에게 매일 20:00 KST 에 무상 질문권 1회를 준다는 안내(docs/features/ask.md 「매일 저녁 질문권」)
+  await expect(ask).toContainText('회원은 매일 저녁 8시에 질문권 1회를 무료로 받아요.');
   await today.click();
   await expect(page).toHaveURL(/\/today$/);
 });

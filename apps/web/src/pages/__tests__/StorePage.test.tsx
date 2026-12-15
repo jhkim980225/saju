@@ -1,8 +1,7 @@
 /**
- * 상점(StorePage) — 묶음마다 라디오로 상품을 고르고, 아래 결제 버튼 하나('<고른 상품> 결제하기')로 결제한다.
- * jsdom 에서는 화면 폭 CSS(lg:hidden)가 먹지 않아 모바일·PC 묶음이 함께 그려지므로 모바일 묶음(앞쪽)만 본다.
+ * 상점(StorePage) — 상품을 묶음 없이 한 목록에 진열하고, 라디오로 하나를 골라 아래 결제 버튼 하나('<고른 상품> 결제하기')로 결제한다.
  */
-import type { ProductDto, ProfileDto, WalletDto } from '@saju/shared';
+import type { OrderDto, ProductDto, ProfileDto, WalletDto } from '@saju/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,12 +15,13 @@ const m = vi.hoisted(() => ({
   products: vi.fn<() => Promise<ProductDto[]>>(),
   profiles: vi.fn<() => Promise<ProfileDto[]>>(),
   wallet: vi.fn<() => Promise<WalletDto>>(),
-  purchase: vi.fn<(input: { product: ProductDto; profileId?: string; returnTo: string }) => Promise<void>>(),
+  orders: vi.fn<() => Promise<OrderDto[]>>(),
+  purchase: vi.fn<(input: { product: ProductDto; profileId?: string; returnTo: string; allowNoProfile?: boolean }) => Promise<void>>(),
 }));
 
 vi.mock('../../lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/api')>();
-  return { ...actual, api: { ...actual.api, products: m.products, profiles: m.profiles, wallet: m.wallet } };
+  return { ...actual, api: { ...actual.api, products: m.products, profiles: m.profiles, wallet: m.wallet, orders: m.orders } };
 });
 vi.mock('../../hooks/usePurchase', () => ({ usePurchase: () => m.purchase }));
 
@@ -63,14 +63,15 @@ function renderStore(url = '/store') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, { initialEntries: [url] }, h(StorePage))));
 }
-/** 모바일 묶음(먼저 그려진 쪽) */
-const group = async (title: string) => (await screen.findAllByRole('region', { name: title }))[0]!;
+/** 상품 목록(묶음 없이 하나) */
+const list = async () => screen.findByRole('region', { name: '상품' });
 
 beforeEach(() => {
   m.products.mockReset().mockResolvedValue(PRODUCTS);
   m.profiles.mockReset().mockResolvedValue([PROFILE]);
   m.wallet.mockReset().mockResolvedValue({ credits: 0, paidCredits: 0, freeCredits: 0, ledger: [], entitlements: [] });
   m.purchase.mockReset().mockResolvedValue(undefined);
+  m.orders.mockReset().mockResolvedValue([]);
   useSession.setState({ accessToken: 'token', refreshToken: 'refresh', user: null });
 });
 afterEach(() => {
@@ -82,7 +83,7 @@ describe('상점 — 골라서 결제', () => {
   it('평생 사주분석서를 고르면 견본 링크가 나오고, ?product= 로 온 상품을 먼저 골라 둔다', async () => {
     m.products.mockResolvedValue(PRODUCTS.map((p) => (p.id === 'report_saju_mini' ? { ...p, purchasable: true } : p)));
     renderStore('/store?product=report_saju_lifetime');
-    const saju = await group('사주 리포트');
+    const saju = await list();
     expect(within(saju).getByRole('radio', { name: /평생 사주분석서/ })).toHaveAttribute('aria-checked', 'true');
     expect(within(saju).getByRole('link', { name: /평생 사주분석서 견본 보기/ })).toHaveAttribute('href', '/reports/sample');
 
@@ -91,12 +92,15 @@ describe('상점 — 골라서 결제', () => {
     expect(within(saju).queryByRole('link', { name: /견본 보기/ })).not.toBeInTheDocument();
   });
 
-  it('상품마다 구매 버튼을 두지 않고, 묶음마다 결제 버튼 하나에 고른 상품 이름을 쓴다', async () => {
+  it('묶음 제목 없이 한 목록에 진열하고, 결제 버튼은 화면에 하나뿐이며 고른 상품 이름을 쓴다', async () => {
     renderStore();
-    const chat = await group('AI 상담 질문권');
-    expect(within(chat).getByRole('radiogroup', { name: 'AI 상담 질문권' })).toBeInTheDocument();
-    expect(within(chat).getByRole('radio', { name: /AI 상담 질문권 10회/ })).toHaveAttribute('aria-checked', 'true');
-    expect(within(chat).getAllByRole('button', { name: /결제하기$/ })).toHaveLength(1);
+    const chat = await list();
+    // 묶음 제목(사주 리포트·주제별 리포트·AI 상담 질문권)이 없고 목록도 하나다
+    for (const title of ['사주 리포트', '주제별 리포트', 'AI 상담 질문권']) expect(screen.queryByRole('heading', { name: title })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(1);
+    expect(within(chat).getByRole('radiogroup', { name: '상품 선택' })).toBeInTheDocument();
+    expect(within(chat).getAllByRole('radio')).toHaveLength(6);
+    expect(screen.getAllByRole('button', { name: /결제하기$/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: '구매하기' })).not.toBeInTheDocument();
     // 결과 화면에서만 파는 상품(타로)은 목록에 없다
     expect(screen.queryByRole('radio', { name: /질문 타로/ })).not.toBeInTheDocument();
@@ -110,9 +114,17 @@ describe('상점 — 골라서 결제', () => {
     expect(m.purchase).toHaveBeenCalledWith({ product: PRODUCTS[5], profileId: undefined, returnTo: '/my/payments' });
   });
 
+  it('/store#credits 로 오면 첫 질문권 상품이 골라져 있다', async () => {
+    renderStore('/store#credits');
+    const all = await list();
+    expect(within(all).getByRole('radio', { name: /AI 상담 질문권 10회/ })).toHaveAttribute('aria-checked', 'true');
+    expect(within(all).getByRole('radio', { name: /AI 상담 질문권 10회/ })).toHaveAttribute('id', 'credits');
+    expect(within(all).getByRole('button', { name: 'AI 상담 질문권 10회 결제하기' })).toBeEnabled();
+  });
+
   it('이미 산 상품(계정당 1회)은 고를 수 없고, 고를 수 있는 첫 상품이 골라져 있다', async () => {
     renderStore();
-    const saju = await group('사주 리포트');
+    const saju = await list();
     expect(within(saju).getByRole('radio', { name: /첫 사주 미니 리포트.*구매 완료/ })).toBeDisabled();
     expect(within(saju).getByRole('radio', { name: /평생 사주분석서/ })).toHaveAttribute('aria-checked', 'true');
     expect(within(saju).getByRole('button', { name: '평생 사주분석서 결제하기' })).toBeEnabled();
@@ -120,7 +132,7 @@ describe('상점 — 골라서 결제', () => {
 
   it('사주가 필요한 상품은 결제 버튼 → 사람 고르기 → 그 사람으로 결제(주제별 리포트는 카드 자리로 돌아온다)', async () => {
     renderStore();
-    const topic = await group('주제별 리포트');
+    const topic = await list();
     const user = userEvent.setup();
     await user.click(within(topic).getByRole('radio', { name: /재물·직업운 리포트/ }));
     await user.click(within(topic).getByRole('button', { name: '재물·직업운 리포트 결제하기' }));
@@ -128,5 +140,38 @@ describe('상점 — 골라서 결제', () => {
     expect(within(sheet).getByText('재물·직업운 리포트')).toBeInTheDocument();
     await user.click(await within(sheet).findByRole('button', { name: /민수/ }));
     expect(m.purchase).toHaveBeenCalledWith({ product: PRODUCTS[3], profileId: 'p1', returnTo: '/saju/p1#topic-reports' });
+  });
+
+  it('저장한 사주가 없는 회원은 사람 고르기 없이 바로 결제하고, 결제한 뒤 사주 입력으로 간다', async () => {
+    m.profiles.mockResolvedValue([]);
+    m.orders.mockResolvedValue([]);
+    useSession.setState({ accessToken: 'token', refreshToken: 'refresh', user: { id: 'u1', provider: 'email' } as never });
+    renderStore();
+    const all = await list();
+    const user = userEvent.setup();
+    await user.click(within(all).getByRole('radio', { name: /재물·직업운 리포트/ }));
+    await user.click(within(all).getByRole('button', { name: '재물·직업운 리포트 결제하기' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(m.purchase).toHaveBeenCalledWith({ product: PRODUCTS[3], profileId: undefined, returnTo: '/profiles/new?save=1&relation=self&next=/my/reports', allowNoProfile: true });
+  });
+
+  it('로그인하지 않았고 저장한 사주도 없으면 로그인한 뒤 고른 상품의 상점으로 돌아오게 한다', async () => {
+    m.profiles.mockResolvedValue([]);
+    renderStore();
+    const all = await list();
+    const user = userEvent.setup();
+    await user.click(within(all).getByRole('radio', { name: /재물·직업운 리포트/ }));
+    await user.click(within(all).getByRole('button', { name: '재물·직업운 리포트 결제하기' }));
+    expect(m.purchase).toHaveBeenCalledWith({ product: PRODUCTS[3], profileId: undefined, returnTo: '/store?product=report_career_wealth', allowNoProfile: true });
+  });
+
+  it('먼저 결제한 리포트가 있으면 사주를 입력하라는 안내가 상점 위에 나온다', async () => {
+    m.profiles.mockResolvedValue([]);
+    m.orders.mockResolvedValue([{ id: 'o1', productId: 'report_love', orderName: '연애·결혼운 리포트', amount: 4900, status: 'paid', provider: 'groble', createdAt: '2026-12-15T00:00:00.000Z', paidAt: '2026-12-15T00:00:05.000Z', refundRequestedAt: null, refundReasons: [], needsProfile: true }]);
+    useSession.setState({ accessToken: 'token', refreshToken: 'refresh', user: { id: 'u1', provider: 'email' } as never });
+    renderStore();
+    const notice = await screen.findByRole('region', { name: '결제한 리포트를 열 사주를 정해 주세요' });
+    expect(within(notice).getByText(/연애·결혼운 리포트 결제가 끝났어요/)).toBeInTheDocument();
+    expect(within(notice).getByRole('link', { name: '내 사주 입력하기' })).toHaveAttribute('href', '/profiles/new?save=1&relation=self&next=/my/reports');
   });
 });

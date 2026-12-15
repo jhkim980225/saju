@@ -30,6 +30,8 @@ test('오늘 화면을 열면 출석 카드가 1일째로 보이고, 다시 열�
   // 마이 화면 질문권 영역의 출석 보상 안내
   await page.goto('/my');
   await expect(page.getByRole('link', { name: '오늘의 운세를 7일 연속으로 보면 질문권 1회를 무료로 받아요.' })).toBeVisible();
+  // 그 위에는 매일 저녁 질문권 안내(매일 20:00 KST 에 무상 질문권 1회, 무상 잔액 2회까지) — 물어보기로 간다
+  await expect(page.getByRole('link', { name: '매일 저녁 8시에 질문권 1회를 드려요. 무료로 받은 질문권은 2회까지 모여요.' })).toHaveAttribute('href', '/ask');
 });
 
 test('게스트도 출석이 쌓이고, 로그인 안내 한 줄이 보인다', async ({ page, request }) => {

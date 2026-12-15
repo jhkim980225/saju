@@ -7,11 +7,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BarChart3, BookOpen, ChevronRight, LayoutGrid, Layers, Pencil, Receipt, Settings, ShoppingBag, Trash2, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { relationText } from '@saju/shared';
+import { DAILY_TICKET_CREDITS, DAILY_TICKET_FREE_CAP, relationText } from '@saju/shared';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Badge, Button, Card, IconButton, PageHeader, cx } from '@/components/ui';
+import { PendingReportNotice } from '@/components/PendingReportNotice';
 import { qk, useProfiles, useWallet } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { api } from '@/lib/api';
@@ -67,6 +68,7 @@ export function MyPage() {
             <SessionGateError onRetry={gate.retry} />
           </div>
         )}
+        <PendingReportNotice className="lg:col-span-12" />
         <Card className="lg:col-span-5 lg:p-7">
           {member ? (
             <div className="flex items-center justify-between">
@@ -96,6 +98,12 @@ export function MyPage() {
             <Link to="/my/payments" className="mt-4 flex items-center justify-between rounded-xl bg-subtle px-4 py-3 text-sm lg:mt-5 lg:py-4 lg:text-[15px]">
               <span>AI 상담 질문권</span>
               <span className="tabular font-semibold lg:text-lg">{wallet.data.credits}회</span>
+            </Link>
+          )}
+          {/* 매일 저녁 질문권 안내 — 매일 20:00 KST 에 무상 질문권 1회, 무상 잔액 2회까지(docs/features/ask.md) */}
+          {!IS_TOSS && member && wallet.data && (
+            <Link to="/ask" className="mt-2 block text-xs leading-relaxed text-ink-3 hover:text-ink-2">
+              {t('ask.dailyTicket.member', { credits: DAILY_TICKET_CREDITS, cap: DAILY_TICKET_FREE_CAP })}
             </Link>
           )}
           {/* 출석 보상 안내 — 오늘의 운세를 7일 연속으로 열면 무상 질문권 1회(docs/features/attendance.md) */}

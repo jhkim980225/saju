@@ -59,6 +59,7 @@ export function ProductPicker({
   label,
   labelledBy,
   art = true,
+  itemId,
   className,
 }: {
   products: ProductDto[];
@@ -69,6 +70,8 @@ export function ProductPicker({
   labelledBy?: string;
   /** 줄 왼쪽 상품 그림 — 좁은 결제 시트에서는 끈다 */
   art?: boolean;
+  /** 줄에 DOM id 를 준다 — 상점의 #credits 처럼 주소로 특정 상품에 바로 올 때 */
+  itemId?: (p: ProductDto) => string | undefined;
   className?: string;
 }) {
   const baseId = useId();
@@ -104,6 +107,7 @@ export function ProductPicker({
         return (
           <button
             key={p.id}
+            id={itemId?.(p)}
             ref={(el) => {
               if (el) refs.current.set(p.id, el);
               else refs.current.delete(p.id);
@@ -118,7 +122,7 @@ export function ProductPicker({
             onClick={() => onChange(p.id)}
             onKeyDown={(e) => move(e, p.id)}
             className={cx(
-              'block w-full rounded-2xl border p-3.5 text-left transition-colors disabled:cursor-not-allowed',
+              'block w-full scroll-mt-24 rounded-2xl border p-3.5 text-left transition-colors disabled:cursor-not-allowed',
               on ? 'border-focus bg-subtle shadow-[inset_0_0_0_1px_var(--focus)]' : 'border-line bg-surface enabled:hover:border-line-strong',
               !can && 'opacity-60',
             )}

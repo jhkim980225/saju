@@ -4,7 +4,7 @@
 - 오류 형식: `{ "error": { "code": "VALIDATION_ERROR|UNAUTHORIZED|FORBIDDEN|NOT_FOUND|CONFLICT|PAYMENT_REQUIRED|INSUFFICIENT_CREDITS|NOT_CONFIGURED|PAYMENT_FAILED|RATE_LIMITED|INTERNAL_ERROR", "message": "사용자에게 보여줄 한국어 문장", "details": … } }`
 - 요청 스키마·응답 타입: `packages/shared/src/index.ts` (zod / TS 타입)
 - 인증 열: `-` 불필요, `opt` 선택(있으면 개인화), `✓` 필수, `admin` 관리자
-- 관리자 계정(`role=admin`)은 운영 점검을 위해 모든 유료 콘텐츠(사주 풀이·리포트·타로 깊은 풀이·택일 상세)를 권한 없이 열고, AI 상담·꿈풀이에서 질문권·오늘의 무료 질문을 쓰지 않는다(`commerce.isPremium`·`isAdmin`, 2026-12-13). 아래 표의 '권한' 은 이 경우를 따로 적지 않는다
+- 관리자 계정(`role=admin`)은 운영 점검을 위해 모든 유료 콘텐츠(사주 풀이·리포트·타로 깊은 풀이·택일 상세)를 권한 없이 열고, AI 상담·꿈풀이에서 질문권을 쓰지 않는다(`commerce.isPremium`·`isAdmin`, 2026-12-13). 아래 표의 '권한' 은 이 경우를 따로 적지 않는다
 
 ## 공통
 | 메서드 | 경로 | 인증 | 설명 |
@@ -60,7 +60,7 @@
 | GET | `/reports`, `/reports/:id` | ✓ | 보관함. 리포트는 결제 확정(웹 승인·인앱결제·웹훅) 직후 자동으로 만들어진다(궁합 1회권·미니 리포트 제외 — 연애·결혼운·재물·직업운 포함). 환불되면 목록에서 빠지고 `/reports/:id` 는 402. `/reports/:id` 도 저장본이 낡았으면 새 본문으로 바꿔 돌려준다(`createdAt` 이 바뀐다) |
 | GET | `/saju/sample-report` | - | 평생 사주분석서 견본 `SampleReportDto`(`title`, `subject`, `sections`, `chart`) — 예시 사주로 만든 규칙 기반 본문 전체, 잠금·AI 다듬기 없음 |
 | GET | `/reports/:id/progress` | ✓ | `{ status: polishing|ready, progress: { done, total } | null }` — 다듬는 동안 본문 없이 폴링(화면은 2초 간격). ready 가 되면 `/reports/:id` 를 다시 받는다 |
-| GET / POST / DELETE | `/chat?profileId` | ✓ | 상담 기록 / 질문 `{ profileId, message, requestId?, context?: { love?, work?, focus? } }` → `ChatReplyDto { reply, creditsLeft, generator, usedFree, freeChatLeft }`(질문권 1회, 부족하면 402 INSUFFICIENT_CREDITS. **회원은 하루(KST) 1번 무료**(`DAILY_FREE_CHAT`) — 남아 있으면 질문권보다 먼저 쓰고 `usedFree: true`, 게스트는 늘 `usedFree: false`·`freeChatLeft: 0`. 같은 `requestId` 는 한 번만 차감하고 처음 답을 돌려줌(`usedFree` 도 처음 값), 처리 중이면 409. AI 가 서비스 쪽 장애·문체 검사 탈락으로 답하지 못하면 차감한 몫 그대로 환급(하루 5번까지), 무료로 물은 질문이면 오늘 무료를 되돌림(따로 하루 5번까지). `context` 는 상담 맞춤 정보(`CHAT_CONTEXT_OPTIONS`, `private` 은 '말하고 싶지 않아요')로 AI 프롬프트와 규칙 기반 답변이 참고하고 저장하지 않음) / 그 프로필의 대화 모두 삭제(화면의 '대화 지우기'). 프로필을 지우면 그 프로필의 대화도 지운다 |
+| GET / POST / DELETE | `/chat?profileId` | ✓ | 상담 기록 / 질문 `{ profileId, message, requestId?, context?: { love?, work?, focus? } }` → `ChatReplyDto { reply, creditsLeft, generator }`(질문권 1회, 부족하면 402 INSUFFICIENT_CREDITS — 회원·게스트 모두 질문권 없이 묻는 길은 없다. 회원의 '하루 1번 무료'와 응답의 `usedFree`·`freeChatLeft` 는 2026-12-15 에 없앴고, 대신 매일 20:00 KST 에 회원에게 무상 질문권 1회를 준다([features/ask.md](./features/ask.md) 「매일 저녁 질문권」). 같은 `requestId` 는 한 번만 차감하고 처음 답을 돌려줌, 처리 중이면 409. AI 가 서비스 쪽 장애·문체 검사 탈락으로 답하지 못하면 차감한 몫 그대로 환급(하루 5번까지). `context` 는 상담 맞춤 정보(`CHAT_CONTEXT_OPTIONS`, `private` 은 '말하고 싶지 않아요')로 AI 프롬프트와 규칙 기반 답변이 참고하고 저장하지 않음) / 그 프로필의 대화 모두 삭제(화면의 '대화 지우기'). 프로필을 지우면 그 프로필의 대화도 지운다 |
 
 ## 타로
 | 메서드 | 경로 | 인증 | 설명 |
@@ -125,9 +125,10 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/products` | opt | 상품 카탈로그(판매가·계정당 구매 가능 여부. 가격은 고정이라 `listPrice`·`saleEndsAt` 은 모든 상품에서 `null`) |
-| POST | `/orders` | ✓(회원) | `{ productId, profileId?, partnerProfileId?, readingId?, resumeOrderId? }` → 결제창 파라미터(`CheckoutDto`). 409 `details.reason`: `PAYMENT_IN_PROGRESS`(같은 상품·대상의 결제를 30분 안에 시작함, `orderId` 를 `resumeOrderId` 로 보내면 같은 주문의 결제창), `ALREADY_OWNED`(이미 가진 리포트·풀이), `ALREADY_PAID`(이어서 결제하려던 주문이 결제 확인됨). 결제창 링크형 결제사(그로블)만 진행 중 확인을 한다 |
+| POST | `/orders` | ✓(회원) | `{ productId, profileId?, partnerProfileId?, readingId?, resumeOrderId? }` → 결제창 파라미터(`CheckoutDto`). 409 `details.reason`: `PAYMENT_IN_PROGRESS`(같은 상품·대상의 결제를 30분 안에 시작함, `orderId` 를 `resumeOrderId` 로 보내면 같은 주문의 결제창), `ALREADY_OWNED`(이미 가진 리포트·풀이), `ALREADY_PAID`(이어서 결제하려던 주문이 결제 확인됨), `PENDING_TARGET`(사주 없이 먼저 결제한 같은 상품이 있음). 결제창 링크형 결제사(그로블)만 진행 중 확인을 한다. 사주에 묶이는 리포트는 `profileId` 가 필요하지만, 저장한 사주가 하나도 없는 회원은 `profileId` 없이 주문할 수 있다(사주 없이 먼저 결제하기, 2026-12-15): 리포트 권한을 맡아 두었다가 사주를 처음 저장하면(`POST /profiles`) 그 사주로 연다 |
+| POST | `/orders/pending-targets/assign { profileId }` | ✓ | 사주 없이 먼저 결제한 주문(`needsProfile`)의 대상을 이 사주로 정한다 → `{ assigned }`(정한 주문 수). 사주가 둘 이상이라 자동으로 정해지지 않은 경우에 쓴다. 내 사주가 아니면 400, 그 사주로 같은 리포트를 이미 가졌으면 409 `ALREADY_OWNED` |
 | POST | `/orders/:id/refund-request { reason }` | ✓ | 고객 환불 요청. `reason` 은 `not_opened`(구매 7일 안·열지 않음·함께 받은 유상 질문권 안 씀, 질문권 팩은 기간 없음) 또는 `duplicate`(같은 대상으로 같은 상품을 먼저 결제한 주문이 있음). 주문 `metadata` 에 `refundRequestedAt`·`refundReason` 을 남기고 운영 알림을 한 번 보낸다(다시 요청하면 알림 없이 같은 응답). 실제 환불은 하지 않는다. 남의 주문 404, 결제 완료가 아니거나 조건에 맞지 않는 사유 409, 인앱결제 400 |
-| GET | `/orders`, `/orders/:id` | ✓ | 주문 내역(`refundRequestedAt`, 지금 요청할 수 있는 사유 `refundReasons` 포함. `refundReasons` 는 목록에서만 채우고 단건은 빈 배열). 그로블 미결 주문을 `/orders/:id` 로 조회하면 첫 조회 시각을 남기고, 20초 넘게 지나 다시 조회하면 결제 확인 대기 표시(`awaitingAt`)를 남긴다(결제 확인 지연 알림 대상) |
+| GET | `/orders`, `/orders/:id` | ✓ | 주문 내역(`refundRequestedAt`, 지금 요청할 수 있는 사유 `refundReasons`, 사주 없이 먼저 결제해 대상이 정해지지 않았는지 `needsProfile` 포함. `refundReasons` 는 목록에서만 채우고 단건은 빈 배열). 그로블 미결 주문을 `/orders/:id` 로 조회하면 첫 조회 시각을 남기고, 20초 넘게 지나 다시 조회하면 결제 확인 대기 표시(`awaitingAt`)를 남긴다(결제 확인 지연 알림 대상) |
 | POST | `/payments/confirm` | ✓ | `{ provider, orderId, amount, paymentKey? }` 서버 승인 + 금액 검증 + 지급 (멱등). 계정당 한도 초과는 409 `PER_USER_LIMIT`(결제사 취소에 성공하면 주문 `canceled`, 실패하면 `failed` + 운영 알림) |
 | POST | `/payments/fail` | ✓ | `{ orderId, code?, message? }` 결제창 취소/실패 기록(미결 주문만 `failed`). 그로블 결제 확인 화면의 '결제하지 않고 돌아가기'도 `code: USER_CANCEL` 로 부른다. 그 뒤 결제 알림이 오면 그대로 지급된다 |
 | POST | `/payments/iap/check` | ✓(회원) | `{ platform, productId, profileId?, readingId? }` → `{ ok: true }`. 스토어 결제창을 띄우기 전 확인. 판매 중지·출시 예정 409 `NOT_FOR_SALE`, 한도 초과 409 `PER_USER_LIMIT`, 이미 가진 콘텐츠 409 `ALREADY_OWNED`, 대상 오류 400 |
@@ -135,7 +136,7 @@
 | POST | `/payments/webhooks/:provider` | - | groble·toss·portone·mock 웹훅 (원문 서명 검증, 이벤트 멱등). groble: `X-Groble-Signature`(HMAC-SHA256 `"{timestamp}.{body}"`)·±5분, `payment.completed` → ref(주문 ID)·결제창·금액 대조 후 지급, `payment.refunded`(전액) → merchantUid 로 찾아 회수(완료 알림보다 먼저 오면 결제 키를 무효로 표시해, 뒤에 온 완료 알림은 지급 없이 주문을 `refunded` 로 닫음), 그 밖은 기록. 서명 실패 400 |
 | POST | `/payments/iap/notifications/apple` | - (Apple 서명) | App Store Server Notifications V2 `{ signedPayload }` — x5c 체인을 Apple Root CA - G3 까지 검증, `REFUND`·`REVOKE` → 지급분 회수, `REFUND_REVERSED` → 복구, 그 밖은 기록. notificationUUID 멱등. 위조 400, 키 없으면 501 |
 | POST | `/payments/iap/notifications/google` | - (Pub/Sub OIDC) | Google Play RTDN Pub/Sub 푸시 — `Authorization: Bearer` OIDC 토큰 검증(audience·서비스 계정), `voidedPurchaseNotification` → 지급분 회수, 그 밖은 기록. messageId 멱등. 인증 실패 401, 키 없으면 501 |
-| GET | `/wallet` | ✓ | 질문권(유상/무상)·원장·보유 권한, `dailyFreeChat`(오늘의 무료 질문: 회원은 `{ limit, remaining, resetsAt(다음 KST 0시 ISO) }`, 게스트는 null) |
+| GET | `/wallet` | ✓ | 질문권(유상/무상)·원장·보유 권한 → `WalletDto { credits, paidCredits, freeCredits, ledger, entitlements }`. `dailyFreeChat` 칸은 2026-12-15 에 없앴다. 매일 저녁 질문권은 원장에 memo `매일 저녁 질문권` 줄로 보인다 |
 | POST | `/admin/orders/:id/refund` | admin | 환불: 결제사 취소 + 권한·질문권 회수(같은 권한을 주는 다른 유효 주문이 있으면 그 권한은 남긴다) |
 | POST | `/admin/users/:id/credits` | admin | 무상 질문권 지급 |
 | GET | `/admin/stats?days=7\|14\|30` | admin | 운영 통계: 오늘을 포함한 최근 N일(KST)의 날짜별 새 계정·가입·탈퇴·결제·매출·환불·타로·상담·꿈풀이·리포트·AI 호출·예상 비용·서버 오류, 누적 합계, 상품별 판매, 가입 방식, 최근 주문 20건(회원 ID 로만 잇는다). 웹 `/admin` 화면이 쓴다 |

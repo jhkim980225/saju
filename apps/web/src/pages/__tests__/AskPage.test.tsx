@@ -1,6 +1,7 @@
 /**
  * 물어보기(AI 상담 대화방) — 먼저 건네는 인사(오늘의 운세에서 가장 좋은 분야), 맞춤 질문 카드(이 기기에 저장·질문할 때 context 로 전송),
- * 오늘 무료 알약(회원)·로그인 안내(게스트), 서버 응답에 새 칸(dailyFreeChat·usedFree)이 없을 때도 깨지지 않는지 본다.
+ * 질문권 알약과 매일 저녁 질문권 안내(회원: 저녁 8시에 1회·무상 2회까지, 게스트: 가입 안내), 질문권이 모자랄 때 결제 시트가 열리는지 본다.
+ * 예전의 '오늘의 무료 질문' 표시(오늘 무료 n/1 알약·무료 질문 알림)는 2026-12-15 에 없앴다.
  * API 는 vi.mock 으로 바꾼다.
  */
 import type { ChatMessageDto, ChatReplyDto, DailyFortuneDto, ProfileDto, PublicConfigDto, WalletDto } from '@saju/shared';
@@ -15,6 +16,7 @@ import { todayKst } from '../../lib/format';
 import { dateDividerLabel, timeLabel } from '../../lib/askChat';
 import { useSession } from '../../lib/session';
 import { STORAGE_KEYS, setStorageAdapter, storage } from '../../lib/storage';
+import { ApiError } from '../../lib/api';
 import { AskPage } from '../AskPage';
 
 const m = vi.hoisted(() => ({
@@ -24,6 +26,7 @@ const m = vi.hoisted(() => ({
   chatHistory: vi.fn(),
   chatSend: vi.fn(),
   dailyByProfile: vi.fn(),
+  products: vi.fn(),
 }));
 vi.mock('../../lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/api')>();
@@ -149,33 +152,58 @@ describe('물어보기 대화방', () => {
     expect(JSON.parse(storage.get(STORAGE_KEYS.chatContext)!).p1.love).toBe('married');
   });
 
-  it('회원 — 오늘 무료 알약을 보이고, 무료 질문을 쓰면 알리고 지갑을 다시 받는다', async () => {
+  it('회원 — 질문권 알약과 매일 저녁 질문권 안내를 보이고, 질문하면 지갑을 다시 받는다(무료 질문 표시·알림 없음)', async () => {
     const user = userEvent.setup();
     skipQuiz();
-    m.wallet.mockResolvedValue(wallet({ dailyFreeChat: { limit: 1, remaining: 1, resetsAt: '2026-12-13T15:00:00.000Z' } }));
-    m.chatSend.mockResolvedValue(reply({ usedFree: true, freeChatLeft: 0 }));
     renderAsk();
     const status = await screen.findByRole('group', { name: '상담 이용 현황' });
-    expect(await within(status).findByText('오늘 무료 1/1')).toBeInTheDocument();
-    expect(within(status).getByRole('button', { name: /질문권 3/ })).toBeInTheDocument();
-    expect(within(status).queryByText('로그인하면 매일 1회 무료')).toBeNull();
+    expect(await within(status).findByRole('button', { name: /질문권 3/ })).toBeInTheDocument();
+    expect(within(status).getByText('매일 저녁 8시에 질문권 1회를 드려요. 무료로 받은 질문권은 2회까지 모여요.')).toBeInTheDocument();
+    expect(within(status).queryByRole('link')).toBeNull();
+    expect(within(status).queryByText(/오늘 무료/)).toBeNull();
     const walletCalls = m.wallet.mock.calls.length;
     await user.type(screen.getByRole('textbox', { name: '어떤 고민이든 편하게 적어 주세요' }), '오늘 무엇을 하면 좋을까요?{Enter}');
-    await waitFor(() => expect(useToast.getState().message).toBe('오늘의 무료 질문을 썼어요'));
+    await waitFor(() => expect(m.chatSend).toHaveBeenCalled());
     await waitFor(() => expect(m.wallet.mock.calls.length).toBeGreaterThan(walletCalls));
+    expect(useToast.getState().message).toBeNull();
   });
 
-  it('게스트 — 오늘 무료 알약 대신 로그인 안내를 보인다', async () => {
+  it('게스트 — 가입하면 매일 저녁 질문권을 받는다는 안내가 가입 화면으로 간다', async () => {
     skipQuiz();
     useSession.setState({ accessToken: 't', user: guestUser as never });
-    m.wallet.mockResolvedValue(wallet({ dailyFreeChat: null }));
     renderAsk();
     const status = await screen.findByRole('group', { name: '상담 이용 현황' });
-    expect(within(status).getByRole('link', { name: '로그인하면 매일 1회 무료' })).toHaveAttribute('href', '/login?next=/ask');
-    expect(within(status).queryByText(/오늘 무료/)).toBeNull();
+    expect(within(status).getByRole('link', { name: '가입하면 매일 저녁 8시에 질문권 1회를 받아요.' })).toHaveAttribute('href', '/signup?next=/ask');
+    expect(within(status).queryByText(/무료로 받은 질문권은/)).toBeNull();
+    expect(within(status).queryByText(/매일 1회 무료|오늘 무료/)).toBeNull();
+    // 게스트에게도 질문권 알약은 보인다
+    expect(await within(status).findByRole('button', { name: /질문권 3/ })).toBeInTheDocument();
   });
 
-  it('서버에 새 칸이 없어도 깨지지 않는다 — dailyFreeChat·usedFree 가 없고 운세를 못 받으면 일반 인사', async () => {
+  it('질문권이 없어 402 가 오면 질문권 결제 시트를 연다 — 회원에게도 무료로 묻는 길이 없다', async () => {
+    const user = userEvent.setup();
+    skipQuiz();
+    m.wallet.mockResolvedValue(wallet({ credits: 0, freeCredits: 0 }));
+    m.products.mockResolvedValue([]);
+    m.chatSend.mockRejectedValue(new ApiError(402, 'INSUFFICIENT_CREDITS', '질문권이 부족해요.'));
+    renderAsk();
+    const status = await screen.findByRole('group', { name: '상담 이용 현황' });
+    expect(await within(status).findByRole('button', { name: /질문권 0/ })).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: '어떤 고민이든 편하게 적어 주세요' }), '궁금해요{Enter}');
+    await waitFor(() => expect(m.chatSend).toHaveBeenCalled());
+    expect(await screen.findByText(/질문권은 유효기간이 없어요/)).toBeInTheDocument();
+  });
+
+  it('AI 가 꺼져 있으면 알약·저녁 질문권 안내 대신 질문권을 차감하지 않는다는 안내만 보인다', async () => {
+    skipQuiz();
+    m.config.mockResolvedValue({ ai: { enabled: false, creditCost: 1 } } as PublicConfigDto);
+    renderAsk();
+    expect(await screen.findByText(/질문권은 차감되지 않아요/)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: '상담 이용 현황' })).toBeNull();
+    expect(screen.queryByText(/매일 저녁 8시/)).toBeNull();
+  });
+
+  it('운세를 못 받으면 일반 인사를 하고, 맞춤 정보를 답하지 않았으면 context 없이 보낸다', async () => {
     const user = userEvent.setup();
     skipQuiz();
     m.dailyByProfile.mockRejectedValue(new Error('down'));
@@ -184,7 +212,6 @@ describe('물어보기 대화방', () => {
     expect(await screen.findByText('서윤님, 안녕하세요. 사주 풀이를 바탕으로 궁금한 점에 답해 드릴게요.')).toBeInTheDocument();
     const status = await screen.findByRole('group', { name: '상담 이용 현황' });
     await within(status).findByRole('button', { name: /질문권 3/ });
-    expect(within(status).queryByText(/오늘 무료/)).toBeNull();
     await user.type(screen.getByRole('textbox', { name: '어떤 고민이든 편하게 적어 주세요' }), '궁금해요{Enter}');
     await waitFor(() => expect(m.chatSend).toHaveBeenCalled());
     // 맞춤 정보를 답하지 않았으면 context 를 보내지 않는다

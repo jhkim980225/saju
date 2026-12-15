@@ -42,7 +42,7 @@ const REWARD_PROVIDERS = ['admob', 'toss_ad'];
 const LOGIN_FAILURE_RETENTION_MS = DAY;
 /** 출석 기록 보관 기간 — 연속 출석 판단에는 어제 행만 쓴다(modules/attendance) */
 export const ATTENDANCE_RETENTION_MS = 40 * DAY;
-/** 오늘의 무료 질문 기록 보관 기간 — 남은 수·되돌린 수는 오늘 행만 센다(modules/commerce) */
+/** 예전 '오늘의 무료 질문' 기록 보관 기간 — 2026-12-15 부터 새 행을 쓰지 않는다. 운영에 남은 행을 지우려고 정리는 그대로 둔다(db/schema.ts dailyFreeChats) */
 export const DAILY_FREE_CHAT_RETENTION_MS = 7 * DAY;
 /** 처리를 마친 문의 보관 기간 — 마지막으로 바뀐 때부터 3년(전자상거래법의 소비자 불만·분쟁 처리 기록). 답변 대기 문의는 지우지 않는다 */
 export const INQUIRY_RETENTION_MS = INQUIRY_RETENTION_YEARS * 365 * DAY;
@@ -231,6 +231,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
       get('push.users') + get('push.skipped') + get('push.sent') + get('push.failed') + get('push.removed') > 0
         ? [`🔔 오늘의 운세 푸시 · 대상 ${get('push.users')}명 · 보냄 ${get('push.sent')} · 실패 ${get('push.failed')} · 지운 토큰 ${get('push.removed')} · 건너뜀 ${get('push.skipped')}명`]
         : [];
+    const ticket = get('ticket.daily') > 0 ? [`🎟️ 매일 저녁 질문권 · ${get('ticket.daily')}명에게 1회씩 지급`] : [];
 
     const lines = [
       `📊 어제(${date}) 요약`,
@@ -240,6 +241,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
       `🔮 타로 ${tarot[0]?.n ?? 0}회 · AI 꿈풀이 ${get('ai.kind.dream')}회 · 상담 답변 ${chat[0]?.n ?? 0}회 · 리포트 ${reportRows[0]?.n ?? 0}건`,
       `🧾 AI 호출 ${calls}회${byKind ? ` (${byKind})` : ''} · 입력 ${tokens(inTok)} / 출력 ${tokens(outTok)} 토큰${cost}${get('ai.fail') > 0 ? ` · 실패 ${get('ai.fail')}회` : ''}`,
       ...push,
+      ...ticket,
       `🛡️ 로그인 잠금 ${get('auth.locked')}회 · 검증 실패 웹훅 ${get('webhook.rejected')}건 · 서버 오류 ${get('server.error')}건`,
     ];
     return lines.join('\n');
@@ -339,6 +341,10 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
     /** 오늘의 운세 푸시 발송 결과 — 다음 날 하루 요약에 나온다. 예약 실행 안이라 기록할 때까지 기다린다 */
     async pushResult(result: { users: number; skipped: number; sent: number; failed: number; removed: number }) {
       await bump({ 'push.users': result.users, 'push.skipped': result.skipped, 'push.sent': result.sent, 'push.failed': result.failed, 'push.removed': result.removed });
+    },
+    /** 매일 저녁 질문권(20:00 KST) 지급 결과 — 받은 회원 수만 센다. 다음 날 하루 요약에 나온다. 예약 실행 안이라 기록할 때까지 기다린다 */
+    async dailyTicketResult(result: { granted: number }) {
+      await bump({ 'ticket.daily': result.granted });
     },
 
     // ── 예약 실행 ───────────────────────────────────────────
@@ -514,7 +520,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
     /**
      * 오래된 기록 지우기(매일 08:00 KST) — 하루 집계 40일, 요청 ID 선점 2일, 광고 보상 기록 30일, 결제 웹훅·스토어 알림 기록 180일,
      * 지난 로그인 실패 집계(1일), 가입 이메일 인증(인증번호·가입용 토큰이 모두 만료되고 하루 지난 행), 출석 기록 40일(연속 판단에는 어제 행만 쓴다),
-     * 오늘의 무료 질문 기록 7일, 처리를 마친 문의 3년(마지막으로 바뀐 때부터).
+     * 예전 '오늘의 무료 질문' 기록 7일(2026-12-15 부터 새로 쌓이지 않는다), 처리를 마친 문의 3년(마지막으로 바뀐 때부터).
      * 개인정보가 담길 수 있는 기록이 끝없이 쌓이지 않게 한다
      */
     async cleanup() {

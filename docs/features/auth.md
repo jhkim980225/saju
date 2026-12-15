@@ -60,7 +60,7 @@
 - 토큰·비밀번호: `apps/api/src/lib/tokens.ts`, `apps/api/src/lib/password.ts`
 - 인증 미들웨어와 요청 수 제한: `apps/api/src/app.ts`(`authenticate`, `optionalAuth`, `authLimit`), `apps/api/src/lib/http.ts`, `apps/api/wrangler.jsonc`(`ratelimits`)
 - 스키마·마이그레이션: `apps/api/src/db/schema.ts`, `apps/api/drizzle/0001_login_failures.sql`, `apps/api/drizzle/0003_refresh_token_replaced_by.sql`, `apps/api/drizzle/0004_ops_alerts.sql`, `apps/api/drizzle/0005_guest_device_tarot_snapshot.sql`(게스트 기기 부분 유니크), `apps/api/drizzle/0006_email_verifications.sql`, `apps/api/drizzle/0012_remarkable_red_wolf.sql`(`user_identities`)
-- 관리자 계정 전체 이용: `apps/api/src/modules/commerce/service.ts`(`isPremium`, `isAdmin`), 테스트 `apps/api/test/daily-free-chat.test.ts`('관리자는 모든 기능을 연다')
+- 관리자 계정 전체 이용: `apps/api/src/modules/commerce/service.ts`(`isPremium`, `isAdmin`), 테스트 `apps/api/test/ask-chat.test.ts`('관리자는 모든 기능을 연다')
 - 토스 로그인(보류): `apps/api/src/modules/toss/auth.ts`
 - 웹: `apps/web/src/lib/session.ts`, `apps/web/src/lib/api.ts`(401 재시도·refresh), `apps/web/src/pages/AuthPages.tsx`, `apps/web/src/pages/PasswordPages.tsx`, `apps/web/src/pages/MyPage.tsx`(계정 요약·저장한 사주·내 활동), `apps/web/src/pages/SettingsPage.tsx`(로그인 방법·비밀번호 변경·로그아웃·탈퇴), `apps/web/src/hooks/useLogout.ts`(로그아웃 공용), `apps/web/src/components/HeaderActions.tsx`·`MyDrawer.tsx`(머리말 버튼·마이페이지 패널), `apps/web/src/hooks/usePurchase.ts`
 - 앱: `apps/web/src/native/storage.ts`(세션 보안 저장)
@@ -152,7 +152,7 @@
 **회원 탈퇴**:
 
 - Apple 로그인 회원이면(처음 가입한 방법이든 나중에 연결한 방법이든) 저장해 둔 Apple refresh_token 으로 토큰 철회를 먼저 요청한다. 철회가 실패해도 탈퇴는 진행한다.
-- 한 batch 로 프로필, 리포트(택일 포함), 상담, 타로 기록(질문 글 포함), 열람 권한, 비밀번호 재설정 기록, refresh token, 연결한 로그인(`user_identities`), 푸시 토큰, 출석 기록, 오늘의 무료 질문 기록(`daily_free_chats`), 문의, 요청 ID 선점·토스 날짜 열기 기록, 보낸 궁합 초대를 지운다. 받아 연결한 궁합 초대는 공유를 그만둔 상태(`revoked`)로 바꾼다.
+- 한 batch 로 프로필, 리포트(택일 포함), 상담, 타로 기록(질문 글 포함), 열람 권한, 비밀번호 재설정 기록, refresh token, 연결한 로그인(`user_identities`), 푸시 토큰, 출석 기록, 예전 오늘의 무료 질문 기록(`daily_free_chats`, 2026-12-15 부터 새로 쌓이지 않는 표), 문의, 요청 ID 선점·토스 날짜 열기 기록, 보낸 궁합 초대를 지운다. 받아 연결한 궁합 초대는 공유를 그만둔 상태(`revoked`)로 바꾼다.
 - 사용자 행은 이메일·비밀번호·소셜 ID·Apple 토큰·기기 ID 를 비우고 닉네임을 '탈퇴한 사용자'로 바꿔 남긴다.
 - 주문·결제 기록과 질문권 원장은 전자상거래법 보존 의무(5년) 때문에 익명화된 행에 남긴다.
 
@@ -160,7 +160,7 @@
 
 **비밀번호 해시**: scrypt N=2^14 이다. OWASP 권장 N=2^17 은 한 번에 128MB 가 필요해 Workers isolate 한도를 넘는다. 파라미터가 해시 문자열에 함께 저장되므로 나중에 올려도 기존 해시는 그대로 검증된다.
 
-**관리자 계정**(2026-12-13): `role=admin` 계정은 운영자가 모든 기능을 점검할 수 있게 결제 없이 모든 유료 콘텐츠(리포트·신년운세·궁합·타로 깊은 풀이·택일 상세)를 연다(`commerce.isPremium` 이 관리자면 참). AI 상담·AI 꿈풀이에서는 회원의 오늘 무료 질문도 질문권도 쓰지 않고(`commerce.isAdmin`), 화면은 보상형 광고 카드를 띄우지 않는다. `UserDto.isPremium` 도 참으로 내려가고 마이 화면은 '관리자 · 전체 이용' 배지를 보인다. 관리자 화면 규칙은 [ops.md](ops.md) 「관리자 화면」, 상담 쪽은 [ask.md](ask.md).
+**관리자 계정**(2026-12-13): `role=admin` 계정은 운영자가 모든 기능을 점검할 수 있게 결제 없이 모든 유료 콘텐츠(리포트·신년운세·궁합·타로 깊은 풀이·택일 상세)를 연다(`commerce.isPremium` 이 관리자면 참). AI 상담·AI 꿈풀이에서는 질문권을 쓰지 않고(`commerce.isAdmin`, 매일 저녁 질문권은 받지만 쓰지 않아 무상 2회에서 멈춘다), 화면은 보상형 광고 카드를 띄우지 않는다. `UserDto.isPremium` 도 참으로 내려가고 마이 화면은 '관리자 · 전체 이용' 배지를 보인다. 관리자 화면 규칙은 [ops.md](ops.md) 「관리자 화면」, 상담 쪽은 [ask.md](ask.md).
 
 **AI**: 인증 기능은 AI 를 쓰지 않는다.
 

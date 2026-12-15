@@ -1,15 +1,14 @@
 /**
- * 회원 하루 무료 질문(DAILY_FREE_CHAT)과 상담 맞춤 정보(context) — docs/features/ask.md.
- * - 회원은 KST 하루 1번 질문권 없이 묻는다. 무료가 남았으면 질문권보다 먼저 쓰고, 게스트는 무료가 없다.
- * - 동시 요청·같은 요청 ID 재요청에도 무료는 한 번만 쓰인다.
- * - 무료로 물은 질문이 AI 장애로 실패하면 오늘 무료를 되돌린다(질문권을 새로 주지 않는다). 거절은 되돌리지 않는다.
+ * AI 상담의 질문권 차감, 상담 맞춤 정보(context), 관리자 전체 이용 — docs/features/ask.md.
+ * - 질문권 없이 묻는 길은 없다: 회원도 게스트도 질문권이 없으면 402 다. 예전의 '오늘의 무료 질문'(회원 하루 1번)은 2026-12-15 에 없앴고,
+ *   회원에게는 매일 20:00 KST 에 무상 질문권 1회를 준다(test/daily-ticket.test.ts).
+ * - 응답에 usedFree·freeChatLeft 가 없고, GET /wallet 에 dailyFreeChat 이 없다.
  * - context 는 AI 호출 인자로 넘어가고('private' 은 프롬프트 글에서 빠진다), 규칙 기반 답변은 focus 분야를 먼저 다룬다.
  * AI 응답은 가짜로 대체한다(실제 Anthropic 호출 없음).
  */
 import { calculateSaju } from '@saju/core';
-import { DAILY_FREE_CHAT } from '@saju/shared';
 import { and, eq } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../src/app.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
@@ -48,9 +47,6 @@ beforeEach(() => {
   chatDelay = 0;
   chatInputs.length = 0;
 });
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 const api = async (method: 'GET' | 'POST', url: string, opts: { token?: string; body?: unknown } = {}) => {
   const res = await app.inject({
@@ -64,7 +60,7 @@ const api = async (method: 'GET' | 'POST', url: string, opts: { token?: string; 
 
 let seq = 0;
 async function member(credits = 0) {
-  const r = await api('POST', '/auth/signup', { body: { email: `free-chat-${++seq}@example.com`, password: 'password1234', nickname: '서윤' } });
+  const r = await api('POST', '/auth/signup', { body: { email: `ask-chat-${++seq}@example.com`, password: 'password1234', nickname: '서윤' } });
   expect(r.status).toBe(201);
   const userId = r.body.user.id as string;
   const token = r.body.accessToken as string;
@@ -73,7 +69,7 @@ async function member(credits = 0) {
   return { token, userId, profileId };
 }
 async function guest(credits = 0) {
-  const g = await api('POST', '/auth/guest', { body: { deviceId: `free-chat-guest-${++seq}-device` } });
+  const g = await api('POST', '/auth/guest', { body: { deviceId: `ask-chat-guest-${++seq}-device` } });
   expect(g.status).toBe(200);
   const token = g.body.accessToken as string;
   const userId = g.body.user.id as string;
@@ -84,129 +80,90 @@ async function guest(credits = 0) {
 const ask = (m: { token: string; profileId: string }, extra: Record<string, unknown> = {}) =>
   api('POST', '/chat', { token: m.token, body: { profileId: m.profileId, message: '올해 이직해도 될까요?', ...extra } });
 const wallet = async (token: string) => (await api('GET', '/wallet', { token })).body;
+/** 예전 '오늘의 무료 질문' 표(쓰지 않는다) — 새 행이 생기지 않는지 본다 */
 const freeRows = async (userId: string) => db.select().from(dailyFreeChats).where(eq(dailyFreeChats.userId, userId));
 
-describe('회원 하루 무료 질문', () => {
-  it('첫 질문은 무료(질문권 그대로), 두 번째는 질문권 차감, 질문권도 없으면 402', async () => {
+describe('질문권 없이 묻는 길은 없다', () => {
+  it('회원도 질문권이 없으면 402 — 무료 질문 경로가 없다', async () => {
+    const m = await member(0);
+    const r = await ask(m);
+    expect(r.status).toBe(402);
+    expect(r.body.error.code).toBe('INSUFFICIENT_CREDITS');
+    expect(chatInputs).toHaveLength(0);
+    expect(await db.select().from(creditLedger).where(eq(creditLedger.userId, m.userId))).toHaveLength(0);
+    expect(await freeRows(m.userId)).toHaveLength(0);
+  });
+
+  it('회원의 첫 질문부터 질문권을 차감하고, 다 쓰면 402', async () => {
     const m = await member(1);
     const r1 = await ask(m);
     expect(r1.status).toBe(200);
-    expect(r1.body).toMatchObject({ usedFree: true, freeChatLeft: 0, creditsLeft: 1, generator: 'ai' });
+    expect(r1.body).toMatchObject({ creditsLeft: 0, generator: 'ai' });
+    // 없앤 칸은 응답에 없다
+    expect(r1.body).not.toHaveProperty('usedFree');
+    expect(r1.body).not.toHaveProperty('freeChatLeft');
     const r2 = await ask(m);
-    expect(r2.status).toBe(200);
-    expect(r2.body).toMatchObject({ usedFree: false, freeChatLeft: 0, creditsLeft: 0 });
-    const r3 = await ask(m);
-    expect(r3.status).toBe(402);
-    expect(r3.body.error.code).toBe('INSUFFICIENT_CREDITS');
-    // 무료 질문은 질문권 원장에 차감 줄을 남기지 않는다
+    expect(r2.status).toBe(402);
+    expect(r2.body.error.code).toBe('INSUFFICIENT_CREDITS');
     const consumes = await db.select().from(creditLedger).where(and(eq(creditLedger.userId, m.userId), eq(creditLedger.reason, 'consume')));
     expect(consumes).toHaveLength(1);
+    expect(consumes[0]).toMatchObject({ delta: -1, source: 'free', refType: 'chat' });
+    expect(await freeRows(m.userId)).toHaveLength(0);
   });
 
-  it('질문권이 0이어도 회원은 오늘 첫 질문을 할 수 있다', async () => {
-    const m = await member(0);
-    const r = await ask(m);
-    expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ usedFree: true, freeChatLeft: 0, creditsLeft: 0 });
-  });
-
-  it('게스트는 무료가 없다 — 질문권을 차감하고, 없으면 402', async () => {
+  it('게스트도 같다 — 질문권을 차감하고, 없으면 402', async () => {
     const g = await guest(1);
     const r1 = await ask(g);
     expect(r1.status).toBe(200);
-    expect(r1.body).toMatchObject({ usedFree: false, freeChatLeft: 0, creditsLeft: 0 });
+    expect(r1.body).toMatchObject({ creditsLeft: 0 });
     expect((await ask(g)).status).toBe(402);
-    expect(await freeRows(g.userId)).toHaveLength(0);
+    expect((await ask(await guest(0))).status).toBe(402);
   });
 
-  it('다음 날(KST 0시가 지나면) 다시 무료 1회 — 쌓이지 않는다', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-13T14:50:00Z')); // KST 12-13 23:50
-    const m = await member(2);
-    expect((await ask(m)).body.usedFree).toBe(true);
-    expect((await ask(m)).body.usedFree).toBe(false);
-    vi.setSystemTime(new Date('2026-12-13T15:05:00Z')); // KST 12-14 00:05
-    const w = await wallet(m.token);
-    expect(w.dailyFreeChat).toEqual({ limit: DAILY_FREE_CHAT, remaining: 1, resetsAt: '2026-12-14T15:00:00.000Z' });
-    const r = await ask(m);
-    expect(r.body).toMatchObject({ usedFree: true, freeChatLeft: 0, creditsLeft: 1 });
-    expect((await ask(m)).body).toMatchObject({ usedFree: false, creditsLeft: 0 });
-  });
-
-  it('동시에 두 요청이 와도 무료는 한 번만 쓰인다', async () => {
-    const m = await member(5);
-    chatDelay = 20;
-    const rs = await Promise.all([ask(m), ask(m)]);
-    expect(rs.map((r) => r.status)).toEqual([200, 200]);
-    expect(rs.map((r) => r.body.usedFree).sort()).toEqual([false, true]);
-    expect((await wallet(m.token)).credits).toBe(4);
-    expect(await freeRows(m.userId)).toHaveLength(1);
-  });
-
-  it('동시에 두 요청이 오고 질문권이 없으면 하나는 무료, 하나는 402', async () => {
-    const m = await member(0);
+  it('동시에 두 요청이 오고 질문권이 1회면 하나만 답하고 하나는 402', async () => {
+    const m = await member(1);
     chatDelay = 20;
     const rs = await Promise.all([ask(m), ask(m)]);
     expect(rs.map((r) => r.status).sort()).toEqual([200, 402]);
+    expect((await wallet(m.token)).credits).toBe(0);
   });
 
-  it('같은 요청 ID 로 다시 보내면 무료를 다시 쓰지 않고 처음 답을 돌려준다', async () => {
+  it('같은 요청 ID 로 다시 보내면 한 번만 차감하고 처음 답을 돌려준다', async () => {
     const m = await member(2);
-    const body = { requestId: `req-free-chat-${seq}-0001` };
+    const body = { requestId: `req-ask-chat-${seq}-0001` };
     const r1 = await ask(m, body);
     const r2 = await ask(m, body);
-    expect(r1.body).toMatchObject({ usedFree: true, freeChatLeft: 0, creditsLeft: 2 });
+    expect(r1.body).toMatchObject({ creditsLeft: 1, generator: 'ai' });
     expect(r2.status).toBe(200);
     expect(r2.body.reply.id).toBe(r1.body.reply.id);
-    expect(r2.body).toMatchObject({ usedFree: true, freeChatLeft: 0, creditsLeft: 2 });
+    expect(r2.body).toMatchObject({ creditsLeft: 1, generator: 'ai' });
+    expect(r2.body).not.toHaveProperty('usedFree');
     expect(chatInputs).toHaveLength(1);
-    expect(await freeRows(m.userId)).toHaveLength(1);
   });
 
-  it('무료로 물은 질문이 AI 장애로 실패하면 오늘 무료를 되돌린다(질문권은 새로 주지 않는다)', async () => {
-    const m = await member(0);
+  it('AI 장애·문체 검사 탈락이면 차감한 질문권을 돌려주고, 거절은 돌려주지 않는다(회원의 첫 질문도 같다)', async () => {
+    const m = await member(2);
     chatReply = { failed: 'unavailable' };
-    const r = await ask(m);
-    expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ generator: 'rule', usedFree: true, freeChatLeft: 1, creditsLeft: 0 });
-    const refunds = await db.select().from(creditLedger).where(and(eq(creditLedger.userId, m.userId), eq(creditLedger.refType, AI_REFUND_REF)));
-    expect(refunds).toHaveLength(0);
-    // 되돌린 무료로 다시 물을 수 있다
-    chatReply = { text: '올해 하반기가 더 낫습니다.', generator: 'ai' };
-    expect((await ask(m)).body).toMatchObject({ generator: 'ai', usedFree: true, freeChatLeft: 0 });
-  });
-
-  it('문체 검사 탈락도 무료를 되돌리고, 거절은 되돌리지 않는다', async () => {
-    const m = await member(0);
+    expect((await ask(m)).body).toMatchObject({ generator: 'rule', creditsLeft: 2 });
     chatReply = { failed: 'filtered' };
-    expect((await ask(m)).body).toMatchObject({ usedFree: true, freeChatLeft: 1 });
+    expect((await ask(m)).body).toMatchObject({ generator: 'rule', creditsLeft: 2 });
+    const refunds = await db.select().from(creditLedger).where(and(eq(creditLedger.userId, m.userId), eq(creditLedger.refType, AI_REFUND_REF)));
+    expect(refunds).toHaveLength(2);
     chatReply = { failed: 'refused' };
-    expect((await ask(m)).body).toMatchObject({ generator: 'rule', usedFree: true, freeChatLeft: 0 });
+    expect((await ask(m)).body).toMatchObject({ generator: 'rule', creditsLeft: 1 });
   });
 
-  it('무료 되돌리기는 하루 5번까지 — 질문권 환급 상한과 따로 센다', async () => {
+  it('GET /wallet — 회원·게스트 모두 dailyFreeChat 칸이 없다', async () => {
     const m = await member(0);
-    chatReply = { failed: 'unavailable' };
-    for (let i = 0; i < 5; i++) expect((await ask(m)).body.freeChatLeft).toBe(1);
-    expect((await ask(m)).body).toMatchObject({ usedFree: true, freeChatLeft: 0 });
-    expect((await ask(m)).status).toBe(402);
-  });
-
-  it('GET /wallet — 회원은 dailyFreeChat(limit·remaining·다음 KST 0시), 게스트는 null', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-13T01:00:00Z')); // KST 12-13 10:00
-    const m = await member(0);
-    expect((await wallet(m.token)).dailyFreeChat).toEqual({ limit: 1, remaining: 1, resetsAt: '2026-12-13T15:00:00.000Z' });
-    await ask(m);
-    expect((await wallet(m.token)).dailyFreeChat).toEqual({ limit: 1, remaining: 0, resetsAt: '2026-12-13T15:00:00.000Z' });
     const g = await guest();
-    expect((await wallet(g.token)).dailyFreeChat).toBeNull();
+    expect(await wallet(m.token)).not.toHaveProperty('dailyFreeChat');
+    expect(await wallet(g.token)).not.toHaveProperty('dailyFreeChat');
   });
 });
 
 describe('상담 맞춤 정보(context)', () => {
   it('context 를 AI 호출 인자로 넘기고, 프롬프트 글에는 라벨로 들어간다(private 은 빠진다)', async () => {
-    const m = await member(0);
+    const m = await member(1);
     const context = { love: 'dating', work: 'private', focus: 'money' } as const;
     expect((await ask(m, { context })).status).toBe(200);
     expect(chatInputs).toHaveLength(1);
@@ -239,15 +196,15 @@ describe('상담 맞춤 정보(context)', () => {
 });
 
 describe('관리자는 모든 기능을 연다', () => {
-  it('질문권·무료 질문 없이 AI 상담을 계속 쓰고, 유료 콘텐츠가 전체 이용으로 열린다', async () => {
+  it('질문권 없이 AI 상담을 계속 쓰고, 유료 콘텐츠가 전체 이용으로 열린다', async () => {
     const m = await member(0);
     await db.update(users).set({ role: 'admin' }).where(eq(users.id, m.userId));
     for (let i = 0; i < 3; i++) {
       const r = await ask(m);
       expect(r.status).toBe(200);
-      expect(r.body).toMatchObject({ usedFree: false, creditsLeft: 0, generator: 'ai' });
+      expect(r.body).toMatchObject({ creditsLeft: 0, generator: 'ai' });
     }
-    // 무료 질문도 질문권도 쓰지 않는다
+    // 질문권을 쓰지 않는다(원장에 줄이 남지 않는다)
     expect(await freeRows(m.userId)).toHaveLength(0);
     expect(await db.select().from(creditLedger).where(eq(creditLedger.userId, m.userId))).toHaveLength(0);
     expect(await app.ctx.services.commerce.isPremium(m.userId)).toBe(true);

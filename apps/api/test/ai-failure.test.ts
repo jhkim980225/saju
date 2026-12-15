@@ -59,8 +59,6 @@ async function member(opts: { credits?: number; premium?: boolean } = {}) {
   const userId = r.body.user.id as string;
   const token = r.body.accessToken as string;
   if (opts.credits) await app.ctx.services.commerce.grantFreeCredits(userId, opts.credits, '테스트 지급');
-  // 회원의 오늘 무료 질문(DAILY_FREE_CHAT)은 미리 써 둔다 — 이 파일은 질문권 차감·환급을 본다
-  await app.ctx.services.commerce.useDailyFreeChat(userId, `pre-free-${userId}`);
   if (opts.premium) await db.update(users).set({ premiumUntil: Date.now() + 30 * DAY }).where(eq(users.id, userId));
   const profileId = (await api('POST', '/profiles', { token, body: { name: '서윤', relation: 'self', birth: BIRTH } })).body.id as string;
   return { token, userId, profileId };

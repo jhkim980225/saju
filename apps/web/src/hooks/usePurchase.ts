@@ -18,14 +18,14 @@ export function usePurchase() {
   const qc = useQueryClient();
   const user = useSession((s) => s.user);
 
-  return async (input: { product: ProductDto; profileId?: string; partnerProfileId?: string; readingId?: string; ensureProfile?: () => Promise<string>; returnTo: string; profileName?: string }) => {
+  return async (input: { product: ProductDto; profileId?: string; partnerProfileId?: string; readingId?: string; ensureProfile?: () => Promise<string>; returnTo: string; profileName?: string; /** 저장한 사주가 없는 회원 — 사주 없이 먼저 결제하고 결제한 뒤 사주를 저장한다(웹 결제창만) */ allowNoProfile?: boolean }) => {
     // 토스 미니앱에는 로그인 화면이 없다 — 토스 계정 확인과 안내는 결제 단계(src/toss/purchases.ts)가 맡는다
     if (!IS_TOSS && !isMember(user)) {
       navigate(`/login?next=${encodeURIComponent(input.returnTo)}&reason=purchase`);
       return;
     }
     const profileId = input.product.requiresProfile ? (input.profileId ?? (await input.ensureProfile?.())) : undefined;
-    if (input.product.requiresProfile && !profileId) throw new Error('리포트를 받을 사주를 먼저 저장해 주세요.');
+    if (input.product.requiresProfile && !profileId && !input.allowNoProfile) throw new Error('리포트를 받을 사주를 먼저 저장해 주세요.');
     track('checkout_started', { product: input.product.id, price: input.product.price });
     try {
       const result = await startCheckout({ product: input.product, profileId, partnerProfileId: input.partnerProfileId, readingId: input.readingId, returnTo: input.returnTo, profileName: input.profileName });

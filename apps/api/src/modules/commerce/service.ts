@@ -2,16 +2,16 @@
  * 커머스 코어 — 상품 / 주문 / 결제 승인 / 지급(fulfillment) / 질문권 원장 / 권한(entitlement).
  * 결제사 연동은 providers/* 게이트웨이가 담당하고, 여기서는 금액 검증과 지급의 원자성을 보장한다.
  */
-import { and, asc, count, desc, eq, gte, inArray, isNull, like, ne, notInArray, sql } from 'drizzle-orm';
-import type { CheckoutDto, DailyFreeChatDto, IapRejectDetails, OrderCreateDto, OrderDto, PaymentProvider, PaymentResultDto, ProductDto, RefundReason, WalletDto } from '@saju/shared';
-import { DAILY_FREE_CHAT, ERROR_CODES, REFUND_REASON_LABEL, REFUND_UNOPENED_DAYS } from '@saju/shared';
+import { and, asc, count, desc, eq, gte, inArray, like, ne, notInArray, sql } from 'drizzle-orm';
+import type { CheckoutDto, IapRejectDetails, OrderCreateDto, OrderDto, PaymentProvider, PaymentResultDto, ProductDto, RefundReason, WalletDto } from '@saju/shared';
+import { ERROR_CODES, REFUND_REASON_LABEL, REFUND_UNOPENED_DAYS } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import { safeErrorText } from '../../lib/log.js';
 import { atomic, type Unit } from '../../db/atomic.js';
 import { isUniqueViolation, type Db } from '../../db/client.js';
 import { createOpsAlert } from '../../lib/alert.js';
 import type { OpsService } from '../ops/service.js';
-import { creditLedger, dailyFreeChats, entitlements, orders, products, profiles, users, webhookEvents, type Order, type Product } from '../../db/schema.js';
+import { creditLedger, entitlements, orders, products, profiles, users, webhookEvents, type Order, type Product } from '../../db/schema.js';
 import { AppError, badRequest, conflict, forbidden, insufficientCredits, notConfigured, notFound } from '../../lib/errors.js';
 import { newId, newOrderId } from '../../lib/ids.js';
 import { CATALOG } from './catalog.js';
@@ -54,13 +54,6 @@ export const AWAITING_MARK_AFTER_MS = 20_000;
 export const AI_REFUND_DAILY_LIMIT = 5;
 /** 원장(credit_ledger.ref_type)에 남기는 AI 장애 환급 표시 — 하루 환급 횟수를 이것으로 센다 */
 export const AI_REFUND_REF = 'ai_refund';
-/**
- * 오늘의 무료 질문 되돌리기 — 사용자마다 하루(KST) 최대 횟수. 질문권 환급(AI_REFUND_DAILY_LIMIT)과 따로 센다.
- * 무료 질문이 문체 검사 탈락을 되풀이해도 AI 호출이 끝없이 늘지 않게 한다
- */
-export const FREE_CHAT_RESTORE_DAILY_LIMIT = 5;
-/** epoch ms → KST 날짜 'YYYY-MM-DD' */
-const seoulDate = (t: number) => new Date(t + KST_OFFSET).toISOString().slice(0, 10);
 
 type FulfilledListener = (e: FulfilledEvent) => Promise<void> | void;
 /** 결과 하나를 여는 상품(타로·택일)의 소유·상품 일치 확인 — 맞지 않으면 예외 */
@@ -128,16 +121,6 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     return p;
   };
 
-  /** 그날(KST) 쓴 무료 질문 중 되돌리지 않은 것 */
-  const activeFreeChats = (userId: string, date: string) => and(eq(dailyFreeChats.userId, userId), eq(dailyFreeChats.date, date), isNull(dailyFreeChats.refundedAt));
-  const dailyFreeChat = async (userId: string): Promise<DailyFreeChatDto | null> => {
-    const [user] = await db.select({ provider: users.provider, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId));
-    if (!user || user.provider === 'guest' || user.deletedAt) return null;
-    const t = Date.now();
-    const used = (await db.select({ n: count() }).from(dailyFreeChats).where(activeFreeChats(userId, seoulDate(t))))[0]?.n ?? 0;
-    return { limit: DAILY_FREE_CHAT, remaining: Math.max(0, DAILY_FREE_CHAT - used), resetsAt: new Date(startOfSeoulDay(t) + DAY).toISOString() };
-  };
-
   const paidCount = async (userId: string, productId: string) =>
     (await db.select({ n: count() }).from(orders).where(and(eq(orders.userId, userId), eq(orders.productId, productId), eq(orders.status, 'paid'))))[0]?.n ?? 0;
 
@@ -167,6 +150,12 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     };
   };
 
+  /**
+   * 사주 없이 먼저 결제해 리포트 대상이 아직 정해지지 않은 주문인가(2026-12-15) — 저장한 사주가 하나도 없는 회원은 결제부터 하고,
+   * 사주를 저장하면 그 사주로 리포트가 열린다(assignPendingTargets). 주문 metadata 의 pendingTarget 으로 표시한다
+   */
+  const isPendingTarget = (o: Pick<Order, 'status' | 'metadata'>) => o.status === 'paid' && o.metadata?.pendingTarget === true;
+
   const orderDto = (o: Order, refundReasons: RefundReason[] = []): OrderDto => ({
     id: o.id,
     productId: o.productId,
@@ -178,6 +167,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     paidAt: o.paidAt ? new Date(o.paidAt).toISOString() : null,
     refundRequestedAt: typeof o.metadata?.refundRequestedAt === 'number' ? new Date(o.metadata.refundRequestedAt).toISOString() : null,
     refundReasons,
+    needsProfile: isPendingTarget(o),
   });
 
   /** 같은 상품을 두 번 샀는지 볼 때 쓰는 주문 대상(프로필·상대·결과·연도) */
@@ -293,13 +283,15 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
   /** grants 템플릿 → 이 주문의 실제 권한 키 (지급·환불 철회 공용) */
   const entitlementKeys = (product: Product, order: Order): string[] => {
     const meta = (order.metadata ?? {}) as { profileId?: string; partnerProfileId?: string; readingId?: string };
+    // 사주 없이 먼저 결제한 주문 — 사주에 묶이는 리포트 권한은 'pending:<템플릿>:<주문 ID>' 로 맡아 두었다가 사주가 정해지면 실제 키로 바꾼다
+    const pending = (g: string) => `pending:${g}:${order.id}`;
     return product.grants.map((g) => {
       if (g === 'ticket:compatibility') return `ticket:compatibility:${order.id}`;
       if (g === 'report:compatibility') return meta.profileId && meta.partnerProfileId ? compatKey(meta.profileId, meta.partnerProfileId) : `ticket:compatibility:${order.id}`;
-      if (g.startsWith('report:yearly:')) return `report:yearly:${meta.profileId}:${g.split(':')[2]}`;
+      if (g.startsWith('report:yearly:')) return meta.profileId ? `report:yearly:${meta.profileId}:${g.split(':')[2]}` : pending(g);
       if (g === 'tarot:reading') return `tarot:reading:${meta.readingId}`;
       if (g === 'taekil:reading') return `taekil:reading:${meta.readingId}`;
-      return `${g}:${meta.profileId}`;
+      return meta.profileId || !g.startsWith('report:') ? `${g}:${meta.profileId}` : pending(g);
     });
   };
 
@@ -314,7 +306,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
   const ownsAllGrants = async (userId: string, product: Product, metadata: unknown) => {
     if (product.type !== 'one_time') return false;
     const keys = entitlementKeys(product, { id: '', metadata } as Order);
-    if (keys.length === 0 || keys.some((k) => k.startsWith('ticket:') || k.includes('undefined'))) return false;
+    if (keys.length === 0 || keys.some((k) => k.startsWith('ticket:') || k.startsWith('pending:') || k.includes('undefined'))) return false;
     const now = Date.now();
     // 평생 사주분석서(report:lifetime)는 미니 리포트(report:mini)가 여는 섹션을 모두 연다 — 평생 권한이 있으면 미니도 가진 것으로 본다(계정당 1회 기회를 헛되이 쓰지 않게)
     const covering = (k: string) => (k.startsWith('report:mini:') ? [k, `report:lifetime:${k.slice('report:mini:'.length)}`] : [k]);
@@ -674,9 +666,21 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       const product = await getProduct(dto.productId);
       if (product.comingSoon) throw badRequest('곧 출시될 상품이에요.');
       if (product.perUserLimit !== null && (await paidCount(userId, product.id)) >= product.perUserLimit) throw conflict('이미 구매한 상품이에요. (계정당 1회)');
+      // 저장한 사주가 하나도 없는 회원은 사주 없이 먼저 결제할 수 있다 — 결제한 뒤 사주를 저장하면 그 사주로 리포트가 열린다(2026-12-15 운영자 결정).
+      // 사주가 있는 회원은 지금처럼 결제 전에 대상을 고른다(결제한 뒤에는 사람을 바꿀 수 없다)
+      let pendingTarget = false;
       if (requiresProfile(product)) {
-        if (!dto.profileId) throw badRequest('리포트를 받을 프로필을 선택해 주세요.');
-        await assertOwnedProfile(userId, dto.profileId);
+        if (dto.profileId) await assertOwnedProfile(userId, dto.profileId);
+        else {
+          const [{ n: saved } = { n: 0 }] = await db.select({ n: count() }).from(profiles).where(eq(profiles.userId, userId));
+          if (saved > 0) throw badRequest('리포트를 받을 프로필을 선택해 주세요.');
+          // 궁합 리포트는 두 사람을 정하지 않고 사면 원래 궁합 1회권으로 지급한다(entitlementKeys) — 맡아 둘 권한이 없으므로 대상 미정으로 표시하지 않는다
+          if (!requiresPartner(product)) {
+            const mine = await db.select().from(orders).where(and(eq(orders.userId, userId), eq(orders.productId, product.id), eq(orders.status, 'paid')));
+            if (mine.some(isPendingTarget)) throw conflict('이미 결제한 리포트가 있어요. 사주를 저장하면 바로 열려요.', { reason: 'PENDING_TARGET' });
+            pendingTarget = true;
+          }
+        }
       }
       if (dto.partnerProfileId) await assertOwnedProfile(userId, dto.partnerProfileId);
       await assertReading(userId, product, dto.readingId);
@@ -691,8 +695,9 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
         profileId: requiresProfile(product) ? dto.profileId : undefined,
         partnerProfileId: requiresProfile(product) ? dto.partnerProfileId : undefined,
         readingId: requiresReading(product) ? dto.readingId : undefined,
+        pendingTarget: pendingTarget ? true : undefined,
       };
-      dto = { ...dto, ...metadata };
+      dto = { ...dto, profileId: metadata.profileId, partnerProfileId: metadata.partnerProfileId, readingId: metadata.readingId };
       // 이미 가진 리포트·풀이를 다시 사는 것은 결제 전에 막는다(다시 결제해도 새로 받는 것이 없다)
       if (await ownsAllGrants(userId, product, metadata)) throw conflict('이미 구매한 콘텐츠예요. 보관함에서 바로 볼 수 있어요.', { reason: 'ALREADY_OWNED' });
 
@@ -788,6 +793,57 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
         .update(orders)
         .set({ metadata: sql`json_set(coalesce(${orders.metadata}, '{}'), '$.openedAt', ${Date.now()})` })
         .where(and(inArray(orders.id, ids), eq(orders.userId, userId), sql`json_extract(coalesce(${orders.metadata}, '{}'), '$.openedAt') is null`));
+    },
+
+    /**
+     * 사주 없이 먼저 결제한 주문(대상 미정)에 사주를 정한다 — 맡아 둔 'pending:…' 권한을 그 사주의 실제 권한 키로 바꾸고 주문에 대상을 적는다.
+     * 주문에 대상을 적어 두므로 환불·환불 철회 때 권한 키(entitlementKeys)가 정한 뒤의 키와 맞는다.
+     * 그 사주로 같은 리포트를 이미 가졌으면 거절한다(같은 것을 두 번 받게 되므로 다른 사주를 고르게 한다).
+     * 정한 뒤에는 지급 직후와 같이 리포트를 미리 만든다. 정한 주문 수를 돌려준다
+     */
+    async assignPendingTargets(userId: string, profileId: string): Promise<{ assigned: number }> {
+      await assertOwnedProfile(userId, profileId);
+      const waiting = (await db.select().from(orders).where(and(eq(orders.userId, userId), eq(orders.status, 'paid'))).orderBy(asc(orders.paidAt), asc(orders.id))).filter(isPendingTarget);
+      let assigned = 0;
+      for (const order of waiting) {
+        const [product] = await db.select().from(products).where(eq(products.id, order.productId));
+        if (!product) continue;
+        const { pendingTarget: _done, ...rest } = (order.metadata ?? {}) as Record<string, unknown>;
+        const metadata = { ...rest, profileId };
+        const before = entitlementKeys(product, order);
+        const after = entitlementKeys(product, { ...order, metadata });
+        const done = await atomic(db, async (u) => {
+          const [current] = await db.select().from(orders).where(eq(orders.id, order.id));
+          if (!current || !isPendingTarget(current)) return false;
+          const moves = before.map((from, i) => ({ from, to: after[i]! })).filter((m) => m.from !== m.to);
+          if (moves.length > 0) {
+            const taken = await db.select({ key: entitlements.key }).from(entitlements).where(and(eq(entitlements.userId, userId), inArray(entitlements.key, moves.map((m) => m.to))));
+            if (taken.length > 0) throw conflict('이 사주로 이미 가진 리포트예요. 다른 사주를 골라 주세요.', { reason: 'ALREADY_OWNED' });
+          }
+          expectOrderStatus(u, order.id, ['paid']);
+          for (const m of moves) u.write(db.update(entitlements).set({ key: m.to }).where(and(eq(entitlements.userId, userId), eq(entitlements.orderId, order.id), eq(entitlements.key, m.from))));
+          u.write(db.update(orders).set({ metadata, updatedAt: Date.now() }).where(and(eq(orders.id, order.id), eq(orders.status, 'paid'))));
+          return true;
+        });
+        if (!done) continue;
+        assigned += 1;
+        if (fulfilledListener) {
+          try {
+            await fulfilledListener({ userId, entitlements: after, profileId, partnerProfileId: undefined });
+          } catch (e) {
+            // 대상은 이미 정해졌다 — 미리 만들기 실패가 응답을 깨지 않게 한다(리포트는 열 때 다시 만든다)
+            console.error('[commerce] 대상 지정 후처리 실패', safeErrorText(e));
+          }
+        }
+      }
+      return { assigned };
+    },
+
+    /** 사주를 처음 저장했을 때 — 사주 없이 먼저 결제해 둔 주문이 있으면 방금 저장한 사주로 정한다. 사주가 둘 이상이면 고르게 두고 아무것도 하지 않는다 */
+    async assignPendingToFirstProfile(userId: string, profileId: string): Promise<{ assigned: number }> {
+      const [{ n: saved } = { n: 0 }] = await db.select({ n: count() }).from(profiles).where(eq(profiles.userId, userId));
+      if (saved !== 1) return { assigned: 0 };
+      return this.assignPendingTargets(userId, profileId);
     },
 
     async listOrders(userId: string): Promise<OrderDto[]> {
@@ -1186,7 +1242,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       const [u] = await db.select({ premiumUntil: users.premiumUntil, role: users.role }).from(users).where(eq(users.id, userId));
       return Boolean(u && (u.role === 'admin' || (u.premiumUntil && u.premiumUntil > Date.now())));
     },
-    /** 관리자 계정인지 — 관리자는 AI 상담·꿈풀이에서 무료 질문·질문권을 쓰지 않는다 */
+    /** 관리자 계정인지 — 관리자는 AI 상담·꿈풀이에서 질문권을 쓰지 않는다 */
     async isAdmin(userId: string): Promise<boolean> {
       const [u] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
       return u?.role === 'admin';
@@ -1292,48 +1348,8 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       await atomic(db, async (u) => addCredits(u, userId, amount, { reason: 'bonus', source: 'free', channel: 'system', memo }));
       return balance(userId);
     },
-    // ── 오늘의 무료 질문(회원만, docs/features/ask.md) ─────────────
-    /** 오늘 남은 무료 질문 — 게스트(·탈퇴·없는 사용자)는 null */
-    dailyFreeChat,
-    /**
-     * 오늘의 무료 질문 하나를 쓴다(refId: 질문 ID). 썼으면 true, 회원이 아니거나 오늘 다 썼으면 false(호출부가 질문권을 차감).
-     * 남은 수가 묶음 실행 시점에도 있어야 한다 — 동시 요청 두 개가 같은 무료를 함께 쓰지 못한다
-     */
-    async useDailyFreeChat(userId: string, refId: string): Promise<boolean> {
-      const t = Date.now();
-      const date = seoulDate(t);
-      return atomic(db, async (u) => {
-        const [user] = await db.select({ provider: users.provider, deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId));
-        if (!user || user.provider === 'guest' || user.deletedAt) return false;
-        const active = activeFreeChats(userId, date);
-        const used = (await db.select({ n: count() }).from(dailyFreeChats).where(active))[0]?.n ?? 0;
-        if (used >= DAILY_FREE_CHAT) return false;
-        u.expect(sql`(select count(*) from ${dailyFreeChats} where ${active}) < ${DAILY_FREE_CHAT}`);
-        u.write(db.insert(dailyFreeChats).values({ id: newId(), userId, date, refId, createdAt: t }));
-        return true;
-      });
-    },
-    /**
-     * 무료로 물은 질문을 AI 장애·문체 검사 탈락으로 답하지 못했을 때 그 무료를 되돌린다(질문권을 새로 주지 않는다).
-     * 같은 질문은 한 번만, 하루(KST) FREE_CHAT_RESTORE_DAILY_LIMIT 번까지 — 질문권 환급 상한과 따로 센다. 되돌렸으면 true
-     */
-    async restoreDailyFreeChat(userId: string, refId: string): Promise<boolean> {
-      const restoredToday = and(eq(dailyFreeChats.userId, userId), gte(dailyFreeChats.refundedAt, startOfSeoulDay()));
-      return atomic(db, async (u) => {
-        const [row] = await db
-          .select({ id: dailyFreeChats.id })
-          .from(dailyFreeChats)
-          .where(and(eq(dailyFreeChats.userId, userId), eq(dailyFreeChats.refId, refId), isNull(dailyFreeChats.refundedAt)));
-        if (!row) return false;
-        const restored = (await db.select({ n: count() }).from(dailyFreeChats).where(restoredToday))[0]?.n ?? 0;
-        if (restored >= FREE_CHAT_RESTORE_DAILY_LIMIT) return false;
-        const pending = and(eq(dailyFreeChats.id, row.id), isNull(dailyFreeChats.refundedAt));
-        u.expect(sql`exists (select 1 from ${dailyFreeChats} where ${pending})`);
-        u.expect(sql`(select count(*) from ${dailyFreeChats} where ${restoredToday}) < ${FREE_CHAT_RESTORE_DAILY_LIMIT}`);
-        u.write(db.update(dailyFreeChats).set({ refundedAt: Date.now() }).where(pending));
-        return true;
-      });
-    },
+    // 회원에게 매일 20:00 KST 에 주는 무상 질문권은 modules/dailyTicket/service.ts 가 묶음으로 지급한다(원장 ref_type='daily_ticket').
+    // 예전의 '오늘의 무료 질문'(질문권 없이 하루 1번 묻기)은 2026-12-15 에 없앴다 — docs/decisions/2026-12-daily-evening-ticket.md
     async wallet(userId: string): Promise<WalletDto> {
       const [u] = await db.select({ credits: users.credits, paidCredits: users.paidCredits }).from(users).where(eq(users.id, userId));
       if (!u) throw notFound('사용자를 찾을 수 없어요.');
@@ -1345,7 +1361,6 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
         freeCredits: u.credits - u.paidCredits,
         ledger: ledger.map((l) => ({ id: l.id, delta: l.delta, reason: l.reason, source: l.source === 'paid' ? 'paid' : 'free', memo: l.memo, balanceAfter: l.balanceAfter, createdAt: new Date(l.createdAt).toISOString() })),
         entitlements: ents.map((e) => ({ key: e.key, expiresAt: e.expiresAt ? new Date(e.expiresAt).toISOString() : null, createdAt: new Date(e.createdAt).toISOString() })),
-        dailyFreeChat: await dailyFreeChat(userId),
       };
     },
   };
