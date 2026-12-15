@@ -19,8 +19,6 @@ test('오늘 화면을 열면 출석 카드가 1일째로 보이고, 다시 열�
   await expect(card.getByText('6일 더 이어서 출석하면 AI 상담 질문권 1회를 받아요.')).toBeVisible();
   // 출석 버튼은 없다(자동)
   await expect(card.getByRole('button')).toHaveCount(0);
-  // 회원에게는 게스트 안내가 없다
-  await expect(card.getByText(/로그인하면 출석과/)).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByText('1일째 출석 중')).toBeVisible();
@@ -34,13 +32,21 @@ test('오늘 화면을 열면 출석 카드가 1일째로 보이고, 다시 열�
   await expect(page.getByRole('link', { name: '매일 저녁 8시에 질문권 1회를 드려요. 무료로 받은 질문권은 2회까지 모여요.' })).toHaveAttribute('href', '/ask');
 });
 
-test('게스트도 출석이 쌓이고, 로그인 안내 한 줄이 보인다', async ({ page, request }) => {
+test('가입하지 않은 게스트에게는 출석 카드가 보이지 않고, 출석 요청도 보내지 않는다', async ({ page, request }) => {
   const guest = await guestViaApi(request);
   await createProfileViaApi(request, guest.accessToken, '지훈');
   await injectSession(page, guest);
+  const calls: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/attendance/check')) calls.push(r.url());
+  });
   await page.goto('/today');
-  await expect(page.getByText('1일째 출석 중')).toBeVisible();
-  await expect(page.getByText('로그인하면 출석과 받은 질문권이 계정에 함께 보관돼요.')).toBeVisible();
+  // 운세 본문은 그대로 보인다
+  await expect(page.getByRole('heading', { name: '분야별 운' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '출석 체크' })).toHaveCount(0);
+  expect(calls).toHaveLength(0);
+  // 서버도 게스트의 출석을 받지 않는다
+  await expect(apiCall(request, 'POST', '/attendance/check', { token: guest.accessToken })).rejects.toThrow(/→ 403 /);
 });
 
 test.describe('모바일', () => {

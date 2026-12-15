@@ -71,12 +71,28 @@ const grantsOf = (userId: string) => db.select().from(creditLedger).where(and(eq
 const creditsOf = async (userId: string) => (await db.select({ c: users.credits }).from(users).where(eq(users.id, userId)))[0]!.c;
 
 describe('출석 체크 — 기본', () => {
-  it('로그인(게스트 포함) 없이 부르면 401', async () => {
+  it('로그인 없이 부르면 401', async () => {
     expect((await api('POST', '/attendance/check')).status).toBe(401);
   });
 
-  it('첫 출석은 1일째, 같은 날 다시 불러도 한 번만 기록한다(게스트 토큰)', async () => {
+  it('게스트는 출석하지 않는다: 403 이고 출석 행도 지급도 없다', async () => {
     const g = await guest();
+    const r = await api('POST', '/attendance/check', { token: g.token });
+    expect(r.status).toBe(403);
+    expect(r.body.error.message).toBe('출석 체크는 로그인한 뒤에 할 수 있어요.');
+    expect(await db.select().from(attendance).where(eq(attendance.userId, g.userId))).toHaveLength(0);
+    expect(await grantsOf(g.userId)).toHaveLength(0);
+    // 서비스를 바로 불러도 같다(7일을 이어도 쌓이지 않는다)
+    const c = clocked('2026-08-01T10:00:00');
+    for (let day = 1; day <= 7; day++) {
+      await expect(c.svc.check(g.userId)).rejects.toMatchObject({ statusCode: 403 });
+      c.days(1);
+    }
+    expect(await creditsOf(g.userId)).toBe(0);
+  });
+
+  it('첫 출석은 1일째, 같은 날 다시 불러도 한 번만 기록한다', async () => {
+    const g = await member();
     const first = await api('POST', '/attendance/check', { token: g.token });
     expect(first.status).toBe(200);
     expect(first.body).toMatchObject({ streak: 1, cycleDay: 1, cycleDays: 7, rewardCredits: 1, rewardedToday: 0, rewardSkipped: null, firstCheckToday: true, credits: 0 });
@@ -152,7 +168,7 @@ describe('출석 보상 — 7일 연속에 무상 질문권 1회', () => {
   });
 
   it('HTTP 로 동시에 불러도 같은 날 출석은 한 번이다', async () => {
-    const g = await guest();
+    const g = await member();
     const rs = await Promise.all(Array.from({ length: 6 }, () => api('POST', '/attendance/check', { token: g.token })));
     expect(rs.every((r) => r.status === 200)).toBe(true);
     expect(rs.filter((r) => r.body.firstCheckToday)).toHaveLength(1);
@@ -210,16 +226,17 @@ describe('출석 — KST 자정 경계', () => {
 });
 
 describe('출석 — 게스트 병합·탈퇴·정리', () => {
-  it('게스트로 쌓은 출석과 받은 질문권이 로그인한 회원 계정으로 옮겨진다(같은 날은 회원 것을 남긴다)', async () => {
+  it('회원 전용으로 바꾸기 전에 게스트로 쌓인 출석과 받은 질문권은 로그인한 회원 계정으로 옮겨진다(같은 날은 회원 것을 남긴다)', async () => {
     const m = await member();
     const g = await guest();
     const c = clocked('2026-09-01T10:00:00');
-    // 회원: 9/1 출석(1일째). 게스트: 9/1~9/7 연속(7일째에 질문권 1회)
+    // 회원: 9/1 출석(1일째). 게스트: 9/1~9/7 연속(7일째에 질문권 1회) — 게스트는 이제 출석하지 못하므로 예전에 쌓인 행을 직접 넣는다
     await c.svc.check(m.userId);
     for (let day = 1; day <= 7; day++) {
-      await c.svc.check(g.userId);
+      await db.insert(attendance).values({ id: newId(), userId: g.userId, date: `2026-09-0${day}`, streak: day, rewardCredits: day === 7 ? 1 : 0 });
       if (day < 7) c.days(1);
     }
+    await db.update(users).set({ credits: 1 }).where(eq(users.id, g.userId));
     expect(await creditsOf(g.userId)).toBe(1);
     await app.ctx.services.users.mergeGuestInto(g.userId, m.userId);
 

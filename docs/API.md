@@ -167,7 +167,7 @@
 ## 출석 체크
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
-| POST | `/attendance/check` | ✓(게스트 포함) | 오늘(KST) 출석 → `AttendanceDto { date, streak, cycleDay, cycleDays, rewardCredits, rewardedToday, rewardSkipped, firstCheckToday, credits }`. 같은 날 여러 번 불러도 출석·지급은 한 번이고 같은 출석을 돌려준다(`firstCheckToday` 만 false). 7일 연속(7의 배수인 날)이면 무상 질문권 1회(원장 `memo='출석 보상'`, `ref_type='attendance'`). 같은 주기(최근 7일)에 한 번, 한 달(KST)에 5번까지이고 월 상한에 걸리면 `rewardSkipped: 'MONTHLY_CAP'`. 웹은 오늘의 운세 화면을 열 때 자동으로 부른다([features/attendance.md](features/attendance.md)) |
+| POST | `/attendance/check` | ✓(회원만, 게스트는 403) | 오늘(KST) 출석 → `AttendanceDto { date, streak, cycleDay, cycleDays, rewardCredits, rewardedToday, rewardSkipped, firstCheckToday, credits }`. 같은 날 여러 번 불러도 출석·지급은 한 번이고 같은 출석을 돌려준다(`firstCheckToday` 만 false). 7일 연속(7의 배수인 날)이면 무상 질문권 1회(원장 `memo='출석 보상'`, `ref_type='attendance'`). 같은 주기(최근 7일)에 한 번, 한 달(KST)에 5번까지이고 월 상한에 걸리면 `rewardSkipped: 'MONTHLY_CAP'`. 웹은 오늘의 운세 화면을 열 때 자동으로 부른다([features/attendance.md](features/attendance.md)) |
 
 ## 문의하기
 | 메서드 | 경로 | 인증 | 설명 |

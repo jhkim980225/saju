@@ -192,18 +192,19 @@ export function FortuneDraw({ className, inHero = false, onRegistered }: { class
               <span className="absolute inset-x-[18%] inset-y-[22%] rounded-[30%] bg-[#141c4a]" />
             )}
           </span>
-          {/* 뽑힌 점대 — 점통 입구(그림 높이의 30%) 아래는 가려 두고 위로 올린다. 일진 두 글자를 세로로 적는다.
+          {/* 뽑힌 점대 — 점통 입구(그림 높이의 30%) 아래는 가려 두고 위로 올린다. 일진 두 글자를 세로로 적는다. 모양은 index.css 의 draw-stick(그림 속 점대와 같은 나무·옻칠 끝·금띠).
               가림 상자 위쪽은 점대 둘레의 빛이 잘려 선으로 보이지 않게 넉넉히 둔다 */}
           <span aria-hidden className="pointer-events-none absolute inset-x-0 -top-[30%] h-[60%] overflow-hidden">
             <span
               className={cx(
-                'absolute bottom-0 left-1/2 flex h-[67%] w-[22px] -translate-x-1/2 flex-col items-center rounded-t-[6px] rounded-b-sm bg-[linear-gradient(to_right,#b8854a,#e9c690_45%,#c99a5c)] shadow-[0_0_18px_rgba(232,196,124,0.55)] transition-none',
+                'draw-stick absolute bottom-0 left-1/2 flex h-[72%] w-[19px] -translate-x-1/2 flex-col items-center transition-none',
                 stickUp ? 'translate-y-0' : 'translate-y-full',
                 phase === 'rising' && 'animate-draw-rise',
               )}
             >
-              <span className="h-[22%] w-full rounded-t-[6px] bg-[#c3332a]" />
-              {record && <span className="mt-1.5 font-serif text-[12px] font-bold leading-[1.15] text-[#3a2410] [writing-mode:vertical-rl]">{record.ganzhi.hanja}</span>}
+              <span className="draw-stick-tip h-[21%] w-full" />
+              <span className="draw-stick-band h-[2px] w-full" />
+              {record && <span className="mt-[5px] font-serif text-[11.5px] font-bold leading-[1.12] text-[#2b1a0c] [text-shadow:0_0.5px_0_rgba(255,236,200,0.55)] [writing-mode:vertical-rl]">{record.ganzhi.hanja}</span>}
             </span>
           </span>
           {burst > 0 && <MoonBurst key={burst} />}

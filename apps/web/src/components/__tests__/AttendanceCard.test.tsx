@@ -1,6 +1,6 @@
 /**
- * 출석 카드 — 7칸 도장(오늘 표시), 연속 일수, 남은 날·지급·월 상한 안내, 게스트 안내.
- * useAttendance — 로그인(게스트 포함)했을 때만 부르고, 7일째 첫 출석이면 토스트를 한 번만 띄운다. 토스 미니앱은 다루지 않는다.
+ * 출석 카드 — 7칸 도장(오늘 표시), 연속 일수, 남은 날·지급·월 상한 안내.
+ * useAttendance — 로그인한 회원일 때만 부르고(비회원·게스트는 부르지 않는다), 7일째 첫 출석이면 토스트를 한 번만 띄운다. 토스 미니앱은 다루지 않는다.
  */
 import type { AttendanceDto } from '@saju/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -47,8 +47,6 @@ describe('AttendanceCard', () => {
     expect(document.querySelector('li[aria-current="date"]')?.textContent).toContain('3일째 출석함, 오늘');
     expect(screen.getByText('7일째 출석하면 질문권 1회')).toBeTruthy();
     expect(screen.getByText('4일 더 이어서 출석하면 AI 상담 질문권 1회를 받아요.')).toBeTruthy();
-    // 회원에게는 게스트 안내가 없다
-    expect(screen.queryByText(/로그인하면 출석과/)).toBeNull();
   });
 
   it('7일째 지급: 받았다는 안내', () => {
@@ -63,11 +61,6 @@ describe('AttendanceCard', () => {
     expect(screen.getByText(/이번 달 출석 보상은 모두 받았어요/)).toBeTruthy();
   });
 
-  it('게스트에게는 로그인 안내 한 줄', () => {
-    useSession.setState({ user: guest });
-    render(wrap(createElement(AttendanceCard, { data: base })));
-    expect(screen.getByText('로그인하면 출석과 받은 질문권이 계정에 함께 보관돼요.')).toBeTruthy();
-  });
 });
 
 describe('useAttendance', () => {
@@ -78,6 +71,14 @@ describe('useAttendance', () => {
 
   it('세션이 없으면 부르지 않는다', async () => {
     useSession.setState({ accessToken: null, user: null });
+    render(wrap(createElement(Probe, { enabled: true })));
+    await act(async () => {});
+    expect(mocks.attendanceCheck).not.toHaveBeenCalled();
+    expect(screen.getByText('none')).toBeTruthy();
+  });
+
+  it('게스트 세션이면 부르지 않는다(출석은 로그인한 회원만)', async () => {
+    useSession.setState({ accessToken: 'g', user: guest });
     render(wrap(createElement(Probe, { enabled: true })));
     await act(async () => {});
     expect(mocks.attendanceCheck).not.toHaveBeenCalled();

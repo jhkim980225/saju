@@ -2,6 +2,8 @@
  * 출석 체크(docs/features/attendance.md) — KST 하루에 한 번, 오늘의 운세 화면을 열 때 출석을 기록하고
  * ATTENDANCE_CYCLE_DAYS(7)일을 이어서 출석한 날에 무상 질문권(ATTENDANCE_REWARD_CREDITS, 1회)을 준다.
  *
+ * - 로그인한 회원만 출석한다(2026-12-15, docs/decisions/2026-12-attendance-members-only.md). 게스트는 403 이고 기록도 지급도 없다.
+ *   그전에 게스트로 쌓인 출석 행은 로그인으로 합칠 때 회원 계정으로 옮겨진다(users.mergeGuestInto).
  * - 같은 날 여러 번 불러도 한 행이다((사용자, 날짜) 유니크 + "오늘 행 없음" 전제 확인). 두 번째부터는 같은 출석을 돌려준다.
  * - 연속 일수: 어제 행이 있으면 어제 streak + 1, 없으면 1. 7의 배수인 날에 지급하고, 다음 날부터 새 주기(1일째)로 센다.
  * - 지급은 원장(credit_ledger, reason='bonus', memo='출석 보상', ref_type='attendance', ref_id=지급한 KST 날짜)으로 센다.
@@ -16,7 +18,7 @@ import { ATTENDANCE_CYCLE_DAYS, ATTENDANCE_REWARD_CREDITS, type AttendanceDto } 
 import { atomic } from '../../db/atomic.js';
 import type { Db } from '../../db/client.js';
 import { attendance, creditLedger, users, type Attendance } from '../../db/schema.js';
-import { notFound } from '../../lib/errors.js';
+import { forbidden, notFound } from '../../lib/errors.js';
 import { newId } from '../../lib/ids.js';
 import type { CommerceService } from '../commerce/service.js';
 import { kstDate } from '../ops/service.js';
@@ -68,8 +70,9 @@ export function createAttendanceService(db: Db, commerce: CommerceService, deps:
       const onDate = (date: string) => and(eq(attendance.userId, userId), eq(attendance.date, date));
 
       const result = await atomic(db, async (u) => {
-        const [user] = await db.select({ deletedAt: users.deletedAt }).from(users).where(eq(users.id, userId));
+        const [user] = await db.select({ deletedAt: users.deletedAt, provider: users.provider }).from(users).where(eq(users.id, userId));
         if (!user || user.deletedAt) throw notFound('사용자를 찾을 수 없어요.');
+        if (user.provider === 'guest') throw forbidden('출석 체크는 로그인한 뒤에 할 수 있어요.');
         const [existing] = await db.select().from(attendance).where(onDate(today));
         if (existing) {
           // 주기를 채운 날인데 지급하지 않았으면 이번 달 상한에 걸린 것이다

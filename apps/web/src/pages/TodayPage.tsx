@@ -54,7 +54,7 @@ export function TodayPage() {
   const [date, setDate] = useState(today.iso);
   const [pickProfile, setPickProfile] = useState(false);
   const gate = useSessionGate();
-  // 출석 체크 — 이 화면을 열면 하루에 한 번 자동으로 출석한다(사주 입력 전이어도 센다). 카드는 운세 본문과 함께 보인다
+  // 출석 체크 — 로그인한 회원이 이 화면을 열면 하루에 한 번 자동으로 출석한다(사주 입력 전이어도 센다). 카드는 운세 본문과 함께 보이고, 비회원에게는 없다
   const attendance = useAttendance(gate.ready);
   const profiles = useProfiles();
   // 회원은 저장한 사주만 — 기기에 남은 입력값은 가입하지 않은 방문자·게스트에게만 쓴다
