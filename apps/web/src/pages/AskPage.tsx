@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  COUNSELOR_ORDER,
   COUNSELOR_PERSONAS,
   CRISIS_PATTERN,
   DAILY_TICKET_CREDITS,
@@ -8,6 +7,7 @@ import {
   DEFAULT_CHAT_COUNSELOR,
   type ChatCounselor,
   type ChatMessageDto,
+  type ChatSource,
   type DailyFortuneDto,
   type ProductDto,
   type ProfileDto,
@@ -15,7 +15,7 @@ import {
 import { relationText } from '@saju/shared/profile';
 import { ArrowLeft, ChevronDown, Copy, EllipsisVertical, MessageCircleQuestion, Plus, SendHorizontal, Ticket, Trash2 } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { AskSegment } from '@/components/AskSegment';
@@ -29,7 +29,8 @@ import { qk, useConfig, useProfiles, useWallet } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { usePurchase } from '@/hooks/usePurchase';
 import { api, ApiError, friendlyMessage } from '@/lib/api';
-import { contextForSend, counselorPath, counselorVars, hasBatchim, isChatCounselor, kstDateKey, readChatContexts, roomTimeLabel, timeLabel, topCategory, writeChatContext, type StoredChatContext } from '@/lib/askChat';
+import { contextForSend, counselorPath, counselorVars, hasBatchim, isChatCounselor, kstDateKey, readChatContexts, roomTimeLabel, timeLabel, topCategory, writeChatContext, type RoomEntry, type StoredChatContext } from '@/lib/askChat';
+import { useVisibleCounselors } from '@/lib/counselorVisibility';
 import { todayKst } from '@/lib/format';
 import { isMember, useSession } from '@/lib/session';
 import { uuid } from '@/lib/uuid';
@@ -38,8 +39,6 @@ import { t } from '@/lib/copy';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import ko from '@/i18n/ko.json';
 
-/** 진(사주 전체) 방에만 붙이는 일반 추천 질문 */
-const SUGGESTIONS = ['career', 'money', 'workStyle', 'relationship'] as const;
 /** 분야별 추천 질문 분야(맞춤 정보의 '가장 궁금한 것'과 같은 열쇠) */
 const POPULAR = Object.fromEntries(Object.entries(ko.ask.popular).map(([k, v]) => [k, Object.values(v)])) as Record<keyof typeof ko.ask.popular, string[]>;
 const POPULAR_GROUPS = Object.keys(POPULAR) as (keyof typeof POPULAR)[];
@@ -47,17 +46,13 @@ const POPULAR_GROUPS = Object.keys(POPULAR) as (keyof typeof POPULAR)[];
 /**
  * 입력창 위 추천 질문 — 앞에서부터
  * 1) 오늘의 운세에서 들어왔으면 오늘의 운세를 더 묻는 질문,
- * 2) 맞춤 정보의 '가장 궁금한 것'이 이 상담사의 분야(persona.focus)면 그 분야의 질문(진은 모든 분야를 보므로 늘),
- * 3) 이 상담사의 질문(ask.counselorQuestions), 4) 진 방에만 일반 추천 질문.
+ * 2) 맞춤 정보의 '가장 궁금한 것' 분야의 질문(상담사는 말투 유형으로 나뉘고 모두 모든 분야를 받는다),
+ * 3) 이 상담사의 말투가 드러나는 질문(ask.counselorQuestions).
  */
 export function suggestionList(counselor: ChatCounselor, focus: string | undefined, first?: string | null): string[] {
-  const persona = COUNSELOR_PERSONAS[counselor];
-  const generalist = counselor === DEFAULT_CHAT_COUNSELOR;
-  const fits = Boolean(focus) && focus! in POPULAR && (generalist || (persona.focus as readonly string[]).includes(focus!));
-  const mine = fits ? POPULAR[focus as keyof typeof POPULAR] : [];
+  const mine = focus && focus in POPULAR ? POPULAR[focus as keyof typeof POPULAR] : [];
   const own = Object.values(ko.ask.counselorQuestions[counselor]);
-  const base = generalist ? SUGGESTIONS.map((k) => t(`ask.suggestions.${k}`)) : [];
-  return [...new Set([...(first ? [first] : []), ...mine, ...own, ...base])];
+  return [...new Set([...(first ? [first] : []), ...mine, ...own])];
 }
 
 async function copyText(text: string) {
@@ -140,7 +135,7 @@ const CHAT_PAYWALL_SUBTITLE = '저장한 사주의 계산 결과를 바탕으로
 /**
  * 물어보기 — 상담사 목록(메신저 친구 목록 형식).
  * 위에서부터 사주로 묻기|타로로 묻기 전환, 질문권 알약과 매일 저녁 질문권 안내, 상담 대상 고르기, 상담사 네 줄
- * (동그란 사진·이름·'AI 상담사'·분야·마지막 메시지와 시각, 대화가 없으면 한 줄 소개). 줄을 누르면 그 상담사 대화방(/ask/:counselor)으로 간다.
+ * (동그란 사진·이름·'AI 상담사'·말투 유형·마지막 메시지와 시각, 대화가 없으면 한 줄 소개). 줄을 누르면 그 상담사 대화방(/ask/:counselor)으로 간다.
  * 사주를 저장하지 않았어도 목록은 보이고, 위에 입력 안내를 둔다.
  */
 export function AskPage() {
@@ -157,6 +152,8 @@ export function AskPage() {
   const today = todayKst();
   const rooms = useQuery({ queryKey: qk.chatRooms(profile?.id), queryFn: () => api.chatRooms(profile!.id), enabled: Boolean(profile) });
   const byCounselor = new Map((rooms.data ?? []).map((r) => [r.counselor, r]));
+  // 관리자가 숨긴 상담사는 목록에서 뺀다(받지 못하면 넷 모두)
+  const visible = useVisibleCounselors();
   const aiEnabled = config.data?.ai.enabled ?? false;
 
   const onPurchase = async (product: ProductDto) => {
@@ -208,15 +205,15 @@ export function AskPage() {
 
         <p className="mt-5 text-sm leading-relaxed text-ink-2">{t('ask.list.intro')}</p>
         <ul aria-label={t('ask.list.label')} className="mt-3 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-          {COUNSELOR_ORDER.map((c) => {
+          {visible.map((c) => {
             const persona = COUNSELOR_PERSONAS[c];
             const room = byCounselor.get(c);
             const preview = room?.lastMessage ?? persona.tagline;
             const at = room?.lastMessage && room.lastAt ? roomTimeLabel(room.lastAt, today.iso) : null;
-            const label = `${t('ask.list.rowLabel', { counselor: persona.name, specialty: persona.specialty })}. ${at ? `${at}, ` : ''}${preview}`;
+            const label = `${t('ask.list.rowLabel', { counselor: persona.name, style: persona.style, styleNote: persona.styleNote })}. ${at ? `${at}, ` : ''}${preview}`;
             return (
               <li key={c}>
-                <Link to={counselorPath(c)} data-counselor-row={c} aria-label={label} className="flex items-center gap-3 px-4 py-3.5 hover:bg-subtle">
+                <Link to={counselorPath(c)} state={{ from: 'list' } satisfies RoomEntry} data-counselor-row={c} aria-label={label} className="flex items-center gap-3 px-4 py-3.5 hover:bg-subtle">
                   <CounselorAvatar counselor={c} size="lg" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-1.5">
@@ -224,7 +221,7 @@ export function AskPage() {
                       <span className="shrink-0 rounded-full bg-subtle px-1.5 py-0.5 text-[11px] font-medium text-ink-3">{t('ask.list.aiBadge')}</span>
                       {at && <span className="tabular ml-auto shrink-0 text-[11px] text-ink-3">{at}</span>}
                     </span>
-                    <span className="mt-0.5 block truncate text-xs text-ink-3">{persona.specialty}</span>
+                    <span className="mt-0.5 block truncate text-xs text-ink-3">{t('ask.list.style', { style: persona.style, styleNote: persona.styleNote })}</span>
                     <span data-preview className={cx('mt-1 block truncate text-sm', room?.lastMessage ? 'text-ink-2' : 'text-ink-3')}>
                       {preview}
                     </span>
@@ -250,7 +247,7 @@ export function AskRoomPage() {
 
 /**
  * 상담사 대화방(메신저 형식).
- * 머리말(뒤로 가기는 상담사 목록으로, 상담사 사진·이름·'AI 상담사 · 분야', 질문권 알약, 상담 메뉴) → 날짜 구분선과 말풍선
+ * 머리말(뒤로 가기는 상담사 목록으로, 상담사 사진·이름·'AI 상담사 · 말투 유형', 질문권 알약, 상담 메뉴) → 날짜 구분선과 말풍선
  * (먼저 건네는 인사·맞춤 질문 카드 포함) → 입력창 위 추천 질문·프로필·분야별 추천 질문('추천 질문' 시트).
  * 인사와 맞춤 질문 카드는 화면에서만 그리고 서버에 저장하지 않는다(질문권을 쓰지 않는다).
  * ?from=today(오늘의 운세에서 들어옴)면 첫 추천 질문을 오늘의 운세를 더 묻는 질문으로 둔다. 질문은 자동으로 보내지 않는다.
@@ -261,6 +258,9 @@ function AskRoom({ counselor }: { counselor: ChatCounselor }) {
   const gate = useSessionGate();
   const [search] = useSearchParams();
   const fromToday = search.get('from') === 'today';
+  // 들어온 경로 — 목록·운세 뽑기는 링크의 state, 오늘의 운세 카드는 ?from=today(운세 뽑기 링크도 ?from=today 라 state 가 먼저다). 모르면 보내지 않는다
+  const entry = (useLocation().state as RoomEntry | null)?.from;
+  const source: ChatSource | undefined = entry === 'list' || entry === 'draw' ? entry : fromToday ? 'today' : undefined;
   const { profiles, list, profile, choose } = useAskProfile();
   const config = useConfig();
   const wallet = useWallet();
@@ -309,7 +309,7 @@ function AskRoom({ counselor }: { counselor: ChatCounselor }) {
     staleTime: 10 * 60_000,
   });
   const send = useMutation({
-    mutationFn: (message: string) => api.chatSend({ profileId: profile!.id, counselor, message, requestId: uuid(), context: contextForSend(ctx) }),
+    mutationFn: (message: string) => api.chatSend({ profileId: profile!.id, counselor, message, requestId: uuid(), context: contextForSend(ctx), source }),
     onMutate: (message) => setOptimistic({ id: 'pending', role: 'user', counselor, content: message, createdAt: new Date().toISOString() }),
     onSuccess: async () => {
       track('chat_sent');
@@ -421,12 +421,12 @@ function AskRoom({ counselor }: { counselor: ChatCounselor }) {
         )}
         {profile && (
           <>
-            {/* 대화방 머리말 — 상담사 사진·이름·'AI 상담사 · 분야', 질문권 알약, 오른쪽에 상담 메뉴(맞춤 정보 바꾸기·대화 지우기) */}
+            {/* 대화방 머리말 — 상담사 사진·이름·'AI 상담사 · 말투 유형', 질문권 알약, 오른쪽에 상담 메뉴(맞춤 정보 바꾸기·대화 지우기) */}
             <div data-room={counselor} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
               <CounselorAvatar counselor={counselor} size="lg" />
               <div className="min-w-0 flex-1">
                 <h2 className="text-[16px] font-semibold">{persona.name}</h2>
-                <p className="text-xs leading-snug text-ink-3">{t('ask.room.subtitle', { specialty: persona.specialty })}</p>
+                <p className="text-xs leading-snug text-ink-3">{t('ask.room.subtitle', { style: persona.style })}</p>
               </div>
               {aiEnabled && wallet.data && (
                 <div role="group" aria-label={t('ask.room.status')}>

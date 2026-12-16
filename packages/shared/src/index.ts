@@ -550,6 +550,13 @@ export const DAILY_TICKET_FREE_CAP = 2;
 
 export * from './counselors.js';
 
+/**
+ * 대화방에 들어온 경로(관리자 상담 화면이 센다, docs/features/ask.md) — list 상담사 목록, today 오늘의 운세 카드, draw 첫 화면 운세 뽑기 결과.
+ * 화면이 알 때만 보내고, 모르면(주소로 바로 들어옴·다른 화면에서 돌아옴) 보내지 않는다
+ */
+export const CHAT_SOURCES = ['list', 'today', 'draw'] as const;
+export type ChatSource = (typeof CHAT_SOURCES)[number];
+
 export const chatSendSchema = z.object({
   profileId: idString,
   /** 답할 상담사(선택, 없으면 진) — packages/shared/src/counselors.ts */
@@ -558,6 +565,8 @@ export const chatSendSchema = z.object({
   requestId: requestIdSchema.optional(),
   /** 상담 맞춤 정보(선택) — AI 와 규칙 기반 답변이 참고한다 */
   context: chatContextSchema.optional(),
+  /** 들어온 경로(선택) — 질문 기록에만 남기고 답에는 쓰지 않는다 */
+  source: z.enum(CHAT_SOURCES).optional(),
 });
 export interface ChatMessageDto {
   id: string;
@@ -1398,3 +1407,11 @@ export interface AdminUserDetailDto {
 
 // 문의하기(POST·GET /support/inquiries, 관리자 /admin/inquiries)
 export * from './support.js';
+// 관리자 질문권 집계(GET /admin/credits)
+export * from './adminCredits.js';
+// 관리자 운영 상태(GET /admin/ops)와 대시보드 '확인할 일'(GET /admin/todo)
+export * from './adminOps.js';
+// 관리자 콘텐츠 점검(GET /admin/content)
+export * from './adminContent.js';
+// 관리자 상담(GET /admin/counseling)·페르소나(/admin/personas), 공개 상담사 목록(GET /chat/counselors)
+export * from './adminCounseling.js';

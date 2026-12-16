@@ -13,6 +13,8 @@ import { createCommerceService } from './modules/commerce/service.js';
 import { createCompatInviteService } from './modules/compatInvites/service.js';
 import { createMailService, type SendEmail } from './modules/mail/service.js';
 import { createAdminService } from './modules/admin/service.js';
+import { createAdminCreditsService } from './modules/adminCredits/service.js';
+import { createAdminContentService } from './modules/adminContent/service.js';
 import { createOpsService } from './modules/ops/service.js';
 import { createProfileService } from './modules/profiles/service.js';
 import { createPushService } from './modules/push/service.js';
@@ -28,6 +30,9 @@ import { createTossAuthService } from './modules/toss/auth.js';
 import { createTossClient, type TossClient, type TossFetch } from './modules/toss/client.js';
 import { createTossIapService } from './modules/commerce/tossIap.js';
 import { createTossRewardsService } from './modules/rewards/toss.js';
+import { createAdminOpsService } from './modules/adminOps/service.js';
+import { createAdminCounselingService } from './modules/adminCounseling/service.js';
+import { createAdminPersonasService, createCounselorSettingsService } from './modules/adminPersonas/service.js';
 
 /** 외부 의존성 주입 (생략 시 실제 값) */
 export interface ServiceDeps {
@@ -54,6 +59,9 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   // 운영 알림·집계(가입·결제·환불·장애 알림, 하루 요약) — 다른 서비스가 사건을 알린다
   const ops = createOpsService(config, db);
   const admin = createAdminService(db);
+  const adminCredits = createAdminCreditsService(db);
+  // 관리자 콘텐츠 점검 — 판매 상품과 그로블 결제창 연결 여부, 마감이 있는 일
+  const adminContent = createAdminContentService(config);
   const users = createUserService(config, db, ops);
   const mail = createMailService(config, deps.sendEmail ? { sendEmail: deps.sendEmail } : {});
   const auth = createAuthService(config, db, users, mail);
@@ -74,7 +82,12 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
         void reports.runPolish(job.reportId, started).finally(started);
       }));
   const reports = createReportService(db, profiles, commerce, ai, startJob);
-  const chat = createChatService(config, db, profiles, commerce, ai, reports.access);
+  // 상담사 설정 — 관리자가 목록에서 숨긴 상담사는 새 질문을 받지 않는다(진은 끌 수 없다)
+  const counselorSettings = createCounselorSettingsService(db);
+  const chat = createChatService(config, db, profiles, commerce, ai, reports.access, counselorSettings.isVisible);
+  // 관리자 상담 이용 현황과 페르소나(정의 보기·목록에 보이기·말투 점검 — 점검의 AI 사용량은 운영 집계에 'persona_eval' 로 남긴다)
+  const adminCounseling = createAdminCounselingService(db);
+  const adminPersonas = createAdminPersonasService(config, db, counselorSettings, { onUsage: (kind, model, usage) => ops.aiUsage(kind, model, usage) });
   const push = createPushService(config, db);
   const rewards = createRewardsService(config, db, commerce);
   // 출석 체크 — 7일 연속 출석에 무상 질문권(원장 memo '출석 보상', 광고 보상과 따로 센다)
@@ -96,7 +109,9 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const tossAuth = createTossAuthService(config, toss, users);
   const tossIap = createTossIapService(config, db, commerce, toss);
   const tossRewards = createTossRewardsService(config, db, commerce, rewards, toss);
-  return { ops, admin, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, compatInvites, ai, reports, chat, push, rewards, attendance, dailyTicket, support, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
+  // 관리자 운영 상태 — 예약 실행 기록(worker.ts run), 결제 웹훅 수신, 대시보드 '확인할 일'
+  const adminOps = createAdminOpsService(db, { push: () => config.features.push && config.DAILY_PUSH_ENABLED, toss: () => tossIap.enabled() });
+  return { ops, admin, adminContent, adminCredits, adminOps, adminCounseling, adminPersonas, counselorSettings, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, compatInvites, ai, reports, chat, push, rewards, attendance, dailyTicket, support, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
 }
 
 export type Services = ReturnType<typeof createServices>;

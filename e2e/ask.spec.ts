@@ -19,6 +19,11 @@ test('물어보기: 추천 질문 → 규칙 기반 답변, 질문권은 차감�
   await expect(counselors.nth(0)).toHaveAttribute('href', '/ask/jin');
   await expect(counselors.nth(1)).toHaveAttribute('href', '/ask/jae');
   await expect(counselors.nth(0)).toContainText('결론부터 말하고 근거를 짧게 붙이는 상담사');
+  // 상담사는 분야가 아니라 말투 유형으로 나뉜다(2026-12-16)
+  await expect(counselors.nth(0)).toContainText('정리형');
+  await expect(counselors.nth(1)).toContainText('팩폭형');
+  await expect(counselors.nth(2)).toContainText('감성형');
+  await expect(counselors.nth(3)).toContainText('분석형');
   await expect(page.getByText(/AI 상담을 준비 중이어서.*질문권은 차감되지 않아요/)).toBeVisible();
 
   await counselors.nth(0).click();
@@ -84,7 +89,7 @@ test('물어보기: 추천 질문 → 규칙 기반 답변, 질문권은 차감�
   await page.getByRole('button', { name: '상담사 목록으로' }).click();
   await expect(page).toHaveURL(/\/ask$/);
   await expect(counselors.nth(0)).not.toContainText('결론부터 말하고 근거를 짧게 붙이는 상담사');
-  await expect(counselors.nth(2)).toContainText('돌려 말하지 않고 할 일과 순서를 정해 주는 상담사');
+  await expect(counselors.nth(1)).toContainText('듣기 좋은 말 대신 사실을 짚고 해결책을 주는 상담사');
 
   // 모르는 상담사 주소는 목록으로
   await page.goto('/ask/unknown');

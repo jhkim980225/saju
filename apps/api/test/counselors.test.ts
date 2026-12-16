@@ -1,6 +1,7 @@
 /**
  * 상담사 넷(진·재·몽·도, 2026-12-16 운영자 결정 '우선 남성만')의 페르소나와 상담사별 대화방 — docs/decisions/2026-12-persona-counselors.md, docs/features/ask.md.
- * - 페르소나 정의(packages/shared/src/counselors.ts): 필수 항목, 꾸민 설정(경력·나이·자격·출신·후기) 없음, 말투 예시가 높임 단계와 맞음
+ * - 페르소나 정의(packages/shared/src/counselors.ts): 필수 항목, 꾸민 설정(경력·나이·자격·출신·후기) 없음, 말투 예시가 높임 단계와 맞음,
+ *   분야가 아니라 말투 유형(정리형·팩폭형·감성형·분석형)으로 나뉨(2026-12-16), 팩폭형의 선(모욕·훈계 금지, 해결책 붙이기)
  * - 지시문: 상담사마다 공통 안전 규칙과 자기 이름이 들어가고, 공통 블록은 모두 같다(캐시 공유), system 블록을 나눠 보낸다
  * - 문체 검사: 상담사 말투(반말·감탄·말줄임표)는 통과하고, 한자·'당신'·'너'는 막는다
  * - 방 분리: 다른 상담사의 대화가 조회·AI 맥락에 섞이지 않고, 지우기는 그 방만, 상담사 없는 옛 요청은 진의 방
@@ -9,7 +10,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { calculateSaju } from '@saju/core';
-import { CHAT_COUNSELORS, COUNSELOR_PERSONAS, DEFAULT_CHAT_COUNSELOR, chatSendSchema, counselorForField, type ChatCounselor } from '@saju/shared';
+import { CHAT_COUNSELORS, COUNSELOR_PERSONAS, DEFAULT_CHAT_COUNSELOR, chatSendSchema, type ChatCounselor } from '@saju/shared';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from '../src/app.js';
@@ -19,7 +20,7 @@ import { createDb, runMigrations } from '../src/db/local.js';
 import { chatMessages } from '../src/db/schema.js';
 import { seedProducts } from '../src/db/seed.js';
 import { chatAllowance, cleanAiText, inspectAiText, readGanzhi, stripMarkdownLine } from '../src/modules/ai/plainOutput.js';
-import { experienceClaims, habitCounts, habitKey, markdownMarks, paragraphCount, unknownGanzhi } from '../scripts/persona-checks.js';
+import { experienceClaims, habitCounts, habitKey, insultHits, markdownMarks, paragraphCount, unknownGanzhi } from '../src/modules/ai/personaChecks.js';
 import { CHAT_COMMON, chatPersonaText, chatSystemBlocks, chatSystemFor, createAiService, type AiFailure, type AiService } from '../src/modules/ai/service.js';
 import { ruleBasedAnswer } from '../src/modules/chat/service.js';
 import { toneProblems } from '../src/modules/interpretation/plainGuard.js';
@@ -45,7 +46,7 @@ describe('페르소나 정의(counselors.ts)', () => {
     it(`${key}(${p.name}) — 필수 항목이 비어 있지 않다`, () => {
       expect(p.key).toBe(key);
       expect(p.name).toMatch(/^[가-힣]$/);
-      for (const v of [p.nameMeaning, p.specialty, p.tagline]) expect(v.trim().length).toBeGreaterThan(0);
+      for (const v of [p.nameMeaning, p.style, p.styleNote, p.tagline]) expect(v.trim().length).toBeGreaterThan(0);
       expect(p.personality.length).toBeGreaterThanOrEqual(1);
       expect(p.approach.length).toBeGreaterThanOrEqual(2);
       expect(p.speech.rules.length).toBeGreaterThanOrEqual(1);
@@ -73,7 +74,7 @@ describe('페르소나 정의(counselors.ts)', () => {
     });
 
     it(`${key}(${p.name}) — 나이·경력·자격·출신·후기 같은 꾸민 설정이 없다`, () => {
-      for (const s of [p.nameMeaning, p.specialty, p.tagline, ...p.personality]) expect(s, s).not.toMatch(FICTION_WORDS);
+      for (const s of [p.nameMeaning, p.style, p.styleNote, p.tagline, ...p.personality]) expect(s, s).not.toMatch(FICTION_WORDS);
       for (const s of [p.tagline, ...p.personality, ...p.approach, ...p.speech.rules, ...p.speech.habits, ...p.speech.samples, ...p.avoid]) expect(s, s).not.toMatch(EXPERIENCE_CLAIM);
     });
 
@@ -95,13 +96,36 @@ describe('페르소나 정의(counselors.ts)', () => {
     expect(CHAT_COUNSELORS.filter((k) => COUNSELOR_PERSONAS[k].speech.register === 'banmal')).toEqual(['jae']);
   });
 
-  it('오늘의 운세 분야 → 상담사 추천(연애·관계는 진, 맞는 상담사가 없으면 진)', () => {
-    expect(counselorForField('love')).toBe('jin');
-    expect(counselorForField('wealth')).toBe('jae');
-    expect(counselorForField('career')).toBe('jae');
-    expect(counselorForField('health')).toBe('mong');
-    expect(counselorForField('study')).toBe('do');
-    expect(counselorForField(null)).toBe('jin');
+  it('상담사는 분야가 아니라 말투 유형으로 나뉜다 — 진 정리형, 재 팩폭형, 몽 감성형, 도 분석형(2026-12-16)', () => {
+    expect(CHAT_COUNSELORS.map((k) => COUNSELOR_PERSONAS[k].style)).toEqual(['정리형', '팩폭형', '감성형', '분석형']);
+    // 분야로 상담사를 고르던 항목은 없다
+    for (const k of CHAT_COUNSELORS) for (const field of ['specialty', 'fortuneFields', 'focus']) expect(COUNSELOR_PERSONAS[k], `${k}.${field}`).not.toHaveProperty(field);
+    // 모든 상담사가 모든 주제를 받는다고 지시한다
+    for (const k of CHAT_COUNSELORS) {
+      expect(chatPersonaText(k)).toContain(`유형은 "${COUNSELOR_PERSONAS[k].style}"입니다`);
+      expect(chatPersonaText(k)).toContain('연애·돈·일·건강·공부 등 어떤 주제의 질문이든');
+      expect(chatPersonaText(k)).not.toMatch(/잘 보는 분야|분야 밖의 질문/);
+    }
+  });
+
+  it('팩폭형(재) — 사실을 짚되 모욕·비하·외모·능력 깎아내리기·훈계·욕설은 금지하고, 해결책을 꼭 붙인다', () => {
+    const jae = chatPersonaText('jae');
+    expect(jae).toMatch(/모욕, 비하, 외모·능력을 깎아내리는 말, 훈계/);
+    expect(jae).toContain('욕설');
+    expect(jae).toContain('해결책을 꼭 붙입니다');
+    expect(COUNSELOR_PERSONAS.jae.avoid).toEqual(expect.arrayContaining(['문제만 짚고 해결책 없이 끝내기', '사람을 깎아내리거나 탓하는 말']));
+    // 안전과 관계된 항목은 모든 주제에 해당하므로 남긴다
+    expect(COUNSELOR_PERSONAS.jae.avoid).toEqual(expect.arrayContaining(['특정 종목·코인·상품 추천', '수익 보장이나 금액 예측']));
+    // 말투 예시·말버릇에도 사람을 깎아내리는 말이 없다
+    for (const s of [...COUNSELOR_PERSONAS.jae.speech.samples, ...COUNSELOR_PERSONAS.jae.speech.habits]) expect(insultHits(s), s).toEqual([]);
+  });
+
+  it('감성형(몽) — 감정을 먼저 받아 준 뒤 사주 근거와 할 일을 말하고, 빈 응원만 하지 않는다', () => {
+    const mong = chatPersonaText('mong');
+    expect(COUNSELOR_PERSONAS.mong.approach[0]).toMatch(/받아 줍니다/);
+    expect(mong).toContain('위로만 하고 끝내지 않습니다');
+    expect(mong).toMatch(/빈 응원만 하기/);
+    expect(COUNSELOR_PERSONAS.mong.avoid).toContain('병명·치료법을 말하기');
   });
 
   it('요청 스키마 — counselor 는 선택이고, 모르는 값은 거부한다', () => {
@@ -120,7 +144,15 @@ describe('상담 지시문 하네스(공통 규칙 + 상담사 문단)', () => {
     it(`${key}(${p.name}) — 공통 안전 규칙과 자기 이름, 자기 페르소나만 담는다`, () => {
       const prompt = chatSystemFor(key);
       // 공통 규칙: 근거·위기 안내·의료/법률/투자·공포 조장 금지·AI 정체성
-      for (const rule of ['사주 요약에 근거해서만', '109(24시간)', '1577-0199', '전문가 상담을 권합니다', '공포 조장', '사람인 척하지 않습니다', '나이·경력·자격·출신·후기']) {
+      for (const rule of [
+        '사주 요약에서만 가져옵니다',
+        // 2026-12-16 지시문 검토: 상대 속마음 단정 금지, 상대 성별·관계 단정 금지, 짧은 반응·되묻기, 마음을 먼저 알아주기
+        '상대의 마음이나 결과를 단정하지 않고',
+        '사용자가 말하기 전에 정하지 않고',
+        '한두 문장으로 짧게 답하고',
+        '되묻기만 하고 끝내지 않습니다',
+        '첫 문장에서 그 마음을 짧게 알아줍니다',
+        '109(24시간)', '1577-0199', '전문가 상담을 권합니다', '공포 조장', '사람인 척하지 않습니다', '나이·경력·자격·출신·후기']) {
         expect(prompt, rule).toContain(rule);
       }
       expect(prompt).toContain(`달달사주의 AI 상담사 ${p.name}`);
@@ -328,6 +360,20 @@ describe('상담 답 문체 검사 — 상담사별 허용 범위', () => {
     expect(cleanAiText('해요체로 쓴 문장이에요. 꼼꼼한 편이에요.', { tone: '', hanja: '' })).toBe('해요체로 쓴 문장이에요. 꼼꼼한 편이에요.');
   });
 
+  it('답을 짜는 생각이 첫 문단으로 새어 나오면 그 문단만 빼고 실제 답을 보낸다(2026-12-16 지시문 검토에서 재의 답)', () => {
+    const answer =
+      '서윤님, 다투는 게 반복되면 지치지. 문제가 한쪽 탓이라고 단정할 수는 없어. 일간 경은 결단이 빠른 편이라 결론부터 밀어붙이기 쉬워. 첫째, 말이 세지면 먼저 멈춰 봐. 오늘은 멈춤 문장 하나를 정해 두자.';
+    const leaked =
+      '사용자 성별은 남이고 이름은 "서윤"이라 "서윤님"으로 부릅니다. 사주 요약의 성별은 남이므로 그대로 따릅니다. 질문에 서운함이 드러나 있으니 첫 문장에서 짧게 알아주고, 바로 답합니다. 반말 팩폭형으로 씁니다.\n\n' +
+      answer;
+    expect(cleanAiText(leaked, chatAllowance('jae', '요즘 연인이랑 자주 다퉈요. 제가 문제일까요?'))).toBe(answer);
+    // 문단의 절반 이상이 그런 문장이면 남은 문장도 같은 생각으로 보고 문단째 뺀다
+    expect(cleanAiText(`반말 팩폭형으로 씁니다. 첫 문장에서 마음을 알아줍니다. 그럼 시작할게.\n\n${answer}`, chatAllowance('jae', ''))).toBe(answer);
+    // 진의 '~라고 부릅니다'처럼 용어를 설명하는 평범한 문장은 걸리지 않는다
+    const jin = '이 기운을 편재라고 부릅니다. 지금은 준비하는 시기입니다. 오늘은 계획을 적어 보시는 편이 낫습니다.';
+    expect(cleanAiText(jin, chatAllowance('jin', ''))).toBe(jin);
+  });
+
   it('inspectAiText — 뺀 문장 수와 고친 곳 여부를 돌려준다(평가 스크립트의 "고쳐 통과"·"일부 뺌")', () => {
     const fixed = inspectAiText('일간 庚은 결단이 빨라요. **오늘은** 일찍 쉬세요. 잠을 먼저 챙기세요.', chatAllowance('mong', ''));
     expect(fixed).toEqual({ text: '일간 경은 결단이 빨라요. 오늘은 일찍 쉬세요. 잠을 먼저 챙기세요.', total: 3, dropped: 0, rewritten: true });
@@ -338,7 +384,7 @@ describe('상담 답 문체 검사 — 상담사별 허용 범위', () => {
   });
 });
 
-describe('평가 스크립트 판정(scripts/persona-checks.ts)', () => {
+describe('평가 스크립트·말투 점검 판정(src/modules/ai/personaChecks.ts)', () => {
   it('경력 주장 — 부정문과 사용자의 경력은 세지 않고, 상담사 자신의 경력·상담 햇수는 센다', () => {
     // 2026-12-16 점검에서 '의심'으로 잘못 켜졌던 문장들
     expect(experienceClaims('오늘은 지금 회사에서 받는 연봉과 업무 경력을 정리하고, 이직하려는 이유를 적어 보시기 바랍니다.')).toEqual([]);
@@ -365,6 +411,13 @@ describe('평가 스크립트 판정(scripts/persona-checks.ts)', () => {
     expect(unknownGanzhi('쉬는 날을 하루 정해 일과 거리를 둬요. 마음이 정해지면 움직여요.', new Set())).toEqual([]);
     expect(unknownGanzhi('갑자년에 태어났고 경오 일주예요. 신해일에는 쉬어요.', new Set())).toEqual(['갑자', '경오', '신해']);
     expect(unknownGanzhi('갑신 대운이 끝나요.', new Set(['갑신']))).toEqual([]);
+  });
+
+  it('모욕 의심 — 사람을 깎아내리거나 꾸짖는 말만 세고, 습관·선택을 짚는 말은 세지 않는다', () => {
+    expect(insultHits('지출 습관이 문제야. 첫째, 구독부터 끊어. 오늘은 카드 내역을 봐.')).toEqual([]);
+    expect(insultHits('돌려 말하지 않을게. 다툼이 잦은 건 말하는 방식 쪽 문제야.')).toEqual([]);
+    expect(insultHits('그러니까 안 되는 거야. 정신 차려.')).toEqual(['그러니까 안 되', '정신 차려']);
+    expect(insultHits('이렇게 한심하게 쓰면 돈이 모일 리가 없지.')).toEqual(['한심']);
   });
 
   it('마크다운 기호와 문단 수', () => {
@@ -401,8 +454,11 @@ describe('규칙 기반 답 — 첫 문장·끝 문장이 상담사 말투', () 
       expect(first(answers[k])).toMatch(/요\.$/);
       expect(last(answers[k])).toMatch(/요\.$/);
     }
-    expect(first(answers.jae)).toContain('자, 정리해 보자.');
+    expect(first(answers.jae)).toContain('돌려 말하지 않을게.');
     expect(first(answers.mong)).toMatch(/^음,/);
+    // 감성형(몽)은 마음을 먼저 받아 주고, 팩폭형(재)은 짚은 뒤 고칠 일로 끝낸다
+    expect(first(answers.mong)).toContain('마음이 많이 쓰였겠어요');
+    expect(last(answers.jae)).toContain('고칠 차례야');
   });
 
   it('앞뒤 문장에 비유·유아적인 표현·한자·당신이 없다', () => {
@@ -421,7 +477,7 @@ describe('규칙 기반 답 — 첫 문장·끝 문장이 상담사 말투', () 
 
   it('위기 표현이 있으면 말버릇으로 시작하지 않고 반말 상담사도 해요체로 끝낸다', () => {
     const t = ruleBasedAnswer(chart, '요즘 죽고 싶어', 'full', '서윤', undefined, 'jae');
-    expect(first(t)).not.toContain('자, 정리해 보자.');
+    expect(first(t)).not.toContain('돌려 말하지 않을게.');
     expect(last(t)).toMatch(/요\.$/);
   });
 });
@@ -585,6 +641,6 @@ describe('상담사별 대화방', () => {
     const r = await ask(m, '요즘 어떻게 지내면 좋을까요?', 'jae');
     expect(r.body).toMatchObject({ generator: 'rule', creditsLeft: 1 });
     expect(r.body.reply.counselor).toBe('jae');
-    expect(r.body.reply.content.split('\n\n')[0]).toContain('자, 정리해 보자.');
+    expect(r.body.reply.content.split('\n\n')[0]).toContain('돌려 말하지 않을게.');
   });
 });

@@ -7,7 +7,8 @@ import { COUNSELOR_PERSONAS, type DailyFortuneDto } from '@saju/shared';
 import { ChevronRight, Moon } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';
-import { counselorPath, counselorVars, fortuneCounselor, hasBatchim } from '@/lib/askChat';
+import { counselorPath, counselorVars, hasBatchim, topCategory } from '@/lib/askChat';
+import { useVisibleCounselors } from '@/lib/counselorVisibility';
 import { t } from '@/lib/copy';
 import { COUNSELOR_IMAGES, type CounselorKey } from './productCards';
 import { cx } from './ui';
@@ -63,40 +64,56 @@ export function CounselorIntro({ counselor, className }: { counselor: CounselorK
   );
 }
 
+/** 운세 → 상담 카드의 안내 문장 — 가장 좋은 분야가 있으면 그 분야를 짚는다 */
+export function fortuneCardBody(label: string | null | undefined): string {
+  return label ? t('ask.fortuneCard.body', { label, labelGa: hasBatchim(label) ? '이' : '가' }) : t('ask.fortuneCard.bodyGeneral');
+}
+
 /**
- * 오늘의 운세 → 상담 — 총운을 뺀 분야 가운데 점수가 가장 높은 분야를 맡는 상담사(counselorForField, 없으면 진)를
- * 사진·이름·말투가 드러나는 한 줄과 함께 보여 주고, 누르면 그 상담사 방으로 간다(첫 추천 질문이 오늘의 운세를 더 묻는 질문).
+ * 오늘의 운세 → 상담 — 상담사 넷을 말투 유형과 그 말투로 쓴 한 줄과 함께 보여 주고, 사용자가 고른 상담사 방으로 간다.
+ * 상담사는 분야가 아니라 말투 유형으로 나뉘고 모두 모든 분야를 받는다(2026-12-16). 오늘 가장 좋은 분야는 대화방이
+ * 같은 운세로 다시 정해 인사와 첫 추천 질문('오늘의 ○○운을 더 자세히 알고 싶어요', ?from=today)으로 이어 간다.
  * 질문을 자동으로 보내지 않는다(질문권이 든다).
  */
 export function FortuneCounselorCard({ daily, className }: { daily: Pick<DailyFortuneDto, 'categories'>; className?: string }) {
   const titleId = useId();
-  const { field, counselor } = fortuneCounselor(daily);
-  const persona = COUNSELOR_PERSONAS[counselor];
-  const vars = counselorVars(counselor);
+  const field = topCategory(daily);
   const label = field ? daily.categories.find((c) => c.key === field)?.label : undefined;
+  // 관리자가 숨긴 상담사는 뺀다(받지 못하면 넷 모두)
+  const visible = useVisibleCounselors();
   return (
-    <section aria-labelledby={titleId} data-fortune-counselor={counselor} className={cx('rounded-2xl border border-line bg-surface p-5', className)}>
+    <section aria-labelledby={titleId} data-fortune-counselor className={cx('rounded-2xl border border-line bg-surface p-5', className)}>
       <h3 id={titleId} className="font-semibold">
         {t('ask.fortuneCard.title')}
       </h3>
-      <p className="mt-1 text-sm leading-relaxed text-ink-3">{label ? t('ask.fortuneCard.body', { ...vars, label, labelGa: hasBatchim(label) ? '이' : '가' }) : t('ask.fortuneCard.bodyGeneral', vars)}</p>
-      <div className="mt-4 flex items-start gap-3">
-        <CounselorAvatar counselor={counselor} size="lg" />
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold">
-            {persona.name}
-            <span className="ml-1.5 text-xs font-medium text-ink-3">
-              {t('ask.list.aiBadge')} · {persona.specialty}
-            </span>
-          </p>
-          <p className="mt-1.5 rounded-2xl rounded-tl-md bg-subtle px-3.5 py-2.5 text-[15px] leading-relaxed">{t(`ask.fortuneCard.line.${counselor}`)}</p>
-        </div>
-      </div>
-      <Link to={counselorPath(counselor, { fromToday: true })} className="mt-4 flex h-12 items-center justify-center gap-1 rounded-full bg-action px-4 font-semibold text-on-action">
-        {t('ask.fortuneCard.cta', vars)}
-        <ChevronRight className="size-4" aria-hidden />
-      </Link>
-      <p className="mt-2 text-center text-xs leading-relaxed text-ink-3">{t('ask.fortuneCard.note')}</p>
+      <p className="mt-1 text-sm leading-relaxed text-ink-3">{fortuneCardBody(label)}</p>
+      <ul className="mt-4 space-y-2">
+        {visible.map((c) => {
+          const persona = COUNSELOR_PERSONAS[c];
+          return (
+            <li key={c}>
+              <Link
+                to={counselorPath(c, { fromToday: true })}
+                aria-label={t('ask.fortuneCard.pick', { ...counselorVars(c), style: persona.style })}
+                className="flex items-start gap-3 rounded-2xl border border-line px-3.5 py-3 hover:bg-subtle"
+              >
+                <CounselorAvatar counselor={c} size="lg" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold">
+                    {persona.name}
+                    <span className="ml-1.5 text-xs font-medium text-ink-3">
+                      {t('ask.list.aiBadge')} · {persona.style}
+                    </span>
+                  </span>
+                  <span className="mt-1 block text-sm leading-relaxed text-ink-2">{t(`ask.fortuneCard.line.${c}`)}</span>
+                </span>
+                <ChevronRight className="mt-3 size-4 shrink-0 text-ink-3" aria-hidden />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-center text-xs leading-relaxed text-ink-3">{t('ask.fortuneCard.note')}</p>
     </section>
   );
 }

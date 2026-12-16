@@ -1,0 +1,151 @@
+/**
+ * 질문권 원장 집계(/admin/credits) — 출처별 지급·사용·환급, 저녁 질문권 지급 기록, 잔액 분포.
+ * 서버 GET /admin/credits 가 관리자인지 다시 확인하고 집계만 돌려준다(회원 이메일·이름 없음).
+ */
+import { ADMIN_STATS_DAYS, DAILY_TICKET_FREE_CAP, type AdminCreditBalanceBucket, type AdminCreditCategory, type AdminCreditsDto, type AdminDailyTicketStatus, type AdminStatsDays } from '@saju/shared';
+import { useQuery } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import { Badge, Button, Card, ErrorState, Segmented, Spinner, cx } from '@/components/ui';
+import { qk } from '@/hooks/queries';
+import { api } from '@/lib/api';
+import { AdminTitle, Stat, Table, num } from './ui';
+
+/** 출처별 이름·구분·원장 표시 — 서버의 출처 구분(modules/adminCredits/service.ts)과 같은 순서 */
+const CATEGORY: Record<AdminCreditCategory, { label: string; kind: string; mark: string; hideWhenEmpty?: boolean }> = {
+  purchase: { label: '결제(질문권 팩·리포트에 딸린 질문권)', kind: '유상', mark: 'reason=purchase' },
+  daily_ticket: { label: '매일 저녁 질문권', kind: '무상', mark: 'ref_type=daily_ticket' },
+  attendance: { label: '출석 보상(7일 연속)', kind: '무상', mark: 'ref_type=attendance' },
+  rewarded_ad: { label: '보상형 광고', kind: '무상', mark: "memo='광고 보상'" },
+  admin_grant: { label: '관리자 지급', kind: '무상', mark: '회원 화면에서 지급' },
+  signup_bonus: { label: '가입 보너스', kind: '무상', mark: "memo='가입 축하 크레딧'", hideWhenEmpty: true },
+  consume_chat: { label: '상담에 씀', kind: '차감', mark: 'ref_type=chat' },
+  consume_dream: { label: '꿈풀이에 씀', kind: '차감', mark: 'ref_type=dream' },
+  ai_refund: { label: '장애·문체 탈락 환급', kind: '환급', mark: 'ref_type=ai_refund' },
+  order_refund: { label: '결제 환불로 회수', kind: '유상 회수', mark: 'reason=refund' },
+  guest_merge: { label: '게스트 병합 이동', kind: '이동', mark: 'reason=admin', hideWhenEmpty: true },
+  other: { label: '기타', kind: '-', mark: '위에 맞지 않는 줄', hideWhenEmpty: true },
+};
+
+const BUCKET_LABEL: Record<AdminCreditBalanceBucket, string> = { '0': '0회', '1': '1회', '2': '2회', '3-10': '3~10회', '11+': '11회 이상' };
+
+const TICKET_STATUS: Record<AdminDailyTicketStatus, { label: string; tone: string }> = {
+  ok: { label: '정상', tone: 'bg-success/10 text-success' },
+  waiting: { label: '대기(20시 전)', tone: 'bg-subtle text-ink-3' },
+  none: { label: '지급 없음', tone: 'bg-danger/10 text-danger' },
+  before_start: { label: '제도 시작 전', tone: 'bg-subtle text-ink-3' },
+};
+
+const hhmm = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+const hms = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+/** 증감 — 늘면 +, 줄면 − */
+const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : '0');
+const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '-');
+
+function Credits({ data }: { data: AdminCreditsDto }) {
+  const s = data.summary;
+  const cat = (c: AdminCreditCategory) => data.categories.find((x) => x.category === c);
+  const chatUsed = -(cat('consume_chat')?.delta ?? 0);
+  const dreamUsed = -(cat('consume_dream')?.delta ?? 0);
+  const rows = data.categories.filter((c) => !(CATEGORY[c.category].hideWhenEmpty && c.count === 0));
+  return (
+    <div className="space-y-4">
+      <section aria-label={`최근 ${data.days}일 요약`}>
+        <h2 className="mb-2 text-sm font-semibold text-ink-2">
+          최근 {data.days}일 ({data.from} ~ {data.to})
+        </h2>
+        <div className="grid grid-cols-2 gap-2 a-sm:grid-cols-3 a-lg:grid-cols-5">
+          <Stat label="지급한 질문권" value={num(s.granted.paid + s.granted.free)} sub={`유상 ${num(s.granted.paid)} · 무상 ${num(s.granted.free)}`} />
+          <Stat label="쓴 질문권" value={num(s.used.paid + s.used.free)} sub={`상담 ${num(chatUsed)} · 꿈풀이 ${num(dreamUsed)}`} />
+          <Stat label="돌려준 질문권" value={num(s.aiRefunded.paid + s.aiRefunded.free)} sub={`장애·문체 탈락 · 유상 ${num(s.aiRefunded.paid)}`} />
+          <Stat label="남은 잔액 합(지금)" value={num(s.balance.paid + s.balance.free)} sub={`유상 ${num(s.balance.paid)} · 무상 ${num(s.balance.free)}`} />
+          <Stat label="저녁 질문권 건너뜀(지금)" value={`${num(s.dailyTicketCappedNow)}명`} sub={`회원 ${num(s.dailyTicketMembersNow)}명 중 무상 잔액 ${DAILY_TICKET_FREE_CAP}회 이상`} />
+        </div>
+        {s.revoked > 0 && <p className="mt-2 text-xs text-ink-3">결제 환불로 회수한 유상 질문권 {num(s.revoked)}회는 지급 합계에서 빼지 않았어요.</p>}
+      </section>
+
+      <Card className="p-4">
+        <h2 className="text-sm font-semibold">출처별 원장</h2>
+        <p className="mt-1 text-xs text-ink-3">어디서 들어오고 어디로 나갔는지 봐요. 유상분은 환불할 수 있는 몫이라 따로 세요.</p>
+        <Table
+          head={['출처', '구분', '건수', '질문권', '그중 유상', '원장 표시']}
+          align={['l', 'l', 'r', 'r', 'r', 'l']}
+          rows={rows.map((c) => [
+            <span key="l" className={cx('font-medium', c.category === 'other' && c.count > 0 && 'text-danger')}>
+              {CATEGORY[c.category].label}
+            </span>,
+            CATEGORY[c.category].kind,
+            num(c.count),
+            signed(c.delta),
+            c.paidDelta === 0 ? '-' : signed(c.paidDelta),
+            <code key="m" className="rounded bg-subtle px-1.5 py-0.5 text-xs text-ink-2">
+              {CATEGORY[c.category].mark}
+            </code>,
+          ])}
+        />
+      </Card>
+
+      <div className="grid gap-4 a-lg:grid-cols-2">
+        <Card className="p-4">
+          <h2 className="text-sm font-semibold">저녁 8시 지급 기록</h2>
+          <p className="mt-1 text-xs text-ink-3">
+            예약 실행(매일 20:00 KST)마다 한 줄이에요. 지급이 없는 날은 실행이 빠졌거나 대상 회원이 모두 무상 잔액 {DAILY_TICKET_FREE_CAP}회 이상이었던 날이에요.
+          </p>
+          <Table
+            head={['날짜', '실행 시각', '지급', '결과']}
+            align={['l', 'l', 'r', 'l']}
+            rows={data.dailyTicket.days.map((d) => [
+              d.date,
+              d.ranAt ? hms(d.ranAt) : '-',
+              `${num(d.granted)}건`,
+              <span key="s" className={cx('rounded-full px-2 py-0.5 text-xs font-medium', TICKET_STATUS[d.status].tone)}>
+                {TICKET_STATUS[d.status].label}
+              </span>,
+            ])}
+          />
+        </Card>
+
+        <Card className="p-4">
+          <h2 className="text-sm font-semibold">잔액 분포</h2>
+          <p className="mt-1 text-xs text-ink-3">회원(가입, 탈퇴 제외) {num(data.balances.members)}명의 지금 잔액(유상+무상)별 인원이에요.</p>
+          <Table
+            head={['잔액', '회원 수', '그중 유상 잔액이 있는 회원', '비율']}
+            rows={data.balances.buckets.map((b) => [BUCKET_LABEL[b.bucket], `${num(b.members)}명`, `${num(b.withPaid)}명`, pct(b.members, data.balances.members)])}
+          />
+        </Card>
+      </div>
+
+      <p className="text-xs leading-relaxed text-ink-3">
+        기간 합계는 원장에 줄이 남은 날(KST) 기준이에요. 지급 합계에는 결제·저녁 질문권·출석·광고·관리자 지급·가입 보너스가 들고, 환급과 게스트 병합 이동은 빠져요. 건수는 같은 회원의 같은 대상(주문·요청·날짜)을 한 건으로 세요. 잔액 합과 저녁 질문권 건너뜀은 지금 기준이고, 지난 날의 건너뜀은 기록이 없어 셀 수 없어요.
+      </p>
+    </div>
+  );
+}
+
+export function AdminCreditsPage() {
+  const [days, setDays] = useState<AdminStatsDays>(7);
+  const credits = useQuery({ queryKey: qk.adminCredits(days), queryFn: () => api.adminCredits(days), staleTime: 30_000 });
+  return (
+    <>
+      <AdminTitle
+        right={
+          <div className="flex items-center gap-2 text-xs text-ink-3">
+            {credits.data && <Badge>{hhmm(credits.data.generatedAt)} 기준</Badge>}
+            <Button size="sm" variant="ghost" onClick={() => void credits.refetch()} loading={credits.isFetching} aria-label="새로 고침">
+              <RefreshCw className="size-4" />
+            </Button>
+          </div>
+        }
+      >
+        질문권
+      </AdminTitle>
+      <p className="-mt-3 mb-4 text-sm text-ink-3">질문권 원장을 출처별로 묶어 봐요. 유상분과 무상분을 나눠 보고, 저녁 8시 지급이 제대로 돌았는지 확인해요.</p>
+      <div className="mb-4 w-56">
+        <Segmented name="admin-credits-days" value={String(days) as `${AdminStatsDays}`} onChange={(v) => setDays(Number(v) as AdminStatsDays)} options={ADMIN_STATS_DAYS.map((n) => ({ value: String(n) as `${AdminStatsDays}`, label: `${n}일` }))} />
+      </div>
+      {credits.isLoading && <Spinner />}
+      {credits.isError && <ErrorState title="질문권 집계를 불러오지 못했어요" body={credits.error.message} onRetry={() => void credits.refetch()} />}
+      {credits.data && <Credits data={credits.data} />}
+    </>
+  );
+}

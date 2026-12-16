@@ -12,7 +12,7 @@ import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { INQUIRY_RETENTION_YEARS, INQUIRY_TYPE_LABEL, type AdminDailyStatDto, type AdminStatsDays, type AdminStatsDto, type InquiryType, type OrderDto } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import type { Db } from '../../db/client.js';
-import { attendance, chatMessages, dailyFreeChats, emailVerifications, inquiries, loginFailures, opsCounters, orders, reports, tarotReadings, users, webhookEvents } from '../../db/schema.js';
+import { attendance, chatMessages, cronRuns, dailyFreeChats, emailVerifications, inquiries, loginFailures, opsCounters, orders, reports, tarotReadings, users, webhookEvents } from '../../db/schema.js';
 import { background, createOpsAlert } from '../../lib/alert.js';
 import { safeErrorText } from '../../lib/log.js';
 import { REQUEST_CLAIM_PROVIDER } from '../../lib/requestClaim.js';
@@ -46,6 +46,8 @@ export const ATTENDANCE_RETENTION_MS = 40 * DAY;
 export const DAILY_FREE_CHAT_RETENTION_MS = 7 * DAY;
 /** 처리를 마친 문의 보관 기간 — 마지막으로 바뀐 때부터 3년(전자상거래법의 소비자 불만·분쟁 처리 기록). 답변 대기 문의는 지우지 않는다 */
 export const INQUIRY_RETENTION_MS = INQUIRY_RETENTION_YEARS * 365 * DAY;
+/** 예약 실행 기록(cron_runs) 보관 기간 — 운영 상태 화면은 30일까지만 본다 */
+export const CRON_RUN_RETENTION_MS = 90 * DAY;
 /** 웹훅 서명 실패를 기록하는 최소 간격(같은 isolate 기준) */
 const WEBHOOK_REJECT_RECORD_GAP_MS = 10_000;
 const lastWebhookReject = new Map<string, number>();
@@ -57,7 +59,7 @@ const AI_PRICES: [prefix: string, input: number, output: number][] = [
   ['claude-opus-5-5', 4, 20],
 ];
 /** 비용을 원으로 어림할 때 쓰는 환율 */
-const USD_KRW = 1450;
+export const USD_KRW = 1450;
 
 const PROVIDER_LABELS: Record<string, string> = {
   guest: '게스트',
@@ -96,7 +98,7 @@ export interface AiUsage {
 
 export const kstDate = (t: number) => new Date(t + KST_OFFSET).toISOString().slice(0, 10);
 /** KST 날짜(YYYY-MM-DD) 하루의 시작 시각(epoch ms) */
-const kstDayStart = (date: string) => Date.parse(`${date}T00:00:00Z`) - KST_OFFSET;
+export const kstDayStart = (date: string) => Date.parse(`${date}T00:00:00Z`) - KST_OFFSET;
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 const tokens = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : String(n));
 const hhmm = (t: number) => new Date(t + KST_OFFSET).toISOString().slice(11, 16);
@@ -118,7 +120,7 @@ export const routeOf = (path: string) =>
  * 하루 집계의 모델별 토큰(ai.model.<모델>.<in|out|cw|cr|calls>)으로 AI 호출 수·토큰·예상 비용(달러)을 낸다.
  * 단가를 모르는 모델은 비용에서 빼고 unpriced 로 알린다
  */
-function aiCostOf(keys: Iterable<string>, get: (k: string) => number) {
+export function aiCostOf(keys: Iterable<string>, get: (k: string) => number) {
   const models = [...new Set([...keys].filter((k) => k.startsWith('ai.model.')).map((k) => k.slice('ai.model.'.length, k.lastIndexOf('.'))))];
   let usd = 0;
   let unpriced = false;
@@ -520,7 +522,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
     /**
      * 오래된 기록 지우기(매일 08:00 KST) — 하루 집계 40일, 요청 ID 선점 2일, 광고 보상 기록 30일, 결제 웹훅·스토어 알림 기록 180일,
      * 지난 로그인 실패 집계(1일), 가입 이메일 인증(인증번호·가입용 토큰이 모두 만료되고 하루 지난 행), 출석 기록 40일(연속 판단에는 어제 행만 쓴다),
-     * 예전 '오늘의 무료 질문' 기록 7일(2026-12-15 부터 새로 쌓이지 않는다), 처리를 마친 문의 3년(마지막으로 바뀐 때부터).
+     * 예전 '오늘의 무료 질문' 기록 7일(2026-12-15 부터 새로 쌓이지 않는다), 처리를 마친 문의 3년(마지막으로 바뀐 때부터), 예약 실행 기록 90일.
      * 개인정보가 담길 수 있는 기록이 끝없이 쌓이지 않게 한다
      */
     async cleanup() {
@@ -538,6 +540,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
         db.delete(attendance).where(lt(attendance.date, kstDate(t - ATTENDANCE_RETENTION_MS))),
         db.delete(dailyFreeChats).where(lt(dailyFreeChats.date, kstDate(t - DAILY_FREE_CHAT_RETENTION_MS))),
         db.delete(inquiries).where(and(inArray(inquiries.status, ['answered', 'closed']), lt(inquiries.updatedAt, t - INQUIRY_RETENTION_MS))),
+        db.delete(cronRuns).where(lt(cronRuns.startedAt, t - CRON_RUN_RETENTION_MS)),
       ]);
     },
   };

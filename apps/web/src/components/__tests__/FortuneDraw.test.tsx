@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 describe('FortuneDraw', () => {
-  it('운세 카드 아래에 가장 좋은 분야를 맡는 상담사 방으로 가는 링크가 있다(질문은 보내지 않는다)', async () => {
+  it('운세 카드 아래에 상담사 넷(말투 유형)의 방으로 가는 링크가 있고, 가장 좋은 분야를 안내한다(질문은 보내지 않는다)', async () => {
     useSession.setState({ accessToken: 't', refreshToken: 'r', user: member });
     mocks.profiles.mockResolvedValue([profile]);
     mocks.dailyByProfile.mockResolvedValue({
@@ -78,18 +78,24 @@ describe('FortuneDraw', () => {
     renderDraw();
     fireEvent.click(drawButton());
     const card = await screen.findByRole('article');
-    expect(within(card).getByRole('link', { name: '도에게 이 운세로 상담하기' })).toHaveAttribute('href', '/ask/do?from=today');
+    expect(within(card).getByText('오늘은 학업운이 가장 높아요. 말투가 맞는 상담사를 골라 이 운세를 이어서 물어보세요.')).toBeTruthy();
+    expect(within(card).getByRole('link', { name: '진에게 이 운세로 상담하기, 정리형' })).toHaveAttribute('href', '/ask/jin?from=today');
+    expect(within(card).getByRole('link', { name: '재에게 이 운세로 상담하기, 팩폭형' })).toHaveAttribute('href', '/ask/jae?from=today');
+    expect(within(card).getByRole('link', { name: '몽에게 이 운세로 상담하기, 감성형' })).toHaveAttribute('href', '/ask/mong?from=today');
+    expect(within(card).getByRole('link', { name: '도에게 이 운세로 상담하기, 분석형' })).toHaveAttribute('href', '/ask/do?from=today');
     expect(storage.getJSON<DrawRecord>(FORTUNE_DRAW_KEY)).toMatchObject({ field: 'study' });
   });
 
-  it('예전에 저장한 결과(분야 없음)는 진의 방으로 잇는다', async () => {
+  it('예전에 저장한 결과(분야 없음)는 분야 없이 안내하고 상담사 넷을 보여 준다', async () => {
     useSession.setState({ accessToken: 't', refreshToken: 'r', user: member });
     mocks.profiles.mockResolvedValue([profile]);
     mocks.dailyByProfile.mockResolvedValue(daily('하던 일에 속도가 붙기 쉬운 날이에요'));
     renderDraw();
     fireEvent.click(drawButton());
     const card = await screen.findByRole('article');
-    expect(within(card).getByRole('link', { name: '진에게 이 운세로 상담하기' })).toHaveAttribute('href', '/ask/jin?from=today');
+    expect(within(card).getByText('말투가 맞는 상담사를 골라 오늘의 운세를 이어서 물어보세요.')).toBeTruthy();
+    expect(card.querySelectorAll('[data-draw-counselor]')).toHaveLength(4);
+    expect(within(card).getByRole('link', { name: '진에게 이 운세로 상담하기, 정리형' })).toHaveAttribute('href', '/ask/jin?from=today');
   });
 
   it('사주가 없으면 안내를 띄우고, 누르면 사주 입력 팝업이 열린다 — 서버를 부르지 않는다', async () => {

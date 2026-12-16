@@ -32,7 +32,7 @@ export interface DrawRecord {
   headline: string;
   lucky: { number: number; color: string; item: string };
   shareText: string;
-  /** 총운을 뺀 분야 가운데 점수가 가장 높은 분야 — '이 운세로 상담하기'의 상담사를 고른다. 예전에 저장한 결과에는 없다(그때는 진) */
+  /** 총운을 뺀 분야 가운데 점수가 가장 높은 분야 — '이 운세로 상담하기' 안내 문장에 쓴다. 예전에 저장한 결과에는 없다(그때는 분야 없는 안내) */
   field?: GreetingCategory | null;
 }
 

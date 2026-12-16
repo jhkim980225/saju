@@ -1,8 +1,9 @@
 /**
  * AI 상담(/ask 상담사 목록, /ask/:counselor 대화방)의 순수 도우미 — 날짜·시각 표시(KST), 맞춤 정보 저장,
- * 오늘의 운세에서 가장 좋은 분야와 그 분야의 상담사 고르기, 상담사 이름 뒤 조사.
+ * 오늘의 운세에서 가장 좋은 분야 고르기, 상담사 이름 뒤 조사.
+ * 상담사는 말투 유형으로 나뉘고 모두 모든 분야를 받으므로, 분야로 상담사를 고르지 않는다(2026-12-16).
  */
-import { CHAT_CONTEXT_OPTIONS, CHAT_COUNSELORS, COUNSELOR_PERSONAS, counselorForField, type ChatContextDto, type ChatCounselor, type DailyFortuneDto } from '@saju/shared';
+import { CHAT_CONTEXT_OPTIONS, CHAT_COUNSELORS, COUNSELOR_PERSONAS, type ChatContextDto, type ChatCounselor, type ChatSource, type DailyFortuneDto } from '@saju/shared';
 import { STORAGE_KEYS, storage } from './storage';
 
 const WEEKDAY_FULL = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
@@ -80,12 +81,6 @@ export function topCategory(daily: Pick<DailyFortuneDto, 'categories'> | undefin
   return best?.key ?? null;
 }
 
-/** 오늘의 운세에서 가장 좋은 분야와 그 분야를 맡는 상담사(분야가 없으면 진) — 오늘의 운세·운세 뽑기의 '이 운세로 상담하기' */
-export function fortuneCounselor(daily: Pick<DailyFortuneDto, 'categories'> | undefined | null): { field: GreetingCategory | null; counselor: ChatCounselor } {
-  const field = topCategory(daily);
-  return { field, counselor: counselorForField(field) };
-}
-
 /** 주소의 상담사 키가 맞는지 */
 export function isChatCounselor(key: string | undefined): key is ChatCounselor {
   return Boolean(key) && (CHAT_COUNSELORS as readonly string[]).includes(key!);
@@ -95,6 +90,12 @@ export function isChatCounselor(key: string | undefined): key is ChatCounselor {
 export function counselorPath(counselor: ChatCounselor, opts: { fromToday?: boolean } = {}): string {
   return `/ask/${counselor}${opts.fromToday ? '?from=today' : ''}`;
 }
+
+/**
+ * 대화방 링크의 state — 들어온 경로(질문에 실어 보내 관리자 상담 화면이 센다). 상담사 목록은 'list', 운세 뽑기는 'draw'.
+ * 오늘의 운세 카드는 state 없이 ?from=today 로 온다(운세 뽑기 링크도 ?from=today 라 state 가 먼저다)
+ */
+export type RoomEntry = { from: Exclude<ChatSource, 'today'> };
 
 /** 마지막 글자에 받침이 있는가(한글이 아니면 없음으로 본다) */
 export function hasBatchim(word: string): boolean {

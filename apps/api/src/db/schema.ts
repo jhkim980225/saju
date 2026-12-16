@@ -388,9 +388,19 @@ export const chatMessages = sqliteTable(
     counselor: text('counselor').notNull().default('jin'),
     role: text('role').notNull(),
     content: text('content').notNull(),
+    /**
+     * 사용자 질문 줄에만 — 대화방에 들어온 경로(CHAT_SOURCES: list·today·draw). 화면이 모르면 null(마이그레이션 0018 전 기록도 null).
+     * 관리자 상담 화면(/admin/counseling)이 개수만 센다
+     */
+    source: text('source'),
+    /**
+     * 상담사 답 줄에만 — 답의 종류(CHAT_REPLY_KINDS: ai·rule·filtered·crisis). 0018 전의 답은 null('기록 전'으로 센다)
+     */
+    replyKind: text('reply_kind'),
     createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
   },
-  (t) => [index('chat_messages_room_idx').on(t.userId, t.profileId, t.counselor)],
+  // created_at 은 관리자 상담 집계가 기간으로 읽는다
+  (t) => [index('chat_messages_room_idx').on(t.userId, t.profileId, t.counselor), index('chat_messages_created_idx').on(t.createdAt)],
 );
 
 export const tarotReadings = sqliteTable(
@@ -514,6 +524,65 @@ export const opsCounters = sqliteTable('ops_counters', {
   note: text('note'),
   updatedAt: integer('updated_at').notNull(),
 });
+
+/**
+ * 예약 실행 기록(worker.ts 의 run, modules/adminOps) — 예약 작업 하나가 실행될 때마다 한 행.
+ * 관리자 운영 상태 화면(/admin/ops)이 일마다 마지막 실행·실패 수·지연을 본다.
+ * error 에는 오류 이름과 짧은 메시지만(200자) 넣고 개인정보·질문 내용은 넣지 않는다. 90일 지난 행은 ops.cleanup 이 지운다
+ */
+export const cronRuns = sqliteTable(
+  'cron_runs',
+  {
+    id: text('id').primaryKey(),
+    /** 작업 이름(예: '매일 저녁 질문권') — modules/adminOps/service.ts CRON_JOBS */
+    name: text('name').notNull(),
+    startedAt: integer('started_at').notNull(),
+    finishedAt: integer('finished_at').notNull(),
+    /** 1 성공, 0 실패 */
+    ok: integer('ok').notNull(),
+    error: text('error'),
+  },
+  (t) => [index('cron_runs_name_idx').on(t.name, t.startedAt), index('cron_runs_started_idx').on(t.startedAt)],
+);
+
+/**
+ * 상담사별 설정(modules/adminPersonas) — 관리자가 /admin/personas 에서 바꾼다. 행이 없는 상담사는 기본값(목록에 보임)이다.
+ * 진(기본 상담사)은 끌 수 없다
+ */
+export const counselorSettings = sqliteTable('counselor_settings', {
+  /** 상담사 키(CHAT_COUNSELORS) */
+  counselor: text('counselor').primaryKey(),
+  /** 1 목록에 보임, 0 숨김(숨긴 상담사에게는 새 질문을 받지 않고 지난 대화는 볼 수 있다) */
+  visible: integer('visible', { mode: 'boolean' }).notNull().default(true),
+  updatedAt: integer('updated_at').notNull(),
+  /** 바꾼 관리자 사용자 ID — 관리자 토큰(x-admin-token)으로 바꿨으면 null */
+  updatedBy: text('updated_by'),
+});
+
+/**
+ * 상담사 말투 점검 기록(modules/adminPersonas) — 관리자가 /admin/personas 에서 '말투 점검 실행'을 누를 때마다 한 행.
+ * 고정된 예시 질문 다섯 개와 예시 사주(실제 사용자 정보 아님)로 받은 답과 자동 판정만 담는다.
+ * status='running' 행은 같은 상담사의 점검을 동시에 두 번 돌리지 못하게 막는 잠금이기도 하다(PERSONA_EVAL_LOCK_MS 가 지나면 끝난 것으로 본다)
+ */
+export const personaEvals = sqliteTable(
+  'persona_evals',
+  {
+    id: text('id').primaryKey(),
+    counselor: text('counselor').notNull(),
+    model: text('model').notNull(),
+    /** running | done | failed */
+    status: text('status').notNull(),
+    ranAt: integer('ran_at').notNull(),
+    finishedAt: integer('finished_at'),
+    /** 실행한 관리자 사용자 ID — 관리자 토큰으로 실행했으면 null */
+    adminId: text('admin_id'),
+    /** 판정 요약(PersonaEvalSummary) — 끝난 뒤에 적는다 */
+    summary: text('summary', { mode: 'json' }).$type<unknown>(),
+    /** 질문과 답 전문·답마다의 판정(AdminPersonaEvalAnswerDto[]) */
+    answers: text('answers', { mode: 'json' }).$type<unknown>(),
+  },
+  (t) => [index('persona_evals_counselor_idx').on(t.counselor, t.ranAt), index('persona_evals_ran_idx').on(t.ranAt)],
+);
 
 /**
  * 원자적 쓰기 묶음의 전제 확인용(db/atomic.ts) — 행은 쌓이지 않는다.

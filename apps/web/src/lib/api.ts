@@ -83,6 +83,8 @@ import type {
   InquirySummaryDto,
 } from '@saju/shared';
 import type { DreamInterpretDto, DreamInterpretationDto } from '@saju/shared/dream';
+import type { AdminContentDto } from '@saju/shared';
+import type { AdminCounselingDto, AdminPersonaDto, AdminPersonaEvalDetailDto, AdminPersonasDto, ChatCounselorsDto, ChatSource } from '@saju/shared';
 import { API_BASE } from './config';
 import { t } from './copy';
 import { IS_TOSS } from './platform';
@@ -263,12 +265,15 @@ export const api = {
   chatRooms: (profileId: string) => get<ChatRoomDto[]>(`/chat/rooms?profileId=${encodeURIComponent(profileId)}`, 'required'),
   /**
    * requestId 는 보낼 때마다 새로 만든다 — 같은 요청이 두 번 도착해도 서버가 질문권을 한 번만 차감한다.
-   * counselor: 답할 상담사. context: 대화방에서 받은 맞춤 정보(선택). 답한 칸이 없으면 보내지 않는다
+   * counselor: 답할 상담사. context: 대화방에서 받은 맞춤 정보(선택). 답한 칸이 없으면 보내지 않는다.
+   * source: 대화방에 들어온 경로(상담사 목록·오늘의 운세·운세 뽑기) — 화면이 알 때만 보낸다(관리자 상담 화면이 센다)
    */
-  chatSend: (body: { profileId: string; counselor: ChatCounselor; message: string; requestId: string; context?: ChatContextDto }) => {
-    const { context, ...rest } = body;
-    return post<ChatReplyDto>('/chat', { ...rest, ...(context && Object.keys(context).length > 0 ? { context } : {}) }, 'required');
+  chatSend: (body: { profileId: string; counselor: ChatCounselor; message: string; requestId: string; context?: ChatContextDto; source?: ChatSource }) => {
+    const { context, source, ...rest } = body;
+    return post<ChatReplyDto>('/chat', { ...rest, ...(context && Object.keys(context).length > 0 ? { context } : {}), ...(source ? { source } : {}) }, 'required');
   },
+  /** 목록에 보이는 상담사(공개) — 관리자가 숨긴 상담사는 빠진다 */
+  chatCounselors: () => get<ChatCounselorsDto>('/chat/counselors', 'none'),
   /** 이 프로필로 한 상담사와 나눈 대화만 지운다(다른 상담사의 방은 그대로) */
   chatClear: (profileId: string, counselor: ChatCounselor) =>
     request<void>('DELETE', `/chat?profileId=${encodeURIComponent(profileId)}&counselor=${counselor}`, { auth: 'required' }),
@@ -290,6 +295,9 @@ export const api = {
   orders: () => get<OrderDto[]>('/orders', 'required'),
   /** 관리자 통계(관리자 계정만) */
   adminStats: (days: AdminStatsDays) => get<AdminStatsDto>(`/admin/stats?days=${days}`, 'required'),
+  adminOps: (days: AdminStatsDays) => get<import('@saju/shared').AdminOpsDto>(`/admin/ops?days=${days}`, 'required'),
+  adminTodo: () => get<import('@saju/shared').AdminTodoDto>('/admin/todo', 'required'),
+  adminCredits: (days: AdminStatsDays) => get<import('@saju/shared').AdminCreditsDto>(`/admin/credits?days=${days}`, 'required'),
   adminUsers: (q: { q?: string; kind: AdminUserKind; page: number }) => get<AdminUserListDto>(`/admin/users?${new URLSearchParams({ ...(q.q ? { q: q.q } : {}), kind: q.kind, page: String(q.page) })}`, 'required'),
   adminUser: (id: string) => get<AdminUserDetailDto>(`/admin/users/${encodeURIComponent(id)}`, 'required'),
   adminOrders: (q: { q?: string; status: AdminOrderStatusFilter; page: number }) => get<AdminOrderListDto>(`/admin/orders?${new URLSearchParams({ ...(q.q ? { q: q.q } : {}), status: q.status, page: String(q.page) })}`, 'required'),
@@ -332,6 +340,13 @@ export const api = {
     get<AdminInquiryListDto>(`/admin/inquiries?${new URLSearchParams({ ...(q.q ? { q: q.q } : {}), type: q.type, status: q.status, page: String(q.page) })}`, 'required'),
   adminInquiry: (id: string) => get<AdminInquiryDetailDto>(`/admin/inquiries/${encodeURIComponent(id)}`, 'required'),
   adminUpdateInquiry: (id: string, dto: AdminInquiryUpdateDto) => request<AdminInquiryDetailDto>('PATCH', `/admin/inquiries/${encodeURIComponent(id)}`, { body: dto, auth: 'required' }),
+  adminContent: () => get<AdminContentDto>('/admin/content', 'required'),
+  adminCounseling: (days: AdminStatsDays) => get<AdminCounselingDto>(`/admin/counseling?days=${days}`, 'required'),
+  adminPersonas: () => get<AdminPersonasDto>('/admin/personas', 'required'),
+  adminSetPersonaVisible: (counselor: ChatCounselor, visible: boolean) => request<AdminPersonaDto>('PATCH', `/admin/personas/${counselor}`, { body: { visible }, auth: 'required' }),
+  /** 말투 점검 — 실제 모델을 예시 질문 수만큼 부른다(비용이 든다) */
+  adminRunPersonaEval: (counselor: ChatCounselor) => post<AdminPersonaEvalDetailDto>(`/admin/personas/${counselor}/eval`, {}, 'required'),
+  adminPersonaEval: (counselor: ChatCounselor, id: string) => get<AdminPersonaEvalDetailDto>(`/admin/personas/${counselor}/evals/${encodeURIComponent(id)}`, 'required'),
 
   /** 오늘(KST) 출석 — 같은 날 여러 번 불러도 한 번만 기록·지급한다 */
   attendanceCheck: () => post<AttendanceDto>('/attendance/check', {}, 'required'),

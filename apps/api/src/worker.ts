@@ -13,6 +13,8 @@ import { ensureCatalog } from './db/seed.js';
 import { runDailyPush } from './jobs/dailyPush.js';
 import { runDailyTicket } from './jobs/dailyTicket.js';
 import type { BackgroundJob } from './modules/reports/service.js';
+import type { CronJobName } from '@saju/shared';
+import type { Services } from './services.js';
 
 export interface Env {
   DB: D1Database;
@@ -58,13 +60,12 @@ const DAILY_CRON = '0 23 * * *';
 /** 매일 20:00 KST(11:00 UTC) 예약 실행 — 회원에게 무상 질문권 1회(jobs/dailyTicket.ts). wrangler.jsonc triggers.crons 와 같은 글이어야 한다 */
 const EVENING_TICKET_CRON = '0 11 * * *';
 
-/** 예약 작업 하나 — 실패해도 다음 작업은 이어서 한다 */
-async function run(name: string, task: () => Promise<unknown>) {
-  try {
-    await task();
-  } catch (error) {
-    console.error(`[scheduled] ${name} 실패`, error instanceof Error ? error.message : String(error));
-  }
+/**
+ * 예약 작업 하나 — 실패해도 다음 작업은 이어서 한다(실패는 [scheduled] <이름> 실패 로그).
+ * 실행마다 예약 실행 기록(cron_runs) 한 줄을 남겨 관리자 운영 상태(/admin/ops)가 본다. 기록이 실패해도 예약 작업은 막지 않는다(modules/adminOps track)
+ */
+async function run(services: Services, name: CronJobName, task: () => Promise<unknown>) {
+  await services.adminOps.track(name, task);
 }
 
 /** 인스턴스(isolate)마다 한 번 조립한다 — env 는 인스턴스 안에서 같다 */
@@ -124,20 +125,20 @@ export default {
       async () => {
         // 매일 20:00 KST — 회원에게 무상 질문권 1회. 같은 날 다시 실행돼도 한 사람에게 하루 1회다(원장의 그날 지급 줄로 판정)
         if (controller.cron === EVENING_TICKET_CRON) {
-          await run('매일 저녁 질문권', () => runDailyTicket(services));
+          await run(services, '매일 저녁 질문권', () => runDailyTicket(services));
           return;
         }
         // 10분마다 — 결제 확인 지연, 끝난 묶음 창의 'N건 더' 알림. 23:00·11:00 UTC 에는 예약이 따로 함께 실행되므로 하루 작업 쪽에서는 하지 않는다
         if (controller.cron !== DAILY_CRON) {
-          await run('결제 확인 지연', () => services.ops.checkPendingPayments());
-          await run('묶음 알림 정리', () => services.ops.flushWindows());
+          await run(services, '결제 확인 지연', () => services.ops.checkPendingPayments());
+          await run(services, '묶음 알림 정리', () => services.ops.flushWindows());
           return;
         }
-        await run('운영 하루 요약', () => services.ops.sendDailySummary());
-        await run('운영 집계 정리', () => services.ops.cleanup());
-        if (config.features.push && config.DAILY_PUSH_ENABLED) await run('오늘의 운세 푸시', () => runDailyPush(services));
+        await run(services, '운영 하루 요약', () => services.ops.sendDailySummary());
+        await run(services, '운영 집계 정리', () => services.ops.cleanup());
+        if (config.features.push && config.DAILY_PUSH_ENABLED) await run(services, '오늘의 운세 푸시', () => runDailyPush(services));
         // 토스 인앱 결제에는 환불 알림이 없다 — 하루 한 번 최근 주문의 환불 여부를 다시 확인한다
-        if (services.tossIap.enabled()) await run('토스 환불 확인', async () => console.info('[toss] 환불 확인', await services.tossIap.syncRefunds()));
+        if (services.tossIap.enabled()) await run(services, '토스 환불 확인', async () => console.info('[toss] 환불 확인', await services.tossIap.syncRefunds()));
       },
     );
   },

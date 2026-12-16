@@ -177,6 +177,43 @@ function Stats({ data }: { data: AdminStatsDto }) {
   );
 }
 
+/** 2028 신년운세 마감 항목을 이 날수 안으로 들어오면 보인다 */
+const DEADLINE_SOON_DAYS = 90;
+
+/**
+ * 맨 위 '확인할 일' 줄(GET /admin/todo) — 답변 대기 문의, 환불 요청, 지연된 예약 실행, 2028 신년운세 상품 추가 마감.
+ * 모두 0 이고 마감이 90일 넘게 남았으면(또는 2028 상품이 이미 있으면) 숨긴다. 불러오지 못해도 대시보드는 그대로 둔다
+ */
+function TodoBar() {
+  const todo = useQuery({ queryKey: qk.adminTodo, queryFn: () => api.adminTodo(), staleTime: 30_000 });
+  const t = todo.data;
+  if (!t) return null;
+  const left = t.daysToNewYearDeadline;
+  const deadlineSoon = left !== null && left <= DEADLINE_SOON_DAYS;
+  if (t.openInquiries === 0 && t.refundRequests === 0 && t.delayedCronJobs === 0 && !deadlineSoon) return null;
+  const item = (n: number) => cx('font-semibold underline-offset-2 hover:underline', n > 0 ? 'text-danger' : 'text-ink-2');
+  return (
+    <section aria-label="확인할 일" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface px-4 py-3 text-sm">
+      <strong className="text-ink">확인할 일</strong>
+      <Link to="/admin/inquiries?status=open" className={item(t.openInquiries)}>
+        답변 대기 문의 {num(t.openInquiries)}건
+      </Link>
+      <Link to="/admin/orders?status=refund_requested" className={item(t.refundRequests)}>
+        환불 요청 {num(t.refundRequests)}건
+      </Link>
+      <Link to="/admin/ops" className={item(t.delayedCronJobs)}>
+        지연된 예약 실행 {num(t.delayedCronJobs)}개
+      </Link>
+      {deadlineSoon && (
+        <span className="font-semibold text-gold">{left! >= 0 ? `2028 신년운세 상품 추가 마감(${t.newYearDeadline})까지 ${num(left!)}일` : `2028 신년운세 상품 추가 마감(${t.newYearDeadline})이 ${num(-left!)}일 지났어요`}</span>
+      )}
+      <Link to="/admin/ops" className="ml-auto text-xs font-semibold text-ink-2 hover:text-ink">
+        운영 상태 보기
+      </Link>
+    </section>
+  );
+}
+
 export function AdminDashboardPage() {
   const [days, setDays] = useState<AdminStatsDays>(7);
   const stats = useQuery({ queryKey: qk.adminStats(days), queryFn: () => api.adminStats(days), staleTime: 30_000 });
@@ -197,6 +234,7 @@ export function AdminDashboardPage() {
       <div className="mb-4 w-56">
         <Segmented name="admin-days" value={String(days) as `${AdminStatsDays}`} onChange={(v) => setDays(Number(v) as AdminStatsDays)} options={ADMIN_STATS_DAYS.map((n) => ({ value: String(n) as `${AdminStatsDays}`, label: `${n}일` }))} />
       </div>
+      <TodoBar />
       {stats.isLoading && <Spinner />}
       {stats.isError && <ErrorState title="통계를 불러오지 못했어요" body={stats.error.message} onRetry={() => void stats.refetch()} />}
       {stats.data && <Stats data={stats.data} />}

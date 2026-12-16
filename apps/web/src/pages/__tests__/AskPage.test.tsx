@@ -1,6 +1,6 @@
 /**
  * 물어보기 — 상담사 목록(/ask)과 상담사별 대화방(/ask/:counselor).
- * 목록: 상담사 네 줄(진·재·몽·도, 사진·이름·'AI 상담사'·분야·마지막 메시지 또는 한 줄 소개), 질문권 알약과 매일 저녁 질문권 안내.
+ * 목록: 상담사 네 줄(진·재·몽·도, 사진·이름·'AI 상담사'·말투 유형·마지막 메시지 또는 한 줄 소개), 질문권 알약과 매일 저녁 질문권 안내.
  * 대화방: 잘못된 상담사 키는 목록으로, 먼저 건네는 인사(오늘의 운세에서 가장 좋은 분야를 상담사 말투로), 입력창 아래 안내의 받침,
  * 맞춤 질문 카드(프로필마다 저장해 상담사들이 함께 씀·질문할 때 context 로 전송), 전송에 상담사가 실리는지, 그 방만 지우기,
  * 오늘의 운세에서 들어오면 첫 추천 질문이 오늘의 운세를 더 묻는 질문인지, 질문권이 모자랄 때 결제 시트가 열리는지 본다.
@@ -20,6 +20,7 @@ import { useSession } from '../../lib/session';
 import { STORAGE_KEYS, setStorageAdapter, storage } from '../../lib/storage';
 import { ApiError } from '../../lib/api';
 import { AskPage, AskRoomPage, suggestionList } from '../AskPage';
+import ko from '../../i18n/ko.json';
 
 const m = vi.hoisted(() => ({
   config: vi.fn(),
@@ -108,7 +109,7 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('물어보기 상담사 목록', () => {
-  it('상담사 네 줄 — 사진·이름·AI 상담사·분야, 대화가 있으면 마지막 메시지와 시각, 없으면 한 줄 소개', async () => {
+  it('상담사 네 줄 — 사진·이름·AI 상담사·말투 유형, 대화가 있으면 마지막 메시지와 시각, 없으면 한 줄 소개', async () => {
     const at = new Date().toISOString();
     m.chatRooms.mockResolvedValue([
       { counselor: 'jin', lastMessage: '지금은 준비하는 시기입니다.', lastAt: at },
@@ -124,7 +125,7 @@ describe('물어보기 상담사 목록', () => {
       const p = COUNSELOR_PERSONAS[c];
       expect(within(rows[i]!).getByText(p.name, { exact: true })).toBeInTheDocument();
       expect(within(rows[i]!).getByText('AI 상담사')).toBeInTheDocument();
-      expect(within(rows[i]!).getByText(p.specialty)).toBeInTheDocument();
+      expect(within(rows[i]!).getByText(`${p.style} · ${p.styleNote}`)).toBeInTheDocument();
       // 사진(그림이 없으면 달 아이콘)은 장식이다
       expect(rows[i]!.querySelector(`[data-counselor="${c}"]`)).toHaveAttribute('aria-hidden');
     }
@@ -132,8 +133,8 @@ describe('물어보기 상담사 목록', () => {
     expect(await within(rows[0]!).findByText('지금은 준비하는 시기입니다.')).toBeInTheDocument();
     expect(within(rows[0]!).getByText(timeLabel(at))).toBeInTheDocument();
     expect(within(rows[1]!).getByText(COUNSELOR_PERSONAS.jae.tagline)).toBeInTheDocument();
-    expect(rows[0]).toHaveAccessibleName(`진, AI 상담사, ${COUNSELOR_PERSONAS.jin.specialty}. ${timeLabel(at)}, 지금은 준비하는 시기입니다.`);
-    expect(rows[1]).toHaveAccessibleName(`재, AI 상담사, ${COUNSELOR_PERSONAS.jae.specialty}. ${COUNSELOR_PERSONAS.jae.tagline}`);
+    expect(rows[0]).toHaveAccessibleName(`진, AI 상담사, 정리형, ${COUNSELOR_PERSONAS.jin.styleNote}. ${timeLabel(at)}, 지금은 준비하는 시기입니다.`);
+    expect(rows[1]).toHaveAccessibleName(`재, AI 상담사, 팩폭형, ${COUNSELOR_PERSONAS.jae.styleNote}. ${COUNSELOR_PERSONAS.jae.tagline}`);
     expect(m.chatRooms).toHaveBeenCalledWith('p1');
     expect(container.querySelectorAll('[data-counselor-row]')).toHaveLength(4);
   });
@@ -195,7 +196,7 @@ describe('상담사 대화방', () => {
     skipQuiz();
     renderAt('/ask/jin');
     expect(await screen.findByRole('heading', { name: '진' })).toBeInTheDocument();
-    expect(screen.getByText(`AI 상담사 · ${COUNSELOR_PERSONAS.jin.specialty}`)).toBeInTheDocument();
+    expect(screen.getByText('AI 상담사 · 정리형')).toBeInTheDocument();
     expect(await screen.findByText('서윤님, 결론부터 말씀드리겠습니다. 오늘의 운세에서는 직장·사업운이 가장 좋습니다. 미뤄 둔 일이 있으시면 순서를 정리해 드리겠습니다.')).toBeInTheDocument();
     expect(screen.getByRole('separator', { name: dateDividerLabel(todayKst().iso) })).toBeInTheDocument();
     expect(m.dailyByProfile).toHaveBeenCalledWith('p1', todayKst().iso);
@@ -206,14 +207,15 @@ describe('상담사 대화방', () => {
   });
 
   it.each([
-    ['jae', '서윤님, 오늘은 직장·사업운이 제일 좋아. 미뤄 둔 일이 있으면 순서부터 정하자. 뭐부터 할지 물어봐.', '재는'],
-    ['mong', '서윤님, 오늘은 직장·사업운이 가장 좋아요. 음, 그래도 일이 많아 지쳐 있다면… 쉬는 방법부터 같이 찾아봐요.', '몽은'],
-    ['do', '서윤님, 오늘 가장 좋은 분야는 직장·사업운이에요. 그렇다면 진로나 이직처럼 고르기 어려운 일을 정리해 보죠.', '도는'],
-  ] as const)('%s — 상담사 말투의 인사, 머리말·말풍선 이름, 입력창 아래 안내의 받침', async (c, greeting, subject) => {
+    ['jae', '서윤님, 오늘은 직장·사업운이 제일 좋아. 미뤄 둔 일이 있으면 오늘 손대는 게 맞아. 뭐가 막혀 있는지 말하면 바로 짚어 줄게.', '재는', '팩폭형'],
+    ['mong', '서윤님, 오늘은 직장·사업운이 가장 좋아요. 음, 그래도 일 때문에 지쳐 있다면… 그 마음부터 같이 살펴봐요.', '몽은', '감성형'],
+    ['do', '서윤님, 오늘 가장 좋은 분야는 직장·사업운이에요. 그렇다면 이직이나 새 일처럼 고르기 어려운 일을 장단점으로 나눠 보죠.', '도는', '분석형'],
+  ] as const)('%s — 상담사 말투의 인사, 머리말의 말투 유형·말풍선 이름, 입력창 아래 안내의 받침', async (c, greeting, subject, style) => {
     skipQuiz();
     renderAt(`/ask/${c}`);
     const name = COUNSELOR_PERSONAS[c].name;
     expect(await screen.findByRole('heading', { name })).toBeInTheDocument();
+    expect(screen.getByText(`AI 상담사 · ${style}`)).toBeInTheDocument();
     const hello = await screen.findByText(greeting);
     expect(hello.closest('li')!.querySelector(`[data-counselor="${c}"]`)).not.toBeNull();
     expect(screen.getByText(`${subject} AI 상담사예요. 중요한 결정은 한 번 더 확인해 주세요.`)).toBeInTheDocument();
@@ -260,7 +262,7 @@ describe('상담사 대화방', () => {
     expect(STORAGE_KEYS.chatContext).toBe('yd.chatContext');
     expect(JSON.parse(storage.get(STORAGE_KEYS.chatContext)!).p1).toEqual({ love: 'dating', work: 'private', focus: 'money', done: true });
 
-    // 가장 궁금한 것(돈·재물)의 분야별 추천 질문이 추천 질문 맨 앞에 온다(진은 모든 분야를 본다)
+    // 가장 궁금한 것(돈·재물)의 분야별 추천 질문이 추천 질문 맨 앞에 온다(상담사 넷 모두 모든 분야를 받는다)
     const chips = within(screen.getByRole('group', { name: '이런 걸 물어볼 수 있어요' })).getAllByRole('button');
     expect(chips[0]).toHaveTextContent('올해 돈 관리에서 주의할 점은 무엇일까요?');
     await user.click(chips[0]!);
@@ -277,7 +279,7 @@ describe('상담사 대화방', () => {
     renderAt('/ask/jin');
     await screen.findByRole('heading', { name: '진' });
     expect(screen.queryByRole('region', { name: /맞춤 질문/ })).toBeNull();
-    // 연애·관계는 진이 받는다 — 가장 궁금한 것으로 연애를 고른 사람에게는 연애 질문이 앞에 온다
+    // 가장 궁금한 것으로 연애를 고른 사람에게는 연애 질문이 앞에 온다
     const chips = within(screen.getByRole('group', { name: '이런 걸 물어볼 수 있어요' })).getAllByRole('button');
     expect(chips[0]).toHaveTextContent('지금 만나는 사람과 잘 맞는지 궁금해요');
     await user.type(screen.getByRole('textbox', { name: '어떤 고민이든 편하게 적어 주세요' }), '요즘 서운해요{Enter}');
@@ -319,18 +321,21 @@ describe('상담사 대화방', () => {
     expect(m.chatSend).not.toHaveBeenCalled();
   });
 
-  it('추천 질문 순서 — 상담사의 분야 질문이 앞에 오고, 진 방에만 일반 질문이 붙는다', () => {
-    expect(suggestionList('jae', 'money')[0]).toBe('올해 돈 관리에서 주의할 점은 무엇일까요?');
-    // 재의 분야가 아닌 '가장 궁금한 것'(연애)은 앞에 오지 않는다
-    expect(suggestionList('jae', 'love')[0]).toBe('올해 돈 관리에서 주의할 점은 무엇일까요?');
-    expect(suggestionList('jae', 'love')).not.toContain('결혼하기 좋은 시기는 언제일까요?');
-    expect(suggestionList('mong', undefined)[0]).toBe('요즘 쉽게 지치는데 사주로 보면 이유가 있을까요?');
-    expect(suggestionList('do', undefined, '오늘의 학업운을 더 자세히 알고 싶어요')[0]).toBe('오늘의 학업운을 더 자세히 알고 싶어요');
-    expect(suggestionList('jin', undefined)).toContain('나에게 맞는 일하는 방식은 무엇일까요?');
-    expect(suggestionList('mong', undefined)).not.toContain('나에게 맞는 일하는 방식은 무엇일까요?');
-    // 연애·관계는 진이 받는다 — 진의 질문에 연애·관계 질문이 있다
-    expect(suggestionList('jin', undefined)).toEqual(expect.arrayContaining(['지금 만나는 사람과의 관계는 어떤 시기에 있을까요?', '새로운 인연은 언제쯤 들어올까요?']));
-    expect(suggestionList('jin', 'love')[0]).toBe('지금 만나는 사람과 잘 맞는지 궁금해요');
+  it('추천 질문 순서 — 오늘의 운세 질문, 가장 궁금한 것의 분야 질문(어느 상담사든), 그 상담사의 말투가 드러나는 질문', () => {
+    // 상담사는 말투 유형으로 나뉘고 모두 모든 분야를 받는다 — 어느 방이든 '가장 궁금한 것' 분야의 질문이 앞에 온다
+    for (const c of COUNSELOR_ORDER) {
+      expect(suggestionList(c, 'love')[0], c).toBe('지금 만나는 사람과 잘 맞는지 궁금해요');
+      expect(suggestionList(c, 'money')[0], c).toBe('올해 돈 관리에서 주의할 점은 무엇일까요?');
+      expect(suggestionList(c, 'health')[0], c).toBe(Object.values(ko.ask.popular.health)[0]);
+    }
+    expect(suggestionList('do', 'love', '오늘의 학업운을 더 자세히 알고 싶어요')[0]).toBe('오늘의 학업운을 더 자세히 알고 싶어요');
+    // 맞춤 정보가 없거나 '말하고 싶지 않아요'면 그 상담사의 질문부터
+    expect(suggestionList('jae', undefined)[0]).toBe('내 사주에서 고쳐야 할 습관을 솔직하게 말해 주세요');
+    expect(suggestionList('mong', 'private')[0]).toBe('요즘 쉽게 지치는데 마음을 어떻게 추스르면 좋을까요?');
+    expect(suggestionList('do', undefined)[0]).toBe('이직할지 남을지 장단점을 비교해 주세요');
+    expect(suggestionList('jin', undefined)[0]).toBe('지금 나는 어떤 시기를 지나고 있는지 결론부터 알려 주세요');
+    // 상담사 질문은 방마다 다르다(말투 유형이 드러나는 질문)
+    for (const c of COUNSELOR_ORDER) expect(suggestionList(c, undefined)).toEqual(Object.values(ko.ask.counselorQuestions[c]));
   });
 
   it('질문권이 없어 402 가 오면 질문권 결제 시트를 연다 — 회원에게도 무료로 묻는 길이 없다', async () => {

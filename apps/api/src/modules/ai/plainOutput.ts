@@ -60,7 +60,8 @@ export interface PlainAllowance {
  * "사용자가 이름을 밝히지 않았으므로 이름 없이 말합니다. 상담사 도의 말투(해요체, 담백), 선택지 구조로 답합니다."였다.
  * 상담 답은 사용자를 이름으로 부르거나 주어를 빼므로 '사용자가'·'해요체'·'첫 두 문장' 같은 말이 나오지 않는다
  */
-export const META_LEAK_RE = /사용자(?:가|는|의|에게|를)\s|해요체|합쇼체|반말체|상담사 문단|상담사 [진재몽도]의 말투|첫 두 문장|이름 없이 말합니다|요약에 근거하|지시문|답을 짜는 순서/;
+export const META_LEAK_RE =
+  /사용자(?:가|는|의|에게|를)\s|사용자\s?(?:성별|이름)|사주 요약의|해요체|합쇼체|반말체|반말로 씁니다|(?:정리|팩폭|감성|분석)형(?:으로|답게)\s?(?:씁|답|말)|상담사 문단|상담사 [진재몽도]의 말투|첫 두 문장|첫 문장에서|이름 없이 말합니다|"[^"]{1,12}님"(?:으로|이라고) 부릅니다|요약에 근거하|지시문|답을 짜는 순서/;
 
 /** 천간·지지·오행 한자의 한글 독음 — 상담 답에서 문장을 빼기 전에 바꾼다 */
 const GANZHI_READING: Record<string, string> = {
@@ -158,7 +159,17 @@ function inspectParagraphs(paragraphs: string[], allow: PlainAllowance): { parag
     const para = (allow.readGanzhi ? readGanzhi(unparen, allowedHanja) : unparen).trim();
     if (para !== raw.trim()) rewritten = true;
     if (!para) continue;
-    const sentences = para.split(SENTENCE_SPLIT).filter((s) => s.trim());
+    let sentences = para.split(SENTENCE_SPLIT).filter((s) => s.trim());
+    if (allow.blockMeta) {
+      // 지시문이 새어 나온 문장(답을 짜는 생각)은 내용이 아니므로 빼고, 뺀 수도 '문장을 뺌' 비율에 넣지 않는다.
+      // 문단의 절반 이상이 그런 문장이면 남은 문장도 같은 생각의 일부로 보고 문단째 뺀다(2026-12-16 점검: 재의 답 첫 문단이 "사용자 성별은 남이고 … 반말 팩폭형으로 씁니다.")
+      const meta = sentences.filter((s) => META_LEAK_RE.test(s)).length;
+      if (meta > 0) {
+        rewritten = true;
+        sentences = meta * 2 >= sentences.length ? [] : sentences.filter((s) => !META_LEAK_RE.test(s));
+      }
+      if (!sentences.length) continue;
+    }
     const kept = sentences.filter((s) => !violates(s, allowedHanja, allowedTone, allowedYou, allow.blockNeo, allow.blockMeta));
     total += sentences.length;
     dropped += sentences.length - kept.length;

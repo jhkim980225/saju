@@ -26,6 +26,11 @@ const AdminUserDetailPage = lazyPage(() => import('./pages/admin/UserDetailPage'
 const AdminOrdersPage = lazyPage(() => import('./pages/admin/OrdersPage'), 'AdminOrdersPage');
 const AdminInquiriesPage = lazyPage(() => import('./pages/admin/InquiriesPage'), 'AdminInquiriesPage');
 const AdminInquiryDetailPage = lazyPage(() => import('./pages/admin/InquiriesPage'), 'AdminInquiryDetailPage');
+const AdminCounselingPage = lazyPage(() => import('./pages/admin/CounselingPage'), 'AdminCounselingPage');
+const AdminPersonasPage = lazyPage(() => import('./pages/admin/PersonasPage'), 'AdminPersonasPage');
+const AdminCreditsPage = lazyPage(() => import('./pages/admin/CreditsPage'), 'AdminCreditsPage');
+const AdminOpsPage = lazyPage(() => import('./pages/admin/OpsPage'), 'AdminOpsPage');
+const AdminContentPage = lazyPage(() => import('./pages/admin/ContentPage'), 'AdminContentPage');
 const SupportPage = lazyPage(() => import('./pages/SupportPage'), 'SupportPage');
 const SupportWritePage = lazyPage(() => import('./pages/SupportPage'), 'SupportWritePage');
 const SupportDetailPage = lazyPage(() => import('./pages/SupportPage'), 'SupportDetailPage');
@@ -167,6 +172,11 @@ export const routes = [
           { path: 'orders', element: <AdminOrdersPage /> },
           { path: 'inquiries', element: <AdminInquiriesPage /> },
           { path: 'inquiries/:id', element: <AdminInquiryDetailPage /> },
+          { path: 'counseling', element: <AdminCounselingPage /> },
+          { path: 'personas', element: <AdminPersonasPage /> },
+          { path: 'credits', element: <AdminCreditsPage /> },
+          { path: 'ops', element: <AdminOpsPage /> },
+          { path: 'content', element: <AdminContentPage /> },
         ],
       },
       { path: '/tarot/ask', element: <TarotAskPage /> },

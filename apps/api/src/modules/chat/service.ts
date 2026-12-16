@@ -16,12 +16,15 @@ import {
   CHAT_COUNSELORS,
   CRISIS_LINE,
   CRISIS_PATTERN,
+  COUNSELOR_PERSONAS,
   DEFAULT_CHAT_COUNSELOR,
   type ChatContextDto,
   type ChatCounselor,
   type ChatMessageDto,
   type ChatReplyDto,
+  type ChatReplyKind,
   type ChatRoomDto,
+  type ChatSource,
 } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import type { Db } from '../../db/client.js';
@@ -31,7 +34,7 @@ import { newId } from '../../lib/ids.js';
 import { createRequestClaims } from '../../lib/requestClaim.js';
 import { isAiFailure, isRefundableAiFailure, type AiService } from '../ai/service.js';
 import type { CommerceService } from '../commerce/service.js';
-import { EL_NAME, buildBasicReading, dayMasterContent, dayPillarContent, type ReadingAccess } from '../interpretation/reading.js';
+import { EL_NAME, buildBasicReading, dayMasterContent, dayPillarContent, josa, type ReadingAccess } from '../interpretation/reading.js';
 import type { ProfileService } from '../profiles/service.js';
 import { todayInSeoul } from '../saju/routes.js';
 
@@ -118,19 +121,19 @@ const RULE_VOICE: Record<ChatCounselor, { register: keyof typeof TODAY_ACTION; o
   },
   jae: {
     register: 'banmal',
-    open: '자, 정리해 보자. 사주에서 보이는 것부터 짚을게.',
+    open: '돌려 말하지 않을게. 사주에서 보이는 것부터 짚을게.',
     locked: (title) => `${title} 풀이는 전체 풀이를 열어야 볼 수 있어. 여기서는 공개된 타고난 성격 풀이로 답할게.`,
-    close: '오늘 바로 할 일은 하나야.',
+    close: '짚었으면 고칠 차례야. 오늘 바로 할 일은 하나야.',
   },
   mong: {
     register: 'haeyo',
-    open: '음, 천천히 같이 살펴볼게요.',
+    open: '음, 마음이 많이 쓰였겠어요. 사주에서 보이는 것부터 천천히 같이 살펴볼게요.',
     locked: (title) => `${title} 풀이는 전체 풀이를 열면 볼 수 있어요. 여기서는 공개된 타고난 성격 풀이를 바탕으로 답변드릴게요.`,
     close: '오늘은 이것 하나면 충분해요…',
   },
   do: {
     register: 'haeyo',
-    open: '그렇다면, 사주에서 보이는 기질을 기준으로 정리해 볼게요.',
+    open: '그렇다면, 사주에서 보이는 기질을 기준으로 장단점을 따져 볼게요.',
     locked: (title) => `${title} 풀이는 전체 풀이를 열면 볼 수 있어요. 여기서는 공개된 타고난 성격 풀이를 바탕으로 답변드릴게요.`,
     close: '오늘 확인할 일은 하나예요.',
   },};
@@ -186,7 +189,26 @@ const ROOM_PREVIEW_CHARS = 80;
 /** 저장된 상담사 값 → 상담사(알 수 없는 값은 진 — 열 기본값과 같다) */
 const counselorOf = (v: string): ChatCounselor => ((CHAT_COUNSELORS as readonly string[]).includes(v) ? (v as ChatCounselor) : DEFAULT_CHAT_COUNSELOR);
 
-export function createChatService(config: AppConfig, db: Db, profiles: ProfileService, commerce: CommerceService, ai: AiService, access: (userId: string, profileId: string) => Promise<ReadingAccess>) {
+/**
+ * 상담사 답의 종류(chat_messages.reply_kind, 관리자 상담 화면이 센다) — 위기 표현이 있는 질문의 답은 AI 답이든 규칙 기반 답이든 crisis,
+ * 그 밖에는 AI 답·문체 검사 탈락으로 대신한 규칙 답·그 밖의 규칙 답(AI 꺼짐·장애·거절)
+ */
+export function replyKindOf(message: string, result: unknown, aiAnswered: boolean): ChatReplyKind {
+  if (CRISIS_PATTERN.test(message)) return 'crisis';
+  if (aiAnswered) return 'ai';
+  return isAiFailure(result) && result.failed === 'filtered' ? 'filtered' : 'rule';
+}
+
+export function createChatService(
+  config: AppConfig,
+  db: Db,
+  profiles: ProfileService,
+  commerce: CommerceService,
+  ai: AiService,
+  access: (userId: string, profileId: string) => Promise<ReadingAccess>,
+  /** 상담사가 목록에 보이는지(관리자 설정, modules/adminPersonas) — 숨긴 상담사에게는 새 질문을 받지 않는다. 없으면 모두 보임 */
+  isVisible: (counselor: ChatCounselor) => Promise<boolean> = async () => true,
+) {
   const toDto = (m: typeof chatMessages.$inferSelect): ChatMessageDto => ({
     id: m.id,
     role: m.role === 'assistant' ? 'assistant' : 'user',
@@ -234,10 +256,16 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
      * 질문 보내기. requestId 가 있으면 같은 요청이 두 번 와도(응답 유실 뒤 재시도·두 번 누름) 한 번만 차감하고,
      * 두 번째 요청에는 처음 만든 답변을 그대로 돌려준다(처리 중이면 409)
      */
-    async send(userId: string, input: { profileId: string; counselor?: ChatCounselor; message: string; requestId?: string; context?: ChatContextDto }): Promise<ChatReplyDto> {
+    async send(userId: string, input: { profileId: string; counselor?: ChatCounselor; message: string; requestId?: string; context?: ChatContextDto; source?: ChatSource }): Promise<ChatReplyDto> {
       const profile = await profiles.getOwned(userId, input.profileId);
       const counselor = input.counselor ?? DEFAULT_CHAT_COUNSELOR;
-      if (!input.requestId) return this.answer(userId, profile, input.message, input.context, counselor);
+      // 관리자가 목록에서 숨긴 상담사 — 질문권을 쓰기 전에 거절한다(지난 대화는 history 로 계속 볼 수 있다)
+      if (!(await isVisible(counselor))) {
+        const name = COUNSELOR_PERSONAS[counselor].name;
+        throw conflict(`지금은 ${josa(name, '과', '와')} 새로 상담할 수 없어요. 다른 상담사를 골라 주세요.`, { reason: 'COUNSELOR_HIDDEN' });
+      }
+      const source = input.source ?? null;
+      if (!input.requestId) return this.answer(userId, profile, input.message, input.context, counselor, source);
       const claim = await claims.claim<ChatClaim>('chat', userId, input.requestId);
       if (!claim.claimed) {
         if (!claim.result) throw inProgress();
@@ -247,7 +275,7 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
         return { reply: toDto(reply), creditsLeft: await creditsLeftOf(userId), generator: claim.result.generator };
       }
       try {
-        const out = await this.answer(userId, profile, input.message, input.context, counselor);
+        const out = await this.answer(userId, profile, input.message, input.context, counselor, source);
         await claims.complete(claim.key, { replyId: out.reply.id, generator: out.generator } satisfies ChatClaim);
         return out;
       } catch (e) {
@@ -264,6 +292,8 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
       message: string,
       context?: ChatContextDto,
       counselor: ChatCounselor = DEFAULT_CHAT_COUNSELOR,
+      /** 들어온 경로 — 질문 줄에 남긴다(관리자 상담 화면이 개수만 센다) */
+      source: ChatSource | null = null,
     ): Promise<ChatReplyDto> {
       const chart = profiles.chartOf(profile);
       const cost = config.AI_CHAT_CREDIT_COST;
@@ -283,7 +313,7 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
       ).map((m) => ({ role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const), content: m.content }));
 
       const now = Date.now();
-      await db.insert(chatMessages).values({ id: userMsgId, userId, profileId: profile.id, counselor, role: 'user', content: message, createdAt: now });
+      await db.insert(chatMessages).values({ id: userMsgId, userId, profileId: profile.id, counselor, role: 'user', content: message, source, createdAt: now });
 
       const result = ai.enabled ? await ai.chat({ chart, profileName: profile.name, chartSummary: chartSummary(chart), counselor, history, message: message, context }) : null;
       const aiReply = result && !isAiFailure(result) ? result : null;
@@ -294,7 +324,8 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
       const creditsLeft = await creditsLeftOf(userId);
 
       const replyId = newId();
-      const [reply] = await db.insert(chatMessages).values({ id: replyId, userId, profileId: profile.id, counselor, role: 'assistant', content: text, createdAt: now + 1 }).returning();
+      const replyKind = replyKindOf(message, result, Boolean(aiReply));
+      const [reply] = await db.insert(chatMessages).values({ id: replyId, userId, profileId: profile.id, counselor, role: 'assistant', content: text, replyKind, createdAt: now + 1 }).returning();
       return { reply: toDto(reply!), creditsLeft, generator };
     },
 

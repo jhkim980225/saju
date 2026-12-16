@@ -120,6 +120,20 @@
       "when": 1797390727164,
       "tag": "0016_chat_counselor",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797397863789,
+      "tag": "0017_cron_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797398892355,
+      "tag": "0018_counseling_admin",
+      "breakpoints": true
     }
   ]
 }

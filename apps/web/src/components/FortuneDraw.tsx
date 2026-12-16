@@ -1,6 +1,6 @@
 import type { ProfileDto } from '@saju/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { COUNSELOR_PERSONAS, counselorForField } from '@saju/shared';
+import { COUNSELOR_PERSONAS, FORTUNE_CATEGORY_LABEL } from '@saju/shared';
 import { ChevronRight, Share2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -11,14 +11,15 @@ import { deviceDraft } from '@/lib/deviceDraft';
 import { t } from '@/lib/copy';
 import { todayKst } from '@/lib/format';
 import { draftOwner, drawFromDaily, saveDraw, todaysDraw, type DrawRecord } from '@/lib/fortuneDraw';
-import { counselorPath } from '@/lib/askChat';
+import { counselorPath, counselorVars, type RoomEntry } from '@/lib/askChat';
+import { useVisibleCounselors } from '@/lib/counselorVisibility';
 import { IS_TOSS } from '@/lib/platform';
 import { pickProfile } from '@/lib/freeFortune';
 import { isMember, useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { BirthForm } from '@/pages/BirthFormPage';
 import { BottomSheet } from './BottomSheet';
-import { CounselorAvatar } from './Counselor';
+import { CounselorAvatar, fortuneCardBody } from './Counselor';
 import { DRAW_IMAGE } from './productCards';
 import { ShareSheet } from './ShareSheet';
 import { cx } from './ui';
@@ -315,22 +316,46 @@ function DrawCard({ record, onShare }: { record: DrawRecord; onShare: () => void
         </Link>
       </div>
       <p className="mt-3 text-center text-xs text-[#7a7686]">{t('fortuneDraw.onceADay')}</p>
-      {/* 운세 → 상담: 가장 좋은 분야를 맡는 상담사 방으로(질문은 보내지 않는다). 토스 미니앱에는 AI 상담이 없다 */}
-      {!IS_TOSS && <DrawCounselorLink record={record} />}
+      {/* 운세 → 상담: 고른 상담사 방으로(질문은 보내지 않는다). 토스 미니앱에는 AI 상담이 없다 */}
+      {!IS_TOSS && <DrawCounselorLinks record={record} />}
     </article>
   );
 }
 
-/** 운세 카드 아래 '이 운세로 상담하기' 한 줄 — 오늘의 운세 화면의 FortuneCounselorCard 와 같은 규칙으로 상담사를 고른다 */
-function DrawCounselorLink({ record }: { record: DrawRecord }) {
-  const counselor = counselorForField(record.field ?? null);
-  const name = COUNSELOR_PERSONAS[counselor].name;
+/**
+ * 운세 카드 아래 '이 운세로 상담하기' — 오늘의 운세 화면의 FortuneCounselorCard 처럼 상담사 넷을 말투 유형과 함께 보여 주고
+ * 사용자가 고른 상담사 방으로 간다(상담사는 말투 유형으로 나뉘고 모두 모든 분야를 받는다). 질문은 보내지 않는다
+ */
+function DrawCounselorLinks({ record }: { record: DrawRecord }) {
+  const label = record.field ? FORTUNE_CATEGORY_LABEL[record.field] : null;
+  // 관리자가 숨긴 상담사는 뺀다(받지 못하면 넷 모두)
+  const visible = useVisibleCounselors();
   return (
-    <Link to={counselorPath(counselor, { fromToday: true })} data-draw-counselor={counselor} className="mt-4 flex items-center gap-3 border-t border-[#e2d6bb] pt-4 text-left">
-      <CounselorAvatar counselor={counselor} />
-      <span className="min-w-0 flex-1 text-[15px] font-semibold text-[#1b1d33]">{t('ask.fortuneCard.drawLink', { counselor: name })}</span>
-      <ChevronRight className="size-4 shrink-0 text-[#8a6a2f]" aria-hidden />
-    </Link>
+    <div data-draw-counselors className="mt-4 border-t border-[#e2d6bb] pt-4">
+      <p className="text-[15px] font-semibold text-[#1b1d33]">{t('ask.fortuneCard.title')}</p>
+      <p className="mt-0.5 text-[13px] leading-relaxed text-[#7a7686]">{fortuneCardBody(label)}</p>
+      <ul className="mt-3 grid grid-cols-4 gap-1.5">
+        {visible.map((c) => {
+          const persona = COUNSELOR_PERSONAS[c];
+          return (
+            <li key={c}>
+              <Link
+                to={counselorPath(c, { fromToday: true })}
+                // 들어온 경로는 운세 뽑기 — 주소는 오늘의 운세 카드와 같이 ?from=today(첫 추천 질문), 기록용 경로만 state 로 나눈다
+                state={{ from: 'draw' } satisfies RoomEntry}
+                data-draw-counselor={c}
+                aria-label={t('ask.fortuneCard.drawLink', { ...counselorVars(c), style: persona.style })}
+                className="flex flex-col items-center gap-1 rounded-xl py-2 hover:bg-[#efe5cf]"
+              >
+                <CounselorAvatar counselor={c} size="lg" />
+                <span className="text-[14px] font-semibold text-[#1b1d33]">{persona.name}</span>
+                <span className="text-[11px] text-[#7a7686]">{persona.style}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

@@ -35,8 +35,13 @@ import { zodiacRoutes } from './modules/zodiac/routes.js';
 import { taekilRoutes } from './modules/taekil/routes.js';
 import { compatInviteRoutes } from './modules/compatInvites/routes.js';
 import { adminRoutes } from './modules/admin/routes.js';
+import { adminCreditsRoutes } from './modules/adminCredits/routes.js';
+import { adminContentRoutes } from './modules/adminContent/routes.js';
 import { opsRoutes } from './modules/ops/routes.js';
 import { supportRoutes } from './modules/support/routes.js';
+import { adminOpsRoutes } from './modules/adminOps/routes.js';
+import { adminCounselingRoutes } from './modules/adminCounseling/routes.js';
+import { adminPersonasRoutes } from './modules/adminPersonas/routes.js';
 
 export type { AppContext, AuthUser } from './lib/http.js';
 
@@ -190,6 +195,11 @@ export function buildApp(opts: { config: AppConfig; db: Db; deps?: ServiceDeps; 
   api.route('/compat-invites', compatInviteRoutes(kit));
   api.route('/', opsRoutes(kit));
   api.route('/', adminRoutes(kit));
+  api.route('/', adminCreditsRoutes(kit));
+  api.route('/', adminContentRoutes(kit));
+  api.route('/', adminOpsRoutes(kit));
+  api.route('/', adminCounselingRoutes(kit));
+  api.route('/', adminPersonasRoutes(kit));
   api.route('/', supportRoutes(kit));
   app.route('/api/v1', api);
 
