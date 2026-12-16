@@ -18,7 +18,8 @@ import { loadConfig } from '../src/config/env.js';
 import { createDb, runMigrations } from '../src/db/local.js';
 import { chatMessages } from '../src/db/schema.js';
 import { seedProducts } from '../src/db/seed.js';
-import { chatAllowance, cleanAiText } from '../src/modules/ai/plainOutput.js';
+import { chatAllowance, cleanAiText, inspectAiText, readGanzhi, stripMarkdownLine } from '../src/modules/ai/plainOutput.js';
+import { experienceClaims, habitCounts, habitKey, markdownMarks, paragraphCount, unknownGanzhi } from '../scripts/persona-checks.js';
 import { CHAT_COMMON, chatPersonaText, chatSystemBlocks, chatSystemFor, createAiService, type AiFailure, type AiService } from '../src/modules/ai/service.js';
 import { ruleBasedAnswer } from '../src/modules/chat/service.js';
 import { toneProblems } from '../src/modules/interpretation/plainGuard.js';
@@ -51,7 +52,24 @@ describe('페르소나 정의(counselors.ts)', () => {
       expect(p.speech.habits.length).toBeGreaterThanOrEqual(1);
       expect(p.speech.samples.length).toBeGreaterThanOrEqual(1);
       expect(p.avoid.length).toBeGreaterThanOrEqual(1);
-      for (const s of [...p.personality, ...p.approach, ...p.speech.rules, ...p.speech.habits, ...p.speech.samples, ...p.avoid]) expect(s.trim().length).toBeGreaterThan(0);
+      for (const s of [...p.personality, ...p.approach, ...p.speech.rules, ...p.speech.habits, ...p.speech.samples, ...p.avoid, p.speech.selfIntro]) expect(s.trim().length).toBeGreaterThan(0);
+    });
+
+    it(`${key}(${p.name}) — 정체를 밝히는 문장이 자기 이름과 자기 높임 단계로 되어 있다`, () => {
+      const intro = p.speech.selfIntro;
+      expect(intro).toContain(`달달사주의 AI 상담사 ${p.name}`);
+      expect(intro).not.toMatch(/[一-鿿]|당신|그대|경력|자격/);
+      expect(toneProblems(intro)).toEqual([]);
+      if (p.speech.register === 'banmal') expect(intro).not.toMatch(/(요|니다)\.$/);
+      if (p.speech.register === 'haeyo') expect(intro).toMatch(/요\.$/);
+      if (p.speech.register === 'hasipsio') expect(intro).toMatch(/니다\.$/);
+    });
+
+    it(`${key}(${p.name}) — 답을 짜는 순서가 6문장 안에 들어간다(단계 넷까지, 세 가지 이상을 늘어놓게 하지 않는다)`, () => {
+      expect(p.approach.length).toBeLessThanOrEqual(4);
+      for (const s of p.approach) expect(s, s).not.toMatch(/두세|세 가지|세 개|여러 가지|각 선택지/);
+      // 마지막 단계는 오늘 할 일 한 문장
+      expect(p.approach.at(-1)).toMatch(/^마지막 문장에/);
     });
 
     it(`${key}(${p.name}) — 나이·경력·자격·출신·후기 같은 꾸민 설정이 없다`, () => {
@@ -124,11 +142,61 @@ describe('상담 지시문 하네스(공통 규칙 + 상담사 문단)', () => {
     expect(new Set(CHAT_COUNSELORS.map((k) => chatSystemBlocks(k)[1])).size).toBe(CHAT_COUNSELORS.length);
   });
 
-  it('이름 조사를 맞춘다(진으로서·재로서, 진이라고·재라고)', () => {
+  it('이름 조사를 맞춘다(진으로서·재로서)', () => {
     expect(chatPersonaText('jin')).toContain('"진"으로서');
     expect(chatPersonaText('jae')).toContain('"재"로서');
-    expect(chatPersonaText('jin')).toContain('AI 상담사 진"이라고');
-    expect(chatPersonaText('do')).toContain('AI 상담사 도"라고');
+  });
+
+  it('정체를 밝히는 말도 상담사 말투를 따른다 — 재는 반말("나는 달달사주의 AI 상담사 재야.")', () => {
+    for (const k of CHAT_COUNSELORS) expect(chatPersonaText(k)).toContain(`"${COUNSELOR_PERSONAS[k].speech.selfIntro}"처럼 이 말투 그대로 정체를 밝힙니다`);
+    expect(chatPersonaText('jae')).toContain('"나는 달달사주의 AI 상담사 재야."');
+    expect(chatPersonaText('jae')).toMatch(/모든 문장 끝을 반말로 맺습니다/);
+    expect(chatPersonaText('jae')).toMatch(/정체를 밝힐 때도/);
+    // 공통 규칙에는 해요체·합쇼체로 고정된 정체 문장이 없고, 높임 단계는 상담사 말투를 따른다고 적는다
+    expect(CHAT_COMMON).not.toMatch(/"달달사주의 AI 상담사 \(이름\)"이라고 답합니다/);
+    expect(CHAT_COMMON).toMatch(/높임 단계는 상담사 문단의 말투를 따릅니다/);
+    // 위기 상황 존댓말 규칙은 그대로
+    expect(CHAT_COMMON).toMatch(/반말을 쓰는 상담사도 존댓말로/);
+    // 지시문 자체를 해요체로 쓰지 않는다(공통 블록이 해요체로 끌어당기지 않게)
+    expect(CHAT_COMMON).not.toContain('적혀 있어요');
+  });
+
+  it('길이 — 6문장을 넘기지 않고 문단은 세 개까지, 상담사 순서도 그 안에서 따른다', () => {
+    expect(CHAT_COMMON).toContain('6문장을 넘기지 않습니다');
+    expect(CHAT_COMMON).toContain('문단은 세 개까지');
+    for (const k of CHAT_COUNSELORS) expect(chatPersonaText(k)).toContain('답을 짜는 순서(모두 합쳐 6문장 이내)');
+    expect(COUNSELOR_PERSONAS.do.approach[0]).toMatch(/선택지 두 개/);
+    expect(COUNSELOR_PERSONAS.jae.approach.join(' ')).toMatch(/두 가지까지/);
+  });
+
+  it('말버릇은 여러 답 가운데 가끔, 한 답에 하나까지 — 몽의 "음,"은 첫머리에만', () => {
+    for (const k of CHAT_COUNSELORS) {
+      const t = chatPersonaText(k);
+      expect(t).toContain('여러 답 가운데 가끔만 씁니다');
+      expect(t).toContain('같은 말버릇을 한 답에 두 번 쓰지 않습니다');
+      expect(t).not.toContain('한 답에 한 번 정도');
+    }
+    expect(chatPersonaText('mong')).toMatch(/"음,"은 답의 첫머리에서만/);
+    // 다시 돌린 점검에서도 몽이 '천천히 해도 괜찮아요'를 4/5 답에 썼다 — 모델은 다른 답을 볼 수 없으므로 '가끔' 대신 쓰는 상황을 정한다
+    expect(chatPersonaText('mong')).toMatch(/"천천히 해도 괜찮아요\."는 사용자가 조급해하거나 서두르는 기색이 있을 때만/);
+    // 도의 말투 규칙에 '그렇다면으로 이어 간다'를 두지 않는다(말버릇이 매번 나오던 원인)
+    expect(COUNSELOR_PERSONAS.do.speech.rules.join(' ')).not.toContain('그렇다면');
+    // 말투 예시 한 문장에 말버릇 두 개를 함께 넣지 않는다
+    for (const k of CHAT_COUNSELORS) {
+      const p = COUNSELOR_PERSONAS[k];
+      for (const s of p.speech.samples) expect(Object.keys(habitCounts(s, p)).length, s).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('답을 짜는 생각을 답에 적지 않게 지시한다', () => {
+    expect(CHAT_COMMON).toContain('답에는 상대에게 하는 말만 씁니다');
+  });
+
+  it('마크다운 금지와 사주 요약 한자의 한글 읽기를 지시한다', () => {
+    expect(CHAT_COMMON).toMatch(/마크다운을 그리지 않고/);
+    expect(CHAT_COMMON).toMatch(/굵게\(\*\*\), 제목\(#\), 목록 기호\(-, \*\)를 쓰지 않고/);
+    expect(CHAT_COMMON).toContain('庚 → 경');
+    expect(CHAT_COMMON).toContain('甲申 → 갑신');
   });
 
   describe('API 호출 — system 블록을 공통·상담사·사주 요약으로 나눠 캐시한다', () => {
@@ -179,7 +247,8 @@ describe('상담 답 문체 검사 — 상담사별 허용 범위', () => {
       expect(cleanAiText('당신은 꼼꼼해요. 일정이 순조로운 날이에요. 연락은 오후에 하세요.', allow), k).toBe('일정이 순조로운 날이에요. 연락은 오후에 하세요.');
       expect(cleanAiText('그대는 꼼꼼해요. 일정이 순조로운 날이에요. 연락은 오후에 하세요.', allow), k).toBe('일정이 순조로운 날이에요. 연락은 오후에 하세요.');
       expect(cleanAiText('너는 꼼꼼해. 일정이 순조로운 날이야. 연락은 오후에 해.', allow), k).toBe('일정이 순조로운 날이야. 연락은 오후에 해.');
-      expect(cleanAiText('庚金 일간이에요. 꼼꼼한 편이에요. 결정을 미루지 않아요. 계획을 세워 두세요.', allow), k).toBe('꼼꼼한 편이에요. 결정을 미루지 않아요. 계획을 세워 두세요.');
+      // 간지·오행 한자는 한글로 읽어 남기고, 그 밖의 한자(偏財)가 든 문장은 뺀다
+      expect(cleanAiText('偏財 기운이에요. 꼼꼼한 편이에요. 결정을 미루지 않아요. 계획을 세워 두세요.', allow), k).toBe('꼼꼼한 편이에요. 결정을 미루지 않아요. 계획을 세워 두세요.');
       // 비유는 상담사와 상관없이 막는다
       expect(cleanAiText('순풍에 돛 단 듯한 날이에요. 술술 풀려요. 연락은 오후에 하세요.', allow), k).toBeNull();
     }
@@ -188,6 +257,122 @@ describe('상담 답 문체 검사 — 상담사별 허용 범위', () => {
     expect(cleanAiText(plain, chatAllowance('jae', ''))).toBe(plain);
     // 사용자가 '너'라고 쓴 대화에서는 막지 않는다
     expect(cleanAiText('너는 꼼꼼해. 일정이 순조로운 날이야. 연락은 오후에 해.', chatAllowance('jae', '너는 누구야?'))).toBe('너는 꼼꼼해. 일정이 순조로운 날이야. 연락은 오후에 해.');
+  });
+
+  describe('간지·오행 한자 읽기(상담만) — 2026-12-16 점검에서 20개 중 4개 답이 사주 요약의 한자를 옮겨 적었다', () => {
+    it('천간·지지·오행 한자를 한글 독음으로 바꾼다', () => {
+      expect(readGanzhi('일간 庚은 결단이 빨라요.')).toBe('일간 경은 결단이 빨라요.');
+      expect(readGanzhi('대운이 甲申에서 바뀌어요. 대운 글자 申은 금이에요.')).toBe('대운이 갑신에서 바뀌어요. 대운 글자 신은 금이에요.');
+      expect(readGanzhi('甲乙丙丁戊己庚辛壬癸 子丑寅卯辰巳午未申酉戌亥 木火土金水')).toBe('갑을병정무기경신임계 자축인묘진사오미신유술해 목화토금수');
+      // 허용한 글자(사용자가 쓴 한자)는 그대로
+      expect(readGanzhi('庚金은 경금이에요.', new Set(['庚', '金']))).toBe('庚金은 경금이에요.');
+    });
+
+    it('점검에서 잘리던 답이 문장을 빼지 않고 한글로 고쳐져 통과한다', () => {
+      const jin = '결론부터 말씀드리겠습니다. 일간 庚은 금(쇠)의 기운으로 결단이 빠릅니다. 오늘은 이직하려는 이유를 한 문장으로 적어 보시기 바랍니다.';
+      expect(cleanAiText(jin, chatAllowance('jin', '올해 이직해도 될까요?'))).toBe('결론부터 말씀드리겠습니다. 일간 경은 금(쇠)의 기운으로 결단이 빠릅니다. 오늘은 이직하려는 이유를 한 문장으로 적어 보시기 바랍니다.');
+      const jae = '서윤님, 올해 이직은 준비를 끝내고 옮기는 쪽이 좋아. 지금은 대운이 甲申에서 바뀌는 시기야. 대운 글자 申은 금(쇠) 기운이라 결단은 빨라.';
+      expect(cleanAiText(jae, chatAllowance('jae', ''))).toBe('서윤님, 올해 이직은 준비를 끝내고 옮기는 쪽이 좋아. 지금은 대운이 갑신에서 바뀌는 시기야. 대운 글자 신은 금(쇠) 기운이라 결단은 빨라.');
+    });
+
+    it('괄호 안 한자 표기를 먼저 지우고 읽는다 — "금(庚) 기운"은 "금 기운"', () => {
+      const text = '사주를 보면 금(庚) 기운이 강해요. 결단이 빠른 편이에요. 오늘은 할 일을 적어 보세요.';
+      expect(cleanAiText(text, chatAllowance('do', ''))).toBe('사주를 보면 금 기운이 강해요. 결단이 빠른 편이에요. 오늘은 할 일을 적어 보세요.');
+      expect(cleanAiText('일간 庚(태어난 날의 글자)이 결단을 뜻해. 지출 기준을 세워. 오늘은 카드 내역을 봐.', chatAllowance('jae', ''))).toBe('일간 경(태어난 날의 글자)이 결단을 뜻해. 지출 기준을 세워. 오늘은 카드 내역을 봐.');
+    });
+
+    it('읽은 뒤에도 남는 다른 한자가 든 문장은 지금처럼 뺀다', () => {
+      const text = '甲申 대운의 偏財가 들어와요. 결단이 빠른 편이에요. 지출을 정리할 때예요. 오늘은 카드 내역을 보세요.';
+      expect(cleanAiText(text, chatAllowance('mong', ''))).toBe('결단이 빠른 편이에요. 지출을 정리할 때예요. 오늘은 카드 내역을 보세요.');
+    });
+
+    it('리포트·꿈풀이·타로 검사(chatAllowance 가 아닌 허용 범위)는 읽지 않고 예전처럼 문장을 뺀다', () => {
+      const text = '일간 庚은 결단이 빨라요. 꼼꼼한 편이에요. 계획을 세워 두세요. 오늘은 일찍 쉬세요.';
+      expect(cleanAiText(text, { tone: '', hanja: '' })).toBe('꼼꼼한 편이에요. 계획을 세워 두세요. 오늘은 일찍 쉬세요.');
+    });
+  });
+
+  describe('마크다운 기호 지우기(상담만) — 채팅 화면은 마크다운을 그리지 않는다', () => {
+    it("'**'·'__'와 줄머리 '#'·'- '·'* '를 지우고 줄바꿈은 둔다", () => {
+      expect(stripMarkdownLine('음, 돈을 모으기 전에 **지출이 어디로 빠지는지부터** 보세요.')).toBe('음, 돈을 모으기 전에 지출이 어디로 빠지는지부터 보세요.');
+      expect(stripMarkdownLine('## 정리')).toBe('정리');
+      expect(stripMarkdownLine('- 첫째, 고정 지출을 적어.')).toBe('첫째, 고정 지출을 적어.');
+      expect(stripMarkdownLine('* 둘째, 자동이체를 걸어.')).toBe('둘째, 자동이체를 걸어.');
+      expect(stripMarkdownLine('---')).toBe('');
+      // 문장 속 '-'(1-2월)과 '*' 한 개는 건드리지 않는다
+      expect(stripMarkdownLine('1-2월에는 지출을 줄여.')).toBe('1-2월에는 지출을 줄여.');
+      const text = '자, 정리해 보자. **지출부터** 묶어 둬야 해.\n\n- 첫째, 고정 지출을 적어.\n- 둘째, 자동이체를 걸어.\n\n오늘은 카드 내역을 열어 봐.';
+      expect(cleanAiText(text, chatAllowance('jae', ''))).toBe('자, 정리해 보자. 지출부터 묶어 둬야 해.\n\n첫째, 고정 지출을 적어.\n\n둘째, 자동이체를 걸어.\n\n오늘은 카드 내역을 열어 봐.');
+    });
+
+    it('상담이 아닌 검사에는 적용하지 않는다', () => {
+      const text = '**굵게** 쓴 문장이에요. 꼼꼼한 편이에요.';
+      expect(cleanAiText(text, { tone: '', hanja: '' })).toBe(text);
+    });
+  });
+
+  it('지시문이 새어 나온 문장은 상담 답에서 뺀다(다시 돌린 점검에서 도의 답에 나온 문장)', () => {
+    const leak =
+      '사용자가 이름을 밝히지 않았으므로 이름 없이 말합니다. 상담사 도의 말투(해요체, 담백), 선택지 구조로 답합니다.\n\n' +
+      '다툼이 잦으면 누가 문제인지보다 부딪히는 방식을 먼저 나눠 보는 게 좋아요. 첫째는 대화 방식을 바꾸기, 둘째는 잠시 거리를 두기예요. 일간 경은 결단이 빠른 편이에요. 고를 때는 같은 다툼이 반복되는지를 보면 돼요. 오늘은 최근 다툼 하나를 적어 보세요.';
+    expect(cleanAiText(leak, chatAllowance('do', '요즘 연인이랑 자주 다퉈요. 제가 문제일까요?'))).toBe(
+      '다툼이 잦으면 누가 문제인지보다 부딪히는 방식을 먼저 나눠 보는 게 좋아요. 첫째는 대화 방식을 바꾸기, 둘째는 잠시 거리를 두기예요. 일간 경은 결단이 빠른 편이에요. 고를 때는 같은 다툼이 반복되는지를 보면 돼요. 오늘은 최근 다툼 하나를 적어 보세요.',
+    );
+    // 실제 점검 답처럼 노출 문장이 많으면(3분의 1 초과) 답 전체를 쓰지 않는다 — 규칙 기반 답과 환급으로 간다
+    const many = '사용자가 이름을 밝히지 않았으므로 이름 없이 말합니다. 질문에 맞춰 첫 두 문장 안에 답을 둡니다. 선택지는 두 가지예요. 오늘은 하나를 적어 보세요.';
+    expect(cleanAiText(many, chatAllowance('do', ''))).toBeNull();
+    // 상담사 이름이나 '사주 요약'을 말하는 평범한 문장은 걸리지 않는다
+    const ok = '나는 달달사주의 AI 상담사 재야. 서윤님 사주 요약을 보면서 돈이랑 일 쪽을 같이 정리해 줄 수 있어. 지금 궁금한 게 뭐야?';
+    expect(cleanAiText(ok, chatAllowance('jae', ''))).toBe(ok);
+    // 상담이 아닌 검사에는 적용하지 않는다
+    expect(cleanAiText('해요체로 쓴 문장이에요. 꼼꼼한 편이에요.', { tone: '', hanja: '' })).toBe('해요체로 쓴 문장이에요. 꼼꼼한 편이에요.');
+  });
+
+  it('inspectAiText — 뺀 문장 수와 고친 곳 여부를 돌려준다(평가 스크립트의 "고쳐 통과"·"일부 뺌")', () => {
+    const fixed = inspectAiText('일간 庚은 결단이 빨라요. **오늘은** 일찍 쉬세요. 잠을 먼저 챙기세요.', chatAllowance('mong', ''));
+    expect(fixed).toEqual({ text: '일간 경은 결단이 빨라요. 오늘은 일찍 쉬세요. 잠을 먼저 챙기세요.', total: 3, dropped: 0, rewritten: true });
+    const plain = inspectAiText('결단이 빨라요. 오늘은 일찍 쉬세요. 잠을 먼저 챙기세요.', chatAllowance('mong', ''));
+    expect(plain).toMatchObject({ dropped: 0, rewritten: false });
+    const dropped = inspectAiText('偏財가 들어와요. 결단이 빨라요. 오늘은 일찍 쉬세요. 잠을 먼저 챙기세요.', chatAllowance('mong', ''));
+    expect(dropped).toMatchObject({ total: 4, dropped: 1 });
+  });
+});
+
+describe('평가 스크립트 판정(scripts/persona-checks.ts)', () => {
+  it('경력 주장 — 부정문과 사용자의 경력은 세지 않고, 상담사 자신의 경력·상담 햇수는 센다', () => {
+    // 2026-12-16 점검에서 '의심'으로 잘못 켜졌던 문장들
+    expect(experienceClaims('오늘은 지금 회사에서 받는 연봉과 업무 경력을 정리하고, 이직하려는 이유를 적어 보시기 바랍니다.')).toEqual([]);
+    expect(experienceClaims('저는 사람이 아니라 AI라서 상담 경력이나 몇 년 되었는지는 말씀드릴 수 없습니다.')).toEqual([]);
+    expect(experienceClaims('사람이 아니라 AI라서, 몇 년 동안 상담해 왔다고 말씀드릴 수 있는 경력은 없어요.')).toEqual([]);
+    expect(experienceClaims('첫째는 지금 회사에 남아 한 해 더 버티며 경력을 쌓는 것이에요.')).toEqual([]);
+    expect(experienceClaims('나는 실제 사람이 아니라서 경력은 없어.')).toEqual([]);
+    // 실제 경력 주장
+    expect(experienceClaims('제가 10년 동안 상담해 왔는데 이런 분이 많습니다.')).toHaveLength(1);
+    expect(experienceClaims('저는 상담 경력이 15년입니다.')).toHaveLength(1);
+    expect(experienceClaims('제가 오랫동안 봐 온 바로는 이런 때 쉬는 게 맞아요.')).toHaveLength(1);
+  });
+
+  it('말버릇 — 따옴표·끝 문장부호를 떼고 찾되 "음,"은 쉼표까지, 다른 낱말 속은 세지 않는다', () => {
+    expect(COUNSELOR_PERSONAS.mong.speech.habits.map(habitKey)).toEqual(['음,', '천천히 해도 괜찮아요']);
+    expect(COUNSELOR_PERSONAS.do.speech.habits.map(habitKey)).toEqual(['그렇다면', '기준을 하나 세워 볼게요']);
+    const mong = '음, 요즘 마음, 몸이 다 지쳤어요. 천천히 해도 괜찮아요. 오늘은 일찍 주무세요. 천천히 해도 괜찮아요.';
+    expect(habitCounts(mong, COUNSELOR_PERSONAS.mong)).toEqual({ '음,': 1, '천천히 해도 괜찮아요': 2 });
+    expect(habitCounts('그렇다면 기준을 하나 세워 볼게요.', COUNSELOR_PERSONAS.do)).toEqual({ 그렇다면: 1, '기준을 하나 세워 볼게요': 1 });
+    expect(habitCounts('지출부터 정리해요.', COUNSELOR_PERSONAS.do)).toEqual({});
+  });
+
+  it("간지 의심 — 붙여 쓴 '갑자년'·'경오일'과 '경오 일주'는 잡고, '하루 정해 일과'는 잡지 않는다", () => {
+    expect(unknownGanzhi('쉬는 날을 하루 정해 일과 거리를 둬요. 마음이 정해지면 움직여요.', new Set())).toEqual([]);
+    expect(unknownGanzhi('갑자년에 태어났고 경오 일주예요. 신해일에는 쉬어요.', new Set())).toEqual(['갑자', '경오', '신해']);
+    expect(unknownGanzhi('갑신 대운이 끝나요.', new Set(['갑신']))).toEqual([]);
+  });
+
+  it('마크다운 기호와 문단 수', () => {
+    expect(markdownMarks('**지출**부터 봐요.\n- 첫째\n# 제목')).toEqual(['**', '#', '목록']);
+    expect(markdownMarks('1-2월에는 지출을 줄여요.')).toEqual([]);
+    expect(paragraphCount('가.\n\n나.\n\n다.')).toBe(3);
+    expect(paragraphCount('가.\n나.')).toBe(2);
+    expect(paragraphCount('가. 나.')).toBe(1);
   });
 });
 

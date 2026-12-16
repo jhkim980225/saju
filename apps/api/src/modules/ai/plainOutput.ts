@@ -15,6 +15,13 @@
  * - 상담사 말버릇·말투 예시(counselors.ts)에 들어 있는 표현은 허용한다(지금 정의에는 걸리는 표현이 없지만, 정의를 고쳐도 답이 버려지지 않게).
  * - CHILDISH 가운데 그 상담사 말투에서 성인 일상어로 쓰이는 낱말만 따로 허용한다(COUNSELOR_TONE_WORDS). FIGURATIVE(비유·관용구)는 풀지 않는다.
  * - 한자와 '당신'·'그대'·'귀하'는 모든 상담사에게 계속 막고, 상담에서는 반말 호칭 '너'도 막는다(재도 '서윤님'처럼 부른다).
+ *
+ * 상담 답에만 문장을 빼기 전에 두 가지를 고친다(2026-12-16 실제 모델 점검: 20개 중 4개 답이 사주 요약의 한자를 옮겨 적어 문장이 빠졌고, 하나는 **굵게**를 썼다).
+ * 리포트·꿈풀이·타로 검사에는 적용하지 않는다(chatAllowance 만 켠다).
+ * 1. 마크다운 기호 지우기(stripMarkdown) — 채팅 화면은 글자 그대로 보여 준다. '**'·'__', 줄머리의 '#'·'- '·'* '를 지우고 줄바꿈은 둔다
+ * 2. 간지·오행 한자 읽기(readGanzhi) — 괄호 안 한자 표기를 지운 뒤, 남은 천간·지지·오행 한자를 한글 독음으로 바꾼다('일간 庚은' → '일간 경은', '甲申에서' → '갑신에서').
+ *    괄호를 먼저 지우므로 '금(庚) 기운'은 '금(경) 기운'이 아니라 '금 기운'이 된다. 사용자가 직접 쓴 한자는 그대로 두고, 바꾼 뒤에도 남는 다른 한자는 지금처럼 문장을 뺀다.
+ * 그리고 상담 답에서는 지시문이 새어 나온 문장(META_LEAK_RE — '사용자가 ~', '해요체', '첫 두 문장' 등)도 뺀다.
  */
 import { COUNSELOR_PERSONAS, type ChatCounselor } from '@saju/shared';
 import { toneProblems } from '../interpretation/plainGuard.js';
@@ -40,6 +47,41 @@ export interface PlainAllowance {
   toneWords?: readonly string[];
   /** 반말 호칭 '너'도 막는다 — 상담(chatAllowance) */
   blockNeo?: boolean;
+  /** 문장을 빼기 전에 천간·지지·오행 한자를 한글 독음으로 바꾼다 — 상담(chatAllowance) */
+  readGanzhi?: boolean;
+  /** 문장을 빼기 전에 마크다운 기호를 지운다 — 상담(chatAllowance) */
+  stripMarkdown?: boolean;
+  /** 지시문·답을 짜는 생각을 그대로 적은 문장을 뺀다 — 상담(chatAllowance) */
+  blockMeta?: boolean;
+}
+
+/**
+ * 지시문이 답에 새어 나온 문장 — 2026-12-16 다시 돌린 점검에서 도의 답 첫 문단이
+ * "사용자가 이름을 밝히지 않았으므로 이름 없이 말합니다. 상담사 도의 말투(해요체, 담백), 선택지 구조로 답합니다."였다.
+ * 상담 답은 사용자를 이름으로 부르거나 주어를 빼므로 '사용자가'·'해요체'·'첫 두 문장' 같은 말이 나오지 않는다
+ */
+export const META_LEAK_RE = /사용자(?:가|는|의|에게|를)\s|해요체|합쇼체|반말체|상담사 문단|상담사 [진재몽도]의 말투|첫 두 문장|이름 없이 말합니다|요약에 근거하|지시문|답을 짜는 순서/;
+
+/** 천간·지지·오행 한자의 한글 독음 — 상담 답에서 문장을 빼기 전에 바꾼다 */
+const GANZHI_READING: Record<string, string> = {
+  甲: '갑', 乙: '을', 丙: '병', 丁: '정', 戊: '무', 己: '기', 庚: '경', 辛: '신', 壬: '임', 癸: '계',
+  子: '자', 丑: '축', 寅: '인', 卯: '묘', 辰: '진', 巳: '사', 午: '오', 未: '미', 申: '신', 酉: '유', 戌: '술', 亥: '해',
+  木: '목', 火: '화', 土: '토', 金: '금', 水: '수',
+};
+const GANZHI_HANJA_RE = new RegExp(`[${Object.keys(GANZHI_READING).join('')}]`, 'g');
+
+/** 천간·지지·오행 한자를 한글로 읽는다 — allowed(사용자가 직접 쓴 한자)는 그대로 둔다 */
+export function readGanzhi(text: string, allowed: ReadonlySet<string> = new Set()): string {
+  return text.replace(GANZHI_HANJA_RE, (c) => (allowed.has(c) ? c : GANZHI_READING[c]!));
+}
+
+/**
+ * 한 줄의 마크다운 기호를 지운다 — '**'·'__'(굵게), 줄머리의 '#'(제목)·'- '·'* '·'• '(목록 기호), 구분선('---'·'***')만 있는 줄.
+ * 줄바꿈은 건드리지 않는다(cleanAiText 가 줄 단위로 넘긴다)
+ */
+export function stripMarkdownLine(line: string): string {
+  if (/^\s*(?:[-*_]\s*){3,}$/.test(line)) return '';
+  return line.replace(/\*\*|__/g, '').replace(/^(\s*)(?:#{1,6}\s*|[-*•]\s+)/, '$1');
 }
 
 /**
@@ -57,7 +99,15 @@ const COUNSELOR_TONE_WORDS: Record<ChatCounselor, readonly string[]> = {
 export function chatAllowance(counselor: ChatCounselor, said: string): PlainAllowance {
   const p = COUNSELOR_PERSONAS[counselor];
   const voice = [...p.speech.habits, ...p.speech.samples].join('\n');
-  return { tone: said, hanja: said, toneWords: [...toneProblems(voice), ...COUNSELOR_TONE_WORDS[counselor]], blockNeo: true };
+  return {
+    tone: said,
+    hanja: said,
+    toneWords: [...toneProblems(voice), ...COUNSELOR_TONE_WORDS[counselor]],
+    blockNeo: true,
+    readGanzhi: true,
+    stripMarkdown: true,
+    blockMeta: true,
+  };
 }
 
 const hanjaOf = (text: string) => new Set(text.match(HANJA_RE) ?? []);
@@ -65,7 +115,8 @@ const youOf = (text: string) => new Set([...text.matchAll(YOU_RE), ...text.match
 const toneOf = (allow: PlainAllowance) => new Set([...toneProblems(allow.tone), ...(allow.toneWords ?? [])]);
 
 /** 문장 하나가 문체 기준을 어겼는가 */
-function violates(sentence: string, allowedHanja: Set<string>, allowedTone: Set<string>, allowedYou: Set<string>, blockNeo = false): boolean {
+function violates(sentence: string, allowedHanja: Set<string>, allowedTone: Set<string>, allowedYou: Set<string>, blockNeo = false, blockMeta = false): boolean {
+  if (blockMeta && META_LEAK_RE.test(sentence)) return true;
   if ((sentence.match(HANJA_RE) ?? []).some((c) => !allowedHanja.has(c))) return true;
   if ([...sentence.matchAll(YOU_RE)].some((m) => !allowedYou.has(m[1]!))) return true;
   if (blockNeo && [...sentence.matchAll(NEO_RE)].some((m) => !allowedYou.has(m[1]!))) return true;
@@ -77,33 +128,59 @@ function violates(sentence: string, allowedHanja: Set<string>, allowedTone: Set<
  * 남는 문장이 없거나 뺀 문장이 많으면 null.
  */
 export function cleanAiParagraphs(paragraphs: string[], allow: PlainAllowance): string[] | null {
+  return inspectParagraphs(paragraphs, allow).paragraphs;
+}
+
+/** 검사 결과와 함께 — 평가 스크립트(scripts/persona-eval.ts)가 '고쳐서 통과'와 '문장을 뺌'을 가르는 데 쓴다 */
+export interface AiTextInspection {
+  /** 검사를 거친 글 — 많이 빠졌거나 남은 문장이 없으면 null */
+  text: string | null;
+  /** 검사한 문장 수 */
+  total: number;
+  /** 뺀 문장 수 */
+  dropped: number;
+  /** 마크다운 기호를 지웠거나 한자를 한글로 읽어 바꾼 곳이 있다(상담만) */
+  rewritten: boolean;
+}
+
+function inspectParagraphs(paragraphs: string[], allow: PlainAllowance): { paragraphs: string[] | null; total: number; dropped: number; rewritten: boolean } {
   const allowedHanja = hanjaOf(allow.hanja);
   const allowedTone = toneOf(allow);
   const allowedYou = youOf(allow.tone);
   let total = 0;
   let dropped = 0;
+  let rewritten = false;
   const out: string[] = [];
   for (const raw of paragraphs) {
-    const para = raw.replace(HANJA_PAREN_RE, (m) => ([...m.matchAll(HANJA_RE)].every((x) => allowedHanja.has(x[0])) ? m : '')).trim();
+    // 순서: 마크다운 기호 → 괄호 안 한자 표기 지우기 → 남은 간지·오행 한자 읽기 → 문장 검사
+    const unmarked = allow.stripMarkdown ? stripMarkdownLine(raw) : raw;
+    const unparen = unmarked.replace(HANJA_PAREN_RE, (m) => ([...m.matchAll(HANJA_RE)].every((x) => allowedHanja.has(x[0])) ? m : ''));
+    const para = (allow.readGanzhi ? readGanzhi(unparen, allowedHanja) : unparen).trim();
+    if (para !== raw.trim()) rewritten = true;
     if (!para) continue;
     const sentences = para.split(SENTENCE_SPLIT).filter((s) => s.trim());
-    const kept = sentences.filter((s) => !violates(s, allowedHanja, allowedTone, allowedYou, allow.blockNeo));
+    const kept = sentences.filter((s) => !violates(s, allowedHanja, allowedTone, allowedYou, allow.blockNeo, allow.blockMeta));
     total += sentences.length;
     dropped += sentences.length - kept.length;
     if (kept.length) out.push(kept.join(' '));
   }
-  if (total === 0 || out.length === 0 || dropped > total * MAX_DROP_RATIO) return null;
-  return out;
+  const ok = total > 0 && out.length > 0 && dropped <= total * MAX_DROP_RATIO;
+  return { paragraphs: ok ? out : null, total, dropped, rewritten };
 }
 
 /** 줄바꿈으로 문단을 나눈 글(상담 답변)에 같은 검사 — 문단 사이는 원래 글의 줄바꿈 방식(빈 줄 또는 한 줄)으로 다시 잇는다 */
 export function cleanAiText(text: string, allow: PlainAllowance): string | null {
-  const cleaned = cleanAiParagraphs(text.split(/\n+/), allow);
-  return cleaned ? cleaned.join(text.includes('\n\n') ? '\n\n' : '\n') : null;
+  return inspectAiText(text, allow).text;
+}
+
+/** cleanAiText 와 같은 검사에 뺀 문장 수·고친 곳 여부를 더해 돌려준다 */
+export function inspectAiText(text: string, allow: PlainAllowance): AiTextInspection {
+  const r = inspectParagraphs(text.split(/\n+/), allow);
+  return { text: r.paragraphs ? r.paragraphs.join(text.includes('\n\n') ? '\n\n' : '\n') : null, total: r.total, dropped: r.dropped, rewritten: r.rewritten };
 }
 
 /** 한 줄 머리말 — 어긴 곳이 있으면 null(호출부가 첫 문단에서 대신 만든다) */
 export function cleanAiLine(line: string, allow: PlainAllowance): string | null {
   const t = line.replace(HANJA_PAREN_RE, '').trim();
-  return t && !violates(t, hanjaOf(allow.hanja), toneOf(allow), youOf(allow.tone), allow.blockNeo) ? t : null;
+  return t && !violates(t, hanjaOf(allow.hanja), toneOf(allow), youOf(allow.tone), allow.blockNeo, allow.blockMeta) ? t : null;
 }
