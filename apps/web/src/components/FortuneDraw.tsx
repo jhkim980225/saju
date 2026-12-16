@@ -1,5 +1,6 @@
 import type { ProfileDto } from '@saju/shared';
 import { useQueryClient } from '@tanstack/react-query';
+import { COUNSELOR_PERSONAS, counselorForField } from '@saju/shared';
 import { ChevronRight, Share2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -10,11 +11,14 @@ import { deviceDraft } from '@/lib/deviceDraft';
 import { t } from '@/lib/copy';
 import { todayKst } from '@/lib/format';
 import { draftOwner, drawFromDaily, saveDraw, todaysDraw, type DrawRecord } from '@/lib/fortuneDraw';
+import { counselorPath } from '@/lib/askChat';
+import { IS_TOSS } from '@/lib/platform';
 import { pickProfile } from '@/lib/freeFortune';
 import { isMember, useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { BirthForm } from '@/pages/BirthFormPage';
 import { BottomSheet } from './BottomSheet';
+import { CounselorAvatar } from './Counselor';
 import { DRAW_IMAGE } from './productCards';
 import { ShareSheet } from './ShareSheet';
 import { cx } from './ui';
@@ -311,7 +315,22 @@ function DrawCard({ record, onShare }: { record: DrawRecord; onShare: () => void
         </Link>
       </div>
       <p className="mt-3 text-center text-xs text-[#7a7686]">{t('fortuneDraw.onceADay')}</p>
+      {/* 운세 → 상담: 가장 좋은 분야를 맡는 상담사 방으로(질문은 보내지 않는다). 토스 미니앱에는 AI 상담이 없다 */}
+      {!IS_TOSS && <DrawCounselorLink record={record} />}
     </article>
+  );
+}
+
+/** 운세 카드 아래 '이 운세로 상담하기' 한 줄 — 오늘의 운세 화면의 FortuneCounselorCard 와 같은 규칙으로 상담사를 고른다 */
+function DrawCounselorLink({ record }: { record: DrawRecord }) {
+  const counselor = counselorForField(record.field ?? null);
+  const name = COUNSELOR_PERSONAS[counselor].name;
+  return (
+    <Link to={counselorPath(counselor, { fromToday: true })} data-draw-counselor={counselor} className="mt-4 flex items-center gap-3 border-t border-[#e2d6bb] pt-4 text-left">
+      <CounselorAvatar counselor={counselor} />
+      <span className="min-w-0 flex-1 text-[15px] font-semibold text-[#1b1d33]">{t('ask.fortuneCard.drawLink', { counselor: name })}</span>
+      <ChevronRight className="size-4 shrink-0 text-[#8a6a2f]" aria-hidden />
+    </Link>
   );
 }
 

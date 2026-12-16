@@ -7,10 +7,22 @@
  * 돌려준다(하루 상한 안에서, 차감한 몫 그대로 — 유상분은 유상으로).
  * 거절(refused)은 질문 내용 탓이라 차감한 채로 둔다 — 거절을 유도하는 질문으로 AI 를 공짜로 되풀이해 부르지 못하게.
  * 질문에 자해·자살 암시(CRISIS_PATTERN, 꿈풀이와 같은 기준)가 있으면 규칙 기반 답변 맨 앞에 상담 전화 안내를 넣는다.
+ * 상담사는 다섯(진·연·재·몽·도, packages/shared/src/counselors.ts)이고 상담사마다 대화방이 따로다. 상담사를 고르지 않은 요청은 진의 방으로 간다.
+ * AI 에 넘기는 이전 대화도 같은 방의 것만 쓴다 — 다른 상담사와 나눈 말이 섞이지 않게.
  */
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import type { Element, SajuChart } from '@saju/core';
-import { CRISIS_LINE, CRISIS_PATTERN, type ChatContextDto, type ChatMessageDto, type ChatReplyDto } from '@saju/shared';
+import {
+  CHAT_COUNSELORS,
+  CRISIS_LINE,
+  CRISIS_PATTERN,
+  DEFAULT_CHAT_COUNSELOR,
+  type ChatContextDto,
+  type ChatCounselor,
+  type ChatMessageDto,
+  type ChatReplyDto,
+  type ChatRoomDto,
+} from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import type { Db } from '../../db/client.js';
 import { chatMessages } from '../../db/schema.js';
@@ -65,13 +77,75 @@ const TOPICS: { keys: string[]; section: string }[] = [
   { keys: ['성격', '나는', '장점', '단점', '기질'], section: 'personality' },
 ];
 
-/** 규칙 기반 답변의 마지막 한 가지 — 용신(사주의 균형을 맞추는 데 가장 필요하다고 보는 오행)을 생활 속 행동으로 */
-const TODAY_ACTION: Record<Element, string> = {
-  wood: '새로운 것을 하나 배우거나, 미뤄 둔 일을 작게라도 시작해 보세요.',
-  fire: '고마운 사람에게 고맙다는 말을 한마디 전하세요.',
-  earth: '정해진 시간에 자고 먹는 생활 리듬부터 지키세요.',
-  metal: '할 일 목록에서 덜 중요한 일 하나를 과감히 지우세요.',
-  water: '잠시 멈춰 생각을 글로 정리해 두세요.',
+/**
+ * 규칙 기반 답변의 마지막 한 가지 — 용신(사주의 균형을 맞추는 데 가장 필요하다고 보는 오행)을 생활 속 행동으로.
+ * 상담사의 높임 단계(counselors.ts speech.register)마다 같은 뜻을 그 말투로 둔다
+ */
+const TODAY_ACTION: Record<'hasipsio' | 'haeyo' | 'banmal', Record<Element, string>> = {
+  hasipsio: {
+    wood: '새로운 것을 하나 배우거나, 미뤄 둔 일을 작게라도 시작하시는 편이 낫습니다.',
+    fire: '고마운 사람에게 고맙다는 말을 한마디 전하시는 편이 낫습니다.',
+    earth: '정해진 시간에 자고 먹는 생활 리듬부터 지키시는 편이 낫습니다.',
+    metal: '할 일 목록에서 덜 중요한 일 하나를 지우시는 편이 낫습니다.',
+    water: '잠시 멈춰 생각을 글로 정리해 두시는 편이 낫습니다.',
+  },
+  haeyo: {
+    wood: '새로운 것을 하나 배우거나, 미뤄 둔 일을 작게라도 시작해 보세요.',
+    fire: '고마운 사람에게 고맙다는 말을 한마디 전하세요.',
+    earth: '정해진 시간에 자고 먹는 생활 리듬부터 지키세요.',
+    metal: '할 일 목록에서 덜 중요한 일 하나를 과감히 지우세요.',
+    water: '잠시 멈춰 생각을 글로 정리해 두세요.',
+  },
+  banmal: {
+    wood: '새로운 걸 하나 배우거나, 미뤄 둔 일을 작게라도 시작해.',
+    fire: '고마운 사람한테 고맙다는 말을 한마디 전해.',
+    earth: '정해진 시간에 자고 먹는 생활 리듬부터 지켜.',
+    metal: '할 일 목록에서 덜 중요한 일 하나를 지워.',
+    water: '잠깐 멈추고 생각을 글로 정리해 둬.',
+  },
+};
+
+/**
+ * 상담사별 규칙 기반 답의 앞뒤 문장 — AI 가 꺼졌거나 실패했을 때도 고른 상담사의 말투로 시작하고 끝나게 한다.
+ * 가운데 본문은 풀이 섹션의 문장(해요체·설명체)을 그대로 옮긴다. 사주 사실은 넣지 않는다
+ */
+const RULE_VOICE: Record<ChatCounselor, { register: keyof typeof TODAY_ACTION; open: string | null; locked: (title: string) => string; close: string }> = {
+  jin: {
+    register: 'hasipsio',
+    open: '결론부터 말씀드리겠습니다.',
+    locked: (title) => `${title} 풀이는 전체 풀이를 열면 볼 수 있습니다. 여기서는 공개된 타고난 성격 풀이를 바탕으로 말씀드리겠습니다.`,
+    close: '정리하면, 오늘 할 일은 한 가지입니다.',
+  },
+  yeon: {
+    register: 'haeyo',
+    open: '그 마음 충분히 이해돼요. 사주에서 보이는 성향부터 같이 짚어 볼게요.',
+    locked: (title) => `${title} 풀이는 전체 풀이를 열면 볼 수 있어요. 여기서는 공개된 타고난 성격 풀이를 바탕으로 답변드릴게요.`,
+    close: '오늘 해 볼 만한 일을 하나 권할게요.',
+  },
+  jae: {
+    register: 'banmal',
+    open: '자, 정리해 보자. 사주에서 보이는 것부터 짚을게.',
+    locked: (title) => `${title} 풀이는 전체 풀이를 열어야 볼 수 있어. 여기서는 공개된 타고난 성격 풀이로 답할게.`,
+    close: '오늘 바로 할 일은 하나야.',
+  },
+  mong: {
+    register: 'haeyo',
+    open: '음, 천천히 같이 살펴볼게요.',
+    locked: (title) => `${title} 풀이는 전체 풀이를 열면 볼 수 있어요. 여기서는 공개된 타고난 성격 풀이를 바탕으로 답변드릴게요.`,
+    close: '오늘은 이것 하나면 충분해요…',
+  },
+  do: {
+    register: 'haeyo',
+    open: '그렇다면, 사주에서 보이는 기질을 기준으로 정리해 볼게요.',
+    locked: (title) => `${title} 풀이는 전체 풀이를 열면 볼 수 있어요. 여기서는 공개된 타고난 성격 풀이를 바탕으로 답변드릴게요.`,
+    close: '오늘 확인할 일은 하나예요.',
+  },};
+/** 위기 표현이 있을 때의 앞뒤 문장 — 상담사와 상관없이 차분한 해요체, 말버릇 없이 */
+const CRISIS_VOICE: (typeof RULE_VOICE)[ChatCounselor] = {
+  register: 'haeyo',
+  open: null,
+  locked: RULE_VOICE.yeon.locked,
+  close: '오늘 할 수 있는 작은 일을 하나 적어 둘게요.',
 };
 /** 채팅에는 없는 화면 위치('아래 …에서')를 가리키는 문장 — 풀이 섹션을 옮겨 쓸 때 뺀다 */
 const POINTS_ELSEWHERE = /아래 ['「‘]|아래에서|위에서 본/;
@@ -83,27 +157,52 @@ const dropPointers = (p: string) =>
 
 /**
  * 규칙 기반 답변 — 사용자의 열람 권한(access) 안에서 공개된 섹션만 사용한다(유료 본문 우회 노출 방지).
- * 말투는 docs/PLAIN_KOREAN.md — 결론 먼저, 이름으로 부르고, 용어는 풀이 섹션의 표현(처음 나올 때 뜻을 붙인)을 그대로 쓴다.
+ * 말투는 docs/PLAIN_KOREAN.md — 이름으로 부르고, 용어는 풀이 섹션의 표현(처음 나올 때 뜻을 붙인)을 그대로 쓴다.
+ * 첫 문장·끝 문장과 잠금 안내는 상담사(counselor)의 말투로 쓴다(RULE_VOICE).
  */
-export function ruleBasedAnswer(chart: SajuChart, message: string, access: ReadingAccess, name: string | null, focus?: ChatContextDto['focus']): string {
+export function ruleBasedAnswer(
+  chart: SajuChart,
+  message: string,
+  access: ReadingAccess,
+  name: string | null,
+  focus?: ChatContextDto['focus'],
+  counselor: ChatCounselor = DEFAULT_CHAT_COUNSELOR,
+): string {
+  // 위기 표현이 있으면(호출부가 상담 전화 안내를 맨 앞에 둔다) 말버릇으로 시작하지 않고, 반말 상담사도 해요체로 답한다
+  const voice = CRISIS_PATTERN.test(message) ? CRISIS_VOICE : RULE_VOICE[counselor];
   const reading = buildBasicReading(chart, { access, name });
   // 질문의 낱말이 먼저, 주제 낱말이 없으면 사용자가 알려 준 '가장 궁금한 것'을 먼저 다룬다
   const focused = focus && focus !== 'private' ? FOCUS_SECTION[focus] : undefined;
   const topic = TOPICS.find((t) => t.keys.some((k) => message.includes(k)))?.section ?? focused ?? 'overview';
   const wanted = reading.sections.find((s) => s.key === topic);
   const sec = wanted && !wanted.locked ? wanted : (reading.sections.find((s) => s.key === 'personality' && !s.locked) ?? reading.sections[0]!);
-  const lockedNote = wanted?.locked ? `${wanted.title} 풀이는 전체 풀이를 열면 볼 수 있어요. 여기서는 공개된 타고난 성격 풀이를 바탕으로 답변드릴게요.` : null;
+  const lockedNote = wanted?.locked ? voice.locked(wanted.title) : null;
   const lead = sec.summary.trim() ? `${sec.summary.trim().replace(/[.!?]$/, '')}.` : null;
   return [
+    ...(voice.open ? [voice.open] : []),
     ...(lockedNote ? [lockedNote] : []),
     ...(lead ? [lead] : []),
     ...sec.paragraphs.slice(0, 2).map(dropPointers).filter(Boolean),
-    `오늘 실천할 한 가지를 고른다면, ${TODAY_ACTION[chart.yongsin.yongsin]}`,
+    `${voice.close} ${TODAY_ACTION[voice.register][chart.yongsin.yongsin]}`,
   ].join('\n\n');
 }
 
+/** 대화방 목록에 보여 줄 마지막 메시지 길이(글자) */
+const ROOM_PREVIEW_CHARS = 80;
+/** 저장된 상담사 값 → 상담사(알 수 없는 값은 진 — 열 기본값과 같다) */
+const counselorOf = (v: string): ChatCounselor => ((CHAT_COUNSELORS as readonly string[]).includes(v) ? (v as ChatCounselor) : DEFAULT_CHAT_COUNSELOR);
+
 export function createChatService(config: AppConfig, db: Db, profiles: ProfileService, commerce: CommerceService, ai: AiService, access: (userId: string, profileId: string) => Promise<ReadingAccess>) {
-  const toDto = (m: typeof chatMessages.$inferSelect): ChatMessageDto => ({ id: m.id, role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content, createdAt: new Date(m.createdAt).toISOString() });
+  const toDto = (m: typeof chatMessages.$inferSelect): ChatMessageDto => ({
+    id: m.id,
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    counselor: counselorOf(m.counselor),
+    content: m.content,
+    createdAt: new Date(m.createdAt).toISOString(),
+  });
+  /** 한 대화방(사용자·프로필·상담사)의 조건 */
+  const inRoom = (userId: string, profileId: string, counselor: ChatCounselor) =>
+    and(eq(chatMessages.userId, userId), eq(chatMessages.profileId, profileId), eq(chatMessages.counselor, counselor));
   const claims = createRequestClaims(db);
   type ChatClaim = { replyId: string; generator: ChatReplyDto['generator'] };
   /** 남은 질문권 */
@@ -111,18 +210,40 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
   const inProgress = () => conflict('같은 질문을 처리하고 있어요. 잠시 후 대화 내용을 다시 확인해 주세요.', { reason: 'REQUEST_IN_PROGRESS' });
 
   return {
-    async history(userId: string, profileId: string): Promise<ChatMessageDto[]> {
+    /** 한 상담사와 나눈 대화(상담사를 고르지 않으면 진의 방) */
+    async history(userId: string, profileId: string, counselor: ChatCounselor = DEFAULT_CHAT_COUNSELOR): Promise<ChatMessageDto[]> {
       await profiles.getOwned(userId, profileId);
-      return (await db.select().from(chatMessages).where(and(eq(chatMessages.userId, userId), eq(chatMessages.profileId, profileId))).orderBy(asc(chatMessages.createdAt), asc(chatMessages.id))).map(toDto);
+      return (await db.select().from(chatMessages).where(inRoom(userId, profileId, counselor)).orderBy(asc(chatMessages.createdAt), asc(chatMessages.id))).map(toDto);
+    },
+
+    /** 상담사별 대화방 목록 — 다섯 상담사 순서대로, 방마다 마지막 메시지(앞 80자)와 시각. 대화가 없는 방은 null */
+    async rooms(userId: string, profileId: string): Promise<ChatRoomDto[]> {
+      await profiles.getOwned(userId, profileId);
+      return Promise.all(
+        CHAT_COUNSELORS.map(async (counselor): Promise<ChatRoomDto> => {
+          const [last] = await db
+            .select({ content: chatMessages.content, createdAt: chatMessages.createdAt })
+            .from(chatMessages)
+            .where(inRoom(userId, profileId, counselor))
+            .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id))
+            .limit(1);
+          return {
+            counselor,
+            lastMessage: last ? [...last.content].slice(0, ROOM_PREVIEW_CHARS).join('') : null,
+            lastAt: last ? new Date(last.createdAt).toISOString() : null,
+          };
+        }),
+      );
     },
 
     /**
      * 질문 보내기. requestId 가 있으면 같은 요청이 두 번 와도(응답 유실 뒤 재시도·두 번 누름) 한 번만 차감하고,
      * 두 번째 요청에는 처음 만든 답변을 그대로 돌려준다(처리 중이면 409)
      */
-    async send(userId: string, input: { profileId: string; message: string; requestId?: string; context?: ChatContextDto }): Promise<ChatReplyDto> {
+    async send(userId: string, input: { profileId: string; counselor?: ChatCounselor; message: string; requestId?: string; context?: ChatContextDto }): Promise<ChatReplyDto> {
       const profile = await profiles.getOwned(userId, input.profileId);
-      if (!input.requestId) return this.answer(userId, profile, input.message, input.context);
+      const counselor = input.counselor ?? DEFAULT_CHAT_COUNSELOR;
+      if (!input.requestId) return this.answer(userId, profile, input.message, input.context, counselor);
       const claim = await claims.claim<ChatClaim>('chat', userId, input.requestId);
       if (!claim.claimed) {
         if (!claim.result) throw inProgress();
@@ -132,7 +253,7 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
         return { reply: toDto(reply), creditsLeft: await creditsLeftOf(userId), generator: claim.result.generator };
       }
       try {
-        const out = await this.answer(userId, profile, input.message, input.context);
+        const out = await this.answer(userId, profile, input.message, input.context, counselor);
         await claims.complete(claim.key, { replyId: out.reply.id, generator: out.generator } satisfies ChatClaim);
         return out;
       } catch (e) {
@@ -142,8 +263,14 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
       }
     },
 
-    /** 질문권 차감 → 답변 생성 → 저장 (send 의 본체) */
-    async answer(userId: string, profile: Awaited<ReturnType<ProfileService['getOwned']>>, message: string, context?: ChatContextDto): Promise<ChatReplyDto> {
+    /** 질문권 차감 → 답변 생성 → 저장 (send 의 본체). 질문과 답은 그 상담사의 방에 저장한다 */
+    async answer(
+      userId: string,
+      profile: Awaited<ReturnType<ProfileService['getOwned']>>,
+      message: string,
+      context?: ChatContextDto,
+      counselor: ChatCounselor = DEFAULT_CHAT_COUNSELOR,
+    ): Promise<ChatReplyDto> {
       const chart = profiles.chartOf(profile);
       const cost = config.AI_CHAT_CREDIT_COST;
       const userMsgId = newId();
@@ -152,34 +279,39 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
       // 관리자는 차감하지 않는다(운영 점검용 전체 이용)
       const charged = ai.enabled && cost > 0 && !(await commerce.isAdmin(userId));
       if (charged) await commerce.consumeCredits(userId, cost, 'AI 사주 상담', userMsgId, 'chat');
+      // 이전 대화는 같은 방(이 상담사)의 것만 — 다른 상담사와 나눈 말을 이 상담사가 아는 것처럼 답하지 않게
       const history = (
         await db
           .select()
           .from(chatMessages)
-          .where(and(eq(chatMessages.userId, userId), eq(chatMessages.profileId, profile.id)))
+          .where(inRoom(userId, profile.id, counselor))
           .orderBy(asc(chatMessages.createdAt), asc(chatMessages.id))
       ).map((m) => ({ role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const), content: m.content }));
 
       const now = Date.now();
-      await db.insert(chatMessages).values({ id: userMsgId, userId, profileId: profile.id, role: 'user', content: message, createdAt: now });
+      await db.insert(chatMessages).values({ id: userMsgId, userId, profileId: profile.id, counselor, role: 'user', content: message, createdAt: now });
 
-      const result = ai.enabled ? await ai.chat({ chart, profileName: profile.name, chartSummary: chartSummary(chart), history, message: message, context }) : null;
+      const result = ai.enabled ? await ai.chat({ chart, profileName: profile.name, chartSummary: chartSummary(chart), counselor, history, message: message, context }) : null;
       const aiReply = result && !isAiFailure(result) ? result : null;
       // 규칙 기반 답변에는 AI 지시문의 위기 대응이 없으므로, 위기 표현이 보이면 상담 전화 안내를 맨 앞에 둔다
-      const text = aiReply?.text ?? [...(CRISIS_PATTERN.test(message) ? [CRISIS_LINE] : []), ruleBasedAnswer(chart, message, await access(userId, profile.id), profile.name, context?.focus)].join('\n\n');
+      const text = aiReply?.text ?? [...(CRISIS_PATTERN.test(message) ? [CRISIS_LINE] : []), ruleBasedAnswer(chart, message, await access(userId, profile.id), profile.name, context?.focus, counselor)].join('\n\n');
       const generator = aiReply ? 'ai' : 'rule';
       if (charged && isRefundableAiFailure(result)) await commerce.refundAiFailure(userId, cost, 'AI 상담 실패 환급', userMsgId);
       const creditsLeft = await creditsLeftOf(userId);
 
       const replyId = newId();
-      const [reply] = await db.insert(chatMessages).values({ id: replyId, userId, profileId: profile.id, role: 'assistant', content: text, createdAt: now + 1 }).returning();
+      const [reply] = await db.insert(chatMessages).values({ id: replyId, userId, profileId: profile.id, counselor, role: 'assistant', content: text, createdAt: now + 1 }).returning();
       return { reply: toDto(reply!), creditsLeft, generator };
     },
 
-    /** 이 프로필과 나눈 대화를 모두 지운다(화면의 '대화 지우기'). 프로필을 지울 때도 그 프로필의 대화를 함께 지운다(profiles/service.ts) */
-    async clear(userId: string, profileId: string) {
+    /**
+     * 한 상담사와 나눈 이 프로필의 대화를 지운다(화면의 '대화 지우기') — 다른 상담사의 방은 그대로 둔다.
+     * 상담사를 고르지 않은 옛 요청은 진의 방만 지운다(옛 화면이 보던 대화가 진의 방이다).
+     * 프로필을 지울 때는 그 프로필의 모든 방을 함께 지운다(profiles/service.ts)
+     */
+    async clear(userId: string, profileId: string, counselor: ChatCounselor = DEFAULT_CHAT_COUNSELOR) {
       await profiles.getOwned(userId, profileId);
-      await db.delete(chatMessages).where(and(eq(chatMessages.userId, userId), eq(chatMessages.profileId, profileId)));
+      await db.delete(chatMessages).where(inRoom(userId, profileId, counselor));
     },
   };
 }

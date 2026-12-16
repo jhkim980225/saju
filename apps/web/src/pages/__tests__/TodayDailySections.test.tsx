@@ -1,6 +1,7 @@
 /**
  * 오늘 화면의 '하루를 길게 읽는' 섹션 — 오늘 들어오는 기운·분야별 운·오늘의 실천·식사·장소·사람·마지막 한마디·상품 카드.
  * 선택 칸(energy·tips·meals·spot·helper·closing)이 있으면 그리고, 없으면 섹션을 그리지 않는다. 비회원 입력(birthDraft) 기준.
+ * 분야별 운 아래 '이 운세로 상담하기' 카드는 가장 좋은 분야를 맡는 상담사 방으로 잇는다(질문은 보내지 않는다).
  */
 import type { DailyFortuneDto } from '@saju/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -130,6 +131,15 @@ describe('오늘 화면 — 하루를 길게 읽는 섹션', () => {
     // 맨 아래 상품 카드 — 네 장
     const products = screen.getByRole('region', { name: '이런 운세는 어때요?' });
     expect(within(products).getAllByRole('link')).toHaveLength(4);
+  });
+
+  it('이 운세로 상담하기 — 가장 좋은 분야(연애)를 맡는 연을 말투가 드러나는 한 줄과 함께 보여 주고, 연의 방으로 잇는다', async () => {
+    mocks.dailyByBirth.mockImplementation(async (_b: unknown, date: string) => baseDto(date));
+    await renderToday();
+    const card = screen.getByRole('region', { name: '이 운세로 상담하기' });
+    expect(within(card).getByText('오늘은 연애가 가장 높아요. 연에게 이어서 물어볼 수 있어요.')).toBeInTheDocument();
+    expect(within(card).getByText('마음 쓰이는 사람이 있다면 그 이야기부터 들어 드릴게요.')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: '연에게 물어보기' })).toHaveAttribute('href', '/ask/yeon?from=today');
   });
 
   it('시주를 모르면(원국 여섯 글자) 설명도 여섯 글자로 쓴다', async () => {

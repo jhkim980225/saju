@@ -384,11 +384,13 @@ export const chatMessages = sqliteTable(
     id: text('id').primaryKey(),
     userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     profileId: text('profile_id').notNull(),
+    /** 대화방의 상담사(packages/shared/src/counselors.ts) — 상담사마다 방이 따로다. 2026-12-16 전의 대화는 모두 진(jin)의 방 */
+    counselor: text('counselor').notNull().default('jin'),
     role: text('role').notNull(),
     content: text('content').notNull(),
     createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
   },
-  (t) => [index('chat_messages_profile_idx').on(t.userId, t.profileId)],
+  (t) => [index('chat_messages_room_idx').on(t.userId, t.profileId, t.counselor)],
 );
 
 export const tarotReadings = sqliteTable(

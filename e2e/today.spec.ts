@@ -45,6 +45,9 @@ test('오늘의 운세: 사주 저장 → 오늘 탭 → 주간 흐름 7일 → 
   await expect(page.getByRole('heading', { name: '오늘 운세의 근거' })).toBeVisible();
   await expect(page.getByText('사주로 보면')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).not.toContainText(/[一-鿿]/);
+  // 운세 → 상담: 가장 좋은 분야를 맡는 상담사 방으로 잇는다(질문은 보내지 않는다)
+  const consult = page.getByRole('region', { name: '이 운세로 상담하기' });
+  await expect(consult.getByRole('link', { name: /^[진연재몽도]에게 물어보기$/ })).toHaveAttribute('href', /^\/ask\/(jin|yeon|jae|mong|do)\?from=today$/);
 
   // 이번 주 흐름: 월~일 7칸, 모두 점수 로드
   const week = page.getByRole('heading', { name: '이번 주 흐름' }).locator('..').getByRole('listitem');

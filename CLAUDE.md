@@ -55,6 +55,7 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 ### 콘텐츠 문체
 - 사용자에게 보이는 풀이·안내 글은 [docs/PLAIN_KOREAN.md](docs/PLAIN_KOREAN.md) 기준을 따른다: 처음 접하는 성인 대상의 차분한 전문 설명체, 정식 용어와 첫 등장 설명, 비유·유아어 금지, 전통 명리학과 달달사주 자체 기준 구분.
 - `apps/api/test/plain-tone.test.ts` 가 콘텐츠 문자열의 문체를 검사한다. 예외가 꼭 필요한 줄에는 `// 말투 예외: 이유` 를 단다.
+- 예외: 물어보기의 상담사 답과 상담사 말투로 쓴 화면 문구는 상담사별 말투(재는 반말)를 따른다. 말투는 `packages/shared/src/counselors.ts` 의 페르소나가 정하고, 한자·'당신'·비유 금지는 그대로다([docs/decisions/2026-12-persona-counselors.md](docs/decisions/2026-12-persona-counselors.md)).
 
 ### AI
 - 기본 모델은 가장 싼 모델(`ANTHROPIC_MODEL`, Haiku 계열)이고, 유료 타로 이야기만 `ANTHROPIC_MODEL_PREMIUM`(Sonnet 계열)을 쓴다.
@@ -96,7 +97,7 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 | [fortune.md](docs/features/fortune.md) | 오늘의 운세, 신년운세 화면 |
 | [reports.md](docs/features/reports.md) | 유료 리포트, 미니 리포트, 신년 패키지, 보관함, AI 다듬기 |
 | [compatibility.md](docs/features/compatibility.md) | 궁합, 궁합 초대 링크 |
-| [ask.md](docs/features/ask.md) | AI 상담, 질문권 사용 |
+| [ask.md](docs/features/ask.md) | AI 상담(상담사 다섯의 페르소나 대화방, `packages/shared/src/counselors.ts`), 질문권 사용 |
 | [tarot.md](docs/features/tarot.md) | 타로 전체 |
 | [dream.md](docs/features/dream.md) | 꿈해몽 사전, AI 꿈풀이 |
 | [zodiac.md](docs/features/zodiac.md) | 띠별 운세, 별자리 운세 |

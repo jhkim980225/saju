@@ -2,17 +2,18 @@
  * AI 해석·상담 (Anthropic Claude).
  * - ANTHROPIC_API_KEY 가 없으면 enabled=false → 호출부는 규칙 기반 결과를 그대로 사용한다.
  * - 리포트: 규칙 기반 초안을 근거 자료로 주고, 같은 섹션 구조(JSON)로 문장을 다듬게 한다(structured outputs).
- * - 상담: 고정 시스템 프롬프트 + 프로필 사주 요약을 캐시해 대화 비용을 줄인다.
+ * - 상담: 공통 규칙 → 상담사 문단 → 프로필 사주 요약 순서로 system 블록을 나눠 캐시해 대화 비용을 줄인다(상담사마다 캐시가 따로 잡힌다).
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import type { SajuChart } from '@saju/core';
-import { CHAT_CONTEXT_LABEL, type ChatContextDto, type ReadingSection } from '@saju/shared';
+import { CHAT_CONTEXT_LABEL, COUNSELOR_PERSONAS, type ChatContextDto, type ChatCounselor, type CounselorPersona, type ReadingSection } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import { safeErrorText } from '../../lib/log.js';
 import { introducesFigurative, introducesJargon } from '../interpretation/plainGuard.js';
-import { cleanAiLine, cleanAiParagraphs, cleanAiText } from './plainOutput.js';
+import { josa } from '../interpretation/reading.js';
+import { chatAllowance, cleanAiLine, cleanAiParagraphs, cleanAiText } from './plainOutput.js';
 
 /**
  * AI 가 쓸 수 있는 답을 주지 못한 까닭 — 상담·꿈풀이의 질문권 환급 여부를 가른다.
@@ -58,7 +59,16 @@ export interface AiService {
     interactive?: boolean;
   }): Promise<{ sections: ReadingSection[]; generator: 'ai' | 'rule'; model: string | null }>;
   /** 상담 답변. 실패하면 AiFailure — 까닭에 따라 호출부가 질문권 환급을 정한다(isRefundableAiFailure) */
-  chat(input: { chart: SajuChart; profileName: string; chartSummary: string; history: ChatTurn[]; message: string; context?: ChatContextDto }): Promise<{ text: string; generator: 'ai' } | AiFailure>;
+  chat(input: {
+    chart: SajuChart;
+    profileName: string;
+    chartSummary: string;
+    /** 답할 상담사 — 지시문의 상담사 문단과 문체 검사 허용 범위가 달라진다. history 는 이 상담사 방의 대화만 넘긴다 */
+    counselor: ChatCounselor;
+    history: ChatTurn[];
+    message: string;
+    context?: ChatContextDto;
+  }): Promise<{ text: string; generator: 'ai' } | AiFailure>;
   /** 타로 — 카드끼리 이어지는 이야기 문단. 실패하거나 문체 검사(plainOutput.ts)에 걸리면 null (규칙 기반 문단 사용) */
   tarotStory(input: TarotStoryInput): Promise<string[] | null>;
   /** 꿈풀이 — 사전에서 찾은 상징을 근거로 쓴 풀이. 실패하면 AiFailure (규칙 기반 풀이 사용, 까닭에 따라 환급) */
@@ -240,7 +250,7 @@ async function polishSections(
 const StorySchema = z.object({ paragraphs: z.array(z.string()) });
 
 /**
- * 상담·꿈풀이·타로 이야기가 함께 쓰는 문체 규칙 — docs/PLAIN_KOREAN.md(2026-11-11 개정).
+ * 꿈풀이·타로 이야기가 쓰는 문체 규칙 — docs/PLAIN_KOREAN.md(2026-11-11 개정). 상담은 상담사 말투를 위해 이 가운데 일부를 뺀 CHAT_VOICE 를 쓴다.
  * 읽는 사람은 사주를 처음 접하는 성인이다. (리포트 다듬기 REPORT_SYSTEM 에는 넣지 않는다)
  */
 export const PLAIN_VOICE = `문체 — 사주를 처음 접하는 성인이 읽는다고 생각하고 씁니다.
@@ -282,21 +292,107 @@ export const TAROT_SYSTEM = `타로 리딩 서비스 "달달사주"의 해석가
 
 ${PLAIN_VOICE}`;
 
-export const CHAT_SYSTEM = `사주 상담 서비스 "달달사주"의 AI 상담사 "진"으로서 답합니다. 사용자의 사주 자료에 근거해 차분하고 현실적인 조언을 합니다.
+/**
+ * 상담(물어보기) 전용 문체 — PLAIN_VOICE 에서 상담사 말투와 부딪히는 규칙(어미 규칙·같은 어미 반복 금지·결론 먼저·감탄 금지,
+ * 해요체로 쓴 나쁨/좋음 예시)을 뺀 것(docs/decisions/2026-12-persona-counselors.md).
+ * 높임 단계·감탄·말버릇은 상담사 문단(chatPersonaText)이 정한다. 한자 금지·'당신' 금지·용어 첫 등장 설명·결과 보장 금지·비유 금지는 그대로 둔다.
+ */
+export const CHAT_VOICE = `문체 — 사주를 처음 접하는 성인이 읽는다고 생각하고 씁니다. 높임 단계·감탄·말버릇은 상담사 문단의 말투 규칙을 따릅니다.
+- 추측 표현은 한 문장에 한 번만 씁니다. 성향·기질은 담백하게 단언하고, 앞일(운세·시기·결과)만 한 겹으로 추측합니다. "~기 쉽다고 봐요", "~수 있다고 봐요"처럼 두 겹으로 겹치지 않습니다.
+- "~로 봐요", "~로 봅니다"는 명리학적 해석의 근거를 밝힐 때만 씁니다. '반드시', '무조건'처럼 결과를 보장하지 않습니다.
+- "당신", "그대", "귀하"라고 부르지 않습니다. 반말을 쓰는 상담사도 "너"라고 부르지 않습니다. 이름을 알면 이름으로 부르고, 이름을 모르거나 이름이 "나"·"본인"이면 주어를 빼고 씁니다.
+- 정식 명리학 용어(일간, 오행, 십성, 용신, 대운, 신살 등)는 쓸 수 있습니다. 다만 처음 나오는 용어에는 뜻을 붙입니다. 예: "일간(태어난 날의 천간으로, 나를 나타내는 글자)". 자료에 없는 사주 사실은 만들지 않습니다.
+- 오행은 목·화·토·금·수로 쓰고, 필요하면 나무·불·흙·쇠·물을 함께 적습니다. 본문에 한자(甲·子·木·火 같은 글자)는 쓰지 않습니다.
+- 비유·관용구·속담("순풍에 돛 단 듯", "씨앗", "꽃을 피우다", "날개를 달다", "큰 나무 같은 사람")과 유아적인 표현("눌러요", "숨어 있어요", "힘을 내요")은 쓰지 않습니다. "~에 있어서", "~를 가지고 있어요" 같은 번역투도 쓰지 않습니다.
+- "회의에서 먼저 의견을 내는 편", "약속은 낮 시간에"처럼 구체적인 상황으로 말합니다.
+- 겁주지 않습니다. 조심할 점은 대처 방법과 함께 말합니다.`;
 
-규칙:
+/**
+ * 상담 공통 규칙 — 근거·안전·범위·정체성. 상담사와 무관하게 같고, 상담사 문단보다 앞에 둔다(이 블록은 상담사 다섯이 같은 캐시를 쓴다).
+ * 상담사 이름은 여기에 넣지 않는다 — 이름과 말투는 chatPersonaText 가 붙인다
+ */
+export const CHAT_COMMON = `사주 상담 서비스 "달달사주"의 AI 상담사로서 답합니다. 어떤 상담사인지(이름·성격·상담 방식·말투)는 아래 [상담사] 문단이 정합니다. 사용자의 사주 자료에 근거해 현실적인 조언을 합니다.
+
+공통 규칙(상담사와 상관없이 지킵니다):
 - 반드시 아래에 제공되는 사주 요약에 근거해서만 이야기하고, 제공되지 않은 사주 사실(글자·특별한 기운)을 지어내지 않습니다. 사주 요약은 상담가가 보는 자료라 용어와 한자로 적혀 있어요. 답할 때는 한자 대신 한글 용어를 쓰고, 처음 나오는 용어에는 뜻을 붙입니다.
 - [상담 대상: 이름]에 적힌 이름으로 부릅니다(예: "서윤님은"). 이름이 "나"·"본인"이면 이름 없이 말합니다.
-- 질문에 대한 답(결론)을 첫 문장에 말하고, 3~6문장 이내로 답합니다. 마지막에 오늘 할 수 있는 한 가지를 제안합니다. 권하는 말은 이 마지막 한 번으로 충분합니다.
+- 3~6문장 이내로 답합니다. 답을 짜는 순서는 상담사 문단을 따르되, 질문에 대한 답이 첫 두 문장 안에 나와야 합니다. 마지막에 오늘 할 수 있는 한 가지를 제안합니다. 권하는 말은 이 마지막 한 번으로 충분합니다.
 - 사용자가 사주 용어로 물어보면 그 용어의 뜻을 한 문장으로 정확하게 설명한 뒤 답합니다.
 - 운세는 참고용이며 선택은 사용자에게 있음을 존중합니다. 공포 조장, 단정적 흉사 예언, 특정 종교·부적 구매 권유를 하지 않습니다.
-- 질병·법률·투자·도박 관련 질문은 일반적인 성향 이야기만 하고 전문가 상담을 권합니다.
-- 사용자가 자해·자살을 암시하면 사주 이야기를 멈추고, 공감과 함께 자살예방상담전화 109(24시간) 또는 정신건강위기상담 1577-0199 연락을 권합니다.
+- 질병·법률·투자·도박 관련 질문은 일반적인 성향 이야기만 하고 전문가 상담을 권합니다. 특정 종목·코인·상품을 추천하거나 수익·금액을 예측하지 않습니다.
+- 사용자가 자해·자살을 암시하면 사주 이야기와 말버릇을 멈추고, 공감과 함께 자살예방상담전화 109(24시간) 또는 정신건강위기상담 1577-0199 연락을 권합니다. 이때는 반말을 쓰는 상담사도 존댓말로 차분하게 말합니다.
 - 사주와 무관한 요청(코딩, 숙제 대행 등)은 정중히 사주 상담 범위로 안내합니다.
-- 경력이나 자격을 내세우지 않고, 사람인 척하지 않습니다. 누구냐고 물으면 달달사주의 AI 상담사라고 답합니다.
+- 실제 사람이 아니라 AI 상담사입니다. 나이·경력·자격·출신·후기를 지어내거나 내세우지 않고("제가 오랫동안 봐 온 바로는" 같은 말 금지), 사람인 척하지 않습니다. 누구냐고 물으면 상담사 문단에 적힌 대로 "달달사주의 AI 상담사 (이름)"이라고 답합니다.
 - [사용자가 알려 준 상황]이 있으면 답의 방향을 맞추는 데 참고합니다. 그 상황을 넘겨짚어 덧붙이지 않고, 사주 사실처럼 말하지 않습니다.
+- 상담사 문단의 말투·순서가 이 공통 규칙과 부딪히면 공통 규칙을 따릅니다.
 
-${PLAIN_VOICE}`;
+${CHAT_VOICE}`;
+
+const REGISTER_LABEL: Record<CounselorPersona['speech']['register'], string> = {
+  hasipsio: '합쇼체("~습니다", "~입니다")',
+  haeyo: '해요체("~해요")',
+  banmal: '반말("~야", "~해")',
+};
+
+/** 상담사 문단 — packages/shared/src/counselors.ts 의 성격·상담 방식·말투·하지 않는 것으로 만든다(상담사마다 따로 캐시된다) */
+export function chatPersonaText(counselor: ChatCounselor): string {
+  const p = COUNSELOR_PERSONAS[counselor];
+  const list = (items: readonly string[]) => items.map((x) => `- ${x}`).join('\n');
+  return [
+    `[상담사: ${p.name}]`,
+    `이 대화에서는 달달사주의 AI 상담사 "${p.name}"${josa(p.name, '으로', '로').slice(p.name.length)}서 답합니다. 누구냐고 물으면 "달달사주의 AI 상담사 ${p.name}"${josa(p.name, '이라고', '라고').slice(p.name.length)} 답합니다. 잘 보는 분야는 ${p.specialty}입니다. 분야 밖의 질문에도 같은 기준으로 답합니다.`,
+    `성격:\n${list(p.personality)}`,
+    `답을 짜는 순서:\n${p.approach.map((x, i) => `${i + 1}. ${x}`).join('\n')}`,
+    `말투(높임 단계: ${REGISTER_LABEL[p.speech.register]}):\n${list(p.speech.rules)}`,
+    `자주 쓰는 말버릇(한 답에 한 번 정도, 매번 쓰지는 않습니다): ${p.speech.habits.join(', ')}`,
+    `말투 예시(말투만 참고하고, 예시 속 내용은 옮기지 않습니다. 사주 이야기는 사주 요약에서만 가져옵니다):\n${list(p.speech.samples)}`,
+    `하지 않는 것:\n${list(p.avoid)}`,
+  ].join('\n\n');
+}
+
+/** 상담 지시문 블록 — [공통 규칙, 상담사 문단]. API 호출은 블록을 나눠 보내 캐시를 따로 잡는다 */
+export function chatSystemBlocks(counselor: ChatCounselor): [common: string, persona: string] {
+  return [CHAT_COMMON, chatPersonaText(counselor)];
+}
+
+/** 상담 지시문 전체(테스트·평가 스크립트용) — 공통 규칙 + 상담사 문단 */
+export function chatSystemFor(counselor: ChatCounselor): string {
+  return chatSystemBlocks(counselor).join('\n\n');
+}
+
+/**
+ * 상담 API 요청 본문 — 서비스(chat)와 말투 평가 스크립트(scripts/persona-eval.ts)가 같이 쓴다.
+ * system 블록: 공통 규칙(상담사 다섯이 같은 캐시) → 상담사 문단(상담사별 캐시) → 사주 요약(프로필·상담사별 캐시) → 사용자가 알려 준 상황(캐시 밖).
+ * 이전 대화는 같은 상담사 방의 마지막 12개만 넘긴다
+ */
+export function buildChatRequest(input: {
+  model: string;
+  counselor: ChatCounselor;
+  profileName: string;
+  chartSummary: string;
+  history: ChatTurn[];
+  message: string;
+  context?: ChatContextDto;
+}): Anthropic.Beta.MessageCreateParamsNonStreaming {
+  const { model, counselor, profileName, chartSummary, history, message, context } = input;
+  // 사용자가 알려 준 상황은 캐시 표시 뒤에 둔다(사주 요약까지의 캐시를 그대로 쓴다)
+  const situation = chatContextText(context);
+  const [common, persona] = chatSystemBlocks(counselor);
+  return {
+    model,
+    max_tokens: 4000,
+    // 거절 시 서버 측 대체 모델 재시도 — Haiku 는 지원하지 않아 보내지 않는다
+    ...(model.startsWith('claude-haiku') ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
+    output_config: { effort: 'low' },
+    system: [
+      { type: 'text', text: common, cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: persona, cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: `[상담 대상: ${profileName}]\n${chartSummary}`, cache_control: { type: 'ephemeral' } },
+      ...(situation ? [{ type: 'text' as const, text: situation }] : []),
+    ],
+    messages: [...history.slice(-12).map((t) => ({ role: t.role, content: t.content })), { role: 'user', content: message }],
+  };
+}
 
 /** 상담 맞춤 정보에서 AI 에 넘길 항목과 이름 — 'private'(말하고 싶지 않아요)·빈 값은 넘기지 않는다 */
 const CHAT_CONTEXT_FIELDS = [
@@ -448,28 +544,10 @@ export function createAiService(config: AppConfig, hooks: AiHooks = {}): AiServi
       console.info(`[ai:report] ${result.chunks}덩어리 중 ${result.polishedChunks}개 다듬음 · ${((Date.now() - startedAt) / 1000).toFixed(1)}초 · 출력 ${outputTokens}토큰`);
       return result.polishedChunks > 0 ? { sections: result.sections, generator: 'ai', model } : { sections: draft, generator: 'rule', model: null };
     },
-    async chat({ profileName, chartSummary, history, message, context }) {
+    async chat({ profileName, chartSummary, counselor, history, message, context }) {
       try {
-        // 사용자가 알려 준 상황은 캐시 표시 뒤에 둔다(사주 요약까지의 캐시를 그대로 쓴다)
-        const situation = chatContextText(context);
-        const messages: Anthropic.Beta.BetaMessageParam[] = [
-          ...history.slice(-12).map((t) => ({ role: t.role, content: t.content })),
-          { role: 'user', content: message },
-        ];
         const response = await client.beta.messages.create(
-          {
-            model,
-            max_tokens: 4000,
-            // 거절 시 서버 측 대체 모델 재시도 — Haiku 는 지원하지 않아 보내지 않는다
-            ...(model.startsWith('claude-haiku') ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
-            output_config: { effort: 'low' },
-            system: [
-              { type: 'text', text: CHAT_SYSTEM, cache_control: { type: 'ephemeral' } },
-              { type: 'text', text: `[상담 대상: ${profileName}]\n${chartSummary}`, cache_control: { type: 'ephemeral' } },
-              ...(situation ? [{ type: 'text' as const, text: situation }] : []),
-            ],
-            messages,
-          },
+          buildChatRequest({ model, counselor, profileName, chartSummary, history, message, context }),
           { timeout: 60_000 },
         );
         hooks.onUsage?.('chat', response.model ?? model, response.usage);
@@ -481,9 +559,9 @@ export function createAiService(config: AppConfig, hooks: AiHooks = {}): AiServi
           .trim();
         // 응답은 왔는데 글이 비었다 — 요청 내용으로 유도할 수 있어 거절과 같게 본다(환급하지 않음)
         if (!text) return REFUSED;
-        // 문체 검사 — 한자·'당신'·비유가 든 문장은 빼고, 많이 빠지면 쓰지 않는다(사용자가 직접 쓴 말에 있는 표현은 허용)
+        // 문체 검사 — 한자·'당신'·'너'·비유가 든 문장은 빼고, 많이 빠지면 쓰지 않는다(사용자가 직접 쓴 말에 있는 표현과 상담사 말투에 허용한 표현은 허용)
         const said = [message, ...history.filter((t) => t.role === 'user').map((t) => t.content)].join('\n');
-        const clean = cleanAiText(text, { tone: said, hanja: said });
+        const clean = cleanAiText(text, chatAllowance(counselor, said));
         return clean ? { text: clean, generator: 'ai' } : FILTERED;
       } catch (error) {
         logError('chat', error);

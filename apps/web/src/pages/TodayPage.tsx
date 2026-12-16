@@ -10,6 +10,7 @@ import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
 import { CategoryScores, ClosingCard, EnergyCard, MealsCard, SpotHelperCards, TipsCard } from '@/components/DailySections';
+import { FortuneCounselorCard } from '@/components/Counselor';
 import { FortuneMonthCalendar } from '@/components/FortuneMonthCalendar';
 import { ToneBadge } from '@/components/FreeFortune';
 import { ShareSheet } from '@/components/ShareSheet';
@@ -186,6 +187,8 @@ export function TodayPage() {
               {/* 하루를 길게 읽는 섹션 — 서버가 채우지 않은 선택 칸은 그리지 않는다 */}
               {d.energy && d.energy.groups.length > 0 && <EnergyCard energy={d.energy} className="mt-6" />}
               <CategoryScores categories={d.categories} className="mt-6" />
+              {/* 운세 → 상담: 가장 좋은 분야를 맡는 상담사 방으로(질문은 보내지 않는다). 오늘 운세일 때만, 토스 미니앱에는 AI 상담이 없다 */}
+              {!IS_TOSS && date === today.iso && <FortuneCounselorCard daily={d} className="mt-6" />}
               {d.tips && d.tips.length > 0 && <TipsCard tips={d.tips} className="mt-6" />}
               {d.meals && d.meals.length > 0 && <MealsCard meals={d.meals} className="mt-6" />}
               <SpotHelperCards spot={d.spot} helper={d.helper} className="mt-6" />

@@ -19,7 +19,8 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   // 토스 미니앱: 대화상자의 왼쪽(닫는) 버튼은 '닫기'로 쓴다(앱인토스 UX 가이드)
   if (IS_TOSS && key === 'common.cancel') return '닫기';
   if (!vars) return node;
-  // 이름이 없거나 '나'(이름 없이 저장한 본인)이면 '나님의 사주' 대신 '나의 사주'처럼 높임 없이 쓴다
+  // 이름이 없거나 '나'(이름 없이 저장한 본인)이면 '나님의 사주' 대신 '나의 사주'처럼 높임 없이 쓴다.
+  // '{{name}} 님'처럼 띄어 쓴 자리도 이름이 없을 때 함께 지운다
   if ('name' in vars) {
     const n = String(vars.name ?? '').trim();
     if (n === '' || n === ME) {
@@ -27,8 +28,8 @@ export function t(key: string, vars?: Record<string, string | number>): string {
         .replace(/\{\{name\}\}님의/g, '나의')
         .replace(/\{\{name\}\}님과/g, '나와')
         .replace(/\{\{name\}\}님은/g, '나는')
-        .replace(/\{\{name\}\}님, /g, '')
-        .replace(/\{\{name\}\}님/g, '나');
+        .replace(/\{\{name\}\} ?님, /g, '')
+        .replace(/\{\{name\}\} ?님/g, '나');
     }
   }
   return node.replace(/\{\{(\w+)\}\}/g, (_, k: string) => (vars[k] !== undefined ? String(vars[k]) : `{{${k}}}`));

@@ -64,6 +64,34 @@ afterEach(() => {
 });
 
 describe('FortuneDraw', () => {
+  it('운세 카드 아래에 가장 좋은 분야를 맡는 상담사 방으로 가는 링크가 있다(질문은 보내지 않는다)', async () => {
+    useSession.setState({ accessToken: 't', refreshToken: 'r', user: member });
+    mocks.profiles.mockResolvedValue([profile]);
+    mocks.dailyByProfile.mockResolvedValue({
+      ...daily('하던 일에 속도가 붙기 쉬운 날이에요'),
+      categories: [
+        { key: 'total', label: '총운', score: 95, message: '' },
+        { key: 'love', label: '애정운', score: 60, message: '' },
+        { key: 'study', label: '학업운', score: 84, message: '' },
+      ],
+    });
+    renderDraw();
+    fireEvent.click(drawButton());
+    const card = await screen.findByRole('article');
+    expect(within(card).getByRole('link', { name: '도에게 이 운세로 상담하기' })).toHaveAttribute('href', '/ask/do?from=today');
+    expect(storage.getJSON<DrawRecord>(FORTUNE_DRAW_KEY)).toMatchObject({ field: 'study' });
+  });
+
+  it('예전에 저장한 결과(분야 없음)는 진의 방으로 잇는다', async () => {
+    useSession.setState({ accessToken: 't', refreshToken: 'r', user: member });
+    mocks.profiles.mockResolvedValue([profile]);
+    mocks.dailyByProfile.mockResolvedValue(daily('하던 일에 속도가 붙기 쉬운 날이에요'));
+    renderDraw();
+    fireEvent.click(drawButton());
+    const card = await screen.findByRole('article');
+    expect(within(card).getByRole('link', { name: '진에게 이 운세로 상담하기' })).toHaveAttribute('href', '/ask/jin?from=today');
+  });
+
   it('사주가 없으면 안내를 띄우고, 누르면 사주 입력 팝업이 열린다 — 서버를 부르지 않는다', async () => {
     renderDraw();
     expect(screen.getByRole('heading', { name: '오늘의 운세 뽑기' })).toBeTruthy();

@@ -18,6 +18,7 @@ import { RouteErrorPage } from './pages/RouteErrorPage';
 
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
 const AskPage = lazyPage(() => import('./pages/AskPage'), 'AskPage');
+const AskRoomPage = lazyPage(() => import('./pages/AskPage'), 'AskRoomPage');
 const AdminLayout = lazyPage(() => import('./pages/admin/AdminLayout'), 'AdminLayout');
 const AdminDashboardPage = lazyPage(() => import('./pages/admin/DashboardPage'), 'AdminDashboardPage');
 const AdminUsersPage = lazyPage(() => import('./pages/admin/UsersPage'), 'AdminUsersPage');
@@ -204,7 +205,9 @@ export const routes = [
           { path: '/saju', element: <MySajuPage /> },
           { path: '/compatibility', element: <CompatibilityPage /> },
           { path: '/compatibility/invites/:id', element: <CompatInviteResultPage /> },
+          // 물어보기 — 상담사 목록과 상담사별 대화방(모르는 상담사 키는 목록으로 보낸다)
           { path: '/ask', element: <AskPage /> },
+          { path: '/ask/:counselor', element: <AskRoomPage /> },
           { path: '/tarot', element: <TarotHomePage /> },
           { path: '/my', element: <MyPage /> },
           // 운영 통계 — 관리자 계정만(서버가 다시 확인한다). 색인하지 않는다(pageMeta NOINDEX_PREFIXES)

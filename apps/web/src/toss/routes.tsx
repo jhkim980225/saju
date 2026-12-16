@@ -19,6 +19,7 @@ export const TOSS_EXCLUDED_PATHS = new Set([
   '/payments/success',
   '/payments/fail',
   '/ask',
+  '/ask/:counselor',
   '/tarot',
   '/tarot/ask',
   '/tarot/draw',

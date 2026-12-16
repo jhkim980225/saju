@@ -113,6 +113,13 @@
       "when": 1797101653596,
       "tag": "0015_daily_free_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797390727164,
+      "tag": "0016_chat_counselor",
+      "breakpoints": true
     }
   ]
 }

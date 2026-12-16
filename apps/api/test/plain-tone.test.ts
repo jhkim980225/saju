@@ -42,6 +42,8 @@ const AREAS: Record<string, string[]> = {
     'apps/api/src/modules/interpretation/topicReportKit.ts',
   ],
   '타로·띠·별자리·택일': ['apps/api/src/modules/tarot', 'apps/api/src/modules/zodiac', 'apps/api/src/modules/taekil'],
+  // 상담(물어보기) — 규칙 기반 답의 상담사별 앞뒤 문장과 상담사 정의(말투 예시·말버릇이 AI 지시문에 들어간다)
+  '상담 규칙 기반 답·상담사 정의': ['apps/api/src/modules/chat/service.ts', 'packages/shared/src/counselors.ts'],
   // 화면 문구 — 버튼·안내·빈 화면·사주 기초 용어 설명. 테스트 파일(__tests__)은 뺀다
   '웹 화면 문구': ['apps/web/src/i18n/ko.json', 'apps/web/src/pages', 'apps/web/src/components', 'apps/web/src/lib', 'packages/shared/src/index.ts', 'packages/shared/src/support.ts'],
   '토정비결 1~4': ['apps/api/src/modules/tojeong/content/gwae1.ts', 'apps/api/src/modules/tojeong/content/gwae2.ts', 'apps/api/src/modules/tojeong/content/gwae3.ts', 'apps/api/src/modules/tojeong/content/gwae4.ts'],

@@ -15,10 +15,15 @@ const daily = {
   headline: '하던 일에 속도가 붙기 쉬운 날이에요',
   lucky: { color: '초록', number: 3, direction: '동쪽', item: '나무 소품', time: '오전' },
   shareText: '오늘의 한마디',
+  categories: [
+    { key: 'total', label: '총운', score: 90, message: '' },
+    { key: 'wealth', label: '재물운', score: 60, message: '' },
+    { key: 'health', label: '건강운', score: 81, message: '' },
+  ],
 } as unknown as DailyFortuneDto;
 
 describe('오늘의 운세 → 결과 카드 값', () => {
-  it('점수·등급·한 줄·행운의 숫자·색·물건·공유 문구만 남긴다', () => {
+  it('점수·등급·한 줄·행운의 숫자·색·물건·공유 문구와 상담사를 고를 분야(총운 제외 최고 점수)만 남긴다', () => {
     const r = drawFromDaily(daily, { date: '2026-12-13', kind: 'profile', owner: 'u1:p1', name: '서윤' });
     expect(r).toEqual({
       v: 2,
@@ -32,6 +37,7 @@ describe('오늘의 운세 → 결과 카드 값', () => {
       headline: '하던 일에 속도가 붙기 쉬운 날이에요',
       lucky: { number: 3, color: '초록', item: '나무 소품' },
       shareText: '오늘의 한마디',
+      field: 'health',
     });
   });
 });

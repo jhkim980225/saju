@@ -12,9 +12,11 @@ import type {
   AdminStatsDto,
   AuthTokensDto,
   LoginMethodsDto,
+  ChatCounselor,
   ChatMessageDto,
   ChatContextDto,
   ChatReplyDto,
+  ChatRoomDto,
   CheckoutDto,
   CompatibilityDto,
   CompatibilityRequestDto,
@@ -254,15 +256,22 @@ export const api = {
   report: (id: string) => get<ReportDto>(`/reports/${id}`, 'required'),
   reportProgress: (id: string) => get<ReportProgressDto>(`/reports/${id}/progress`, 'required'),
   createReport: (dto: ReportCreateDto) => post<ReportDto>('/reports', dto, 'required'),
-  chatHistory: (profileId: string) => get<ChatMessageDto[]>(`/chat?profileId=${profileId}`, 'required'),
+  /** 한 상담사와 나눈 대화(상담사별 대화방) */
+  chatHistory: (profileId: string, counselor: ChatCounselor) =>
+    get<ChatMessageDto[]>(`/chat?profileId=${encodeURIComponent(profileId)}&counselor=${counselor}`, 'required'),
+  /** 상담사 목록의 대화방 요약 — 상담사마다 마지막 메시지(앞 80자)와 시각, 대화가 없으면 null */
+  chatRooms: (profileId: string) => get<ChatRoomDto[]>(`/chat/rooms?profileId=${encodeURIComponent(profileId)}`, 'required'),
   /**
    * requestId 는 보낼 때마다 새로 만든다 — 같은 요청이 두 번 도착해도 서버가 질문권을 한 번만 차감한다.
-   * context: 대화방에서 받은 맞춤 정보(선택). 답한 칸이 없으면 보내지 않는다
+   * counselor: 답할 상담사. context: 대화방에서 받은 맞춤 정보(선택). 답한 칸이 없으면 보내지 않는다
    */
-  chatSend: (profileId: string, message: string, requestId: string, context?: ChatContextDto) =>
-    post<ChatReplyDto>('/chat', { profileId, message, requestId, ...(context && Object.keys(context).length > 0 ? { context } : {}) }, 'required'),
-  /** 이 프로필과 나눈 상담 대화를 모두 지운다 */
-  chatClear: (profileId: string) => request<void>('DELETE', `/chat?profileId=${encodeURIComponent(profileId)}`, { auth: 'required' }),
+  chatSend: (body: { profileId: string; counselor: ChatCounselor; message: string; requestId: string; context?: ChatContextDto }) => {
+    const { context, ...rest } = body;
+    return post<ChatReplyDto>('/chat', { ...rest, ...(context && Object.keys(context).length > 0 ? { context } : {}) }, 'required');
+  },
+  /** 이 프로필로 한 상담사와 나눈 대화만 지운다(다른 상담사의 방은 그대로) */
+  chatClear: (profileId: string, counselor: ChatCounselor) =>
+    request<void>('DELETE', `/chat?profileId=${encodeURIComponent(profileId)}&counselor=${counselor}`, { auth: 'required' }),
 
   // 타로
   tarotDaily: (profileId?: string) => get<TarotReadingDto>(`/tarot/daily${profileId ? `?profileId=${profileId}` : ''}`, 'required'),

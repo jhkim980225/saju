@@ -5,6 +5,7 @@
  */
 import { calculateSaju, parseYmd, selectTaekilDays, taekilDateRange, ymdKey, type BirthInput, type TaekilPurpose } from '@saju/core';
 import { describe, expect, it } from 'vitest';
+import { CHAT_COUNSELORS, type ChatCounselor } from '@saju/shared';
 import { ruleBasedAnswer } from '../src/modules/chat/service.js';
 import { buildSections, dayDtos, headlineOf, lockedSections, type TaekilTextContext } from '../src/modules/taekil/content.js';
 import { buildTarotReading } from '../src/modules/tarot/reading.js';
@@ -150,20 +151,24 @@ describe('타로 — 사주로 본 카드는 일간·오행·용신을 뜻과 �
   });
 });
 
-describe('AI 상담 규칙 기반 답변 — 결론 먼저, 이름으로, 용어 없이', () => {
+describe('AI 상담 규칙 기반 답변 — 상담사 말투로 시작·끝, 이름으로, 용어 없이', () => {
   const MESSAGES = ['올해 이직해도 될까요?', '제 성격은 어떤가요?', '연애운이 궁금해요', '요즘 어떻게 지내면 좋을까요?', '돈 관리는 어떻게 할까요?'];
+  /** 마지막 문단(오늘 할 한 가지)의 높임 단계 — 진은 합쇼체, 재는 반말, 나머지는 해요체(test/counselors.test.ts) */
+  const LAST: Record<ChatCounselor, RegExp> = { jin: /^정리하면, .+니다\.$/, yeon: /요\.$/, jae: /[^요다]\.$/, mong: /…\s.+요\.$/, do: /요\.$/ };
   for (const name of ['서윤', '나']) {
-    it(`12가지 사주 × 질문 5개 · 이름 '${name}'`, { timeout: 60_000 }, () => {
+    it(`12가지 사주 × 질문 5개 × 상담사 5 · 이름 '${name}'`, { timeout: 60_000 }, () => {
       for (const birth of births) {
         const chart = calculateSaju(birth);
         for (const m of MESSAGES) {
-          const text = ruleBasedAnswer(chart, m, 'none', name);
-          const paras = text.split('\n\n');
-          const where = `${birth.year}-${birth.month}-${birth.day} ${m}`;
-          expectPlain(paras, where);
-          expect(text).not.toMatch(/관점에서 말씀드릴게요|\.\./);
-          expect(paras.at(-1)).toMatch(/^오늘 실천할 한 가지를 고른다면, .+요\.$/);
-          if (name === '나') expect(text).not.toContain('님');
+          for (const counselor of CHAT_COUNSELORS) {
+            const text = ruleBasedAnswer(chart, m, 'none', name, undefined, counselor);
+            const paras = text.split('\n\n');
+            const where = `${birth.year}-${birth.month}-${birth.day} ${m} ${counselor}`;
+            expectPlain(paras, where);
+            expect(text).not.toMatch(/관점에서 말씀드릴게요|\.\./);
+            expect(paras.at(-1), where).toMatch(LAST[counselor]);
+            if (name === '나') expect(text).not.toContain('님');
+          }
         }
       }
     });

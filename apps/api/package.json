@@ -10,7 +10,8 @@
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "persona:eval": "tsx scripts/persona-eval.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",

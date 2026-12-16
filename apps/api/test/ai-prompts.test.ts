@@ -1,12 +1,15 @@
 /**
  * AI 상담·꿈풀이·타로 이야기 프롬프트 — 사주를 처음 접하는 성인을 위한 문체 지시가 들어 있는지(docs/PLAIN_KOREAN.md, 2026-10-16 개정).
  * 리포트 다듬기(REPORT_SYSTEM)는 다른 기준으로 관리하므로 여기서 보지 않는다.
+ * 상담은 상담사마다 말투가 달라 PLAIN_VOICE 대신 CHAT_VOICE(어미·감탄 규칙을 뺀 것)를 쓴다 — 상담사별 검사는 test/counselors.test.ts.
  */
 import { describe, expect, it } from 'vitest';
-import { CHAT_SYSTEM, DREAM_SYSTEM, PLAIN_VOICE, TAROT_SYSTEM, stackedHedgeCount } from '../src/modules/ai/service.js';
+import { CHAT_COUNSELORS } from '@saju/shared';
+import { CHAT_VOICE, DREAM_SYSTEM, PLAIN_VOICE, TAROT_SYSTEM, chatSystemFor, stackedHedgeCount } from '../src/modules/ai/service.js';
 import { toneProblems } from '../src/modules/interpretation/plainGuard.js';
 
-const PROMPTS = { chat: CHAT_SYSTEM, dream: DREAM_SYSTEM, tarot: TAROT_SYSTEM };
+const PROMPTS = { dream: DREAM_SYSTEM, tarot: TAROT_SYSTEM };
+const CHAT_PROMPTS = Object.fromEntries(CHAT_COUNSELORS.map((k) => [k, chatSystemFor(k)]));
 
 describe('AI 프롬프트 — 문체 지시', () => {
   it('공통 문체 규칙: 성인 대상 전문 설명체·당신 금지·이름으로 부르기·용어는 처음에 뜻을 붙여·한자 금지·나쁨/좋음 예시', () => {
@@ -51,6 +54,32 @@ describe('AI 프롬프트 — 문체 지시', () => {
     });
   }
 
+  for (const [key, prompt] of Object.entries(CHAT_PROMPTS)) {
+    it(`상담(${key}) — 상담용 문체(CHAT_VOICE)를 담고, 이름으로 부르기·용어 뜻 붙이기·한자 금지를 지시한다`, () => {
+      expect(prompt).toContain(CHAT_VOICE);
+      expect(prompt).not.toContain(PLAIN_VOICE);
+      expect(prompt).not.toMatch(/^당신은/);
+      expect(prompt).toMatch(/이름으로 부릅니다|이름으로 부르고/);
+      expect(prompt).toMatch(/뜻을 붙입니다/);
+    });
+  }
+
+  it('상담용 문체 — 한자·당신 금지, 용어 첫 등장 설명, 결과 보장 금지는 남기고 어미·감탄 규칙은 뺐다', () => {
+    expect(CHAT_VOICE).toContain('사주를 처음 접하는 성인');
+    expect(CHAT_VOICE).toMatch(/"당신", "그대", "귀하"라고 부르지 않습니다/);
+    expect(CHAT_VOICE).toMatch(/"너"라고 부르지 않습니다/);
+    expect(CHAT_VOICE).toContain('처음 나오는 용어에는 뜻을 붙입니다');
+    expect(CHAT_VOICE).toMatch(/한자.+쓰지 않습니다/);
+    expect(CHAT_VOICE).toMatch(/'반드시', '무조건'처럼 결과를 보장하지 않습니다/);
+    expect(CHAT_VOICE).toMatch(/두 겹으로 겹치지 않습니다/);
+    expect(CHAT_VOICE).toMatch(/비유·관용구·속담/);
+    // 상담사 말투와 부딪히는 규칙은 없다
+    expect(CHAT_VOICE).not.toMatch(/'~해요'를 기본으로/);
+    expect(CHAT_VOICE).not.toMatch(/같은 어미를 세 문장 연속/);
+    expect(CHAT_VOICE).not.toMatch(/감탄·응원 문구는 쓰지 않습니다/);
+    expect(CHAT_VOICE).not.toMatch(/좋음: /);
+  });
+
   it('추측은 한 겹만, 권유는 문단에 한 번 — 2026-11-11 개정 규칙을 지시한다', () => {
     expect(PLAIN_VOICE).toMatch(/추측 표현은 한 문장에 한 번만/);
     expect(PLAIN_VOICE).toMatch(/두 겹으로 겹치지 않습니다/);
@@ -66,9 +95,9 @@ describe('AI 프롬프트 — 문체 지시', () => {
   });
 
   it('안전 규칙은 그대로 남아 있다', () => {
-    for (const p of [CHAT_SYSTEM, DREAM_SYSTEM, TAROT_SYSTEM]) expect(p).toContain('109');
+    for (const p of [...Object.values(CHAT_PROMPTS), DREAM_SYSTEM, TAROT_SYSTEM]) expect(p).toContain('109');
     expect(TAROT_SYSTEM).toContain('어느 한쪽을 정답·추천으로 고르지 않습니다');
     expect(DREAM_SYSTEM).toContain('의학적·심리학적 진단을 하지 않습니다');
-    expect(CHAT_SYSTEM).toContain('전문가 상담을 권합니다');
+    for (const p of Object.values(CHAT_PROMPTS)) expect(p).toContain('전문가 상담을 권합니다');
   });
 });

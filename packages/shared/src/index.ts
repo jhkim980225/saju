@@ -3,6 +3,7 @@
  * 요청 바디는 zod 스키마로 정의해 서버 검증과 클라이언트 폼 검증에 함께 사용한다.
  */
 import { z } from 'zod';
+import { CHAT_COUNSELORS, type ChatCounselor } from './counselors.js';
 import { PROFILE_RELATIONS, RELATION_LABEL_MAX, type ProfileRelation } from './profile';
 import type {
   CompatibilityResult,
@@ -547,8 +548,12 @@ export const DAILY_TICKET_CREDITS = 1;
 /** 매일 저녁 질문권을 받을 수 있는 무상 질문권 잔액 상한 — 무상 잔액이 이 수보다 적은 회원에게만 준다(유상 잔액은 세지 않는다) */
 export const DAILY_TICKET_FREE_CAP = 2;
 
+export * from './counselors.js';
+
 export const chatSendSchema = z.object({
   profileId: idString,
+  /** 답할 상담사(선택, 없으면 진) — packages/shared/src/counselors.ts */
+  counselor: z.enum(CHAT_COUNSELORS).optional(),
   message: z.string().trim().min(1).max(500),
   requestId: requestIdSchema.optional(),
   /** 상담 맞춤 정보(선택) — AI 와 규칙 기반 답변이 참고한다 */
@@ -557,9 +562,19 @@ export const chatSendSchema = z.object({
 export interface ChatMessageDto {
   id: string;
   role: 'user' | 'assistant';
+  /** 이 메시지가 속한 대화방의 상담사 */
+  counselor: ChatCounselor;
   content: string;
   createdAt: string;
 }
+/** 상담사별 대화방 목록 한 줄 — GET /chat/rooms?profileId */
+export interface ChatRoomDto {
+  counselor: ChatCounselor;
+  /** 마지막 메시지(앞 80자), 대화가 없으면 null */
+  lastMessage: string | null;
+  lastAt: string | null;
+}
+
 export interface ChatReplyDto {
   reply: ChatMessageDto;
   creditsLeft: number;

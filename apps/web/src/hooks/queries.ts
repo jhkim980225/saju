@@ -22,6 +22,10 @@ export const qk = {
   reports: ['reports'] as const,
   reading: (key: string) => ['reading', key] as const,
   daily: (profileId: string | undefined, date: string) => ['daily', profileId ?? 'primary', date] as const,
+  /** 상담사별 대화방 — ['chat', 프로필] 로 무효화하면 그 프로필의 모든 방이 함께 새로 받아진다 */
+  chat: (profileId: string | undefined, counselor: string) => ['chat', profileId, counselor] as const,
+  /** 상담사 목록의 대화방 요약 */
+  chatRooms: (profileId: string | undefined) => ['chatRooms', profileId] as const,
 };
 
 export function useConfig() {

@@ -6,6 +6,7 @@
  * - 같은 날(KST) 다시 누르면 저장해 둔 결과를 그대로 보여 준다(`yd.fortuneDraw`). 예전 형식(일반 점괘)은 무시한다.
  */
 import type { DailyFortuneDto } from '@saju/shared';
+import { topCategory, type GreetingCategory } from './askChat';
 import { storage } from './storage';
 
 /** 오늘 뽑은 운세 — 하루에 하나 */
@@ -31,6 +32,8 @@ export interface DrawRecord {
   headline: string;
   lucky: { number: number; color: string; item: string };
   shareText: string;
+  /** 총운을 뺀 분야 가운데 점수가 가장 높은 분야 — '이 운세로 상담하기'의 상담사를 고른다. 예전에 저장한 결과에는 없다(그때는 진) */
+  field?: GreetingCategory | null;
 }
 
 /** 오늘의 운세 응답 → 결과 카드에 필요한 값 */
@@ -44,6 +47,7 @@ export function drawFromDaily(d: DailyFortuneDto, at: { date: string; kind: Draw
     headline: d.headline,
     lucky: { number: d.lucky.number, color: d.lucky.color, item: d.lucky.item },
     shareText: d.shareText,
+    field: topCategory(d),
   };
 }
 

@@ -1,30 +1,34 @@
 /**
- * 물어보기(AI 상담 대화방) — 먼저 건네는 인사(오늘의 운세에서 가장 좋은 분야), 맞춤 질문 카드(이 기기에 저장·질문할 때 context 로 전송),
- * 질문권 알약과 매일 저녁 질문권 안내(회원: 저녁 8시에 1회·무상 2회까지, 게스트: 가입 안내), 질문권이 모자랄 때 결제 시트가 열리는지 본다.
- * 예전의 '오늘의 무료 질문' 표시(오늘 무료 n/1 알약·무료 질문 알림)는 2026-12-15 에 없앴다.
+ * 물어보기 — 상담사 목록(/ask)과 상담사별 대화방(/ask/:counselor).
+ * 목록: 상담사 다섯 줄(사진·이름·'AI 상담사'·분야·마지막 메시지 또는 한 줄 소개), 질문권 알약과 매일 저녁 질문권 안내.
+ * 대화방: 잘못된 상담사 키는 목록으로, 먼저 건네는 인사(오늘의 운세에서 가장 좋은 분야를 상담사 말투로), 입력창 아래 안내의 받침,
+ * 맞춤 질문 카드(프로필마다 저장해 상담사들이 함께 씀·질문할 때 context 로 전송), 전송에 상담사가 실리는지, 그 방만 지우기,
+ * 오늘의 운세에서 들어오면 첫 추천 질문이 오늘의 운세를 더 묻는 질문인지, 질문권이 모자랄 때 결제 시트가 열리는지 본다.
  * API 는 vi.mock 으로 바꾼다.
  */
-import type { ChatMessageDto, ChatReplyDto, DailyFortuneDto, ProfileDto, PublicConfigDto, WalletDto } from '@saju/shared';
+import { COUNSELOR_ORDER, COUNSELOR_PERSONAS, type ChatCounselor, type ChatMessageDto, type ChatReplyDto, type ChatRoomDto, type DailyFortuneDto, type ProfileDto, type PublicConfigDto, type WalletDto } from '@saju/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement as h } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useToast } from '../../components/Toast';
 import { todayKst } from '../../lib/format';
-import { dateDividerLabel, timeLabel } from '../../lib/askChat';
+import { counselorVars, dateDividerLabel, timeLabel } from '../../lib/askChat';
 import { useSession } from '../../lib/session';
 import { STORAGE_KEYS, setStorageAdapter, storage } from '../../lib/storage';
 import { ApiError } from '../../lib/api';
-import { AskPage } from '../AskPage';
+import { AskPage, AskRoomPage, suggestionList } from '../AskPage';
 
 const m = vi.hoisted(() => ({
   config: vi.fn(),
   profiles: vi.fn(),
   wallet: vi.fn(),
   chatHistory: vi.fn(),
+  chatRooms: vi.fn(),
   chatSend: vi.fn(),
+  chatClear: vi.fn(),
   dailyByProfile: vi.fn(),
   products: vi.fn(),
 }));
@@ -49,18 +53,35 @@ const profile = {
   createdAt: '',
 } as ProfileDto;
 
+const LABEL: Record<string, string> = { wealth: '재물운', love: '애정운', career: '직장·사업운', health: '건강운', study: '학업운' };
 const wallet = (over: Partial<WalletDto> = {}): WalletDto => ({ credits: 3, paidCredits: 0, freeCredits: 3, ledger: [], entitlements: [], ...over }) as WalletDto;
-const daily = (scores: Record<string, number>) => ({ categories: Object.entries(scores).map(([key, score]) => ({ key, label: key, score, message: '' })) }) as unknown as DailyFortuneDto;
-const reply = (over: Partial<ChatReplyDto> = {}): ChatReplyDto => ({
-  reply: { id: 'a1', role: 'assistant', content: '답이에요', createdAt: new Date().toISOString() },
+const daily = (scores: Record<string, number>) => ({ categories: Object.entries(scores).map(([key, score]) => ({ key, label: LABEL[key] ?? key, score, message: '' })) }) as unknown as DailyFortuneDto;
+const reply = (counselor: ChatCounselor = 'jin', over: Partial<ChatReplyDto> = {}): ChatReplyDto => ({
+  reply: { id: 'a1', role: 'assistant', counselor, content: '답이에요', createdAt: new Date().toISOString() },
   creditsLeft: 3,
   generator: 'ai',
   ...over,
 });
 
-function renderAsk() {
+function Where() {
+  const loc = useLocation();
+  return h('p', { 'data-testid': 'where' }, `${loc.pathname}${loc.search}`);
+}
+
+function renderAt(path: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, { initialEntries: ['/ask'] }, h(Routes, null, h(Route, { path: '/ask', element: h(AskPage) }), h(Route, { path: '/login', element: h('p', null, '로그인 화면') })))));
+  return render(
+    h(
+      QueryClientProvider,
+      { client: qc },
+      h(
+        MemoryRouter,
+        { initialEntries: [path] },
+        h(Routes, null, h(Route, { path: '/ask', element: h(AskPage) }), h(Route, { path: '/ask/:counselor', element: h(AskRoomPage) }), h(Route, { path: '/login', element: h('p', null, '로그인 화면') })),
+        h(Where),
+      ),
+    ),
+  );
 }
 
 /** 맞춤 질문 카드를 이미 끝낸 상태로 둔다 */
@@ -77,47 +98,149 @@ beforeEach(() => {
   m.profiles.mockResolvedValue([profile]);
   m.wallet.mockResolvedValue(wallet());
   m.chatHistory.mockResolvedValue([]);
+  m.chatRooms.mockResolvedValue([]);
   m.chatSend.mockResolvedValue(reply());
+  m.chatClear.mockResolvedValue(undefined);
   m.dailyByProfile.mockResolvedValue(daily({ wealth: 60, love: 55, career: 88, health: 70, study: 40 }));
   useSession.setState({ accessToken: 't', user: memberUser as never });
   useToast.setState({ message: null });
 });
 afterEach(() => cleanup());
 
-describe('물어보기 대화방', () => {
-  it('머리말·오늘 날짜 구분선 아래에 오늘의 운세에서 가장 좋은 분야로 먼저 인사한다(질문권·서버 저장 없음)', async () => {
-    skipQuiz();
-    renderAsk();
-    expect(await screen.findByRole('heading', { name: '진' })).toBeInTheDocument();
-    expect(screen.getByText('AI 사주 상담 · 내 사주 풀이를 바탕으로 답해요')).toBeInTheDocument();
-    expect(await screen.findByText('서윤님, 오늘의 운세를 보면 일 운이 가장 좋아요. 미뤄 둔 일이나 계획이 있으면 같이 정리해 볼까요?')).toBeInTheDocument();
-    expect(screen.getByRole('separator', { name: dateDividerLabel(todayKst().iso) })).toBeInTheDocument();
-    expect(m.dailyByProfile).toHaveBeenCalledWith('p1', todayKst().iso);
-    expect(m.chatSend).not.toHaveBeenCalled();
-    expect(screen.getByText('진은 AI 상담사예요. 중요한 결정은 한 번 더 확인해 주세요.')).toBeInTheDocument();
+describe('물어보기 상담사 목록', () => {
+  it('상담사 다섯 줄 — 사진·이름·AI 상담사·분야, 대화가 있으면 마지막 메시지와 시각, 없으면 한 줄 소개', async () => {
+    const at = new Date().toISOString();
+    m.chatRooms.mockResolvedValue([
+      { counselor: 'jin', lastMessage: '지금은 준비하는 시기입니다.', lastAt: at },
+      { counselor: 'yeon', lastMessage: null, lastAt: null },
+    ] satisfies ChatRoomDto[]);
+    const { container } = renderAt('/ask');
+    const list = await screen.findByRole('list', { name: '상담사 목록' });
+    const rows = within(list).getAllByRole('link');
+    expect(rows).toHaveLength(5);
+    expect(rows.map((r) => r.getAttribute('href'))).toEqual(COUNSELOR_ORDER.map((c) => `/ask/${c}`));
+    expect(COUNSELOR_ORDER).toEqual(['jin', 'yeon', 'jae', 'mong', 'do']);
+    for (const [i, c] of COUNSELOR_ORDER.entries()) {
+      const p = COUNSELOR_PERSONAS[c];
+      expect(within(rows[i]!).getByText(p.name, { exact: true })).toBeInTheDocument();
+      expect(within(rows[i]!).getByText('AI 상담사')).toBeInTheDocument();
+      expect(within(rows[i]!).getByText(p.specialty)).toBeInTheDocument();
+      // 사진(그림이 없으면 달 아이콘)은 장식이다
+      expect(rows[i]!.querySelector(`[data-counselor="${c}"]`)).toHaveAttribute('aria-hidden');
+    }
+    // 진: 마지막 메시지와 오늘 시각, 나머지: 한 줄 소개
+    expect(await within(rows[0]!).findByText('지금은 준비하는 시기입니다.')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText(timeLabel(at))).toBeInTheDocument();
+    expect(within(rows[2]!).getByText(COUNSELOR_PERSONAS.jae.tagline)).toBeInTheDocument();
+    expect(rows[0]).toHaveAccessibleName(`진, AI 상담사, ${COUNSELOR_PERSONAS.jin.specialty}. ${timeLabel(at)}, 지금은 준비하는 시기입니다.`);
+    expect(rows[2]).toHaveAccessibleName(`재, AI 상담사, ${COUNSELOR_PERSONAS.jae.specialty}. ${COUNSELOR_PERSONAS.jae.tagline}`);
+    expect(m.chatRooms).toHaveBeenCalledWith('p1');
+    expect(container.querySelectorAll('[data-counselor-row]')).toHaveLength(5);
   });
 
-  it('대화 말풍선에 시각과 복사 버튼이 있다', async () => {
+  it('회원 — 목록 위에 질문권 알약과 매일 저녁 질문권 안내, 대화방 목록을 받지 못해도 한 줄 소개로 보인다', async () => {
+    m.chatRooms.mockRejectedValue(new Error('down'));
+    renderAt('/ask');
+    const status = await screen.findByRole('group', { name: '상담 이용 현황' });
+    expect(await within(status).findByRole('button', { name: /질문권 3/ })).toBeInTheDocument();
+    expect(within(status).getByText('매일 저녁 8시에 질문권 1회를 드려요. 무료로 받은 질문권은 2회까지 모여요.')).toBeInTheDocument();
+    expect(within(status).queryByRole('link')).toBeNull();
+    expect(await screen.findByText(COUNSELOR_PERSONAS.jin.tagline)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '상담 대상 바꾸기, 지금 나 · 서윤' })).toBeInTheDocument();
+  });
+
+  it('게스트 — 가입하면 매일 저녁 질문권을 받는다는 안내가 가입 화면(돌아올 곳은 목록)으로 간다', async () => {
+    useSession.setState({ accessToken: 't', user: guestUser as never });
+    renderAt('/ask');
+    const status = await screen.findByRole('group', { name: '상담 이용 현황' });
+    expect(within(status).getByRole('link', { name: '가입하면 매일 저녁 8시에 질문권 1회를 받아요.' })).toHaveAttribute('href', '/signup?next=/ask');
+    expect(within(status).queryByText(/무료로 받은 질문권은/)).toBeNull();
+    expect(await within(status).findByRole('button', { name: /질문권 3/ })).toBeInTheDocument();
+  });
+
+  it('사주가 없으면 목록 위에 입력 안내를 두고, 목록은 그대로 보인다', async () => {
+    m.profiles.mockResolvedValue([]);
+    renderAt('/ask');
+    expect(await screen.findByText('상담하려면 내 사주가 필요해요')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: '상담사 목록' })).getAllByRole('link')).toHaveLength(5);
+    expect(m.chatRooms).not.toHaveBeenCalled();
+  });
+
+  it('줄을 누르면 그 상담사 대화방으로 간다', async () => {
+    skipQuiz();
+    renderAt('/ask');
+    await userEvent.click(await screen.findByRole('link', { name: /^재, AI 상담사/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/ask/jae');
+    expect(await screen.findByRole('heading', { name: '재' })).toBeInTheDocument();
+  });
+});
+
+describe('상담사 대화방', () => {
+  it('모르는 상담사 키는 목록으로 보낸다', async () => {
+    renderAt('/ask/seo');
+    expect(await screen.findByRole('list', { name: '상담사 목록' })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/ask$/);
+    expect(m.chatHistory).not.toHaveBeenCalled();
+  });
+
+  it('진 — 머리말·오늘 날짜 구분선 아래에 오늘의 운세에서 가장 좋은 분야로 진의 말투로 먼저 인사한다(질문권·서버 저장 없음)', async () => {
+    skipQuiz();
+    renderAt('/ask/jin');
+    expect(await screen.findByRole('heading', { name: '진' })).toBeInTheDocument();
+    expect(screen.getByText(`AI 상담사 · ${COUNSELOR_PERSONAS.jin.specialty}`)).toBeInTheDocument();
+    expect(await screen.findByText('서윤님, 결론부터 말씀드리겠습니다. 오늘의 운세에서는 직장·사업운이 가장 좋습니다. 미뤄 둔 일이 있으시면 순서를 정리해 드리겠습니다.')).toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: dateDividerLabel(todayKst().iso) })).toBeInTheDocument();
+    expect(m.dailyByProfile).toHaveBeenCalledWith('p1', todayKst().iso);
+    expect(m.chatHistory).toHaveBeenCalledWith('p1', 'jin');
+    expect(m.chatSend).not.toHaveBeenCalled();
+    expect(screen.getByText('진은 AI 상담사예요. 중요한 결정은 한 번 더 확인해 주세요.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '상담사 목록으로' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['yeon', '서윤님, 오늘은 직장·사업운이 가장 좋아요. 함께 일하는 사람 때문에 마음 쓰이는 일이 있었다면 편하게 들려주세요.', '연은'],
+    ['jae', '서윤님, 오늘은 직장·사업운이 제일 좋아. 미뤄 둔 일이 있으면 순서부터 정하자. 뭐부터 할지 물어봐.', '재는'],
+    ['mong', '서윤님, 오늘은 직장·사업운이 가장 좋아요. 음, 그래도 일이 많아 지쳐 있다면… 쉬는 방법부터 같이 찾아봐요.', '몽은'],
+    ['do', '서윤님, 오늘 가장 좋은 분야는 직장·사업운이에요. 그렇다면 진로나 이직처럼 고르기 어려운 일을 정리해 보죠.', '도는'],
+  ] as const)('%s — 상담사 말투의 인사, 머리말·말풍선 이름, 입력창 아래 안내의 받침', async (c, greeting, subject) => {
+    skipQuiz();
+    renderAt(`/ask/${c}`);
+    const name = COUNSELOR_PERSONAS[c].name;
+    expect(await screen.findByRole('heading', { name })).toBeInTheDocument();
+    const hello = await screen.findByText(greeting);
+    expect(hello.closest('li')!.querySelector(`[data-counselor="${c}"]`)).not.toBeNull();
+    expect(screen.getByText(`${subject} AI 상담사예요. 중요한 결정은 한 번 더 확인해 주세요.`)).toBeInTheDocument();
+    expect(m.chatHistory).toHaveBeenCalledWith('p1', c);
+  });
+
+  it('받침에 맞는 조사 — 진은·연은·재는·몽은·도는, 진과·재와', () => {
+    expect(COUNSELOR_ORDER.map((c) => `${counselorVars(c).counselor}${counselorVars(c).eun}`)).toEqual(['진은', '연은', '재는', '몽은', '도는']);
+    expect(COUNSELOR_ORDER.map((c) => `${counselorVars(c).counselor}${counselorVars(c).wa}`)).toEqual(['진과', '연과', '재와', '몽과', '도와']);
+    expect(COUNSELOR_ORDER.map((c) => `${counselorVars(c).counselor}${counselorVars(c).ga}`)).toEqual(['진이', '연이', '재가', '몽이', '도가']);
+  });
+
+  it('대화 말풍선에 시각과 복사 버튼이 있고, 다른 상담사의 말풍선은 섞이지 않는다', async () => {
     skipQuiz();
     const at = '2026-12-12T18:35:00.000Z'; // KST 12월 13일 오전 3:35
     m.chatHistory.mockResolvedValue([
-      { id: 'u1', role: 'user', content: '올해 이직해도 될까요?', createdAt: at },
-      { id: 'a1', role: 'assistant', content: '지금은 준비하는 시기예요.', createdAt: at },
+      { id: 'u1', role: 'user', counselor: 'yeon', content: '올해 이직해도 될까요?', createdAt: at },
+      { id: 'a1', role: 'assistant', counselor: 'yeon', content: '지금은 준비하는 시기예요.', createdAt: at },
+      { id: 'x1', role: 'assistant', counselor: 'jae', content: '다른 방의 답이야.', createdAt: at },
     ] satisfies ChatMessageDto[]);
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    renderAsk();
+    renderAt('/ask/yeon');
     expect(await screen.findByText('지금은 준비하는 시기예요.')).toBeInTheDocument();
-    expect(timeLabel(at)).toBe('오전 3:35');
+    expect(screen.queryByText('다른 방의 답이야.')).toBeNull();
     expect(screen.getAllByText('오전 3:35')).toHaveLength(2);
     await userEvent.click(screen.getByRole('button', { name: '복사' }));
     expect(writeText).toHaveBeenCalledWith('지금은 준비하는 시기예요.');
     expect(useToast.getState().message).toBe('답변을 복사했어요');
   });
 
-  it('맞춤 질문 카드 — 세 가지를 차례로 답하면 이 기기에 저장하고, 질문할 때 context 로 함께 보낸다', async () => {
+  it('맞춤 질문 카드 — 세 가지를 답하면 프로필마다 저장하고, 질문할 때 상담사와 context 를 함께 보낸다', async () => {
     const user = userEvent.setup();
-    renderAsk();
+    renderAt('/ask/jin');
     const card = await screen.findByRole('region', { name: '맞춤 질문 1/3' });
     expect(within(card).getByText('요즘 곁에 있는 사람은 어떤가요?')).toBeInTheDocument();
     expect(screen.getByText('질문권을 쓰지 않아요 · 오른쪽 위 메뉴에서 언제든 바꿀 수 있어요')).toBeInTheDocument();
@@ -130,20 +253,35 @@ describe('물어보기 대화방', () => {
     expect(STORAGE_KEYS.chatContext).toBe('yd.chatContext');
     expect(JSON.parse(storage.get(STORAGE_KEYS.chatContext)!).p1).toEqual({ love: 'dating', work: 'private', focus: 'money', done: true });
 
-    // 가장 궁금한 것(돈·재물)의 분야별 추천 질문이 추천 질문 맨 앞에 온다
+    // 가장 궁금한 것(돈·재물)의 분야별 추천 질문이 추천 질문 맨 앞에 온다(진은 모든 분야를 본다)
     const chips = within(screen.getByRole('group', { name: '이런 걸 물어볼 수 있어요' })).getAllByRole('button');
     expect(chips[0]).toHaveTextContent('올해 돈 관리에서 주의할 점은 무엇일까요?');
     await user.click(chips[0]!);
     await waitFor(() => expect(m.chatSend).toHaveBeenCalled());
-    expect(m.chatSend.mock.calls[0]![0]).toBe('p1');
-    expect(m.chatSend.mock.calls[0]![1]).toBe('올해 돈 관리에서 주의할 점은 무엇일까요?');
-    expect(m.chatSend.mock.calls[0]![3]).toEqual({ love: 'dating', work: 'private', focus: 'money' });
+    const body = m.chatSend.mock.calls[0]![0];
+    expect(body).toMatchObject({ profileId: 'p1', counselor: 'jin', message: '올해 돈 관리에서 주의할 점은 무엇일까요?', context: { love: 'dating', work: 'private', focus: 'money' } });
+    expect(typeof body.requestId).toBe('string');
+  });
+
+  it('맞춤 정보는 상담사들이 함께 쓴다 — 다른 방에서는 카드를 다시 띄우지 않고 같은 context 를 보낸다', async () => {
+    const user = userEvent.setup();
+    storage.set(STORAGE_KEYS.chatContext, JSON.stringify({ p1: { love: 'single', work: 'employee', focus: 'love', done: true } }));
+    m.chatSend.mockResolvedValue(reply('yeon'));
+    renderAt('/ask/yeon');
+    await screen.findByRole('heading', { name: '연' });
+    expect(screen.queryByRole('region', { name: /맞춤 질문/ })).toBeNull();
+    // 연의 분야(연애)를 고른 사람에게는 연애 질문이 앞에 온다
+    const chips = within(screen.getByRole('group', { name: '이런 걸 물어볼 수 있어요' })).getAllByRole('button');
+    expect(chips[0]).toHaveTextContent('지금 만나는 사람과 잘 맞는지 궁금해요');
+    await user.type(screen.getByRole('textbox', { name: '어떤 고민이든 편하게 적어 주세요' }), '요즘 서운해요{Enter}');
+    await waitFor(() => expect(m.chatSend).toHaveBeenCalled());
+    expect(m.chatSend.mock.calls[0]![0]).toMatchObject({ counselor: 'yeon', message: '요즘 서운해요', context: { love: 'single', work: 'employee', focus: 'love' } });
   });
 
   it('상담 메뉴에서 맞춤 정보를 다시 고칠 수 있다', async () => {
     const user = userEvent.setup();
     storage.set(STORAGE_KEYS.chatContext, JSON.stringify({ p1: { love: 'single', work: 'student', focus: 'work', done: true } }));
-    renderAsk();
+    renderAt('/ask/do');
     await user.click(await screen.findByRole('button', { name: '상담 메뉴' }));
     await user.click(screen.getByRole('button', { name: '맞춤 정보 바꾸기' }));
     const card = screen.getByRole('region', { name: '맞춤 질문 1/3' });
@@ -152,32 +290,37 @@ describe('물어보기 대화방', () => {
     expect(JSON.parse(storage.get(STORAGE_KEYS.chatContext)!).p1.love).toBe('married');
   });
 
-  it('회원 — 질문권 알약과 매일 저녁 질문권 안내를 보이고, 질문하면 지갑을 다시 받는다(무료 질문 표시·알림 없음)', async () => {
+  it('대화 지우기는 그 상담사 방만 지운다고 묻고, 그 방만 지운다', async () => {
     const user = userEvent.setup();
     skipQuiz();
-    renderAsk();
-    const status = await screen.findByRole('group', { name: '상담 이용 현황' });
-    expect(await within(status).findByRole('button', { name: /질문권 3/ })).toBeInTheDocument();
-    expect(within(status).getByText('매일 저녁 8시에 질문권 1회를 드려요. 무료로 받은 질문권은 2회까지 모여요.')).toBeInTheDocument();
-    expect(within(status).queryByRole('link')).toBeNull();
-    expect(within(status).queryByText(/오늘 무료/)).toBeNull();
-    const walletCalls = m.wallet.mock.calls.length;
-    await user.type(screen.getByRole('textbox', { name: '어떤 고민이든 편하게 적어 주세요' }), '오늘 무엇을 하면 좋을까요?{Enter}');
-    await waitFor(() => expect(m.chatSend).toHaveBeenCalled());
-    await waitFor(() => expect(m.wallet.mock.calls.length).toBeGreaterThan(walletCalls));
-    expect(useToast.getState().message).toBeNull();
+    const at = new Date().toISOString();
+    m.chatHistory.mockResolvedValue([{ id: 'u1', role: 'user', counselor: 'jae', content: '돈 관리 어떻게 해?', createdAt: at }] satisfies ChatMessageDto[]);
+    renderAt('/ask/jae');
+    await user.click(await screen.findByRole('button', { name: '이 대화 지우기' }));
+    const sheet = await screen.findByRole('dialog', { name: '재와 나눈 대화를 지울까요?' });
+    expect(within(sheet).getByText('서윤님의 사주로 재와 나눈 질문과 답변만 지워지고 되돌릴 수 없어요. 다른 상담사와 나눈 대화는 그대로 남아요. 이미 쓴 질문권은 돌아오지 않아요.')).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: '지우기' }));
+    await waitFor(() => expect(m.chatClear).toHaveBeenCalledWith('p1', 'jae'));
+    await waitFor(() => expect(useToast.getState().message).toBe('재와 나눈 대화를 지웠어요'));
   });
 
-  it('게스트 — 가입하면 매일 저녁 질문권을 받는다는 안내가 가입 화면으로 간다', async () => {
+  it('오늘의 운세에서 들어오면 첫 추천 질문이 오늘의 운세를 더 묻는 질문이고, 자동으로 보내지 않는다', async () => {
     skipQuiz();
-    useSession.setState({ accessToken: 't', user: guestUser as never });
-    renderAsk();
-    const status = await screen.findByRole('group', { name: '상담 이용 현황' });
-    expect(within(status).getByRole('link', { name: '가입하면 매일 저녁 8시에 질문권 1회를 받아요.' })).toHaveAttribute('href', '/signup?next=/ask');
-    expect(within(status).queryByText(/무료로 받은 질문권은/)).toBeNull();
-    expect(within(status).queryByText(/매일 1회 무료|오늘 무료/)).toBeNull();
-    // 게스트에게도 질문권 알약은 보인다
-    expect(await within(status).findByRole('button', { name: /질문권 3/ })).toBeInTheDocument();
+    renderAt('/ask/jae?from=today');
+    const group = await screen.findByRole('group', { name: '이런 걸 물어볼 수 있어요' });
+    await waitFor(() => expect(within(group).getAllByRole('button')[0]).toHaveTextContent('오늘의 직장·사업운을 더 자세히 알고 싶어요'));
+    expect(m.chatSend).not.toHaveBeenCalled();
+  });
+
+  it('추천 질문 순서 — 상담사의 분야 질문이 앞에 오고, 진 방에만 일반 질문이 붙는다', () => {
+    expect(suggestionList('jae', 'money')[0]).toBe('올해 돈 관리에서 주의할 점은 무엇일까요?');
+    // 재의 분야가 아닌 '가장 궁금한 것'(연애)은 앞에 오지 않는다
+    expect(suggestionList('jae', 'love')[0]).toBe('올해 돈 관리에서 주의할 점은 무엇일까요?');
+    expect(suggestionList('jae', 'love')).not.toContain('결혼하기 좋은 시기는 언제일까요?');
+    expect(suggestionList('mong', undefined)[0]).toBe('요즘 쉽게 지치는데 사주로 보면 이유가 있을까요?');
+    expect(suggestionList('do', undefined, '오늘의 학업운을 더 자세히 알고 싶어요')[0]).toBe('오늘의 학업운을 더 자세히 알고 싶어요');
+    expect(suggestionList('jin', undefined)).toContain('나에게 맞는 일하는 방식은 무엇일까요?');
+    expect(suggestionList('yeon', undefined)).not.toContain('나에게 맞는 일하는 방식은 무엇일까요?');
   });
 
   it('질문권이 없어 402 가 오면 질문권 결제 시트를 연다 — 회원에게도 무료로 묻는 길이 없다', async () => {
@@ -186,7 +329,7 @@ describe('물어보기 대화방', () => {
     m.wallet.mockResolvedValue(wallet({ credits: 0, freeCredits: 0 }));
     m.products.mockResolvedValue([]);
     m.chatSend.mockRejectedValue(new ApiError(402, 'INSUFFICIENT_CREDITS', '질문권이 부족해요.'));
-    renderAsk();
+    renderAt('/ask/jin');
     const status = await screen.findByRole('group', { name: '상담 이용 현황' });
     expect(await within(status).findByRole('button', { name: /질문권 0/ })).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: '어떤 고민이든 편하게 적어 주세요' }), '궁금해요{Enter}');
@@ -194,29 +337,35 @@ describe('물어보기 대화방', () => {
     expect(await screen.findByText(/질문권은 유효기간이 없어요/)).toBeInTheDocument();
   });
 
-  it('AI 가 꺼져 있으면 알약·저녁 질문권 안내 대신 질문권을 차감하지 않는다는 안내만 보인다', async () => {
+  it('AI 가 꺼져 있으면 알약 대신 질문권을 차감하지 않는다는 안내만 보인다', async () => {
     skipQuiz();
     m.config.mockResolvedValue({ ai: { enabled: false, creditCost: 1 } } as PublicConfigDto);
-    renderAsk();
+    renderAt('/ask/jin');
     expect(await screen.findByText(/질문권은 차감되지 않아요/)).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: '상담 이용 현황' })).toBeNull();
-    expect(screen.queryByText(/매일 저녁 8시/)).toBeNull();
   });
 
-  it('운세를 못 받으면 일반 인사를 하고, 맞춤 정보를 답하지 않았으면 context 없이 보낸다', async () => {
+  it('운세를 못 받으면 상담사 말투의 일반 인사를 하고, 맞춤 정보를 답하지 않았으면 context 없이 보낸다', async () => {
     const user = userEvent.setup();
     skipQuiz();
     m.dailyByProfile.mockRejectedValue(new Error('down'));
-    m.chatSend.mockResolvedValue(reply());
-    renderAsk();
-    expect(await screen.findByText('서윤님, 안녕하세요. 사주 풀이를 바탕으로 궁금한 점에 답해 드릴게요.')).toBeInTheDocument();
+    renderAt('/ask/jin');
+    expect(await screen.findByText('서윤님, 안녕하십니까. 사주 전체를 보고 지금이 어떤 시기인지부터 정리해 드리겠습니다.')).toBeInTheDocument();
     const status = await screen.findByRole('group', { name: '상담 이용 현황' });
     await within(status).findByRole('button', { name: /질문권 3/ });
     await user.type(screen.getByRole('textbox', { name: '어떤 고민이든 편하게 적어 주세요' }), '궁금해요{Enter}');
     await waitFor(() => expect(m.chatSend).toHaveBeenCalled());
-    // 맞춤 정보를 답하지 않았으면 context 를 보내지 않는다
-    expect(m.chatSend.mock.calls[0]![3]).toBeUndefined();
+    expect(m.chatSend.mock.calls[0]![0].context).toBeUndefined();
     await waitFor(() => expect(m.chatHistory.mock.calls.length).toBeGreaterThan(1));
     expect(useToast.getState().message).toBeNull();
+  });
+
+  it('사주가 없으면 그 상담사 이름으로 안내하고, 입력 뒤 이 방으로 돌아온다', async () => {
+    m.profiles.mockResolvedValue([]);
+    renderAt('/ask/mong');
+    expect(await screen.findByText('몽에게 물어보려면 내 사주가 필요해요')).toBeInTheDocument();
+    expect(screen.getByText('생년월일을 저장하면 몽이 내 사주 풀이를 바탕으로 고민에 답해 드려요.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '내 사주 입력하기' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/profiles/new?save=1&relation=self&next=/ask/mong');
   });
 });

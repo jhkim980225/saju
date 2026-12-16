@@ -1,8 +1,8 @@
 /**
- * AI 상담 대화방(/ask)의 조각 — 상담사(진) 사진(Counselor.tsx), 날짜 구분선, 상담사 말풍선 틀, 맞춤 질문 카드.
- * 상담사는 실제 인물이 아니라 AI 상담이라는 점을 머리말 부제와 입력창 아래 안내로 밝힌다.
+ * AI 상담 대화방(/ask/:counselor)의 조각 — 상담사 사진(Counselor.tsx), 날짜 구분선, 상담사 말풍선 틀, 맞춤 질문 카드.
+ * 상담사는 실제 인물이 아니라 AI 상담사라는 점을 머리말 부제와 입력창 아래 안내로 밝힌다.
  */
-import { CHAT_CONTEXT_LABEL, CHAT_CONTEXT_OPTIONS } from '@saju/shared';
+import { CHAT_CONTEXT_LABEL, CHAT_CONTEXT_OPTIONS, COUNSELOR_PERSONAS, type ChatCounselor } from '@saju/shared';
 import { useState, type ReactNode } from 'react';
 import { t } from '@/lib/copy';
 import { CHAT_CONTEXT_FIELDS, dateDividerLabel, type ChatContextField, type StoredChatContext } from '@/lib/askChat';
@@ -25,12 +25,12 @@ export function DateDivider({ dateKey }: { dateKey: string }) {
 }
 
 /** 상담사 쪽 줄 — 왼쪽에 작은 사진, 위에 이름 */
-export function CounselorRow({ children, footer, className }: { children: ReactNode; footer?: ReactNode; className?: string }) {
+export function CounselorRow({ counselor, children, footer, className }: { counselor: ChatCounselor; children: ReactNode; footer?: ReactNode; className?: string }) {
   return (
     <div className={cx('flex items-start gap-2', className)}>
-      <CounselorAvatar />
+      <CounselorAvatar counselor={counselor} />
       <div className="min-w-0 max-w-[82%]">
-        <p className="mb-1 text-xs font-medium text-ink-3">{t('ask.room.name')}</p>
+        <p className="mb-1 text-xs font-medium text-ink-3">{COUNSELOR_PERSONAS[counselor].name}</p>
         {children}
         {footer}
       </div>
@@ -41,16 +41,16 @@ export function CounselorRow({ children, footer, className }: { children: ReactN
 export const counselorBubbleClass = 'whitespace-pre-line rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3 text-[15px] leading-relaxed';
 
 /**
- * 맞춤 질문 카드 — 곁에 있는 사람·하는 일·가장 궁금한 것을 차례로 묻는다(진행 막대).
+ * 맞춤 질문 카드 — 곁에 있는 사람·하는 일·가장 궁금한 것을 차례로 묻는다(진행 막대). 답은 프로필마다 저장하고 다섯 상담사가 함께 쓴다.
  * 답할 때마다 onAnswer 로 저장하고, 마지막 답을 고르면 onDone.
  */
-export function ContextQuiz({ value, onAnswer, onDone }: { value: StoredChatContext; onAnswer: (field: ChatContextField, option: string) => void; onDone: () => void }) {
+export function ContextQuiz({ counselor, value, onAnswer, onDone }: { counselor: ChatCounselor; value: StoredChatContext; onAnswer: (field: ChatContextField, option: string) => void; onDone: () => void }) {
   const [step, setStep] = useState(0);
   const field = CHAT_CONTEXT_FIELDS[step]!;
   const labels = CHAT_CONTEXT_LABEL[field] as Record<string, string>;
   const total = CHAT_CONTEXT_FIELDS.length;
   return (
-    <CounselorRow footer={<p className="mt-1.5 text-xs text-ink-3">{t('ask.context.note')}</p>}>
+    <CounselorRow counselor={counselor} footer={<p className="mt-1.5 text-xs text-ink-3">{t('ask.context.note')}</p>}>
       <section aria-label={t('ask.context.progress', { current: step + 1, total })} className="rounded-2xl rounded-tl-md border border-line bg-surface p-4">
         <p className="text-sm text-ink-2">{t('ask.context.intro')}</p>
         <div className="mt-3 flex items-center gap-2">
