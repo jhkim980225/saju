@@ -14,9 +14,10 @@
  * - D1 은 한 문장에 넣을 수 있는 인자가 100개라 회원 ID 를 IN (?, ?, …) 으로 넘기지 않고, JSON 배열 인자 하나를 json_each 로 푼다.
  * - 원장 줄은 다른 무상 지급과 같은 꼴이다: reason='bonus', source='free', channel='system', memo='매일 저녁 질문권'.
  *   잔액은 상대 SQL(credits = credits + 1)로 올리고, balance_after 는 같은 묶음 안에서 갱신된 잔액을 읽어 적는다.
- * - 로그·운영 집계에는 지급한 회원 수만 남긴다(이메일·이름·ID 를 남기지 않는다).
+ * - 로그·운영 집계에는 지급한 회원 수만 남긴다(이메일·이름·ID 를 남기지 않는다). 지급 전에 대상 회원·건너뛸 회원 수를 함께 세어
+ *   결과로 돌려주고, 예약 실행 기록(cron_runs.result)에 남아 관리자 질문권 화면의 '저녁 8시 지급 기록'이 읽는다.
  */
-import { and, asc, gt, sql } from 'drizzle-orm';
+import { and, asc, count, gt, isNull, ne, sql } from 'drizzle-orm';
 import { DAILY_TICKET_CREDITS, DAILY_TICKET_FREE_CAP } from '@saju/shared';
 import { atomic } from '../../db/atomic.js';
 import type { Db } from '../../db/client.js';
@@ -45,8 +46,14 @@ export interface DailyTicketDeps {
 export interface DailyTicketResult {
   /** 지급 기준 KST 날짜 */
   date: string;
+  /** 실행을 시작할 때의 대상 회원 수(게스트·탈퇴 제외) — 세지 못했으면 null */
+  members: number | null;
   /** 이번 실행에서 질문권을 받은 회원 수 */
   granted: number;
+  /** 실행을 시작할 때 무상 잔액이 상한(DAILY_TICKET_FREE_CAP) 이상이라 건너뛴 회원 수(그날 이미 받은 회원은 빼고) — 세지 못했으면 null */
+  skipped: number | null;
+  /** 실행을 시작할 때 그날 몫을 이미 받은 회원 수(같은 날 다시 실행한 경우) — 세지 못했으면 null */
+  already: number | null;
   /** 지급하지 못하고 건너뛴 묶음 수(0이 정상) */
   failedChunks: number;
 }
@@ -59,6 +66,27 @@ export function createDailyTicketService(db: Db, deps: DailyTicketDeps = {}) {
   const eligible = (date: string) =>
     sql`${users.provider} <> 'guest' and ${users.deletedAt} is null and ${users.credits} - ${users.paidCredits} < ${DAILY_TICKET_FREE_CAP} and not exists (select 1 from ${creditLedger} where ${creditLedger.userId} = ${users.id} and ${creditLedger.refType} = ${DAILY_TICKET_REF} and ${creditLedger.refId} = ${date})`;
 
+  /** 그날(KST) 지급 원장이 이미 있는 회원 */
+  const receivedOn = (date: string) => sql`exists (select 1 from ${creditLedger} where ${creditLedger.userId} = ${users.id} and ${creditLedger.refType} = ${DAILY_TICKET_REF} and ${creditLedger.refId} = ${date})`;
+
+  /** 실행을 시작할 때의 대상 회원·이미 받은 회원·상한이라 건너뛸 회원 수 — 세는 데 실패해도 지급은 이어 간다 */
+  const census = async (date: string): Promise<Pick<DailyTicketResult, 'members' | 'skipped' | 'already'>> => {
+    try {
+      const [row] = await db
+        .select({
+          members: count(),
+          already: sql<number>`coalesce(sum(case when ${receivedOn(date)} then 1 else 0 end), 0)`.mapWith(Number),
+          skipped: sql<number>`coalesce(sum(case when ${users.credits} - ${users.paidCredits} >= ${DAILY_TICKET_FREE_CAP} and not ${receivedOn(date)} then 1 else 0 end), 0)`.mapWith(Number),
+        })
+        .from(users)
+        .where(and(ne(users.provider, 'guest'), isNull(users.deletedAt)));
+      return { members: row?.members ?? 0, skipped: row?.skipped ?? 0, already: row?.already ?? 0 };
+    } catch (e) {
+      console.error('[daily-ticket] 대상 회원 수 세기 실패', safeErrorText(e));
+      return { members: null, skipped: null, already: null };
+    }
+  };
+
   return {
     /**
      * 오늘(KST) 몫을 지급한다. 같은 날 다시 불러도 이미 받은 회원은 건너뛴다.
@@ -67,6 +95,7 @@ export function createDailyTicketService(db: Db, deps: DailyTicketDeps = {}) {
     async grant(): Promise<DailyTicketResult> {
       const t = now();
       const date = kstDate(t);
+      const counted = await census(date);
       let granted = 0;
       let failedChunks = 0;
       // ID(UUIDv7) 순서로 훑는다 — cursor 보다 뒤의 대상 회원을 chunkSize 명씩
@@ -117,7 +146,7 @@ export function createDailyTicketService(db: Db, deps: DailyTicketDeps = {}) {
         cursor = last;
         if (size > 0 && size < chunkSize) break;
       }
-      return { date, granted, failedChunks };
+      return { date, members: counted.members, granted, skipped: counted.skipped, already: counted.already, failedChunks };
     },
   };
 }

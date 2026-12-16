@@ -12,6 +12,8 @@ import { d1Db } from './db/client.js';
 import { ensureCatalog } from './db/seed.js';
 import { runDailyPush } from './jobs/dailyPush.js';
 import { runDailyTicket } from './jobs/dailyTicket.js';
+import type { CronRunResult } from './modules/adminOps/service.js';
+import type { DailyTicketResult } from './modules/dailyTicket/service.js';
 import type { BackgroundJob } from './modules/reports/service.js';
 import type { CronJobName } from '@saju/shared';
 import type { Services } from './services.js';
@@ -62,10 +64,11 @@ const EVENING_TICKET_CRON = '0 11 * * *';
 
 /**
  * 예약 작업 하나 — 실패해도 다음 작업은 이어서 한다(실패는 [scheduled] <이름> 실패 로그).
- * 실행마다 예약 실행 기록(cron_runs) 한 줄을 남겨 관리자 운영 상태(/admin/ops)가 본다. 기록이 실패해도 예약 작업은 막지 않는다(modules/adminOps track)
+ * 실행마다 예약 실행 기록(cron_runs) 한 줄을 남겨 관리자 운영 상태(/admin/ops)가 본다. 기록이 실패해도 예약 작업은 막지 않는다(modules/adminOps track).
+ * summarize 를 주면 작업 결과 수치(숫자·날짜만)도 함께 남긴다
  */
-async function run(services: Services, name: CronJobName, task: () => Promise<unknown>) {
-  await services.adminOps.track(name, task);
+async function run<T>(services: Services, name: CronJobName, task: () => Promise<T>, summarize?: (value: T) => CronRunResult) {
+  await services.adminOps.track(name, task, summarize);
 }
 
 /** 인스턴스(isolate)마다 한 번 조립한다 — env 는 인스턴스 안에서 같다 */
@@ -125,7 +128,9 @@ export default {
       async () => {
         // 매일 20:00 KST — 회원에게 무상 질문권 1회. 같은 날 다시 실행돼도 한 사람에게 하루 1회다(원장의 그날 지급 줄로 판정)
         if (controller.cron === EVENING_TICKET_CRON) {
-          await run(services, '매일 저녁 질문권', () => runDailyTicket(services));
+          // 대상 회원·지급·건너뜀을 실행 기록에 남겨 관리자 질문권 화면(/admin/credits)의 '저녁 8시 지급 기록'이 읽는다
+          const summary = (r: DailyTicketResult): CronRunResult => ({ date: r.date, members: r.members, granted: r.granted, skipped: r.skipped, already: r.already, failedChunks: r.failedChunks });
+          await run(services, '매일 저녁 질문권', () => runDailyTicket(services), summary);
           return;
         }
         // 10분마다 — 결제 확인 지연, 끝난 묶음 창의 'N건 더' 알림. 23:00·11:00 UTC 에는 예약이 따로 함께 실행되므로 하루 작업 쪽에서는 하지 않는다

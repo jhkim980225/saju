@@ -15,6 +15,9 @@
  *  - 관리자 지급: reason='bonus', ref_type 없음, 그 밖의 memo(commerce.grantFreeCredits, 기본 '운영 지급')
  *  - 게스트 병합 이동: reason='admin', memo 두 가지(users.mergeGuestInto)
  *  - 그 밖은 기타
+ *
+ * 저녁 8시 지급 기록: 예약 실행 기록(cron_runs, 이름 '매일 저녁 질문권')의 시각과 결과 수치(대상 회원·지급·건너뜀)를 쓴다.
+ * 결과 수치를 남기기 전(마이그레이션 0019 전)의 날은 원장의 지급 줄로 지급 수만 추정하고 recorded=false('기록 전')로 표시한다.
  */
 import { and, eq, gte, isNotNull, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import {
@@ -23,11 +26,13 @@ import {
   DAILY_TICKET_FREE_CAP,
   type AdminCreditCategory,
   type AdminCreditsDto,
+  type AdminDailyTicketDayDto,
   type AdminDailyTicketStatus,
   type AdminStatsDays,
 } from '@saju/shared';
 import type { Db } from '../../db/client.js';
-import { creditLedger, users } from '../../db/schema.js';
+import { creditLedger, cronRuns, users } from '../../db/schema.js';
+import { DAILY_TICKET_JOB } from '../adminOps/service.js';
 import { ATTENDANCE_REF } from '../attendance/service.js';
 import { AI_REFUND_REF } from '../commerce/service.js';
 import { DAILY_TICKET_REF } from '../dailyTicket/service.js';
@@ -38,6 +43,8 @@ const DAY = 24 * HOUR;
 const KST_OFFSET = 9 * HOUR;
 /** 매일 저녁 질문권 예약 실행 시각(KST 20시) — src/worker.ts 의 크론(11:00 UTC)과 같다 */
 const DAILY_TICKET_HOUR_KST = 20;
+/** 20:00 KST 실행이 이만큼 늦어도 '대기'로 본다(예약 실행은 몇 초~몇 분 늦을 수 있다) */
+const DAILY_TICKET_GRACE_MS = 15 * 60_000;
 
 /** 원장 memo — 각 지급 코드의 값과 같아야 한다 */
 const AD_REWARD_MEMO = '광고 보상';
@@ -88,7 +95,7 @@ export function createAdminCreditsService(db: Db, deps: { now?: () => number } =
       const live = isNull(users.deletedAt);
       const free = sql`${users.credits} - ${users.paidCredits}`;
 
-      const [byCategory, tickets, firstTicket, balance, ticketMembers, buckets] = await Promise.all([
+      const [byCategory, tickets, firstTicket, balance, ticketMembers, buckets, runs, [recording]] = await Promise.all([
         // 건수는 같은 회원·같은 대상(ref_id, 없으면 줄 ID)을 한 건으로 센다 — 상담 한 번을 무상·유상 두 줄로 차감한 경우 등
         db
           .select({
@@ -133,6 +140,14 @@ export function createAdminCreditsService(db: Db, deps: { now?: () => number } =
           .from(users)
           .where(and(isNotNull(users.registeredAt), live))
           .groupBy(sql`1`),
+        // 기간 안 저녁 질문권 예약 실행 기록(시각·성공·결과 수치)
+        db
+          .select({ startedAt: cronRuns.startedAt, ok: cronRuns.ok, result: cronRuns.result })
+          .from(cronRuns)
+          .where(and(eq(cronRuns.name, DAILY_TICKET_JOB), gte(cronRuns.startedAt, start), lt(cronRuns.startedAt, end)))
+          .orderBy(cronRuns.startedAt),
+        // 예약 실행 기록을 남기기 시작한 때 — 이 뒤로 실행 기록이 없는 날은 '실행 빠짐'이다
+        db.select({ first: sql<number | null>`min(${cronRuns.startedAt})` }).from(cronRuns),
       ]);
 
       const cat = new Map(byCategory.map((r) => [r.category, r]));
@@ -150,16 +165,39 @@ export function createAdminCreditsService(db: Db, deps: { now?: () => number } =
 
       const firstDate = firstTicket[0]?.date ?? null;
       const ticketByDate = new Map(tickets.map((r) => [r.date, r]));
-      const ticketTime = kstDayStart(today) + DAILY_TICKET_HOUR_KST * HOUR;
-      const ticketDays = [...dates].reverse().map((date) => {
-        const r = ticketByDate.get(date);
-        const granted = r?.granted ?? 0;
+      // 같은 날 실행이 여러 번이면(다시 실행) 시각은 첫 실행, 지급은 합, 대상·건너뜀은 첫 실행 때 값, 성패는 마지막 실행으로 본다
+      const runsByDate = new Map<string, typeof runs>();
+      for (const r of runs) {
+        const date = typeof r.result?.date === 'string' ? r.result.date : kstDate(r.startedAt);
+        runsByDate.set(date, [...(runsByDate.get(date) ?? []), r]);
+      }
+      const recordingSince = recording?.first ?? null;
+      const ticketDays: AdminDailyTicketDayDto[] = [...dates].reverse().map((date) => {
+        const ledger = ticketByDate.get(date);
+        const dayRuns = runsByDate.get(date) ?? [];
+        const withResult = dayRuns.filter((r) => r.result && typeof r.result.granted === 'number');
+        const ticketTime = kstDayStart(date) + DAILY_TICKET_HOUR_KST * HOUR;
+        const numOrNull = (v: unknown) => (typeof v === 'number' ? v : null);
+        if (withResult.length > 0) {
+          const first = withResult[0]!.result!;
+          const lastRun = dayRuns.at(-1)!;
+          const granted = withResult.reduce((sum, r) => sum + (r.result!.granted as number), 0);
+          const failedChunks = numOrNull(withResult.at(-1)!.result!.failedChunks) ?? 0;
+          const status: AdminDailyTicketStatus = lastRun.ok !== 1 ? 'failed' : failedChunks > 0 ? 'partial' : granted > 0 ? 'ok' : 'all_capped';
+          return { date, ranAt: dayRuns[0]!.startedAt, members: numOrNull(first.members), granted, skipped: numOrNull(first.skipped), recorded: true, status };
+        }
+        // 결과 수치를 남기기 전 — 실행 시각은 실행 기록(있으면), 지급 수는 원장으로 추정한다
+        const granted = ledger?.granted ?? 0;
+        const ranAt = dayRuns[0]?.startedAt ?? ledger?.ranAt ?? null;
         let status: AdminDailyTicketStatus;
-        if (granted > 0) status = 'ok';
-        else if (date === today && t < ticketTime) status = 'waiting';
+        if (dayRuns.length > 0 && dayRuns.at(-1)!.ok !== 1) status = 'failed';
+        else if (granted > 0) status = 'ok';
+        else if (date === today && t < ticketTime + DAILY_TICKET_GRACE_MS) status = 'waiting';
+        // 기록을 시작한 뒤의 실행 시각인데 실행 기록이 없다 — 실행이 빠졌다
+        else if (dayRuns.length === 0 && recordingSince !== null && recordingSince <= ticketTime) status = 'missed';
         else if (!firstDate || date < firstDate) status = 'before_start';
         else status = 'none';
-        return { date, granted, ranAt: r?.ranAt ?? null, status };
+        return { date, ranAt, members: null, granted, skipped: null, recorded: false, status };
       });
 
       const bucketMap = new Map(buckets.map((b) => [b.bucket, b]));

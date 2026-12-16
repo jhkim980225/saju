@@ -541,6 +541,12 @@ export const cronRuns = sqliteTable(
     /** 1 성공, 0 실패 */
     ok: integer('ok').notNull(),
     error: text('error'),
+    /**
+     * 실행 결과 수치(JSON, 개인정보 없이 숫자·날짜만) — 결과를 돌려주는 작업만 남긴다.
+     * 매일 저녁 질문권: { date, members(대상 회원), granted(지급), skipped(무상 잔액 상한이라 건너뜀), already(그날 이미 받음), failedChunks }
+     * 마이그레이션 0019 전의 기록은 null 이다
+     */
+    result: text('result', { mode: 'json' }).$type<Record<string, number | string | null>>(),
   },
   (t) => [index('cron_runs_name_idx').on(t.name, t.startedAt), index('cron_runs_started_idx').on(t.startedAt)],
 );

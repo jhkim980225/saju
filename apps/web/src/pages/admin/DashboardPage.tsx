@@ -1,7 +1,7 @@
 /**
  * 운영 통계(/admin) — 관리자 화면의 대시보드. 서버 GET /admin/stats 가 관리자인지 다시 확인한다.
  */
-import { ADMIN_STATS_DAYS, type AdminDailyStatDto, type AdminStatsDays, type AdminStatsDto } from '@saju/shared';
+import { ADMIN_STATS_DAYS, type AdminContentDeadlineDto, type AdminDailyStatDto, type AdminStatsDays, type AdminStatsDto } from '@saju/shared';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -177,21 +177,25 @@ function Stats({ data }: { data: AdminStatsDto }) {
   );
 }
 
-/** 2028 신년운세 마감 항목을 이 날수 안으로 들어오면 보인다 */
-const DEADLINE_SOON_DAYS = 90;
+/** 마감 한 줄 — 남은 날(오늘이면 '오늘', 지났으면 지난 날) */
+function deadlineText(d: AdminContentDeadlineDto): string {
+  const left = d.daysLeft ?? 0;
+  if (left === 0) return `${d.title} 마감 오늘(${d.dueLabel})`;
+  return left > 0 ? `${d.title} 마감까지 ${num(left)}일` : `${d.title} 기한이 ${num(-left)}일 지났어요`;
+}
 
 /**
- * 맨 위 '확인할 일' 줄(GET /admin/todo) — 답변 대기 문의, 환불 요청, 지연된 예약 실행, 2028 신년운세 상품 추가 마감.
- * 모두 0 이고 마감이 90일 넘게 남았으면(또는 2028 상품이 이미 있으면) 숨긴다. 불러오지 못해도 대시보드는 그대로 둔다
+ * 맨 위 '확인할 일' 줄(GET /admin/todo) — 답변 대기 문의, 환불 요청, 실패하거나 늦은 예약 실행, 마감.
+ * 마감은 콘텐츠 점검의 '마감이 있는 일'과 같은 목록에서 서버가 고른 것(기한 지난 일, 30일 이내 일, 다음 마감 하나)이다.
+ * 늘 보이고, 불러오지 못해도 대시보드는 그대로 둔다
  */
 function TodoBar() {
   const todo = useQuery({ queryKey: qk.adminTodo, queryFn: () => api.adminTodo(), staleTime: 30_000 });
   const t = todo.data;
   if (!t) return null;
-  const left = t.daysToNewYearDeadline;
-  const deadlineSoon = left !== null && left <= DEADLINE_SOON_DAYS;
-  if (t.openInquiries === 0 && t.refundRequests === 0 && t.delayedCronJobs === 0 && !deadlineSoon) return null;
+  const cron = t.delayedCronJobs + t.failedCronJobs;
   const item = (n: number) => cx('font-semibold underline-offset-2 hover:underline', n > 0 ? 'text-danger' : 'text-ink-2');
+  const deadlineTone = (d: AdminContentDeadlineDto) => (d.status === 'overdue' ? 'text-danger' : d.status === 'soon' ? 'text-gold' : 'text-ink-2');
   return (
     <section aria-label="확인할 일" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface px-4 py-3 text-sm">
       <strong className="text-ink">확인할 일</strong>
@@ -201,12 +205,14 @@ function TodoBar() {
       <Link to="/admin/orders?status=refund_requested" className={item(t.refundRequests)}>
         환불 요청 {num(t.refundRequests)}건
       </Link>
-      <Link to="/admin/ops" className={item(t.delayedCronJobs)}>
-        지연된 예약 실행 {num(t.delayedCronJobs)}개
+      <Link to="/admin/ops" className={item(cron)}>
+        실패하거나 늦은 예약 실행 {num(cron)}개
       </Link>
-      {deadlineSoon && (
-        <span className="font-semibold text-gold">{left! >= 0 ? `2028 신년운세 상품 추가 마감(${t.newYearDeadline})까지 ${num(left!)}일` : `2028 신년운세 상품 추가 마감(${t.newYearDeadline})이 ${num(-left!)}일 지났어요`}</span>
-      )}
+      {t.deadlines.map((d) => (
+        <Link key={d.id} to="/admin/content" className={cx('font-semibold underline-offset-2 hover:underline', deadlineTone(d))}>
+          {deadlineText(d)}
+        </Link>
+      ))}
       <Link to="/admin/ops" className="ml-auto text-xs font-semibold text-ink-2 hover:text-ink">
         운영 상태 보기
       </Link>

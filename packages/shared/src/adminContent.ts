@@ -36,17 +36,29 @@ export interface AdminContentPaymentsDto {
   linksInvalid: boolean;
 }
 
-/** 마감이 있는 일의 상태 — 완료 / 남음 / 기한 지남 */
-export const ADMIN_CONTENT_DEADLINE_STATUSES = ['done', 'open', 'overdue'] as const;
+/**
+ * 마감이 있는 일의 상태
+ *  - done: 완료(코드로 판정할 수 있는 일만)
+ *  - upcoming: 기한이 ADMIN_DEADLINE_SOON_DAYS 일보다 더 남음(예정)
+ *  - soon: 기한까지 ADMIN_DEADLINE_SOON_DAYS 일 이내(곧 마감) — 대시보드 '확인할 일'에도 보인다
+ *  - overdue: 기한 지남 — 대시보드 '확인할 일'에도 보인다
+ *  - open: 날짜가 없는 일(예: '출시 전')이 아직 남음
+ */
+export const ADMIN_CONTENT_DEADLINE_STATUSES = ['done', 'upcoming', 'soon', 'overdue', 'open'] as const;
 export type AdminContentDeadlineStatus = (typeof ADMIN_CONTENT_DEADLINE_STATUSES)[number];
+
+/** 기한이 이 날수 안으로 들어오면 '곧 마감'이고 대시보드 '확인할 일'에 띄운다 */
+export const ADMIN_DEADLINE_SOON_DAYS = 30;
 
 export interface AdminContentDeadlineDto {
   id: string;
   title: string;
-  /** 기한(KST 날짜, YYYY-MM-DD) */
-  dueDate: string;
-  /** 오늘(KST)부터 기한까지 남은 날 수 — 기한이 지났으면 음수 */
-  daysLeft: number;
+  /** 기한(KST 날짜, YYYY-MM-DD). 날짜가 없는 일이면 null */
+  dueDate: string | null;
+  /** 화면에 보일 기한 — 날짜가 있으면 그 날짜, 없으면 '출시 전' 같은 글 */
+  dueLabel: string;
+  /** 오늘(KST)부터 기한까지 남은 날 수 — 기한이 지났으면 음수, 날짜가 없으면 null */
+  daysLeft: number | null;
   status: AdminContentDeadlineStatus;
   /** 근거 문서 */
   source: string;

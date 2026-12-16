@@ -55,6 +55,18 @@ export const AI_REFUND_DAILY_LIMIT = 5;
 /** 원장(credit_ledger.ref_type)에 남기는 AI 장애 환급 표시 — 하루 환급 횟수를 이것으로 센다 */
 export const AI_REFUND_REF = 'ai_refund';
 
+/**
+ * webhook_events 의 표시 행 종류(event_type)
+ *  - DUPLICATE_PAYMENT: 지급하지 않은 결제(같은 주문에 결제가 한 번 더 들어옴·이미 가진 콘텐츠를 다시 결제) — 운영자가 환불한다
+ *  - DUPLICATE_EVENT: 이미 처리한 웹훅·스토어 알림을 다시 받음(중계·결제사 재전송). 다시 처리하지 않고 받은 시각만 남긴다 —
+ *    id 는 '<처음 이벤트 키>#dup:<n>', payload 는 { of: 처음 이벤트 키, type: 이벤트 종류 } 뿐이고 결제자 정보는 넣지 않는다.
+ *    한 이벤트에 DUPLICATE_EVENT_MAX 줄까지만 남기고, 정리 작업(ops cleanup)이 EVENT_RETENTION_MS.duplicate 가 지나면 지운다
+ * 관리자 운영 상태(modules/adminOps)의 '결제 웹훅 최근 수신'이 둘 다 보여 준다
+ */
+export const DUPLICATE_PAYMENT_TYPE = 'DUPLICATE_PAYMENT';
+export const DUPLICATE_EVENT_TYPE = 'DUPLICATE_EVENT';
+export const DUPLICATE_EVENT_MAX = 5;
+
 type FulfilledListener = (e: FulfilledEvent) => Promise<void> | void;
 /** 결과 하나를 여는 상품(타로·택일)의 소유·상품 일치 확인 — 맞지 않으면 예외 */
 type ReadingCheck = (userId: string, readingId: string, productId: string) => Promise<void> | void;
@@ -520,10 +532,35 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
   const balance = async (userId: string) => (await db.select({ credits: users.credits }).from(users).where(eq(users.id, userId)))[0]?.credits ?? 0;
 
   // ── 웹훅·스토어 알림 이벤트 기록 (webhook_events, 멱등) ─────────────
-  /** 처리 완료된 이벤트면 true. 처음 보는 이벤트는 기록해 둔다 — 처리 중 오류로 끝나면 재전송 때 다시 처리 */
+  /**
+   * 이미 처리한 이벤트를 다시 받았다는 표시(DUPLICATE_EVENT) — 받은 시각·종류·결제사만 남긴다. 한 이벤트에 DUPLICATE_EVENT_MAX 줄까지.
+   * 표시를 남기지 못해도(DB 오류) 웹훅 응답은 그대로 한다
+   */
+  const recordRedelivery = async (key: string, provider: string, type: string) => {
+    try {
+      const prefix = `${key}#dup:`;
+      // '#dup:' 다음 글자(';')까지의 범위 — 이 이벤트의 중복 표시 행만 센다
+      const [row] = await db
+        .select({ n: count() })
+        .from(webhookEvents)
+        .where(and(gte(webhookEvents.id, prefix), sql`${webhookEvents.id} < ${`${key}#dup;`}`));
+      const n = row?.n ?? 0;
+      if (n >= DUPLICATE_EVENT_MAX) return;
+      await db
+        .insert(webhookEvents)
+        .values({ id: `${prefix}${n + 1}`, provider, eventType: DUPLICATE_EVENT_TYPE, payload: { of: key, type }, processedAt: Date.now() })
+        .onConflictDoNothing();
+    } catch (e) {
+      console.warn('[commerce] 중복 수신 기록 실패', safeErrorText(e).split('\n')[0]);
+    }
+  };
+  /** 처리 완료된 이벤트면 true(다시 받은 것은 중복 수신으로 남긴다). 처음 보는 이벤트는 기록해 둔다 — 처리 중 오류로 끝나면 재전송 때 다시 처리 */
   const alreadyProcessed = async (key: string, provider: string, type: string, payload: unknown): Promise<boolean> => {
     const [seen] = await db.select({ processedAt: webhookEvents.processedAt }).from(webhookEvents).where(eq(webhookEvents.id, key));
-    if (seen?.processedAt) return true;
+    if (seen?.processedAt) {
+      await recordRedelivery(key, provider, type);
+      return true;
+    }
     if (!seen) await db.insert(webhookEvents).values({ id: key, provider, eventType: type, payload: (payload ?? {}) as object }).onConflictDoNothing();
     return false;
   };
@@ -538,7 +575,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     if (!event.paymentKey) return;
     const inserted = await db
       .insert(webhookEvents)
-      .values({ id: `${providerId}:duplicate:${event.paymentKey}`, provider: providerId, eventType: 'DUPLICATE_PAYMENT', payload: { event: event.id, orderId: order.id, amount: event.amount ?? null, reason }, processedAt: Date.now() })
+      .values({ id: `${providerId}:duplicate:${event.paymentKey}`, provider: providerId, eventType: DUPLICATE_PAYMENT_TYPE, payload: { event: event.id, orderId: order.id, amount: event.amount ?? null, reason }, processedAt: Date.now() })
       .onConflictDoNothing()
       .returning({ id: webhookEvents.id });
     if (inserted.length === 0) return;
@@ -608,7 +645,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     if (provider !== 'iap_apple') return; // Google 은 확인하지 않은 구매를 3일 안에 자동 환불한다
     const inserted = await db
       .insert(webhookEvents)
-      .values({ id: `${provider}:duplicate:${transactionId}`, provider, eventType: 'DUPLICATE_PAYMENT', payload: { orderId, reason }, processedAt: Date.now() })
+      .values({ id: `${provider}:duplicate:${transactionId}`, provider, eventType: DUPLICATE_PAYMENT_TYPE, payload: { orderId, reason }, processedAt: Date.now() })
       .onConflictDoNothing()
       .returning({ id: webhookEvents.id });
     if (inserted.length > 0) await alert(`⚠️ 지급하지 않은 App Store 결제(${reason}) — 고객에게 App Store 환불 요청을 안내했어요. 주문 ${orderId}, 거래 ${transactionId}`);

@@ -17,6 +17,7 @@
 | 예약 실행(`0 23 * * *`, `*/10 * * * *`) | 운영 중 |
 | 예약 실행(`0 11 * * *`, 매일 저녁 질문권) | 코드 반영(2026-12-15). 배포하면 켜진다 |
 | 예약 실행 기록·운영 상태 화면(`/admin/ops`)·대시보드 '확인할 일' | 코드 반영(2026-12-16). 운영 D1 에 마이그레이션 0017 을 적용한 뒤 배포하면 기록이 쌓이기 시작한다 |
+| 예약 실행 결과 수치(`cron_runs.result`)·웹훅 중복 수신 표시·마감 목록 공유(설계 보드와 맞춤) | 코드 반영(2026-12-17). 운영 D1 에 마이그레이션 0019 를 적용한 뒤 배포해야 한다(0019 전에 배포하면 예약 실행 기록 쓰기가 실패한다 — 예약 작업은 그대로 돈다) |
 | 요청 수 제한 | 운영 중(운영 모드에서만) |
 | 요청 ID 멱등(AI 상담·AI 꿈풀이) | 운영 중 |
 | 서비스 공지(`SERVICE_NOTICES`) | 코드 있음. 운영 값은 비어 있다 |
@@ -66,7 +67,8 @@
 - 기간은 7·14·30일이다. 하루 집계(`ops_counters`)를 40일 보관하므로 그보다 길게 두지 않는다.
 - 보여 주는 것: 오늘·기간 합계·누적 카드, 날짜별 매출·가입·새 방문 기기 막대(지표마다 따로), 상품별 판매, 가입 방식, 최근 주문 20건(회원 ID 를 누르면 회원 상세), 날짜별 표.
 - 기준은 어제 요약과 같다. 매출·결제 수는 그날 결제된 주문(나중에 환불된 주문 포함), 환불은 실제로 회수한 날의 하루 집계, 새 방문 기기는 그날 생긴 계정 행(게스트 포함), AI 비용은 토큰×단가×환율 어림값이다.
-- 기간 선택 아래 '확인할 일' 줄(`GET /admin/todo`): 답변 대기 문의 수(문의 화면의 답변 대기 필터로), 환불 요청 수(주문 화면의 환불 요청 필터로), 지연된 예약 실행 수(운영 상태로), 2028 신년운세 상품 추가 마감(2027-09-30, [reports.md](reports.md))까지 남은 날. 남은 날은 KST 날짜로 세고 90일 안으로 들어와야 보이며, 카탈로그에 `newyear_2028` 상품이 생기면 나오지 않는다. 셋이 모두 0 이고 마감 항목도 없으면 줄을 숨긴다. 불러오지 못해도 대시보드는 그대로 보인다.
+- 기간 선택 아래 '확인할 일' 줄(`GET /admin/todo`, 늘 보인다): 답변 대기 문의 수(문의 화면의 답변 대기 필터로), 환불 요청 수(주문 화면의 환불 요청 필터로), 실패하거나 늦은 예약 실행 수(마지막 실행이 실패한 작업 + 지연된 작업, 운영 상태로), 마감(콘텐츠 점검으로). 0 인 항목은 회색, 1 이상은 빨간색이다. 불러오지 못해도 대시보드는 그대로 보인다.
+  - 마감은 콘텐츠 점검의 '마감이 있는 일'과 같은 목록(`modules/adminContent/service.ts` 의 `listDeadlines`, 한 곳에만 둔다)에서 서버가 고른다: 날짜가 있고 끝나지 않은 일 가운데 기한 지난 일(빨강), 30일(`ADMIN_DEADLINE_SOON_DAYS`) 이내 일(금색), 그리고 다음 마감(아직 지나지 않은 가장 가까운 일) 하나. 남은 날은 KST 날짜로 센다. 날짜가 없는 일('출시 전')은 띄우지 않는다. 지금은 2028 신년운세 상품·결제창 추가(2027-09-30, [reports.md](reports.md))가 다음 마감이라 늘 보이고, `catalog.ts` 에 `report_newyear_2028` 이 생기면 완료로 빠진다.
 
 **회원(`/admin/users`, `GET /admin/users`)**
 - 구분(회원·게스트·탈퇴·전체)과 검색(회원 ID 앞부분, 이메일·닉네임 일부)으로 찾고 50명씩 넘긴다. 검색어·구분·쪽은 주소(`?q=&kind=&page=`)에 둔다.
@@ -84,19 +86,30 @@
 
 **운영 상태(`/admin/ops`, `GET /admin/ops`)**
 - Discord 알림과 어제 요약으로 받던 운영 신호를 한 화면에서 본다. 기간은 대시보드와 같은 7·14·30일이다.
-- 요약 카드: 기간 안 서버 오류 수, AI 호출 수(실패 수), AI 예상 비용, 확인 대기 결제(결제 확인 화면에서 기다렸는데 아직 결제 알림이 오지 않은 기간 안 주문, 그중 30분 넘긴 수), 로그인 잠금(지금 15분 창 안에서 10번 넘게 틀려 막힌 이메일 수).
-- 예약 실행 결과: 기록하는 7가지 작업(매일 저녁 질문권, 결제 확인 지연, 묶음 알림 정리, 운영 하루 요약, 운영 집계 정리, 오늘의 운세 푸시, 토스 환불 확인)마다 주기, 마지막 실행 시각·소요, 결과, 기간 안 실행·실패 수. 결과는 정상·실패(마지막 실행이 실패, 오류 이름 표시)·지연·꺼짐·기록 없음이다.
+- 화면 배치·칸·문구는 관리자 설계 아티팩트(달달사주 관리자 화면 추가 설계)의 운영 상태 보드와 같다.
+- 요약 카드: 기간 안 서버 오류 수(처리하지 못한 500 응답), AI 호출 수(상담·꿈풀이·타로·다듬기, 실패가 있으면 실패 수), AI 예상 비용(원, 어림값), 확인 대기 결제(결제 확인 화면에서 기다렸는데 아직 결제 알림이 오지 않은 기간 안 주문. 10분마다 다시 확인하고, 30분 넘긴 주문이 있으면 그 수), 로그인 잠금(지금 15분 창 안에서 10번 넘게 틀려 잠긴 계정(이메일) 수).
+- 예약 실행: 칸은 일, 주기, 마지막 실행, 소요, 결과다. 오른쪽 위에 결과 칸 색 범례(초록 정상 · 회색 꺼짐 · 빨강 실패나 지연)가 있다. 기록하는 7가지 작업을 같은 크론에서 차례로 도는 것끼리 묶어 다섯 줄로 보인다 — 매일 저녁 질문권 / 운영 하루 요약 · 집계 정리 / 오늘의 운세 푸시 / 결제 확인 지연 · 묶음 알림 정리 / 토스 환불 확인(토스 결제가 꺼져 있으면 주기에 '토스 보류'). 묶은 줄의 마지막 실행은 둘 중 오래된 것, 소요는 합, 결과는 더 나쁜 것(실패 > 지연 > 기록 없음 > 정상 > 꺼짐)이다. 결과는 정상·실패(마지막 실행이 실패, 오류 이름 표시)·지연·꺼짐·기록 없음이고, 기간 안에 실패가 있었으면 결과 아래에 실패 횟수를 적는다. API(`cronJobs`)는 작업 일곱을 따로 낸다.
   - 지연: 마지막 실행 뒤로 10분 작업은 30분, 하루 작업은 25시간이 지났을 때. 한 번도 기록이 없는 작업은 기록을 처음 남긴 때부터 그만큼 지났을 때만 지연이다(배포 직후에는 '기록 없음').
   - 꺼짐: 오늘의 운세 푸시(FCM 키와 `DAILY_PUSH_ENABLED`)와 토스 환불 확인(토스 인앱 결제 설정)은 설정이 꺼져 있으면 실행하지 않으므로 지연으로 세지 않는다.
   - 주기·조건은 `modules/adminOps/service.ts` 의 `CRON_JOBS` 이고, 크론 글은 `wrangler.jsonc` 와 `worker.ts` 의 분기와 같아야 한다(테스트 `admin-ops.test.ts`).
-- 결제 웹훅 최근 수신: `webhook_events` 에서 결제사·스토어 알림을 새것부터 30건(요청 ID 선점·광고 보상, 중복 결제·먼저 온 환불 표시 행은 뺀다). 받은 시각, 결제사, 종류, 이어진 주문의 상품 이름, 금액, 처리 결과(처리함·처리 안 됨 — 처리 중 오류로 끝나 재전송을 기다리는 알림), 주문 번호(주문 화면 검색으로 잇는다)만 낸다. 저장된 웹훅 사본에서 주문을 찾을 단서(그로블 `merchantUid`, 토스페이먼츠·포트원 재조회 결과의 결제 키·주문 번호)와 금액만 읽고 구매자 정보는 읽지 않는다.
-- 날짜별 운영 지표: 하루 집계에서 서버 오류, AI 호출·실패·예상 비용, 종류별 AI 호출(상담·꿈풀이·타로·다듬기 = 리포트 다듬기+택일 상세). 비용은 대시보드와 같은 함수(`aiCostOf`)로 계산한다.
+- 결제 웹훅 최근 수신: `webhook_events` 에서 결제사·스토어 알림을 새것부터 30건(요청 ID 선점·광고 보상·먼저 온 환불 표시(`VOIDED`) 행은 뺀다). 칸은 받은 시각, 종류(그로블이 아닌 결제사면 결제사 이름을 아래에), 이어진 주문의 상품 이름, 금액, 처리, 주문이다. 저장된 웹훅 사본에서 주문을 찾을 단서(그로블 `merchantUid`, 토스페이먼츠·포트원 재조회 결과의 결제 키·주문 번호)와 금액만 읽고 구매자 정보는 읽지 않는다.
+  - 처리 칸: 처리함(초록) · 중복(회색, 이미 처리한 이벤트를 다시 받음 — 아래 「웹훅 중복 수신 표시」) · 대상 미정(금색, 처리했지만 사주를 저장하기 전에 결제해 리포트 대상이 정해지지 않은 주문 — 그 주문에 `pending:` 권한이 남아 있음. 사주를 정하면 처리함으로 바뀐다) · 환불 필요(빨강, `DUPLICATE_PAYMENT` 표시 행: 같은 주문에 결제가 한 번 더 들어왔거나 이미 가진 콘텐츠를 다시 결제해 지급하지 않은 결제, [payments.md](payments.md)) · 처리 안 됨(빨강, 처리 중 오류로 끝나 재전송을 기다림).
+  - 주문 칸: 이어진 주문이 있으면 '주문 화면으로'(대상 미정이면 '사주 저장 전 결제') 링크로 주문 화면 검색(`/admin/orders?q=<주문 번호>`)을 연다. 주문이 없으면 '주문 없음'.
+- 날짜별 운영 지표: 칸은 날짜(MM-DD), 서버 오류, AI 호출, AI 예상 비용, 상담 답, 꿈풀이, 다듬기(리포트 다듬기+택일 상세)다. 하루 집계에서 읽고 비용은 대시보드와 같은 함수(`aiCostOf`)로 계산한다. API(`daily`)에는 AI 실패 수와 타로 이야기 호출 수도 있지만 표에는 넣지 않는다(실패 수는 요약 카드에 보인다).
+
+**웹훅 중복 수신 표시**
+- 결제 웹훅·스토어 알림은 이벤트 키(`<결제사>:<이벤트 ID>`)로 한 번만 처리한다(`commerce` 의 `alreadyProcessed`). 이미 처리를 마친 이벤트를 다시 받으면 처리하지 않고 표시 행 하나를 남긴다: id `<이벤트 키>#dup:<n>`, event_type `DUPLICATE_EVENT`, payload `{ of: <이벤트 키>, type: <이벤트 종류> }`, 받은 시각. 결제자 정보와 웹훅 본문은 담지 않는다.
+- 한 이벤트에 5줄(`DUPLICATE_EVENT_MAX`)까지만 남기고, 정리 작업이 30일(`EVENT_RETENTION_MS.duplicate`) 지난 행을 지운다. 표시 행을 남기지 못해도(DB 오류) 웹훅 응답은 그대로 한다(`[commerce] 중복 수신 기록 실패` 경고만).
+- 처리 중 오류로 끝난(처리 시각이 비어 있는) 이벤트를 다시 받는 것은 재시도라 중복으로 남기지 않고 다시 처리한다.
+- 같은 대상의 중복 결제 표시(`DUPLICATE_PAYMENT`)와는 다르다 — 그것은 서로 다른 결제가 같은 주문에 들어온 경우다.
 
 **질문권(`/admin/credits`, `GET /admin/credits`)**
-- 질문권 원장 집계: 기간 안 지급·사용·환급·회수, 지금 잔액 합, 출처별 건수, 날짜별 매일 저녁 질문권 지급 결과, 잔액 구간별 인원. 집계만 내고 회원을 가리키는 값은 없다. 응답 형식은 [API.md](../API.md) 「커머스」.
+- 질문권 원장 집계: 기간 안 지급·사용·환급·회수, 지금 잔액 합, 출처별 건수, 날짜별 매일 저녁 질문권 지급 결과, 잔액 구간별 인원. 집계만 내고 회원을 가리키는 값은 없다. 화면 배치·칸은 설계 보드(질문권)와 같고, 자세한 규칙은 [payments.md](payments.md) 「관리자 질문권 화면」, 응답 형식은 [API.md](../API.md) 「커머스」.
+- 저녁 8시 지급 기록은 예약 실행 기록(`cron_runs`)의 시각과 결과 수치(대상 회원·지급·건너뜀)를 쓴다. 결과 수치는 마이그레이션 0019 뒤의 실행부터 남으므로, 그 전 날은 원장으로 지급 수만 추정하고 '기록 전'을 붙인다.
 
 **콘텐츠 점검(`/admin/content`, `GET /admin/content`)**
-- 판매 중인 상품의 결제창·스토어 상품 연결 상태, 해야 할 일의 마감(2028 신년운세 등), 그림 준비 상태(웹이 번들에서 계산). 응답 형식은 [API.md](../API.md) 「커머스」.
+- 판매 중인 상품의 결제창·스토어 상품 연결 상태, 마감이 있는 일, 그림 준비 상태(웹이 번들에서 계산). 화면 배치·칸은 설계 보드(콘텐츠 점검)와 같다. 응답 형식은 [API.md](../API.md) 「커머스」.
+- 마감이 있는 일(`listDeadlines`, 대시보드 '확인할 일'과 같은 목록): 2028 신년운세 상품·결제창 추가(2027-09-30, 상품이 생기면 완료), 통신판매업 신고 여부 판단(2027-12-31), AI 생성 그림·풀이 고지 문구 법무 확인(기한 '출시 전', 날짜 없음 — 코드로 완료를 알 수 없어 확인을 마치면 항목을 지운다). 상태는 완료 · 예정(30일보다 더 남음) · 곧 마감(30일 이내) · 기한 지남 · 남음(날짜 없는 일)이다.
 
 **상담(`/admin/counseling`, `GET /admin/counseling`)**
 - 기간은 7·14·30일이다. 요약(질문, AI 답 비율, 문체 검사 탈락, 질문권 환급, 위기 안내), 상담사별 표(질문·대화방·회원/게스트·답의 종류·환급·기록 전), 들어온 경로(상담사 목록·오늘의 운세 카드·운세 뽑기 링크·경로 모름)×상담사 표. 개수만 내고 대화 내용·이메일·이름은 없다. 규칙은 [ask.md](ask.md) 「관리자 상담·페르소나 화면」.
@@ -130,9 +143,9 @@
 | 진입점·예약 실행 | `apps/api/src/worker.ts`(`scheduled`, `DAILY_CRON`, `EVENING_TICKET_CRON`, `boot`), `apps/api/wrangler.jsonc`(`triggers`, `ratelimits`, `observability`), `apps/api/src/jobs/dailyPush.ts`(08:00 KST 푸시), `apps/api/src/jobs/dailyTicket.ts`(20:00 KST 질문권 지급, `runDailyTicket`), `apps/api/src/modules/dailyTicket/service.ts`(`grant`) |
 | 설정 검증·공지 | `apps/api/src/config/env.ts`(`loadConfig`, `OPS_ALERT_WEBHOOK_URL`, `SERVICE_NOTICES`), `apps/api/src/modules/config/routes.ts`(`notices`), `apps/web/src/components/NoticeBar.tsx` |
 | 사건을 알리는 곳 | `apps/api/src/modules/users/service.ts`(가입), `apps/api/src/modules/commerce/service.ts`(결제·환불·부분 환불·환불 필요·고객 환불 요청·웹훅 검증 실패), `apps/api/src/modules/support/service.ts`(새 문의), `apps/api/src/modules/ai/service.ts`(`aiFailureKind`, 택일 상세는 `taekil` 로 센다), `apps/api/src/modules/auth/loginThrottle.ts`(로그인 잠금), `apps/api/src/jobs/dailyPush.ts`(푸시 결과) |
-| DB | `apps/api/src/db/schema.ts`(`opsCounters`, `users.registeredAt`, `webhookEvents`, `loginFailures`, `cronRuns`), `apps/api/drizzle/0004_ops_alerts.sql`, `apps/api/drizzle/0017_cron_runs.sql` |
+| DB | `apps/api/src/db/schema.ts`(`opsCounters`, `users.registeredAt`, `webhookEvents`, `loginFailures`, `cronRuns`), `apps/api/drizzle/0004_ops_alerts.sql`, `apps/api/drizzle/0017_cron_runs.sql`, `apps/api/drizzle/0019_cron_run_result.sql`(`cron_runs.result`) |
 | 웹 요청 ID | `apps/web/src/lib/api.ts`(`chatSend`), `apps/web/src/pages/AskPage.tsx`, `apps/web/src/pages/DreamPages.tsx`, `apps/web/src/lib/uuid.ts` |
-| 테스트 | `apps/api/test/ops-alerts.test.ts`, `idempotency.test.ts`, `duplicate-payment.test.ts`, `rate-limit.test.ts`, `admin-ops.test.ts`(운영 상태·예약 실행 기록·확인할 일), `apps/web/src/pages/admin/__tests__/OpsPage.test.tsx` |
+| 테스트 | `apps/api/test/ops-alerts.test.ts`, `idempotency.test.ts`, `duplicate-payment.test.ts`, `rate-limit.test.ts`, `admin-ops.test.ts`(운영 상태·예약 실행 기록·웹훅 중복 수신·대상 미정·확인할 일), `admin-content.test.ts`(마감 목록), `apps/web/src/pages/admin/__tests__/OpsPage.test.tsx`(운영 상태·확인할 일), `ContentPage.test.tsx` |
 
 ## API / 데이터 모델
 
@@ -177,20 +190,21 @@
 | 묶음 창(`b:`) | 창이 끝나면 `flushWindows` 가 지운다 | |
 | 요청 ID 선점(`webhook_events`, provider `app`) | 2일 | 재전송은 몇 초~몇 분 안에 온다. 꿈풀이 결과 전체와 프로필 이름이 담긴다 |
 | 광고 보상(provider `admob`·`toss_ad`) | 30일 | 거래 ID 중복 차단. 토스 날짜 열기 기록은 당일에만 읽는다 |
+| 결제 웹훅 중복 수신 표시(event_type `DUPLICATE_EVENT`) | 30일(`EVENT_RETENTION_MS.duplicate`) | 운영 상태의 최근 수신 목록에만 쓴다. 시각·종류·결제사만 담긴다 |
 | 결제 웹훅·스토어 알림·환불 표시(그 밖의 provider) | 180일 | 늦은 재전송과 늦은 환불(카드 이의 제기 등)에도 같은 결제를 두 번 처리하지 않게 |
 | 로그인 실패 집계(`login_failures`) | 집계 창 시작 뒤 1일 | 15분 창이 지난 행은 없는 것과 같다 |
 | 가입 이메일 인증(`email_verifications`) | 인증번호와 가입용 토큰이 모두 만료되고 1일 | 만료된 행은 쓰이지 않는다([auth.md](auth.md)) |
 | 출석 기록(`attendance`) | 날짜(KST)가 40일(`ATTENDANCE_RETENTION_MS`) 지난 행 | 연속 출석 판단에는 어제 행만 쓴다([attendance.md](attendance.md)) |
 | 예전 오늘의 무료 질문 기록(`daily_free_chats`) | 날짜(KST)가 7일(`DAILY_FREE_CHAT_RETENTION_MS`) 지난 행 | 2026-12-15 에 기능을 없애 새 행이 쌓이지 않는다. 운영에 남은 행을 지우려고 정리를 그대로 둔다. 배포 7일 뒤에는 표가 빈다([ask.md](ask.md) 「매일 저녁 질문권」) |
 | 처리를 마친 문의(`inquiries`, 상태 `answered`·`closed`) | 마지막으로 바뀐 때부터 3년(`INQUIRY_RETENTION_MS`). 답변 대기 문의는 지우지 않는다 | 전자상거래법의 소비자 불만·분쟁 처리 기록 보존 기간. 탈퇴하면 바로 지운다([support.md](support.md)) |
-| 예약 실행 기록(`cron_runs`) | 시작한 때부터 90일(`CRON_RUN_RETENTION_MS`) | 운영 상태 화면은 30일까지만 본다. 개인정보는 담기지 않는다 |
+| 예약 실행 기록(`cron_runs`) | 시작한 때부터 90일(`CRON_RUN_RETENTION_MS`) | 운영 상태·질문권 화면은 30일까지만 본다. 결과 수치는 숫자·날짜뿐이라 개인정보는 담기지 않는다 |
 
 **예약 실행**
 
 - 23:00 UTC 와 11:00 UTC 에는 하루 크론과 `*/10` 크론이 함께 실행된다. 그래서 `*/10` 실행만 10분 작업을 하고, `0 23` 실행은 하루 작업(어제 요약·정리·푸시·토스 환불 확인)만, `0 11` 실행은 매일 저녁 질문권 지급만 한다. 가르는 값은 `worker.ts` 의 `DAILY_CRON`·`EVENING_TICKET_CRON` 이며 `wrangler.jsonc` 의 크론 글과 글자까지 같아야 한다(테스트 `apps/api/test/daily-ticket.test.ts`, `apps/api/test/api.test.ts`).
-- 매일 저녁 질문권(`runDailyTicket`)은 지급한 회원 수만 로그(`[daily-ticket]`)와 하루 집계에 남긴다. 같은 날 다시 실행돼도 원장의 그날 지급 줄(`ref_type='daily_ticket'`, `ref_id=<KST 날짜>`)로 걸러 한 사람에게 하루 1회다. 회원을 500명씩 묶어 처리하고, 한 묶음이 실패하면 다음 묶음을 이어서 한 뒤 운영 알림을 보낸다.
+- 매일 저녁 질문권(`runDailyTicket`)은 지급 전에 대상 회원(게스트·탈퇴 제외)·건너뛸 회원(무상 잔액이 상한 2회 이상, 그날 이미 받은 회원은 빼고)·그날 이미 받은 회원 수를 세고, 지급한 회원 수와 함께 로그(`[daily-ticket]`)와 예약 실행 기록의 결과 수치에 남긴다(하루 집계에는 지급 수만). 같은 날 다시 실행돼도 원장의 그날 지급 줄(`ref_type='daily_ticket'`, `ref_id=<KST 날짜>`)로 걸러 한 사람에게 하루 1회다. 회원을 500명씩 묶어 처리하고, 한 묶음이 실패하면 다음 묶음을 이어서 한 뒤 운영 알림을 보낸다.
 - 작업마다 `run()` 으로 감싸 하나가 실패해도 다음 작업을 한다. 실패는 `[scheduled] <작업 이름> 실패` 로그(오류 첫 줄, `safeErrorText`)로 남는다.
-- `run()` 은 실행마다 `cron_runs` 에 한 줄(작업 이름, 시작·끝 시각, 성공 여부, 실패면 오류 이름과 짧은 메시지 200자)을 남긴다(`adminOps.track`). 오류 글은 `safeErrorText` 로 SQL 본문과 값을 지운 첫 줄만 쓴다. 기록이 실패해도(DB 장애 등) 예약 작업은 이어서 하고 `[scheduled] <작업 이름> 실행 기록 실패` 로그만 남긴다. 조건이 꺼져 실행하지 않은 작업(푸시·토스 환불 확인)은 기록하지 않는다.
+- `run()` 은 실행마다 `cron_runs` 에 한 줄(작업 이름, 시작·끝 시각, 성공 여부, 실패면 오류 이름과 짧은 메시지 200자, 결과를 돌려주는 작업이면 결과 수치 `result` JSON)을 남긴다(`adminOps.track`). 지금 결과 수치를 남기는 작업은 매일 저녁 질문권(`{ date, members, granted, skipped, already, failedChunks }`)뿐이다. 오류 글은 `safeErrorText` 로 SQL 본문과 값을 지운 첫 줄만 쓴다. 기록이 실패해도(DB 장애 등) 예약 작업은 이어서 하고 `[scheduled] <작업 이름> 실행 기록 실패` 로그만 남긴다. 조건이 꺼져 실행하지 않은 작업(푸시·토스 환불 확인)은 기록하지 않는다.
 - 예약 실행 전체도 `withBackground` 로 감싸, 그 안에서 `background()` 로 넘긴 작업이 실행의 `waitUntil` 로 들어간다.
 
 **응답 뒤 작업(waitUntil)**: Worker 는 응답을 보낸 뒤 `waitUntil` 로 받은 작업만 끝까지 돌리고, 다른 요청의 작업을 섞어 쓰는 것을 막는다. 그래서 요청마다 그 요청의 `waitUntil` 을 `AsyncLocalStorage` 에 두고 꺼내 쓴다. 요청 범위가 없는 테스트·Node 에서는 그냥 돌리고 `flushBackground()` 로 기다린다. 작업 오류는 `[background] 작업 실패` 로그만 남긴다. 비밀번호 재설정 메일도 응답 뒤에 보낸다([auth.md](auth.md)). 리포트 AI 다듬기는 `waitUntil` 이 아니라 Queue 로 돈다([reports.md](reports.md)).

@@ -1,0 +1,1 @@
+ALTER TABLE `cron_runs` ADD `result` text;

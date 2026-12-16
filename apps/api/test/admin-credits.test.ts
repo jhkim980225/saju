@@ -3,6 +3,8 @@
  *  - 관리자(role admin 또는 x-admin-token)만 볼 수 있고, 기간은 7·14·30일만 받는다
  *  - 원장 줄을 reason·ref_type·memo 로 출처별로 나누고, 어디에도 맞지 않는 줄은 기타로 센다
  *  - 저녁 질문권 지급 기록은 날짜(KST)별 건수이고, 빠진 날은 0건·'none', 처음 지급한 날 앞은 'before_start'
+ *  - 예약 실행 기록(cron_runs.result)이 있는 날은 그 시각·대상 회원·지급·건너뜀을 쓰고(recorded), 실패·일부 실패·대상 모두 상한을 가른다.
+ *    기록을 시작한 뒤 실행 기록이 없는 날은 '실행 빠짐'
  *  - 잔액 분포는 회원(가입, 탈퇴 제외)만, 잔액 합은 탈퇴 제외 전체 계정
  *  - 이메일·이름은 응답에 넣지 않는다
  */
@@ -14,7 +16,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import type { Db } from '../src/db/client.js';
 import { createDb, runMigrations } from '../src/db/local.js';
-import { creditLedger, users } from '../src/db/schema.js';
+import { creditLedger, cronRuns, users } from '../src/db/schema.js';
 import { seedProducts } from '../src/db/seed.js';
 import { flushBackground } from '../src/lib/alert.js';
 import { newId } from '../src/lib/ids.js';
@@ -237,5 +239,34 @@ describe('관리자 질문권 집계', () => {
     // 상한(무상 2) 이상: credits 2(무상 2)와 credits 10 — 두 명
     expect(d.summary.dailyTicketCappedNow - before.summary.dailyTicketCappedNow).toBe(2);
     expect(d.summary.dailyTicketMembersNow - before.summary.dailyTicketMembersNow).toBe(6);
+  });
+
+  it('예약 실행 기록이 있는 날은 실행 시각·대상 회원·지급·건너뜀을 그대로 쓰고, 실행이 빠진 날을 가린다', async () => {
+    const now = Date.now();
+    const day = (n: number) => kst(now - n * DAY);
+    const at8 = (n: number) => Date.parse(`${day(n)}T20:00:04+09:00`);
+    const run = (n: number, ok: number, result: Record<string, number | string | null> | null) =>
+      db.insert(cronRuns).values({ id: newId(), name: '매일 저녁 질문권', startedAt: at8(n), finishedAt: at8(n) + 900, ok, error: ok ? null : 'Error: 실패', result });
+    // 13일 전부터 기록을 남겼다(결과 수치 없는 옛 기록)
+    await run(13, 1, null);
+    await run(12, 1, { date: day(12), members: 10, granted: 3, skipped: 7, already: 0, failedChunks: 0 });
+    // 같은 날 다시 실행: 지급은 합, 대상·건너뜀은 첫 실행 값
+    await run(12, 1, { date: day(12), members: 10, granted: 0, skipped: 7, already: 3, failedChunks: 0 });
+    await run(11, 1, { date: day(11), members: 5, granted: 0, skipped: 5, already: 0, failedChunks: 0 });
+    await run(10, 1, { date: day(10), members: 8, granted: 2, skipped: 1, already: 0, failedChunks: 1 });
+    await run(9, 0, null);
+    // 8일 전은 실행 기록이 없다
+
+    const d = await credits(14);
+    const row = (n: number) => d.dailyTicket.days.find((r) => r.date === day(n))!;
+    expect(row(12)).toEqual({ date: day(12), ranAt: at8(12), members: 10, granted: 3, skipped: 7, recorded: true, status: 'ok' });
+    expect(row(11)).toMatchObject({ members: 5, granted: 0, skipped: 5, recorded: true, status: 'all_capped' });
+    expect(row(10)).toMatchObject({ granted: 2, recorded: true, status: 'partial' });
+    expect(row(9)).toMatchObject({ ranAt: at8(9), members: null, skipped: null, recorded: false, status: 'failed' });
+    expect(row(8)).toMatchObject({ ranAt: null, granted: 0, recorded: false, status: 'missed' });
+    // 결과 수치가 없는 옛 기록은 실행 시각만 쓰고 원장으로 추정한다
+    expect(row(13)).toMatchObject({ ranAt: at8(13), members: null, recorded: false });
+    // 앞 시험에서 원장 줄을 넣은 3일 전은 실행 기록이 없지만 지급이 있어 정상(기록 전 추정)
+    expect(row(3)).toMatchObject({ granted: 2, recorded: false, status: 'ok' });
   });
 });

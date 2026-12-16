@@ -2,7 +2,7 @@
  * 관리자 운영 상태(GET /admin/ops)와 대시보드 '확인할 일'(GET /admin/todo) — 응답 DTO.
  * 문서: docs/features/ops.md 「운영 상태」
  */
-import type { AdminStatsDays } from './index.js';
+import type { AdminContentDeadlineDto, AdminStatsDays } from './index.js';
 
 /**
  * 기록하는 예약 작업 이름 — apps/api/src/worker.ts 의 run(name, …) 과 같은 글이어야 한다.
@@ -39,6 +39,17 @@ export interface AdminCronJobDto {
   status: CronJobStatus;
 }
 
+/**
+ * 결제 웹훅 한 줄의 처리 결과
+ *  - processed: 처리함
+ *  - duplicate: 이미 처리한 이벤트를 다시 받음(중계·결제사 재전송) — 다시 처리하지 않고 받은 시각만 남겼다
+ *  - pending_target: 처리했지만 사주를 저장하기 전에 결제한 주문이라 리포트 대상이 아직 정해지지 않음('pending:' 권한)
+ *  - refund_needed: 지급하지 않은 결제(같은 주문에 결제가 한 번 더 들어옴·이미 가진 콘텐츠를 다시 결제) — 운영자가 환불해야 한다
+ *  - unprocessed: 처리 중 오류로 끝나 재전송을 기다림
+ */
+export const ADMIN_WEBHOOK_RESULTS = ['processed', 'duplicate', 'pending_target', 'refund_needed', 'unprocessed'] as const;
+export type AdminWebhookResult = (typeof ADMIN_WEBHOOK_RESULTS)[number];
+
 /** 결제 웹훅·스토어 알림 한 건 — 결제자 정보는 넣지 않는다 */
 export interface AdminWebhookEventDto {
   receivedAt: number;
@@ -50,8 +61,7 @@ export interface AdminWebhookEventDto {
   productName: string | null;
   amount: number | null;
   orderId: string | null;
-  /** processed: 처리 완료 / unprocessed: 처리 중 오류로 끝나 재전송을 기다림 */
-  result: 'processed' | 'unprocessed';
+  result: AdminWebhookResult;
 }
 
 /** 날짜별 운영 지표(KST) — 하루 집계(ops_counters)에서 읽는다 */
@@ -89,10 +99,13 @@ export interface AdminTodoDto {
   openInquiries: number;
   /** 고객이 환불을 요청한 결제 완료 주문 */
   refundRequests: number;
-  /** 지연된 예약 작업 수 */
+  /** 예상 주기보다 오래 실행되지 않은(지연된) 예약 작업 수 */
   delayedCronJobs: number;
-  /** 2028 신년운세 상품·결제창 추가 마감(KST 날짜) */
-  newYearDeadline: string;
-  /** 마감까지 남은 날(지났으면 음수). 2028 상품이 이미 있으면 null */
-  daysToNewYearDeadline: number | null;
+  /** 마지막 실행이 실패한 예약 작업 수(지연된 작업은 빼고) */
+  failedCronJobs: number;
+  /**
+   * 띄울 마감 — 콘텐츠 점검의 '마감이 있는 일'(GET /admin/content deadlines)과 같은 목록에서, 날짜가 있고 끝나지 않은 일 가운데
+   * 기한 지난 일, ADMIN_DEADLINE_SOON_DAYS 일 이내 일, 그리고 다음 마감(아직 지나지 않은 가장 가까운 일) 하나. 기한이 이른 것부터
+   */
+  deadlines: AdminContentDeadlineDto[];
 }

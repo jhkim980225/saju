@@ -1,9 +1,10 @@
 /**
- * 콘텐츠 점검(/admin/content) — 그림 준비 상태, 상품과 결제창 연결, 마감이 있는 일
+ * 콘텐츠 점검(/admin/content) — 그림 준비 상태, 상품과 결제창 연결, 마감이 있는 일.
+ * 화면 배치·문구는 관리자 설계 아티팩트의 콘텐츠 점검 보드(Content)와 맞춘다
  * - 그림 준비 상태: 그림 파일은 웹 번들에만 있어 웹이 직접 계산한다(contentArt.ts). 배포된 번들 기준이다.
  * - 상품과 결제창 연결·마감: 서버 GET /admin/content(관리자만). 결제창 링크 주소는 받지 않고 연결 여부만 받는다.
  */
-import type { AdminContentDeadlineDto, AdminContentDto } from '@saju/shared';
+import { ADMIN_DEADLINE_SOON_DAYS, type AdminContentDeadlineDto, type AdminContentDto } from '@saju/shared';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
@@ -13,6 +14,9 @@ import { api } from '@/lib/api';
 import { won } from '@/lib/format';
 import { artGroups, type ArtGroupStatus } from './contentArt';
 import { AdminTitle, Table, num } from './ui';
+
+/** 오늘(KST 날짜) — 그림 준비 상태는 지금 열린 번들을 오늘 확인한 결과다 */
+const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 type Tone = 'ok' | 'warn' | 'bad' | 'plain';
 const TONE: Record<Tone, string> = {
@@ -47,16 +51,14 @@ function artStatus(g: ArtGroupStatus): { tone: Tone; text: string } {
   return { tone: 'warn', text: `${num(g.missing.length)}장 필요` };
 }
 
+/** 빠진 그림 — 이름만 보이고 파일 이름은 마우스를 올리면 보인다. 모두 빠졌으면 'N장 모두' */
 function MissingList({ g }: { g: ArtGroupStatus }) {
   if (g.missing.length === 0) return <span className="text-ink-3">-</span>;
+  const files = g.missing.map((m) => m.file).join(', ');
+  if (g.missing.length === g.total && g.total > 2) return <span title={files}>{`${num(g.total)}장 모두`}</span>;
   return (
-    <span className="block max-w-md whitespace-normal leading-relaxed">
-      {g.missing.map((m, i) => (
-        <span key={m.key}>
-          {i > 0 && ', '}
-          {m.label} <code className="text-xs text-ink-3">{m.file}</code>
-        </span>
-      ))}
+    <span className="block max-w-md whitespace-normal leading-relaxed" title={files}>
+      {g.missing.map((m) => m.label).join(', ')}
     </span>
   );
 }
@@ -66,10 +68,10 @@ function ArtSection() {
   return (
     <Section
       title="그림 준비 상태"
-      right="지금 열린 웹 번들 기준"
+      right={`${kstToday()} 기준(지금 열린 번들)`}
       desc={
         <>
-          빠진 그림 자리는 상담사·상품 카드는 남색 바탕에 달 아이콘으로, 무료 카드·안내 배너는 9장(2장)이 모두 들어올 때까지 예전 모양으로 보여 줘요. 그림은
+          파일이 없으면 화면은 남색 원(상담사·상품 카드)이나 예전 버튼·한 줄 바로가기(무료 카드·안내 배너, 묶음이 모두 들어올 때까지)로 대신해요. 그림은
           <code className="mx-1 text-xs">apps/web/src/assets/cards/</code>에 넣고 배포하면 바뀌어요. 규칙은 docs/COUNSELOR_ART.md, docs/FREE_CARD_ART.md 에 있어요.
         </>
       }
@@ -129,17 +131,16 @@ function ProductsSection({ data }: { data: AdminContentDto }) {
   return (
     <Section
       title="상품과 결제창 연결"
-      right={`결제창 연결 ${num(payments.linkedCount)} / ${num(products.length)}`}
-      desc="서버 상품 목록(catalog.ts)의 판매 중인 상품과 그로블 결제창 링크(GROBLE_PRODUCT_LINKS)를 대조해요. 결제창이 없는 상품은 웹에서 주문하면 501(NOT_CONFIGURED)로 막혀요. 가격은 서버 값 그대로이고 할인 표시는 없어요. 링크 주소는 보여 주지 않아요."
+      right="가격은 서버 값 그대로, 할인 표시 없음"
+      desc={`서버 상품 목록(catalog.ts)과 그로블 결제창 링크(GROBLE_PRODUCT_LINKS)를 대조해요. 링크가 없는 상품은 상점에서 결제 버튼이 막혀요(주문하면 501 NOT_CONFIGURED). 판매 중인 상품 ${num(products.length)}개 가운데 ${num(payments.linkedCount)}개가 연결돼 있고, 링크 주소는 보여 주지 않아요.`}
     >
       <PaymentsNotice p={payments} />
       <Table
         head={['상품', '가격', '그로블 결제창', '스토어 상품 ID', '상태']}
         align={['l', 'r', 'l', 'l', 'l']}
         rows={products.map((p) => [
-          <span key="n" className="block">
-            <span className="block font-semibold text-ink">{p.name}</span>
-            <span className="block font-mono text-xs text-ink-3">{p.productId}</span>
+          <span key="n" className="font-semibold text-ink" title={p.productId}>
+            {p.name}
           </span>,
           won(p.price),
           p.grobleLinked ? '연결됨' : <span className="text-danger">없음</span>,
@@ -157,38 +158,45 @@ function ProductsSection({ data }: { data: AdminContentDto }) {
 /* ── 마감이 있는 일 ── */
 
 function remaining(d: AdminContentDeadlineDto): string {
-  if (d.status === 'done') return '-';
+  if (d.status === 'done' || d.daysLeft === null) return '-';
   if (d.daysLeft === 0) return '오늘까지';
   return d.daysLeft > 0 ? `${num(d.daysLeft)}일 남음` : `${num(-d.daysLeft)}일 지남`;
 }
 
-function deadlineStatus(d: AdminContentDeadlineDto): { tone: Tone; text: string } {
-  if (d.status === 'done') return { tone: 'ok', text: '완료' };
-  if (d.status === 'overdue') return { tone: 'bad', text: '기한 지남' };
-  return d.daysLeft <= 60 ? { tone: 'warn', text: '곧 마감' } : { tone: 'plain', text: '남음' };
-}
+const DEADLINE_STATUS: Record<AdminContentDeadlineDto['status'], { tone: Tone; text: string }> = {
+  done: { tone: 'ok', text: '완료' },
+  upcoming: { tone: 'plain', text: '예정' },
+  soon: { tone: 'warn', text: '곧 마감' },
+  overdue: { tone: 'bad', text: '기한 지남' },
+  open: { tone: 'warn', text: '남음' },
+};
 
 function DeadlinesSection({ data }: { data: AdminContentDto }) {
   return (
-    <Section title="마감이 있는 일" right={`오늘 ${data.today} (한국 시간)`} desc="저장소 문서(CLAUDE.md, docs/LAUNCH_TODO.md)에 날짜가 적힌 일만 보여 줘요. 2028 신년운세는 catalog.ts 에 상품이 생기면 완료로 바뀌어요.">
+    <Section
+      title="마감이 있는 일"
+      right={`오늘 ${data.today} (한국 시간)`}
+      desc={`날짜가 다가오면(${ADMIN_DEADLINE_SOON_DAYS}일 이내, 기한 지남) 대시보드 위 '확인할 일'에도 띄워요. 저장소 문서에 기한이 적힌 일만 두고, 2028 신년운세는 catalog.ts 에 상품이 생기면 완료로 바뀌어요.`}
+    >
       <Table
-        head={['할 일', '기한', '남은 기간', '상태', '근거']}
-        align={['l', 'l', 'r', 'l', 'l']}
+        head={['할 일', '기한', '남은 기간', '상태']}
+        align={['l', 'l', 'r', 'l']}
         rows={data.deadlines.map((d) => {
-          const s = deadlineStatus(d);
+          const s = DEADLINE_STATUS[d.status];
           return [
             <span key="t" className="block max-w-md whitespace-normal">
               <span className="block font-semibold text-ink">{d.title}</span>
-              {d.note && <span className="mt-0.5 block text-xs leading-relaxed text-ink-3">{d.note}</span>}
+              {d.note && (
+                <span className="mt-0.5 block text-xs leading-relaxed text-ink-3">
+                  {d.note} 근거: {d.source}
+                </span>
+              )}
             </span>,
-            d.dueDate,
+            d.dueLabel,
             remaining(d),
             <Pill key="s" tone={s.tone}>
               {s.text}
             </Pill>,
-            <span key="src" className="text-xs text-ink-3">
-              {d.source}
-            </span>,
           ];
         })}
         empty="마감이 있는 일이 없어요."

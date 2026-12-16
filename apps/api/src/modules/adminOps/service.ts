@@ -1,18 +1,22 @@
 /**
  * 관리자 운영 상태(GET /admin/ops)와 대시보드 '확인할 일'(GET /admin/todo).
  *  - 예약 실행 기록(cron_runs): worker.ts 의 run() 이 작업마다 한 줄 남기고(recordRun), 여기서 일마다 마지막 실행·실패 수·지연을 낸다
- *  - 결제 웹훅 최근 수신: webhook_events 에서 시각·종류·상품·금액·처리 결과만 꺼낸다(결제자 정보는 돌려주지 않는다)
+ *  - 결제 웹훅 최근 수신: webhook_events 에서 시각·종류·상품·금액·처리 결과만 꺼낸다(결제자 정보는 돌려주지 않는다).
+ *    처리 결과는 처리함 / 중복(이미 처리한 이벤트를 다시 받음, commerce 의 DUPLICATE_EVENT 행) / 대상 미정('pending:' 권한이 남은 주문) /
+ *    환불 필요(DUPLICATE_PAYMENT 행: 지급하지 않은 결제) / 처리 안 됨
  *  - 날짜별 서버 오류·AI 호출·AI 예상 비용: 하루 집계(ops_counters)를 관리자 통계와 같은 함수(aiCostOf)로 계산한다
  * 응답에 이메일·이름·생년월일·질문 내용을 넣지 않는다.
  */
-import { and, count, desc, eq, gte, inArray, like, lt, max, min, notInArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, like, lt, min, notInArray, sql } from 'drizzle-orm';
 import { type AdminCronJobDto, type AdminOpsDailyDto, type AdminOpsDto, type AdminStatsDays, type AdminTodoDto, type AdminWebhookEventDto, type CronJobName } from '@saju/shared';
 import type { Db } from '../../db/client.js';
-import { cronRuns, inquiries, loginFailures, opsCounters, orders, products, webhookEvents } from '../../db/schema.js';
+import { cronRuns, entitlements, inquiries, loginFailures, opsCounters, orders, webhookEvents } from '../../db/schema.js';
 import { newId } from '../../lib/ids.js';
 import { safeErrorText } from '../../lib/log.js';
 import { REQUEST_CLAIM_PROVIDER } from '../../lib/requestClaim.js';
 import { LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS } from '../auth/loginThrottle.js';
+import { listDeadlines } from '../adminContent/service.js';
+import { DUPLICATE_EVENT_TYPE, DUPLICATE_PAYMENT_TYPE } from '../commerce/service.js';
 import { PAYMENT_DELAY_MS, USD_KRW, aiCostOf, kstDate, kstDayStart, paymentLabel } from '../ops/service.js';
 
 const MINUTE = 60_000;
@@ -30,16 +34,19 @@ export const CRON_JOBS: { name: CronJobName; cron: string; schedule: string; max
   { name: '묶음 알림 정리', cron: '*/10 * * * *', schedule: '10분마다', maxGapMs: 30 * MINUTE },
   { name: '운영 하루 요약', cron: '0 23 * * *', schedule: '매일 08:00 KST', maxGapMs: DAY + HOUR },
   { name: '운영 집계 정리', cron: '0 23 * * *', schedule: '매일 08:00 KST', maxGapMs: DAY + HOUR },
-  { name: '오늘의 운세 푸시', cron: '0 23 * * *', schedule: '매일 08:00 KST(푸시가 켜져 있을 때)', maxGapMs: DAY + HOUR, when: 'push' },
+  { name: '오늘의 운세 푸시', cron: '0 23 * * *', schedule: '매일 08:00 KST(켜져 있을 때)', maxGapMs: DAY + HOUR, when: 'push' },
   { name: '토스 환불 확인', cron: '0 23 * * *', schedule: '매일 08:00 KST(토스 결제가 켜져 있을 때)', maxGapMs: DAY + HOUR, when: 'toss' },
 ];
 
-/** 2028 신년운세 상품·결제창을 추가해야 하는 날(KST) — CLAUDE.md, docs/features/reports.md */
-export const NEW_YEAR_2028_DEADLINE = '2027-09-30';
+/** 매일 저녁 질문권 예약 작업 이름 — 관리자 질문권 화면이 이 이름의 실행 기록(결과 수치)을 읽는다 */
+export const DAILY_TICKET_JOB: CronJobName = '매일 저녁 질문권';
 
-/** 결제 웹훅 목록에서 뺄 기록 — 요청 ID 선점·광고 보상, 우리가 남기는 표시 행(중복 결제·먼저 온 환불) */
+/** 예약 실행 결과 수치(cron_runs.result) — 숫자·날짜만 담는다(개인정보 없음) */
+export type CronRunResult = Record<string, number | string | null>;
+
+/** 결제 웹훅 목록에서 뺄 기록 — 요청 ID 선점·광고 보상, 먼저 온 환불 표시(VOIDED). 중복 수신·중복 결제 표시 행은 목록에 넣는다 */
 const NON_PAYMENT_PROVIDERS = [REQUEST_CLAIM_PROVIDER, 'admob', 'toss_ad'];
-const MARKER_TYPES = ['DUPLICATE_PAYMENT', 'VOIDED'];
+const MARKER_TYPES = ['VOIDED'];
 const WEBHOOK_LIST_SIZE = 30;
 /** 오류 글은 이름과 짧은 메시지만(SQL 값은 safeErrorText 가 지운다) */
 const ERROR_TEXT_MAX = 200;
@@ -101,7 +108,12 @@ export function createAdminOpsService(db: Db, flags: { push: () => boolean; toss
     });
   };
 
-  /** 최근 받은 결제 웹훅·스토어 알림 — 이어진 주문의 상품 이름과 금액만 붙인다 */
+  /**
+   * 최근 받은 결제 웹훅·스토어 알림 — 이어진 주문의 상품 이름과 금액만 붙인다.
+   *  - 중복 수신 행(DUPLICATE_EVENT)은 처음 받은 이벤트 행(payload.of)의 사본으로 주문을 찾고, 종류는 처음 이벤트의 종류다
+   *  - 중복 결제 표시 행(DUPLICATE_PAYMENT)은 payload 의 주문 ID·금액을 쓴다
+   *  - 처리한 이벤트의 주문에 'pending:' 권한이 남아 있으면 대상 미정(사주 저장 전 결제)이다
+   */
   const recentWebhooks = async (): Promise<AdminWebhookEventDto[]> => {
     const rows = await db
       .select({ provider: webhookEvents.provider, type: webhookEvents.eventType, payload: webhookEvents.payload, processedAt: webhookEvents.processedAt, createdAt: webhookEvents.createdAt })
@@ -109,33 +121,60 @@ export function createAdminOpsService(db: Db, flags: { push: () => boolean; toss
       .where(and(notInArray(webhookEvents.provider, NON_PAYMENT_PROVIDERS), notInArray(webhookEvents.eventType, MARKER_TYPES)))
       .orderBy(desc(webhookEvents.createdAt))
       .limit(WEBHOOK_LIST_SIZE);
-    const hints = rows.map((r) => webhookHints(r.payload));
-    const orderIds = [...new Set(hints.map((h) => h.orderId).filter((v): v is string => v !== null))];
-    const keys = [...new Set(hints.map((h) => h.paymentKey).filter((v): v is string => v !== null))];
+    // 중복 수신 행이 가리키는 처음 이벤트의 사본
+    const originKeys = [...new Set(rows.filter((r) => r.type === DUPLICATE_EVENT_TYPE).map((r) => firstStr(r.payload, ['of'])).filter((v): v is string => v !== null))];
+    const origins = originKeys.length > 0 ? await db.select({ id: webhookEvents.id, type: webhookEvents.eventType, payload: webhookEvents.payload }).from(webhookEvents).where(inArray(webhookEvents.id, originKeys)) : [];
+    const originOf = new Map(origins.map((o) => [o.id, o]));
+    const views = rows.map((r) => {
+      if (r.type === DUPLICATE_EVENT_TYPE) {
+        const origin = originOf.get(firstStr(r.payload, ['of']) ?? '');
+        return { kind: 'duplicate' as const, type: origin?.type ?? firstStr(r.payload, ['type']) ?? r.type, hints: webhookHints(origin?.payload) };
+      }
+      if (r.type === DUPLICATE_PAYMENT_TYPE) return { kind: 'refund_needed' as const, type: r.type, hints: webhookHints(r.payload) };
+      return { kind: r.processedAt ? ('processed' as const) : ('unprocessed' as const), type: r.type, hints: webhookHints(r.payload) };
+    });
+    const orderIds = [...new Set(views.map((v) => v.hints.orderId).filter((v): v is string => v !== null))];
+    const keys = [...new Set(views.map((v) => v.hints.paymentKey).filter((v): v is string => v !== null))];
     const pick = { id: orders.id, name: orders.orderName, amount: orders.amount, provider: orders.provider, paymentKey: orders.providerPaymentKey };
     const [byId, byKey] = await Promise.all([
       orderIds.length > 0 ? db.select(pick).from(orders).where(inArray(orders.id, orderIds)) : Promise.resolve([]),
       keys.length > 0 ? db.select(pick).from(orders).where(inArray(orders.providerPaymentKey, keys)) : Promise.resolve([]),
     ]);
+    // 다른 결제사의 주문과 이어지지 않게 결제사까지 맞춘다(스토어 알림은 iap_* 주문)
+    const linked = rows.map((r, i) => {
+      const h = views[i]!.hints;
+      return byId.find((o) => o.id === h.orderId && o.provider === r.provider) ?? byKey.find((o) => o.paymentKey === h.paymentKey && o.provider === r.provider);
+    });
+    const linkedIds = [...new Set(linked.map((o) => o?.id).filter((v): v is string => Boolean(v)))];
+    // 사주 없이 먼저 결제해 대상이 정해지지 않은 주문 — 'pending:<템플릿>:<주문 ID>' 권한이 남아 있다(commerce entitlementKeys)
+    const pendingOrders =
+      linkedIds.length > 0
+        ? new Set(
+            (await db.selectDistinct({ orderId: entitlements.orderId }).from(entitlements).where(and(inArray(entitlements.orderId, linkedIds), like(entitlements.key, 'pending:%')))).map((e) => e.orderId),
+          )
+        : new Set<string | null>();
     return rows.map((r, i) => {
-      const h = hints[i]!;
-      // 다른 결제사의 주문과 이어지지 않게 결제사까지 맞춘다(스토어 알림은 iap_* 주문)
-      const order = byId.find((o) => o.id === h.orderId && o.provider === r.provider) ?? byKey.find((o) => o.paymentKey === h.paymentKey && o.provider === r.provider);
+      const v = views[i]!;
+      const order = linked[i];
+      const result: AdminWebhookEventDto['result'] = v.kind === 'processed' && order && pendingOrders.has(order.id) ? 'pending_target' : v.kind;
       return {
         receivedAt: r.createdAt,
         provider: r.provider,
         providerLabel: paymentLabel(r.provider),
-        type: r.type,
+        type: v.type,
         productName: order?.name ?? null,
-        amount: h.amount ?? order?.amount ?? null,
+        amount: v.hints.amount ?? order?.amount ?? null,
         orderId: order?.id ?? null,
-        result: r.processedAt ? 'processed' : 'unprocessed',
+        result,
       };
     });
   };
 
-  /** 예약 작업 실행 한 번을 기록한다. 오류는 이름과 짧은 메시지만 200자까지 남긴다(safeErrorText 가 SQL 값을 지운다) */
-  const recordRun = async (input: { name: CronJobName; startedAt: number; finishedAt: number; failed: boolean; error?: unknown }) => {
+  /**
+   * 예약 작업 실행 한 번을 기록한다. 오류는 이름과 짧은 메시지만 200자까지 남긴다(safeErrorText 가 SQL 값을 지운다).
+   * result 는 작업이 돌려준 결과 수치(숫자·날짜만)
+   */
+  const recordRun = async (input: { name: CronJobName; startedAt: number; finishedAt: number; failed: boolean; error?: unknown; result?: CronRunResult | null }) => {
     await db.insert(cronRuns).values({
       id: newId(),
       name: input.name,
@@ -143,6 +182,7 @@ export function createAdminOpsService(db: Db, flags: { push: () => boolean; toss
       finishedAt: input.finishedAt,
       ok: input.failed ? 0 : 1,
       error: input.failed ? safeErrorText(input.error).split('\n')[0]!.slice(0, ERROR_TEXT_MAX) : null,
+      result: input.result ?? null,
     });
   };
 
@@ -150,21 +190,30 @@ export function createAdminOpsService(db: Db, flags: { push: () => boolean; toss
     recordRun,
     /**
      * 예약 작업 하나를 실행하고 기록한다(worker.ts run). 작업이 실패해도, 기록이 실패해도(DB 장애 등) 예외를 던지지 않는다 —
-     * 하나가 실패해도 다음 작업을 이어서 하고, 기록 때문에 예약 작업이 막히지 않게 한다
+     * 하나가 실패해도 다음 작업을 이어서 하고, 기록 때문에 예약 작업이 막히지 않게 한다.
+     * summarize 를 주면 작업이 돌려준 값을 결과 수치로 바꿔 함께 남긴다(매일 저녁 질문권의 대상·지급·건너뜀)
      */
-    async track(name: CronJobName, task: () => Promise<unknown>) {
+    async track<T>(name: CronJobName, task: () => Promise<T>, summarize?: (value: T) => CronRunResult) {
       const startedAt = now();
       let failed = false;
       let error: unknown;
+      let result: CronRunResult | null = null;
       try {
-        await task();
+        const value = await task();
+        if (summarize) {
+          try {
+            result = summarize(value);
+          } catch {
+            result = null;
+          }
+        }
       } catch (e) {
         failed = true;
         error = e;
         console.error(`[scheduled] ${name} 실패`, safeErrorText(e).split('\n')[0]);
       }
       try {
-        await recordRun({ name, startedAt, finishedAt: now(), failed, error });
+        await recordRun({ name, startedAt, finishedAt: now(), failed, error, result });
       } catch (e) {
         console.error(`[scheduled] ${name} 실행 기록 실패`, safeErrorText(e).split('\n')[0]);
       }
@@ -228,27 +277,32 @@ export function createAdminOpsService(db: Db, flags: { push: () => boolean; toss
       };
     },
 
-    /** 대시보드 '확인할 일'(GET /admin/todo) — 답변 대기 문의, 환불 요청, 지연된 예약 실행, 2028 신년운세 마감 */
+    /**
+     * 대시보드 '확인할 일'(GET /admin/todo) — 답변 대기 문의, 환불 요청, 지연·실패한 예약 실행, 마감.
+     * 마감은 콘텐츠 점검과 같은 목록(adminContent listDeadlines)에서 날짜가 있고 끝나지 않은 일 가운데 기한 지난 일, 30일 이내 일, 그리고 다음 마감 하나
+     */
     async todo(): Promise<AdminTodoDto> {
       const t = now();
-      const [[open], [refunds], jobs, [next]] = await Promise.all([
+      const [[open], [refunds], jobs] = await Promise.all([
         db.select({ n: count() }).from(inquiries).where(eq(inquiries.status, 'open')),
         db
           .select({ n: count() })
           .from(orders)
           .where(and(eq(orders.status, 'paid'), sql`json_extract(${orders.metadata}, '$.refundRequestedAt') is not null`)),
         cronJobs(t - DAY),
-        // 2028 신년운세 상품이 이미 카탈로그에 있으면 마감 항목을 내지 않는다
-        db.select({ id: max(products.id) }).from(products).where(like(products.id, '%newyear_2028%')),
       ]);
-      const left = Math.round((kstDayStart(NEW_YEAR_2028_DEADLINE) - kstDayStart(kstDate(t))) / DAY);
+      const dated = listDeadlines(kstDate(t))
+        .filter((d) => d.status === 'upcoming' || d.status === 'soon' || d.status === 'overdue')
+        .sort((a, b) => a.daysLeft! - b.daysLeft!);
+      // 다음 마감(기한이 아직 지나지 않은 일 가운데 가장 가까운 것) — 30일 밖이어도 하나는 띄운다
+      const next = dated.find((d) => d.daysLeft! >= 0);
       return {
         generatedAt: t,
         openInquiries: open?.n ?? 0,
         refundRequests: refunds?.n ?? 0,
-        delayedCronJobs: jobs.filter((j) => j.delayed).length,
-        newYearDeadline: NEW_YEAR_2028_DEADLINE,
-        daysToNewYearDeadline: next?.id ? null : left,
+        delayedCronJobs: jobs.filter((j) => j.status === 'delayed').length,
+        failedCronJobs: jobs.filter((j) => j.status === 'failed').length,
+        deadlines: dated.filter((d) => d === next || d.status !== 'upcoming'),
       };
     },
   };

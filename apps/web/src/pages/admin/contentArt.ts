@@ -78,7 +78,7 @@ const FREE_CARD_LABEL: Record<FreeCardKey, string> = {
   manse: '만세력',
 };
 
-const GUIDE_BANNER_LABEL: Record<GuideBannerKey, string> = { basics: '사주 기초', accuracy: '계산 방법과 검증' };
+const GUIDE_BANNER_LABEL: Record<GuideBannerKey, string> = { basics: '사주 기초', accuracy: '계산 방법' };
 
 const PRODUCT_CARD_LABEL: Record<ProductCardKey, string> = {
   mini: '첫 사주 미니 리포트',
@@ -105,7 +105,7 @@ export function artGroups(): ArtGroupStatus[] {
   return [
     {
       id: 'counselors',
-      title: '상담사 그림',
+      title: '상담사 사진',
       fallback: 'each',
       fallbackText: '남색 원에 달 아이콘으로',
       shownAsArt: true,
@@ -116,16 +116,16 @@ export function artGroups(): ArtGroupStatus[] {
       id: 'freeCards',
       title: '무료 카드(전체 운세)',
       fallback: 'all',
-      fallbackText: '예전 버튼 묶음으로',
+      fallbackText: '예전 버튼으로',
       shownAsArt: freeCardArtReady(),
       doc: 'docs/FREE_CARD_ART.md',
       ...compareArt(FREE_CARD_ART, FREE_CARD_IMAGES),
     },
     {
       id: 'guideBanners',
-      title: '안내 배너(전체 운세)',
+      title: '안내 배너',
       fallback: 'all',
-      fallbackText: '예전 한 줄 바로가기로',
+      fallbackText: '예전 한 줄로',
       shownAsArt: guideBannerArtReady(),
       doc: 'docs/FREE_CARD_ART.md',
       ...compareArt(GUIDE_BANNER_ART, GUIDE_BANNER_IMAGES),

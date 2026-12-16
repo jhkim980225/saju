@@ -4,7 +4,9 @@
  *  - 예약 작업은 실행마다 cron_runs 에 한 줄 남고, 작업·기록이 실패해도 예외를 던지지 않는다. 오류 글에는 SQL 값이 남지 않는다
  *  - 예상 주기보다 오래 실행되지 않은 작업은 '지연', 설정이 꺼진 작업은 '꺼짐'
  *  - 90일 지난 실행 기록은 ops.cleanup 이 지운다
- *  - 결제 웹훅 목록에는 시각·종류·상품·금액·처리 결과만 있고 결제자 정보는 없다
+ *  - 결제 웹훅 목록에는 시각·종류·상품·금액·처리 결과만 있고 결제자 정보는 없다. 같은 이벤트를 다시 받으면 '중복'(개인정보 없는 표시 행, 30일 보관),
+ *    사주 저장 전에 결제한 주문('pending:' 권한)은 '대상 미정', 지급하지 않은 결제(DUPLICATE_PAYMENT)는 '환불 필요'
+ *  - 확인할 일의 마감은 콘텐츠 점검의 마감 목록과 같고, 가장 가까운 일과 30일 이내·기한 지난 일만 띄운다
  */
 import { readFileSync } from 'node:fs';
 import { CRON_JOB_NAMES } from '@saju/shared';
@@ -15,10 +17,11 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import type { Db } from '../src/db/client.js';
 import { createDb, runMigrations } from '../src/db/local.js';
-import { cronRuns, inquiries, loginFailures, orders, webhookEvents } from '../src/db/schema.js';
+import { cronRuns, entitlements, inquiries, loginFailures, orders, webhookEvents } from '../src/db/schema.js';
 import { seedProducts } from '../src/db/seed.js';
 import { newId } from '../src/lib/ids.js';
-import { CRON_JOBS, NEW_YEAR_2028_DEADLINE, createAdminOpsService } from '../src/modules/adminOps/service.js';
+import { CRON_JOBS, createAdminOpsService } from '../src/modules/adminOps/service.js';
+import { DUPLICATE_EVENT_MAX } from '../src/modules/commerce/service.js';
 
 const ADMIN = { 'x-admin-token': 'admin-secret-for-ops-page' };
 const MIN = 60_000;
@@ -142,6 +145,7 @@ describe('예약 실행 기록', () => {
 
     const todo = await svc.todo();
     expect(todo.delayedCronJobs).toBe(4);
+    expect(todo.failedCronJobs).toBe(1);
   });
 
   it('기록을 시작한 지 한 주기가 안 됐으면 기록 없는 작업은 지연이 아니다(배포 직후)', async () => {
@@ -197,8 +201,10 @@ describe('결제 웹훅·대기 결제·로그인 잠금·확인할 일', () => 
 
     const res = await api('GET', '/admin/ops', { headers: ADMIN });
     expect(res.status).toBe(200);
-    expect(res.body.webhooks.map((w: { type: string }) => w.type)).toEqual(['payment.refunded', 'payment.completed']);
-    expect(res.body.webhooks[1]).toEqual({
+    // 요청 ID 선점(app)은 빠지고, 지급하지 않은 결제 표시(DUPLICATE_PAYMENT)는 '환불 필요'로 들어간다
+    expect(res.body.webhooks.map((w: { type: string }) => w.type)).toEqual(['DUPLICATE_PAYMENT', 'payment.refunded', 'payment.completed']);
+    expect(res.body.webhooks[0]).toMatchObject({ result: 'refund_needed', orderId, productName: o.body.order.orderName });
+    expect(res.body.webhooks[2]).toEqual({
       receivedAt: t,
       provider: 'groble',
       providerLabel: '웹(그로블)',
@@ -208,7 +214,7 @@ describe('결제 웹훅·대기 결제·로그인 잠금·확인할 일', () => 
       orderId,
       result: 'processed',
     });
-    expect(res.body.webhooks[0]).toMatchObject({ productName: null, amount: 1000, orderId: null, result: 'unprocessed' });
+    expect(res.body.webhooks[1]).toMatchObject({ productName: null, amount: 1000, orderId: null, result: 'unprocessed' });
     expect(JSON.stringify(res.body)).not.toContain('payer@example.com');
     expect(JSON.stringify(res.body)).not.toContain('홍길동');
     expect(JSON.stringify(res.body)).not.toContain('ops-buyer@example.com');
@@ -233,9 +239,65 @@ describe('결제 웹훅·대기 결제·로그인 잠금·확인할 일', () => 
     expect(after.lockedLogins - before.lockedLogins).toBe(1);
   });
 
-  it('확인할 일 — 답변 대기 문의, 환불 요청, 2028 신년운세 마감까지 남은 날', async () => {
+  it('같은 웹훅을 다시 받으면 한 번만 처리하고 중복으로 남긴다(개인정보 없이, 이벤트마다 정해진 줄까지)', async () => {
+    const r = await api('POST', '/auth/signup', { body: { email: 'ops-dup@example.com', password: 'password123' } });
+    const o = await api('POST', '/orders', { token: r.body.accessToken, body: { productId: 'chat_pack_10' } });
+    const orderId = o.body.order.id as string;
+    const hook = { id: `dup-${orderId}`, orderId, status: 'DONE', amount: o.body.order.amount };
+    const send = () => app.inject({ method: 'POST', url: '/api/v1/payments/webhooks/mock', headers: { 'content-type': 'application/json' }, payload: hook });
+    expect((await send()).statusCode).toBe(200);
+    const wallet = async () => (await api('GET', '/wallet', { token: r.body.accessToken })).body.credits as number;
+    const credited = await wallet();
+    for (let i = 0; i < DUPLICATE_EVENT_MAX + 2; i++) expect((await send()).statusCode).toBe(200);
+    // 다시 처리하지 않았다
+    expect(await wallet()).toBe(credited);
+
+    const marks = await db.select().from(webhookEvents).where(eq(webhookEvents.eventType, 'DUPLICATE_EVENT'));
+    const mine = marks.filter((m) => m.id.startsWith(`mock:${hook.id}#dup:`));
+    expect(mine).toHaveLength(DUPLICATE_EVENT_MAX);
+    for (const m of mine) expect(m.payload).toEqual({ of: `mock:${hook.id}`, type: 'MOCK' });
+
+    const res = (await api('GET', '/admin/ops', { headers: ADMIN })).body;
+    const rows = res.webhooks.filter((w: { orderId: string | null }) => w.orderId === orderId);
+    expect(rows.filter((w: { result: string }) => w.result === 'duplicate')).toHaveLength(DUPLICATE_EVENT_MAX);
+    expect(rows.filter((w: { result: string }) => w.result === 'processed')).toHaveLength(1);
+    // 중복 줄도 처음 이벤트의 종류·상품·금액을 보인다
+    expect(rows.find((w: { result: string }) => w.result === 'duplicate')).toMatchObject({ type: 'MOCK', productName: o.body.order.orderName, amount: o.body.order.amount });
+    expect(JSON.stringify(res)).not.toContain('ops-dup@example.com');
+  });
+
+  it('중복 수신 표시는 30일이 지나면 정리 작업이 지운다(처음 이벤트 기록은 180일 보관)', async () => {
+    const t = Date.now();
+    await db.insert(webhookEvents).values([
+      { id: 'groble:old-evt', provider: 'groble', eventType: 'payment.completed', payload: {}, processedAt: t - 31 * DAY, createdAt: t - 31 * DAY },
+      { id: 'groble:old-evt#dup:1', provider: 'groble', eventType: 'DUPLICATE_EVENT', payload: { of: 'groble:old-evt', type: 'payment.completed' }, processedAt: t - 31 * DAY, createdAt: t - 31 * DAY },
+      { id: 'groble:old-evt#dup:2', provider: 'groble', eventType: 'DUPLICATE_EVENT', payload: { of: 'groble:old-evt', type: 'payment.completed' }, processedAt: t - 29 * DAY, createdAt: t - 29 * DAY },
+    ]);
+    await app.ctx.services.ops.cleanup();
+    const left = (await db.select({ id: webhookEvents.id }).from(webhookEvents)).map((r) => r.id);
+    expect(left).toContain('groble:old-evt');
+    expect(left).not.toContain('groble:old-evt#dup:1');
+    expect(left).toContain('groble:old-evt#dup:2');
+  });
+
+  it('사주를 저장하기 전에 결제한 주문은 대상 미정으로 보이고, 사주를 정하면 처리함으로 바뀐다', async () => {
+    const r = await api('POST', '/auth/signup', { body: { email: 'ops-pending@example.com', password: 'password123' } });
+    const userId = r.body.user.id as string;
+    const o = await api('POST', '/orders', { token: r.body.accessToken, body: { productId: 'chat_pack_10' } });
+    const orderId = o.body.order.id as string;
+    const t = Date.now() + 10_000;
+    await db.update(orders).set({ status: 'paid', paidAt: t }).where(eq(orders.id, orderId));
+    await db.insert(webhookEvents).values({ id: `mock:pending-${orderId}`, provider: 'mock', eventType: 'MOCK', payload: { orderId, amount: 3900 }, processedAt: t, createdAt: t });
+    const key = `pending:report:yearly:2027:${orderId}`;
+    await db.insert(entitlements).values({ id: newId(), userId, key, orderId });
+    const row = async () => (await api('GET', '/admin/ops', { headers: ADMIN })).body.webhooks.find((w: { orderId: string | null }) => w.orderId === orderId);
+    expect(await row()).toMatchObject({ result: 'pending_target', amount: 3900 });
+    await db.update(entitlements).set({ key: `report:yearly:p1:2027` }).where(eq(entitlements.key, key));
+    expect(await row()).toMatchObject({ result: 'processed' });
+  });
+
+  it('확인할 일 — 답변 대기 문의, 환불 요청, 마감(콘텐츠 점검과 같은 목록)', async () => {
     const before = (await api('GET', '/admin/todo', { headers: ADMIN })).body;
-    expect(before.newYearDeadline).toBe(NEW_YEAR_2028_DEADLINE);
     const r = await api('POST', '/auth/signup', { body: { email: 'ops-todo@example.com', password: 'password123' } });
     const userId = r.body.user.id as string;
     await db.insert(inquiries).values([
@@ -252,11 +314,26 @@ describe('결제 웹훅·대기 결제·로그인 잠금·확인할 일', () => 
     expect(after.openInquiries - before.openInquiries).toBe(1);
     expect(after.refundRequests - before.refundRequests).toBe(1);
 
-    // 남은 날은 KST 날짜로 센다
-    const at = (iso: string) => createAdminOpsService(db, { push: () => false, toss: () => false }, () => Date.parse(iso)).todo();
-    expect((await at('2027-09-30T00:00:00+09:00')).daysToNewYearDeadline).toBe(0);
-    expect((await at('2027-09-29T23:59:00+09:00')).daysToNewYearDeadline).toBe(1);
-    expect((await at('2027-07-01T12:00:00+09:00')).daysToNewYearDeadline).toBe(91);
-    expect((await at('2027-10-02T09:00:00+09:00')).daysToNewYearDeadline).toBe(-2);
+    // 마감은 KST 날짜로 센다. 날짜 없는 일(출시 전)은 띄우지 않는다
+    const at = async (iso: string) => (await createAdminOpsService(db, { push: () => false, toss: () => false }, () => Date.parse(iso)).todo()).deadlines;
+    const ids = (list: { id: string }[]) => list.map((d) => d.id);
+    // 2027-07-01: 가장 가까운 2028 신년운세(91일)만 — 30일 밖이라 '예정'
+    const july = await at('2027-07-01T12:00:00+09:00');
+    expect(ids(july)).toEqual(['newyear_2028']);
+    expect(july[0]).toMatchObject({ dueDate: '2027-09-30', daysLeft: 91, status: 'upcoming' });
+    expect((await at('2027-09-30T00:00:00+09:00'))[0]).toMatchObject({ id: 'newyear_2028', daysLeft: 0, status: 'soon' });
+    expect((await at('2027-09-29T23:59:00+09:00'))[0]).toMatchObject({ daysLeft: 1, status: 'soon' });
+    // 기한이 지난 2028 신년운세와 가장 가까운 통신판매업 판단(90일 남음, 예정)
+    const october = await at('2027-10-02T09:00:00+09:00');
+    expect(ids(october)).toEqual(['newyear_2028', 'mail_order_report']);
+    expect(october[0]).toMatchObject({ daysLeft: -2, status: 'overdue' });
+    expect(october[1]).toMatchObject({ status: 'upcoming' });
+    // 12월: 기한 지난 일과 30일 이내 일을 모두
+    const december = await at('2027-12-10T09:00:00+09:00');
+    expect(december.map((d) => [d.id, d.status])).toEqual([
+      ['newyear_2028', 'overdue'],
+      ['mail_order_report', 'soon'],
+    ]);
+    expect(december.some((d) => d.id === 'ai_notice_legal')).toBe(false);
   });
 });

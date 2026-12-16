@@ -11,7 +11,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { createDb, runMigrations } from '../src/db/local.js';
 import { seedProducts } from '../src/db/seed.js';
-import { createAdminContentService, daysBetween } from '../src/modules/adminContent/service.js';
+import { createAdminContentService, daysBetween, listDeadlines } from '../src/modules/adminContent/service.js';
 import { CATALOG } from '../src/modules/commerce/catalog.js';
 
 const ADMIN = { 'x-admin-token': 'admin-secret-for-content' };
@@ -76,11 +76,15 @@ describe('관리자 콘텐츠 점검', () => {
     for (const p of res.body.products) expect(Object.keys(p).sort()).toEqual(['androidProductId', 'grobleLinked', 'iosProductId', 'name', 'price', 'productId', 'status', 'type']);
   });
 
-  it('2028 신년운세 마감과 남은 날 수를 준다', async () => {
+  it('2028 신년운세 마감과 남은 날 수를 주고, 날짜 없는 일은 기한 글(출시 전)로 준다', async () => {
     const res = await get('/admin/content', ADMIN);
+    expect(res.body.deadlines.map((x: { id: string }) => x.id)).toEqual(['newyear_2028', 'mail_order_report', 'ai_notice_legal']);
     const d = res.body.deadlines.find((x: { id: string }) => x.id === 'newyear_2028');
-    expect(d).toMatchObject({ dueDate: '2027-09-30', status: CATALOG.some((p) => p.id === 'report_newyear_2028') ? 'done' : 'open' });
-    expect(d.daysLeft).toBe(daysBetween(res.body.today, '2027-09-30'));
+    const left = daysBetween(res.body.today, '2027-09-30');
+    expect(d).toMatchObject({ dueDate: '2027-09-30', dueLabel: '2027-09-30', status: CATALOG.some((p) => p.id === 'report_newyear_2028') ? 'done' : left < 0 ? 'overdue' : left <= 30 ? 'soon' : 'upcoming' });
+    expect(d.daysLeft).toBe(left);
+    const legal = res.body.deadlines.find((x: { id: string }) => x.id === 'ai_notice_legal');
+    expect(legal).toMatchObject({ title: 'AI 생성 그림·풀이 고지 문구 법무 확인', dueDate: null, dueLabel: '출시 전', daysLeft: null, status: 'open' });
   });
 });
 
@@ -105,6 +109,15 @@ describe('콘텐츠 점검 서비스', () => {
     const late = createAdminContentService(groble, { catalog: without2028, now: after }).overview().deadlines.find((d) => d.id === 'newyear_2028')!;
     expect(late.status).toBe('overdue');
     expect(late.daysLeft).toBe(-1);
+  });
+
+  it('기한이 30일보다 더 남으면 예정, 30일 이내면 곧 마감', () => {
+    const at = (iso: string) => listDeadlines(iso, CATALOG.filter((p) => p.id !== 'report_newyear_2028'));
+    expect(at('2027-08-31').find((d) => d.id === 'newyear_2028')).toMatchObject({ daysLeft: 30, status: 'soon' });
+    expect(at('2027-08-30').find((d) => d.id === 'newyear_2028')).toMatchObject({ daysLeft: 31, status: 'upcoming' });
+    expect(at('2027-09-30').find((d) => d.id === 'newyear_2028')).toMatchObject({ daysLeft: 0, status: 'soon' });
+    // 날짜 없는 일은 날짜가 지나도 '남음'
+    expect(at('2030-01-01').find((d) => d.id === 'ai_notice_legal')).toMatchObject({ status: 'open', daysLeft: null });
   });
 
   it('출시 예정 상품은 빼고, 그로블이 꺼진 환경은 그 사실을 알린다', () => {

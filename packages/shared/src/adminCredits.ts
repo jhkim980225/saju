@@ -58,12 +58,33 @@ export interface AdminCreditSplitDto {
 
 /**
  * 저녁 질문권 하루 상태
- *  - ok: 지급 기록이 있다
- *  - waiting: 오늘이고 아직 20:00 KST 전이다
- *  - none: 지급 기록이 없다(예약 실행이 빠졌거나 대상 회원이 모두 상한이었다)
+ *  - ok: 지급했다(예약 실행 기록이 있으면 그 결과, 기록 전 날은 원장에 지급 줄이 있음)
+ *  - all_capped: 실행은 정상이었고 지급이 0 — 대상 회원이 모두 무상 잔액 상한 이상(또는 그날 이미 받음)이었다
+ *  - partial: 실행은 끝났지만 일부 묶음을 지급하지 못했다(같은 날 다시 실행하면 받지 못한 회원만 받는다)
+ *  - failed: 예약 실행이 실패로 끝났다
+ *  - missed: 예약 실행 기록을 남기기 시작한 뒤인데 그날 실행 기록도 지급도 없다(실행이 빠짐)
+ *  - none: 실행 기록을 남기기 전이고 지급도 없다 — 실행이 빠졌는지 대상이 모두 상한이었는지 가릴 수 없다
+ *  - waiting: 오늘이고 아직 20:00 KST 실행 전이다
  *  - before_start: 처음 지급한 날보다 앞이다(제도 시작 전)
  */
-export type AdminDailyTicketStatus = 'ok' | 'waiting' | 'none' | 'before_start';
+export type AdminDailyTicketStatus = 'ok' | 'all_capped' | 'partial' | 'failed' | 'missed' | 'none' | 'waiting' | 'before_start';
+
+/** 저녁 8시 지급 기록 하루 */
+export interface AdminDailyTicketDayDto {
+  /** KST 날짜 */
+  date: string;
+  /** 실행 시각(epoch ms) — 예약 실행 기록(cron_runs)의 시작 시각. 기록 전 날은 원장의 첫 지급 시각(추정), 없으면 null */
+  ranAt: number | null;
+  /** 실행 때 대상 회원 수(게스트·탈퇴 제외) — 결과를 기록하기 전 날은 null */
+  members: number | null;
+  /** 그날 지급한 회원 수 — 실행 결과의 합, 기록 전 날은 원장 줄 수 */
+  granted: number;
+  /** 무상 잔액이 상한(DAILY_TICKET_FREE_CAP) 이상이라 건너뛴 회원 수 — 결과를 기록하기 전 날은 null */
+  skipped: number | null;
+  /** 실행 결과 기록(cron_runs.result)에서 읽은 값이면 true, 원장으로 추정한 값이면 false('기록 전') */
+  recorded: boolean;
+  status: AdminDailyTicketStatus;
+}
 
 export interface AdminCreditsDto {
   generatedAt: number;
@@ -82,7 +103,7 @@ export interface AdminCreditsDto {
     revoked: number;
     /** 지금 남아 있는 잔액 합 — 탈퇴 제외 전체 계정(게스트 포함) */
     balance: AdminCreditSplitDto;
-    /** 지금 무상 잔액이 상한(DAILY_TICKET_FREE_CAP) 이상이라 다음 저녁 질문권을 건너뛸 회원 수. 지난 날의 건너뜀은 기록이 없어 셀 수 없다 */
+    /** 지금 무상 잔액이 상한(DAILY_TICKET_FREE_CAP) 이상이라 다음 저녁 질문권을 건너뛸 회원 수. 지난 날의 건너뜀은 저녁 8시 지급 기록(dailyTicket.days)에 있다 */
     dailyTicketCappedNow: number;
     /** 지금 저녁 질문권 대상 회원 수(탈퇴 제외, 게스트 제외) */
     dailyTicketMembersNow: number;
@@ -101,7 +122,7 @@ export interface AdminCreditsDto {
     /** 저녁 질문권을 처음 지급한 날(KST). 기록이 없으면 null */
     firstDate: string | null;
     /** 최근 날부터 */
-    days: { date: string; granted: number; /** 그날 첫 지급 시각(epoch ms) */ ranAt: number | null; status: AdminDailyTicketStatus }[];
+    days: AdminDailyTicketDayDto[];
   };
   /** 회원(가입, 탈퇴 제외)의 잔액(유상+무상) 분포 */
   balances: {

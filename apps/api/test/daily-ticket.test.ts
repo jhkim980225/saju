@@ -308,3 +308,22 @@ describe('매일 저녁 질문권 — 예약 실행', () => {
     expect([t.day, t.hour, t.minute]).toEqual([15, 20, 0]);
   });
 });
+
+describe('매일 저녁 질문권 — 실행 결과 수치', () => {
+  it('대상 회원·지급·건너뜀·이미 받음을 세고, 같은 날 다시 실행하면 이미 받은 회원으로 센다', async () => {
+    await member();
+    await member({ free: DAILY_TICKET_FREE_CAP });
+    await guest();
+    const c = clocked('2026-11-02T20:00:00');
+    const first = await c.svc.grant();
+    expect(first.members).not.toBeNull();
+    // 대상 회원 = 지급 + 상한이라 건너뜀 + 그날 이미 받음(처음 실행이라 0)
+    expect(first.already).toBe(0);
+    expect(first.granted + first.skipped! + first.already!).toBe(first.members);
+    expect(first.skipped).toBeGreaterThanOrEqual(1);
+    expect(first.granted).toBeGreaterThanOrEqual(1);
+
+    const again = await c.svc.grant();
+    expect(again).toMatchObject({ date: '2026-11-02', granted: 0, members: first.members, already: first.granted, skipped: first.skipped, failedChunks: 0 });
+  });
+});

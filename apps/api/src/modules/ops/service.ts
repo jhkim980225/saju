@@ -12,6 +12,7 @@ import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { INQUIRY_RETENTION_YEARS, INQUIRY_TYPE_LABEL, type AdminDailyStatDto, type AdminStatsDays, type AdminStatsDto, type InquiryType, type OrderDto } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import type { Db } from '../../db/client.js';
+import { DUPLICATE_EVENT_TYPE } from '../commerce/service.js';
 import { attendance, chatMessages, cronRuns, dailyFreeChats, emailVerifications, inquiries, loginFailures, opsCounters, orders, reports, tarotReadings, users, webhookEvents } from '../../db/schema.js';
 import { background, createOpsAlert } from '../../lib/alert.js';
 import { safeErrorText } from '../../lib/log.js';
@@ -35,8 +36,9 @@ const COUNTER_RETENTION_MS = 40 * DAY;
  *  - 요청 ID 선점(provider app): 같은 요청의 재전송은 몇 초~몇 분 안에 온다. 꿈풀이 결과 전체·프로필 이름이 담기므로 짧게 둔다
  *  - 광고 보상(admob, toss_ad): 거래 ID 중복 차단용. AdMob 재전송과 토스 날짜 열기(당일만 읽음)에 30일이면 충분하다
  *  - 결제 웹훅·스토어 알림·환불 표시: 재전송·늦은 환불(카드 이의 제기 등)을 막아야 하므로 180일
+ *  - 중복 수신 표시(event_type DUPLICATE_EVENT, commerce): 관리자 운영 상태에서 최근 수신을 보는 데만 쓰므로 30일
  */
-export const EVENT_RETENTION_MS = { request: 2 * DAY, reward: 30 * DAY, payment: 180 * DAY } as const;
+export const EVENT_RETENTION_MS = { request: 2 * DAY, reward: 30 * DAY, payment: 180 * DAY, duplicate: 30 * DAY } as const;
 const REWARD_PROVIDERS = ['admob', 'toss_ad'];
 /** 로그인 실패 집계 보관 기간 — 집계 창(15분)이 지난 행은 없는 것과 같다 */
 const LOGIN_FAILURE_RETENTION_MS = DAY;
@@ -532,6 +534,7 @@ export function createOpsService(config: Pick<AppConfig, 'OPS_ALERT_WEBHOOK_URL'
         db.delete(opsCounters).where(and(sql`${opsCounters.key} like 'd:%'`, lt(opsCounters.updatedAt, t - COUNTER_RETENTION_MS))),
         db.delete(webhookEvents).where(and(eq(webhookEvents.provider, REQUEST_CLAIM_PROVIDER), old(EVENT_RETENTION_MS.request))),
         db.delete(webhookEvents).where(and(inArray(webhookEvents.provider, REWARD_PROVIDERS), old(EVENT_RETENTION_MS.reward))),
+        db.delete(webhookEvents).where(and(eq(webhookEvents.eventType, DUPLICATE_EVENT_TYPE), old(EVENT_RETENTION_MS.duplicate))),
         db.delete(webhookEvents).where(
           and(sql`${webhookEvents.provider} not in (${sql.join([REQUEST_CLAIM_PROVIDER, ...REWARD_PROVIDERS].map((p) => sql`${p}`), sql`, `)})`, old(EVENT_RETENTION_MS.payment)),
         ),

@@ -3,7 +3,7 @@
  * 그림 준비 상태는 그림 파일이 웹 번들에만 있어 웹이 직접 계산한다.
  * 결제창 링크 주소는 응답·로그에 넣지 않고 연결 여부만 돌려준다.
  */
-import type { AdminContentDeadlineDto, AdminContentDto, AdminContentProductDto } from '@saju/shared';
+import { ADMIN_DEADLINE_SOON_DAYS, type AdminContentDeadlineDto, type AdminContentDto, type AdminContentProductDto } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
 import { CATALOG, type CatalogItem } from '../commerce/catalog.js';
 import { parseGrobleProductLinks } from '../commerce/providers/groble.js';
@@ -20,7 +20,9 @@ export const daysBetween = (today: string, due: string) => Math.round((Date.pars
 interface Deadline {
   id: string;
   title: string;
-  dueDate: string;
+  /** 기한(KST 날짜). 날짜가 없는 일이면 null 이고 dueLabel 을 보인다 */
+  dueDate: string | null;
+  dueLabel?: string;
   source: string;
   /** 완료 판정 — 없으면 늘 남은 일 */
   done?: (catalog: CatalogItem[]) => boolean;
@@ -28,13 +30,14 @@ interface Deadline {
 }
 
 /**
- * 마감이 있는 일 — 저장소 문서(CLAUDE.md, docs/LAUNCH_TODO.md)에 날짜가 분명히 적힌 것만 둔다.
+ * 마감이 있는 일 — 저장소 문서(CLAUDE.md, docs/LAUNCH_TODO.md, docs/PRD.md)에 기한이 적힌 것만 둔다.
+ * 이 목록 하나를 콘텐츠 점검(/admin/content)과 대시보드 '확인할 일'(GET /admin/todo, modules/adminOps)이 함께 쓴다
  */
 const DEADLINES: Deadline[] = [
   {
     // 신년운세 대상 연도는 KST 10월부터 다음 해로 넘어간다(docs/features/reports.md)
     id: 'newyear_2028',
-    title: '2028 신년운세 상품·그로블 결제창 추가',
+    title: '2028 신년운세 상품·결제창 추가',
     dueDate: '2027-09-30',
     source: 'CLAUDE.md, docs/LAUNCH_TODO.md',
     done: (catalog) => catalog.some((p) => p.id === 'report_newyear_2028'),
@@ -51,7 +54,44 @@ const DEADLINES: Deadline[] = [
     source: 'docs/LAUNCH_TODO.md',
     note: () => '2027년 거래가 50회를 넘으면 2028년 초에 신고하고 신고번호를 VITE_BIZ_* 에 더해요.',
   },
+  {
+    // PRD 출시 체크리스트: AI 생성물 표시(인공지능 기본법)와 AI 생성 이미지·풀이 고지 문구 법무 확인. 날짜가 없고 코드로 완료를 알 수 없다 —
+    // 확인을 마치면 이 항목을 지운다
+    id: 'ai_notice_legal',
+    title: 'AI 생성 그림·풀이 고지 문구 법무 확인',
+    dueDate: null,
+    dueLabel: '출시 전',
+    source: 'docs/PRD.md, docs/LAUNCH_TODO.md',
+    note: () => '약관·처리방침 법무 검토 때 AI 생성물 표시(인공지능 기본법)와 함께 확인해요. 확인을 마치면 이 항목을 코드에서 지워요.',
+  },
 ];
+
+/** 마감 목록과 상태 — 오늘(KST 날짜) 기준. 콘텐츠 점검과 대시보드 '확인할 일'이 같이 쓴다 */
+export function listDeadlines(today: string, catalog: CatalogItem[] = CATALOG): AdminContentDeadlineDto[] {
+  return DEADLINES.map((d) => {
+    const daysLeft = d.dueDate ? daysBetween(today, d.dueDate) : null;
+    const done = d.done?.(catalog) ?? false;
+    const status: AdminContentDeadlineDto['status'] = done
+      ? 'done'
+      : daysLeft === null
+        ? 'open'
+        : daysLeft < 0
+          ? 'overdue'
+          : daysLeft <= ADMIN_DEADLINE_SOON_DAYS
+            ? 'soon'
+            : 'upcoming';
+    return {
+      id: d.id,
+      title: d.title,
+      dueDate: d.dueDate,
+      dueLabel: d.dueDate ?? d.dueLabel ?? '-',
+      daysLeft,
+      status,
+      source: d.source,
+      note: d.note?.(catalog) ?? null,
+    };
+  });
+}
 
 export function createAdminContentService(config: AppConfig, deps: { catalog?: CatalogItem[]; now?: () => number } = {}) {
   const catalog = deps.catalog ?? CATALOG;
@@ -84,19 +124,7 @@ export function createAdminContentService(config: AppConfig, deps: { catalog?: C
           status: grobleLinked ? 'ok' : 'no_checkout',
         };
       });
-      const deadlines: AdminContentDeadlineDto[] = DEADLINES.map((d) => {
-        const daysLeft = daysBetween(today, d.dueDate);
-        const done = d.done?.(catalog) ?? false;
-        return {
-          id: d.id,
-          title: d.title,
-          dueDate: d.dueDate,
-          daysLeft,
-          status: done ? 'done' : daysLeft < 0 ? 'overdue' : 'open',
-          source: d.source,
-          note: d.note?.(catalog) ?? null,
-        };
-      });
+      const deadlines = listDeadlines(today, catalog);
       return {
         today,
         payments: {
