@@ -1,15 +1,15 @@
 # 상담사 그림 — 파일 규칙
 
-역할별 상담사 여섯(진·연·서·몽·재·도)의 그림 규칙이다. 물어보기(AI 상담)에서 고르는 상담사는 진·연·재·몽·도 다섯이고, 서는 타로 화면에만 나온다([decisions/2026-12-persona-counselors.md](decisions/2026-12-persona-counselors.md)). 상담사가 어느 화면에 나오는지는 [features/ask.md](features/ask.md) '상담사'.
+역할별 상담사 여섯(진·연·서·몽·재·도)의 그림 규칙이다. 물어보기(AI 상담)에서 고르는 상담사는 진·재·몽·도 넷(모두 남성)이고, 연은 궁합 화면에만, 서는 타로 화면에만 나온다([decisions/2026-12-persona-counselors.md](decisions/2026-12-persona-counselors.md)). 상담사가 어느 화면에 나오는지는 [features/ask.md](features/ask.md) '상담사'.
 
 | 상담사 | 맡는 곳 | 그림 | 파일 |
 |---|---|---|---|
-| 진 | 물어보기(사주 전체·시기), 첫 화면 | 달밤의 남성(첫 화면 머리말) | `apps/web/src/assets/cards/hero.webp` 를 같이 쓴다 |
-| 연(緣, 인연) | 궁합, 물어보기(연애·관계) | 붉은 실을 든 한복 차림 여성 | `apps/web/src/assets/cards/counselor-yeon.webp` |
+| 진 | 물어보기(사주 전체·시기·연애와 관계), 첫 화면 | 달밤의 남성(첫 화면 머리말) | `apps/web/src/assets/cards/hero.webp` 를 같이 쓴다 |
+| 연(緣, 인연) | 궁합(2026-12-16 에 물어보기에서 빠짐) | 붉은 실을 든 한복 차림 여성 | `apps/web/src/assets/cards/counselor-yeon.webp` |
 | 서 | 타로 | 타로 카드를 든 긴 머리 여성 | `apps/web/src/assets/cards/counselor-seo.webp` |
 | 몽(夢, 꿈) | 꿈해몽, 물어보기(마음·컨디션) | 짧은 머리 남성 | `apps/web/src/assets/cards/counselor-mong.webp` |
-| 재(財, 재물) | 물어보기(일·돈) | 소매를 걷은 단정한 남성(아직 없음) | `apps/web/src/assets/cards/counselor-jae.webp` |
-| 도(道, 길) | 물어보기(공부·진로·선택) | 안경을 쓴 차분한 남성(아직 없음) | `apps/web/src/assets/cards/counselor-do.webp` |
+| 재(財, 재물) | 물어보기(일·돈) | 짙은 갈색 머리, 와인색 저고리(아직 없음) | `apps/web/src/assets/cards/counselor-jae.webp` |
+| 도(道, 길) | 물어보기(공부·진로·선택) | 은회색 반묶음 머리, 안경, 상아·청록 도포(아직 없음) | `apps/web/src/assets/cards/counselor-do.webp` |
 
 ## 파일 규칙
 
@@ -44,15 +44,21 @@
 
 ## 재·도 생성 프롬프트(드리미나)
 
-두 그림 모두 정사각형으로 만들고, 위 파일 규칙대로 960×960 webp 로 줄여 `counselor-jae.webp`, `counselor-do.webp` 로 넣는다. 넣은 뒤 `Counselor.tsx` 의 `FACE` 값을 맞춘다. 기존 몽·진 그림과 화풍이 맞는지 나란히 놓고 본다.
+운영자 방향(2026-12-16): 진과 같은 그림체로 뽑되 머리색·옷 색·옷 모양을 다르게 하고, 여성 이용자를 대상으로 한 로맨스 웹툰풍 미남으로 만든다. 진·몽이 모두 검은 머리에 남색 옷이라 재는 짙은 갈색 머리와 와인색 옷, 도는 은회색 머리와 상아색·청록 옷으로 갈랐다.
 
-공통 앞 문장:
+- 드리미나의 이미지 참조에 진 그림(`hero.webp`)을 넣고 참조 강도를 중간 이하로 둔다. 너무 세면 얼굴까지 진을 닮는다.
+- 정사각형 원본(2048×2048 안팎)을 `apps/web/src/assets/cards/raw/` 에 넣고 위 파일 규칙대로 960×960 webp(`counselor-jae.webp`, `counselor-do.webp`)로 줄인다. 넣은 뒤 `Counselor.tsx` 의 `FACE` 값을 맞추고, 진·몽과 나란히 놓아 화풍이 맞는지 본다.
+
+재(일·돈, 솔직하고 현실적인 친한 형): 짙은 갈색 짧은 머리, 소매를 걷은 와인색 저고리, 금색 엽전 무늬 테두리와 엽전 장식, 자신감 있는 옅은 미소, 따뜻한 등불빛.
 
 ```
-2D Korean webtoon style illustration, clean line art, soft cel shading, single adult man, upper body portrait, face in the upper half of the frame, night scene with a deep navy sky (#060b24) and warm gold accents (#e8c47c), modern hanbok-inspired outfit, 1:1 square, no text, no letters, no numbers, no logo, no watermark, not resembling any real person, celebrity, or existing character.
+2D Korean romance webtoon style illustration, handsome Korean male lead, adult man in his twenties, upper body portrait, three-quarter view facing the viewer, face placed in the upper half of the frame, 1:1 square. Short dark chestnut brown hair swept back with a few loose strands over the forehead, sharp jawline, warm confident eyes, a slight playful smirk. Wearing a deep wine-red modern hanbok jeogori with sleeves rolled up to the forearms, black inner collar, gold embroidered trim with an old Korean coin pattern, a small gold coin pendant on a red cord at the chest. Night scene, full moon, deep navy sky (#060b24), warm amber lantern light from one side, soft bokeh of hanging paper lanterns in the background. Clean line art, soft cel shading, glossy hair highlights, elegant and refined. No text, no letters, no numbers, no logo, no watermark, not resembling any real person, celebrity, or existing character.
 ```
 
-- 재(일·돈, 친근하고 솔직한 성격): `confident friendly expression with a slight grin, short neat dark hair, sleeves rolled up, holding a small brass abacus, warm lantern light from one side`
-- 도(공부·진로·선택, 논리적이고 침착한 성격): `calm thoughtful expression, round thin-framed glasses, slightly long dark hair tied back, holding a closed book, a softly glowing path of small lanterns in the background`
+도(공부·진로·선택, 논리적이고 침착함): 은회색 반묶음 머리와 비녀, 얇은 금테 둥근 안경, 상아색 도포 위 짙은 청록 겉옷과 은색 구름무늬 자수, 가슴에 안은 덮은 책, 차가운 달빛과 대나무·등불 길.
 
-성격은 표정과 소품으로만 드러내고, 나이를 짐작하게 하는 설정(주름, 흰머리 등)이나 직업 복장은 넣지 않는다.
+```
+2D Korean romance webtoon style illustration, handsome Korean male lead, adult man in his twenties, upper body portrait, three-quarter view facing the viewer, face placed in the upper half of the frame, 1:1 square. Medium-length silver ash gray hair, half tied up with a simple silver hairpin, soft bangs, thin round gold-rimmed glasses, calm intelligent eyes, gentle composed expression. Wearing an ivory white dopo robe layered under a deep teal green outer robe, silver cloud pattern embroidery on the collar, a thin teal cord belt, holding a closed old book against his chest. Night scene, full moon, deep navy sky (#060b24), cool silver moonlight, bamboo leaves and a path of small glowing lanterns in the soft background. Clean line art, soft cel shading, glossy hair highlights, elegant and refined. No text, no letters, no numbers, no logo, no watermark, not resembling any real person, celebrity, or existing character.
+```
+
+성격은 표정·머리·옷·소품으로만 드러내고, 나이를 짐작하게 하는 설정(주름 등)이나 직업 복장은 넣지 않는다. 도의 은회색 머리는 나이 설정이 아니라 색 구분을 위한 것이다.

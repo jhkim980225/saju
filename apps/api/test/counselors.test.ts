@@ -1,5 +1,5 @@
 /**
- * 상담사 다섯(진·연·재·몽·도)의 페르소나와 상담사별 대화방 — docs/decisions/2026-12-persona-counselors.md, docs/features/ask.md.
+ * 상담사 넷(진·재·몽·도, 2026-12-16 운영자 결정 '우선 남성만')의 페르소나와 상담사별 대화방 — docs/decisions/2026-12-persona-counselors.md, docs/features/ask.md.
  * - 페르소나 정의(packages/shared/src/counselors.ts): 필수 항목, 꾸민 설정(경력·나이·자격·출신·후기) 없음, 말투 예시가 높임 단계와 맞음
  * - 지시문: 상담사마다 공통 안전 규칙과 자기 이름이 들어가고, 공통 블록은 모두 같다(캐시 공유), system 블록을 나눠 보낸다
  * - 문체 검사: 상담사 말투(반말·감탄·말줄임표)는 통과하고, 한자·'당신'·'너'는 막는다
@@ -32,8 +32,9 @@ const FICTION_WORDS = /경력|년차|연차|자격증|자격|나이|살이|세�
 const EXPERIENCE_CLAIM = /(저는|제가|내가|나는)[^.]{0,20}(경력|년차|자격|상담해 ?(온|왔)|봐 ?(온|왔)|만나 ?(온|왔))/;
 
 describe('페르소나 정의(counselors.ts)', () => {
-  it('다섯 상담사가 정해진 순서로 있고, 기본 상담사는 진이다', () => {
-    expect([...CHAT_COUNSELORS]).toEqual(['jin', 'yeon', 'jae', 'mong', 'do']);
+  it('네 상담사(모두 남성)가 정해진 순서로 있고, 기본 상담사는 진이다', () => {
+    expect([...CHAT_COUNSELORS]).toEqual(['jin', 'jae', 'mong', 'do']);
+    expect(CHAT_COUNSELORS.every((k) => COUNSELOR_PERSONAS[k].gender === 'male')).toBe(true);
     expect(DEFAULT_CHAT_COUNSELOR).toBe('jin');
     expect(Object.keys(COUNSELOR_PERSONAS).sort()).toEqual([...CHAT_COUNSELORS].sort());
   });
@@ -76,8 +77,8 @@ describe('페르소나 정의(counselors.ts)', () => {
     expect(CHAT_COUNSELORS.filter((k) => COUNSELOR_PERSONAS[k].speech.register === 'banmal')).toEqual(['jae']);
   });
 
-  it('오늘의 운세 분야 → 상담사 추천(맞는 상담사가 없으면 진)', () => {
-    expect(counselorForField('love')).toBe('yeon');
+  it('오늘의 운세 분야 → 상담사 추천(연애·관계는 진, 맞는 상담사가 없으면 진)', () => {
+    expect(counselorForField('love')).toBe('jin');
     expect(counselorForField('wealth')).toBe('jae');
     expect(counselorForField('career')).toBe('jae');
     expect(counselorForField('health')).toBe('mong');
@@ -90,6 +91,8 @@ describe('페르소나 정의(counselors.ts)', () => {
     expect(chatSendSchema.safeParse(base).success).toBe(true);
     expect(chatSendSchema.safeParse({ ...base, counselor: 'jae' }).success).toBe(true);
     expect(chatSendSchema.safeParse({ ...base, counselor: 'seo' }).success).toBe(false);
+    // 연은 궁합 화면의 얼굴로만 남고 물어보기 상담사가 아니다
+    expect(chatSendSchema.safeParse({ ...base, counselor: 'yeon' }).success).toBe(false);
   });
 });
 
@@ -155,7 +158,6 @@ describe('상담 답 문체 검사 — 상담사별 허용 범위', () => {
   it('반말·감탄·말줄임표·말버릇은 통과한다', () => {
     const cases: [ChatCounselor, string][] = [
       ['jae', '자, 정리해 보자. 지금 필요한 건 새 일이 아니라 지출 정리야. 오늘은 고정 지출 목록부터 적어 봐.'],
-      ['yeon', '아, 그 말을 듣고 많이 서운하셨겠어요. 두 분은 표현하는 속도가 달라요. 오늘은 고마웠던 일 하나를 먼저 말해 보세요.'],
       ['mong', '음, 요즘 마음이 조금 바빴던 것 같아요. 오늘은 결정을 미뤄도 괜찮아요… 잠을 먼저 챙기세요.'],
       ['do', '선택지는 두 가지죠. 첫째는 지금 회사에서 버티기, 둘째는 옮기기예요. 그렇다면 기준을 하나 세워 볼게요.'],
       ['jin', '결론부터 말씀드리겠습니다. 지금은 준비하는 시기입니다. 계획을 그대로 두시는 편이 낫습니다.'],
@@ -163,10 +165,9 @@ describe('상담 답 문체 검사 — 상담사별 허용 범위', () => {
     for (const [k, text] of cases) expect(cleanAiText(text, chatAllowance(k, '')), k).toBe(text);
   });
 
-  it("상담사별 허용 낱말 — 연의 '두근', 재의 '콕'은 그 상담사에게만 허용한다", () => {
-    const yeon = '설레고 두근거리는 마음이 드는 시기예요. 상대에게 마음을 전하기 좋은 때예요. 오늘은 짧은 안부를 보내 보세요.';
-    expect(cleanAiText(yeon, chatAllowance('yeon', ''))).toBe(yeon);
-    expect(cleanAiText(yeon, chatAllowance('jin', ''))).toBe('상대에게 마음을 전하기 좋은 때예요. 오늘은 짧은 안부를 보내 보세요.');
+  it("상담사별 허용 낱말 — 재의 '콕'은 재에게만 허용하고, '두근'은 어느 상담사에게도 허용하지 않는다", () => {
+    const heart = '설레고 두근거리는 마음이 드는 시기예요. 상대에게 마음을 전하기 좋은 때예요. 오늘은 짧은 안부를 보내 보세요.';
+    for (const k of CHAT_COUNSELORS) expect(cleanAiText(heart, chatAllowance(k, '')), k).toBe('상대에게 마음을 전하기 좋은 때예요. 오늘은 짧은 안부를 보내 보세요.');
     const jae = '콕 집어 말하면 지금은 지출 정리가 먼저야. 수입은 그다음이야. 오늘은 명세서를 봐.';
     expect(cleanAiText(jae, chatAllowance('jae', ''))).toBe(jae);
     expect(cleanAiText(jae, chatAllowance('do', ''))).toBe('수입은 그다음이야. 오늘은 명세서를 봐.');
@@ -201,8 +202,8 @@ describe('규칙 기반 답 — 첫 문장·끝 문장이 상담사 말투', () 
   });
 
   it('상담사마다 첫 문장과 끝 문장이 다르고, 본문(풀이 섹션)은 같다', () => {
-    expect(new Set(CHAT_COUNSELORS.map((k) => first(answers[k]))).size).toBe(5);
-    expect(new Set(CHAT_COUNSELORS.map((k) => last(answers[k]))).size).toBe(5);
+    expect(new Set(CHAT_COUNSELORS.map((k) => first(answers[k]))).size).toBe(CHAT_COUNSELORS.length);
+    expect(new Set(CHAT_COUNSELORS.map((k) => last(answers[k]))).size).toBe(CHAT_COUNSELORS.length);
     const body = (t: string) => t.split('\n\n').slice(1, -1).join('\n\n');
     expect(new Set(CHAT_COUNSELORS.map((k) => body(answers[k]))).size).toBe(1);
   });
@@ -211,7 +212,7 @@ describe('규칙 기반 답 — 첫 문장·끝 문장이 상담사 말투', () 
     expect(first(answers.jin)).toMatch(/니다\.$/);
     expect(last(answers.jin)).toMatch(/니다\.$/);
     for (const t of [first(answers.jae), last(answers.jae)]) expect(t).not.toMatch(/(요|니다)\.$/);
-    for (const k of ['yeon', 'mong', 'do'] as const) {
+    for (const k of ['mong', 'do'] as const) {
       expect(first(answers[k])).toMatch(/요\.$/);
       expect(last(answers[k])).toMatch(/요\.$/);
     }
@@ -349,22 +350,23 @@ describe('상담사별 대화방', () => {
     expect((await room(m, 'mong')).body).toHaveLength(2);
   });
 
-  it('GET /chat/rooms — 다섯 상담사 순서대로 마지막 메시지 앞 80자와 시각, 대화가 없으면 null', async () => {
+  it('GET /chat/rooms — 네 상담사 순서대로 마지막 메시지 앞 80자와 시각, 대화가 없으면 null', async () => {
     const m = await member();
     const long = '가'.repeat(30) + ' 나'.repeat(40);
     chatReply = { text: long, generator: 'ai' };
-    await ask(m, '연에게 묻는 연애 질문', 'yeon');
+    await ask(m, '몽에게 묻는 잠 질문', 'mong');
     chatReply = { text: '도의 답이에요.', generator: 'ai' };
     await ask(m, '도에게 묻는 진로 질문', 'do');
     const r = await api('GET', `/chat/rooms?profileId=${m.profileId}`, { token: m.token });
     expect(r.status).toBe(200);
     expect(r.body.map((x: { counselor: string }) => x.counselor)).toEqual([...CHAT_COUNSELORS]);
     const byKey = Object.fromEntries(r.body.map((x: { counselor: string }) => [x.counselor, x]));
-    expect(byKey.yeon.lastMessage).toBe([...long].slice(0, 80).join(''));
-    expect([...byKey.yeon.lastMessage].length).toBe(80);
+    expect(byKey.mong.lastMessage).toBe([...long].slice(0, 80).join(''));
+    expect([...byKey.mong.lastMessage].length).toBe(80);
     expect(byKey.do.lastMessage).toBe('도의 답이에요.');
     expect(Date.parse(byKey.do.lastAt)).not.toBeNaN();
-    for (const k of ['jin', 'jae', 'mong']) expect(byKey[k]).toEqual({ counselor: k, lastMessage: null, lastAt: null });
+    expect(byKey.yeon).toBeUndefined();
+    for (const k of ['jin', 'jae']) expect(byKey[k]).toEqual({ counselor: k, lastMessage: null, lastAt: null });
   });
 
   it('남의 프로필 방 목록·대화는 볼 수 없고, 모르는 상담사는 400', async () => {
@@ -374,6 +376,9 @@ describe('상담사별 대화방', () => {
     expect((await api('GET', `/chat?profileId=${a.profileId}&counselor=jae`, { token: b.token })).status).toBe(404);
     expect((await api('GET', `/chat?profileId=${a.profileId}&counselor=seo`, { token: a.token })).status).toBe(400);
     expect((await ask(a, '질문', 'seo' as ChatCounselor)).status).toBe(400);
+    // 연은 2026-12-16 부터 물어보기 상담사가 아니다
+    expect((await api('GET', `/chat?profileId=${a.profileId}&counselor=yeon`, { token: a.token })).status).toBe(400);
+    expect((await ask(a, '질문', 'yeon' as ChatCounselor)).status).toBe(400);
     expect((await api('DELETE', `/chat?profileId=${a.profileId}&counselor=seo`, { token: a.token })).status).toBe(400);
   });
 

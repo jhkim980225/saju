@@ -1,6 +1,6 @@
 /**
  * 물어보기 — 상담사 목록(/ask)과 상담사별 대화방(/ask/:counselor).
- * 목록: 상담사 다섯 줄(사진·이름·'AI 상담사'·분야·마지막 메시지 또는 한 줄 소개), 질문권 알약과 매일 저녁 질문권 안내.
+ * 목록: 상담사 네 줄(진·재·몽·도, 사진·이름·'AI 상담사'·분야·마지막 메시지 또는 한 줄 소개), 질문권 알약과 매일 저녁 질문권 안내.
  * 대화방: 잘못된 상담사 키는 목록으로, 먼저 건네는 인사(오늘의 운세에서 가장 좋은 분야를 상담사 말투로), 입력창 아래 안내의 받침,
  * 맞춤 질문 카드(프로필마다 저장해 상담사들이 함께 씀·질문할 때 context 로 전송), 전송에 상담사가 실리는지, 그 방만 지우기,
  * 오늘의 운세에서 들어오면 첫 추천 질문이 오늘의 운세를 더 묻는 질문인지, 질문권이 모자랄 때 결제 시트가 열리는지 본다.
@@ -108,18 +108,18 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('물어보기 상담사 목록', () => {
-  it('상담사 다섯 줄 — 사진·이름·AI 상담사·분야, 대화가 있으면 마지막 메시지와 시각, 없으면 한 줄 소개', async () => {
+  it('상담사 네 줄 — 사진·이름·AI 상담사·분야, 대화가 있으면 마지막 메시지와 시각, 없으면 한 줄 소개', async () => {
     const at = new Date().toISOString();
     m.chatRooms.mockResolvedValue([
       { counselor: 'jin', lastMessage: '지금은 준비하는 시기입니다.', lastAt: at },
-      { counselor: 'yeon', lastMessage: null, lastAt: null },
+      { counselor: 'jae', lastMessage: null, lastAt: null },
     ] satisfies ChatRoomDto[]);
     const { container } = renderAt('/ask');
     const list = await screen.findByRole('list', { name: '상담사 목록' });
     const rows = within(list).getAllByRole('link');
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(4);
     expect(rows.map((r) => r.getAttribute('href'))).toEqual(COUNSELOR_ORDER.map((c) => `/ask/${c}`));
-    expect(COUNSELOR_ORDER).toEqual(['jin', 'yeon', 'jae', 'mong', 'do']);
+    expect(COUNSELOR_ORDER).toEqual(['jin', 'jae', 'mong', 'do']);
     for (const [i, c] of COUNSELOR_ORDER.entries()) {
       const p = COUNSELOR_PERSONAS[c];
       expect(within(rows[i]!).getByText(p.name, { exact: true })).toBeInTheDocument();
@@ -131,11 +131,11 @@ describe('물어보기 상담사 목록', () => {
     // 진: 마지막 메시지와 오늘 시각, 나머지: 한 줄 소개
     expect(await within(rows[0]!).findByText('지금은 준비하는 시기입니다.')).toBeInTheDocument();
     expect(within(rows[0]!).getByText(timeLabel(at))).toBeInTheDocument();
-    expect(within(rows[2]!).getByText(COUNSELOR_PERSONAS.jae.tagline)).toBeInTheDocument();
+    expect(within(rows[1]!).getByText(COUNSELOR_PERSONAS.jae.tagline)).toBeInTheDocument();
     expect(rows[0]).toHaveAccessibleName(`진, AI 상담사, ${COUNSELOR_PERSONAS.jin.specialty}. ${timeLabel(at)}, 지금은 준비하는 시기입니다.`);
-    expect(rows[2]).toHaveAccessibleName(`재, AI 상담사, ${COUNSELOR_PERSONAS.jae.specialty}. ${COUNSELOR_PERSONAS.jae.tagline}`);
+    expect(rows[1]).toHaveAccessibleName(`재, AI 상담사, ${COUNSELOR_PERSONAS.jae.specialty}. ${COUNSELOR_PERSONAS.jae.tagline}`);
     expect(m.chatRooms).toHaveBeenCalledWith('p1');
-    expect(container.querySelectorAll('[data-counselor-row]')).toHaveLength(5);
+    expect(container.querySelectorAll('[data-counselor-row]')).toHaveLength(4);
   });
 
   it('회원 — 목록 위에 질문권 알약과 매일 저녁 질문권 안내, 대화방 목록을 받지 못해도 한 줄 소개로 보인다', async () => {
@@ -162,7 +162,7 @@ describe('물어보기 상담사 목록', () => {
     m.profiles.mockResolvedValue([]);
     renderAt('/ask');
     expect(await screen.findByText('상담하려면 내 사주가 필요해요')).toBeInTheDocument();
-    expect(within(screen.getByRole('list', { name: '상담사 목록' })).getAllByRole('link')).toHaveLength(5);
+    expect(within(screen.getByRole('list', { name: '상담사 목록' })).getAllByRole('link')).toHaveLength(4);
     expect(m.chatRooms).not.toHaveBeenCalled();
   });
 
@@ -183,6 +183,14 @@ describe('상담사 대화방', () => {
     expect(m.chatHistory).not.toHaveBeenCalled();
   });
 
+  it('연은 궁합 화면의 얼굴로만 남아 물어보기 상담사가 아니다 — /ask/yeon 은 목록으로 보낸다', async () => {
+    renderAt('/ask/yeon');
+    expect(await screen.findByRole('list', { name: '상담사 목록' })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/ask$/);
+    expect(screen.queryByRole('link', { name: /^연, AI 상담사/ })).toBeNull();
+    expect(m.chatHistory).not.toHaveBeenCalled();
+  });
+
   it('진 — 머리말·오늘 날짜 구분선 아래에 오늘의 운세에서 가장 좋은 분야로 진의 말투로 먼저 인사한다(질문권·서버 저장 없음)', async () => {
     skipQuiz();
     renderAt('/ask/jin');
@@ -198,7 +206,6 @@ describe('상담사 대화방', () => {
   });
 
   it.each([
-    ['yeon', '서윤님, 오늘은 직장·사업운이 가장 좋아요. 함께 일하는 사람 때문에 마음 쓰이는 일이 있었다면 편하게 들려주세요.', '연은'],
     ['jae', '서윤님, 오늘은 직장·사업운이 제일 좋아. 미뤄 둔 일이 있으면 순서부터 정하자. 뭐부터 할지 물어봐.', '재는'],
     ['mong', '서윤님, 오늘은 직장·사업운이 가장 좋아요. 음, 그래도 일이 많아 지쳐 있다면… 쉬는 방법부터 같이 찾아봐요.', '몽은'],
     ['do', '서윤님, 오늘 가장 좋은 분야는 직장·사업운이에요. 그렇다면 진로나 이직처럼 고르기 어려운 일을 정리해 보죠.', '도는'],
@@ -213,23 +220,23 @@ describe('상담사 대화방', () => {
     expect(m.chatHistory).toHaveBeenCalledWith('p1', c);
   });
 
-  it('받침에 맞는 조사 — 진은·연은·재는·몽은·도는, 진과·재와', () => {
-    expect(COUNSELOR_ORDER.map((c) => `${counselorVars(c).counselor}${counselorVars(c).eun}`)).toEqual(['진은', '연은', '재는', '몽은', '도는']);
-    expect(COUNSELOR_ORDER.map((c) => `${counselorVars(c).counselor}${counselorVars(c).wa}`)).toEqual(['진과', '연과', '재와', '몽과', '도와']);
-    expect(COUNSELOR_ORDER.map((c) => `${counselorVars(c).counselor}${counselorVars(c).ga}`)).toEqual(['진이', '연이', '재가', '몽이', '도가']);
+  it('받침에 맞는 조사 — 진은·재는·몽은·도는, 진과·재와', () => {
+    expect(COUNSELOR_ORDER.map((c) => `${counselorVars(c).counselor}${counselorVars(c).eun}`)).toEqual(['진은', '재는', '몽은', '도는']);
+    expect(COUNSELOR_ORDER.map((c) => `${counselorVars(c).counselor}${counselorVars(c).wa}`)).toEqual(['진과', '재와', '몽과', '도와']);
+    expect(COUNSELOR_ORDER.map((c) => `${counselorVars(c).counselor}${counselorVars(c).ga}`)).toEqual(['진이', '재가', '몽이', '도가']);
   });
 
   it('대화 말풍선에 시각과 복사 버튼이 있고, 다른 상담사의 말풍선은 섞이지 않는다', async () => {
     skipQuiz();
     const at = '2026-12-12T18:35:00.000Z'; // KST 12월 13일 오전 3:35
     m.chatHistory.mockResolvedValue([
-      { id: 'u1', role: 'user', counselor: 'yeon', content: '올해 이직해도 될까요?', createdAt: at },
-      { id: 'a1', role: 'assistant', counselor: 'yeon', content: '지금은 준비하는 시기예요.', createdAt: at },
+      { id: 'u1', role: 'user', counselor: 'mong', content: '올해 이직해도 될까요?', createdAt: at },
+      { id: 'a1', role: 'assistant', counselor: 'mong', content: '지금은 준비하는 시기예요.', createdAt: at },
       { id: 'x1', role: 'assistant', counselor: 'jae', content: '다른 방의 답이야.', createdAt: at },
     ] satisfies ChatMessageDto[]);
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    renderAt('/ask/yeon');
+    renderAt('/ask/mong');
     expect(await screen.findByText('지금은 준비하는 시기예요.')).toBeInTheDocument();
     expect(screen.queryByText('다른 방의 답이야.')).toBeNull();
     expect(screen.getAllByText('오전 3:35')).toHaveLength(2);
@@ -266,16 +273,16 @@ describe('상담사 대화방', () => {
   it('맞춤 정보는 상담사들이 함께 쓴다 — 다른 방에서는 카드를 다시 띄우지 않고 같은 context 를 보낸다', async () => {
     const user = userEvent.setup();
     storage.set(STORAGE_KEYS.chatContext, JSON.stringify({ p1: { love: 'single', work: 'employee', focus: 'love', done: true } }));
-    m.chatSend.mockResolvedValue(reply('yeon'));
-    renderAt('/ask/yeon');
-    await screen.findByRole('heading', { name: '연' });
+    m.chatSend.mockResolvedValue(reply('jin'));
+    renderAt('/ask/jin');
+    await screen.findByRole('heading', { name: '진' });
     expect(screen.queryByRole('region', { name: /맞춤 질문/ })).toBeNull();
-    // 연의 분야(연애)를 고른 사람에게는 연애 질문이 앞에 온다
+    // 연애·관계는 진이 받는다 — 가장 궁금한 것으로 연애를 고른 사람에게는 연애 질문이 앞에 온다
     const chips = within(screen.getByRole('group', { name: '이런 걸 물어볼 수 있어요' })).getAllByRole('button');
     expect(chips[0]).toHaveTextContent('지금 만나는 사람과 잘 맞는지 궁금해요');
     await user.type(screen.getByRole('textbox', { name: '어떤 고민이든 편하게 적어 주세요' }), '요즘 서운해요{Enter}');
     await waitFor(() => expect(m.chatSend).toHaveBeenCalled());
-    expect(m.chatSend.mock.calls[0]![0]).toMatchObject({ counselor: 'yeon', message: '요즘 서운해요', context: { love: 'single', work: 'employee', focus: 'love' } });
+    expect(m.chatSend.mock.calls[0]![0]).toMatchObject({ counselor: 'jin', message: '요즘 서운해요', context: { love: 'single', work: 'employee', focus: 'love' } });
   });
 
   it('상담 메뉴에서 맞춤 정보를 다시 고칠 수 있다', async () => {
@@ -320,7 +327,10 @@ describe('상담사 대화방', () => {
     expect(suggestionList('mong', undefined)[0]).toBe('요즘 쉽게 지치는데 사주로 보면 이유가 있을까요?');
     expect(suggestionList('do', undefined, '오늘의 학업운을 더 자세히 알고 싶어요')[0]).toBe('오늘의 학업운을 더 자세히 알고 싶어요');
     expect(suggestionList('jin', undefined)).toContain('나에게 맞는 일하는 방식은 무엇일까요?');
-    expect(suggestionList('yeon', undefined)).not.toContain('나에게 맞는 일하는 방식은 무엇일까요?');
+    expect(suggestionList('mong', undefined)).not.toContain('나에게 맞는 일하는 방식은 무엇일까요?');
+    // 연애·관계는 진이 받는다 — 진의 질문에 연애·관계 질문이 있다
+    expect(suggestionList('jin', undefined)).toEqual(expect.arrayContaining(['지금 만나는 사람과의 관계는 어떤 시기에 있을까요?', '새로운 인연은 언제쯤 들어올까요?']));
+    expect(suggestionList('jin', 'love')[0]).toBe('지금 만나는 사람과 잘 맞는지 궁금해요');
   });
 
   it('질문권이 없어 402 가 오면 질문권 결제 시트를 연다 — 회원에게도 무료로 묻는 길이 없다', async () => {

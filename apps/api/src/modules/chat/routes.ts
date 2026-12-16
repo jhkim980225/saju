@@ -17,7 +17,7 @@ export function chatRoutes({ ctx, authenticate }: RouteKit) {
     return c.json(await chat.history(requireUser(c).id, q.profileId, q.counselor));
   });
 
-  /** 상담사별 대화방 목록 — 다섯 상담사 순서대로 마지막 메시지(앞 80자)와 시각 */
+  /** 상담사별 대화방 목록 — 네 상담사 순서대로 마지막 메시지(앞 80자)와 시각 */
   app.get('/rooms', async (c) => {
     const q = parse(z.object({ profileId: z.string().max(64) }), c.req.query());
     return c.json(await chat.rooms(requireUser(c).id, q.profileId));

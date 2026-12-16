@@ -97,7 +97,7 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 | [fortune.md](docs/features/fortune.md) | 오늘의 운세, 신년운세 화면 |
 | [reports.md](docs/features/reports.md) | 유료 리포트, 미니 리포트, 신년 패키지, 보관함, AI 다듬기 |
 | [compatibility.md](docs/features/compatibility.md) | 궁합, 궁합 초대 링크 |
-| [ask.md](docs/features/ask.md) | AI 상담(상담사 다섯의 페르소나 대화방, `packages/shared/src/counselors.ts`), 질문권 사용 |
+| [ask.md](docs/features/ask.md) | AI 상담(상담사 넷 진·재·몽·도의 페르소나 대화방, `packages/shared/src/counselors.ts`), 질문권 사용 |
 | [tarot.md](docs/features/tarot.md) | 타로 전체 |
 | [dream.md](docs/features/dream.md) | 꿈해몽 사전, AI 꿈풀이 |
 | [zodiac.md](docs/features/zodiac.md) | 띠별 운세, 별자리 운세 |

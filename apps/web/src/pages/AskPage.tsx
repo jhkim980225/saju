@@ -139,7 +139,7 @@ const CHAT_PAYWALL_SUBTITLE = '저장한 사주의 계산 결과를 바탕으로
 
 /**
  * 물어보기 — 상담사 목록(메신저 친구 목록 형식).
- * 위에서부터 사주로 묻기|타로로 묻기 전환, 질문권 알약과 매일 저녁 질문권 안내, 상담 대상 고르기, 상담사 다섯 줄
+ * 위에서부터 사주로 묻기|타로로 묻기 전환, 질문권 알약과 매일 저녁 질문권 안내, 상담 대상 고르기, 상담사 네 줄
  * (동그란 사진·이름·'AI 상담사'·분야·마지막 메시지와 시각, 대화가 없으면 한 줄 소개). 줄을 누르면 그 상담사 대화방(/ask/:counselor)으로 간다.
  * 사주를 저장하지 않았어도 목록은 보이고, 위에 입력 안내를 둔다.
  */
@@ -297,7 +297,7 @@ function AskRoom({ counselor }: { counselor: ChatCounselor }) {
   });
   const purchase = usePurchase();
   const today = todayKst();
-  // 맞춤 정보는 프로필마다 저장하고 다섯 상담사가 함께 쓴다
+  // 맞춤 정보는 프로필마다 저장하고 네 상담사가 함께 쓴다
   const ctx: StoredChatContext = (profile && contexts[profile.id]) || {};
 
   const history = useQuery({ queryKey: qk.chat(profile?.id, counselor), queryFn: () => api.chatHistory(profile!.id, counselor), enabled: Boolean(profile) });

@@ -1,7 +1,7 @@
 /**
- * 상담사 — 물어보기의 다섯(진·연·재·몽·도)과 타로의 서. 이름과 'AI 상담사' 소개가 보이고, 사진은 장식(빈 alt)으로 얼굴 쪽을 잘라 쓴다.
+ * 상담사 — 물어보기의 넷(진·재·몽·도), 궁합 화면의 연, 타로의 서. 이름과 'AI 상담사' 소개가 보이고, 사진은 장식(빈 alt)으로 얼굴 쪽을 잘라 쓴다.
  * 재·도는 아직 그림이 없어 달 아이콘으로 나온다.
- * 오늘의 운세 → 상담 카드(FortuneCounselorCard)는 가장 좋은 분야를 맡는 상담사를 고르고 그 상담사 방으로 보낸다.
+ * 오늘의 운세 → 상담 카드(FortuneCounselorCard)는 가장 좋은 분야를 맡는 상담사를 고르고 그 상담사 방으로 보낸다(애정운은 진).
  */
 import { COUNSELOR_PERSONAS, type DailyFortuneDto } from '@saju/shared';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -67,7 +67,7 @@ describe('오늘의 운세 → 상담', () => {
   it('총운을 뺀 분야 가운데 점수가 가장 높은 분야의 상담사를 고른다(맡는 상담사가 없으면 진)', () => {
     expect(fortuneCounselor(daily({ total: 99, wealth: 60, love: 55, career: 88, health: 70, study: 40 }))).toEqual({ field: 'career', counselor: 'jae' });
     expect(fortuneCounselor(daily({ total: 10, wealth: 91, love: 55, career: 50, health: 70, study: 40 }))).toEqual({ field: 'wealth', counselor: 'jae' });
-    expect(fortuneCounselor(daily({ wealth: 50, love: 80, career: 50, health: 70, study: 40 }))).toEqual({ field: 'love', counselor: 'yeon' });
+    expect(fortuneCounselor(daily({ wealth: 50, love: 80, career: 50, health: 70, study: 40 }))).toEqual({ field: 'love', counselor: 'jin' });
     expect(fortuneCounselor(daily({ wealth: 50, love: 60, career: 50, health: 90, study: 40 }))).toEqual({ field: 'health', counselor: 'mong' });
     expect(fortuneCounselor(daily({ wealth: 50, love: 60, career: 50, health: 70, study: 95 }))).toEqual({ field: 'study', counselor: 'do' });
     // 같은 점수면 앞의 분야
@@ -83,11 +83,13 @@ describe('오늘의 운세 → 상담', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: '이 운세로 상담하기' })).toBeInTheDocument();
-    expect(screen.getByText('오늘은 애정운이 가장 높아요. 연에게 이어서 물어볼 수 있어요.')).toBeInTheDocument();
-    expect(screen.getByText('마음 쓰이는 사람이 있다면 그 이야기부터 들어 드릴게요.')).toBeInTheDocument();
-    expect(screen.getByText(`AI 상담사 · ${COUNSELOR_PERSONAS.yeon.specialty}`)).toBeInTheDocument();
-    expect(container.querySelector('[data-counselor="yeon"]')).not.toBeNull();
-    expect(screen.getByRole('link', { name: '연에게 물어보기' })).toHaveAttribute('href', '/ask/yeon?from=today');
+    // 애정운은 연애·관계를 받는 진에게 잇는다(연은 물어보기 상담사가 아니다)
+    expect(screen.getByText('오늘은 애정운이 가장 높아요. 진에게 이어서 물어볼 수 있어요.')).toBeInTheDocument();
+    expect(screen.getByText('결론부터 말씀드리겠습니다. 오늘 흐름을 짧게 정리해 드리겠습니다.')).toBeInTheDocument();
+    expect(screen.getByText(`AI 상담사 · ${COUNSELOR_PERSONAS.jin.specialty}`)).toBeInTheDocument();
+    expect(container.querySelector('[data-counselor="jin"]')).not.toBeNull();
+    expect(container.querySelector('[data-counselor="yeon"]')).toBeNull();
+    expect(screen.getByRole('link', { name: '진에게 물어보기' })).toHaveAttribute('href', '/ask/jin?from=today');
     expect(screen.getByText(/질문을 보낼 때 1회를 써요/)).toBeInTheDocument();
   });
 

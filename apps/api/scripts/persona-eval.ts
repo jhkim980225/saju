@@ -1,9 +1,9 @@
 /**
- * 상담사 말투 평가 — 상담사 다섯 × 예시 질문 다섯을 실제 모델로 돌려 답마다 자동 점검을 표로 보여 준다.
+ * 상담사 말투 평가 — 상담사 넷 × 예시 질문 다섯을 실제 모델로 돌려 답마다 자동 점검을 표로 보여 준다.
  * (docs/decisions/2026-12-persona-counselors.md '남은 일')
  *
  * 사용법(apps/api 에서, 또는 저장소 루트에서 -w @saju/api):
- *   npm run persona:eval -w @saju/api                 # 전체 25번 호출
+ *   npm run persona:eval -w @saju/api                 # 전체 20번 호출
  *   npm run persona:eval -w @saju/api -- --only=jae   # 한 상담사만(쉼표로 여럿)
  *   npm run persona:eval -w @saju/api -- --show       # 표 뒤에 답 전문도 출력
  *
@@ -103,7 +103,7 @@ async function main() {
   const config = loadConfig();
   if (!config.ANTHROPIC_API_KEY) {
     console.log('ANTHROPIC_API_KEY 가 없어 평가를 건너뜁니다.');
-    console.log('키를 apps/api/.env 나 환경 변수로 넣은 뒤 다시 실행하세요. 실제 모델을 부르므로 비용이 듭니다(상담사 5 × 질문 5 = 25번).');
+    console.log('키를 apps/api/.env 나 환경 변수로 넣은 뒤 다시 실행하세요. 실제 모델을 부르므로 비용이 듭니다(상담사 4 × 질문 5 = 20번).');
     return;
   }
   const counselors = (only ?? [...CHAT_COUNSELORS]).filter((k): k is ChatCounselor => (CHAT_COUNSELORS as readonly string[]).includes(k));

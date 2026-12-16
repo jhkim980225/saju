@@ -32,7 +32,7 @@ export const FREE_BANNER_IMAGES = byKey as Partial<Record<FreeBannerKey, string>
 export const HERO_IMAGE: string | undefined = byKey.hero;
 
 /**
- * 상담사 — 물어보기에서 고르는 다섯(진·연·재·몽·도, packages/shared/src/counselors.ts)과 타로의 서.
+ * 상담사 — 물어보기에서 고르는 넷(진·재·몽·도, packages/shared/src/counselors.ts)과 궁합 화면의 연, 타로의 서.
  * 연은 궁합, 몽은 꿈해몽 화면에도 나온다.
  */
 export type CounselorKey = 'jin' | 'yeon' | 'jae' | 'mong' | 'do' | 'seo';

@@ -7,7 +7,7 @@
  * 돌려준다(하루 상한 안에서, 차감한 몫 그대로 — 유상분은 유상으로).
  * 거절(refused)은 질문 내용 탓이라 차감한 채로 둔다 — 거절을 유도하는 질문으로 AI 를 공짜로 되풀이해 부르지 못하게.
  * 질문에 자해·자살 암시(CRISIS_PATTERN, 꿈풀이와 같은 기준)가 있으면 규칙 기반 답변 맨 앞에 상담 전화 안내를 넣는다.
- * 상담사는 다섯(진·연·재·몽·도, packages/shared/src/counselors.ts)이고 상담사마다 대화방이 따로다. 상담사를 고르지 않은 요청은 진의 방으로 간다.
+ * 상담사는 넷(진·재·몽·도, packages/shared/src/counselors.ts)이고 상담사마다 대화방이 따로다. 상담사를 고르지 않은 요청은 진의 방으로 간다.
  * AI 에 넘기는 이전 대화도 같은 방의 것만 쓴다 — 다른 상담사와 나눈 말이 섞이지 않게.
  */
 import { and, asc, desc, eq } from 'drizzle-orm';
@@ -116,12 +116,6 @@ const RULE_VOICE: Record<ChatCounselor, { register: keyof typeof TODAY_ACTION; o
     locked: (title) => `${title} 풀이는 전체 풀이를 열면 볼 수 있습니다. 여기서는 공개된 타고난 성격 풀이를 바탕으로 말씀드리겠습니다.`,
     close: '정리하면, 오늘 할 일은 한 가지입니다.',
   },
-  yeon: {
-    register: 'haeyo',
-    open: '그 마음 충분히 이해돼요. 사주에서 보이는 성향부터 같이 짚어 볼게요.',
-    locked: (title) => `${title} 풀이는 전체 풀이를 열면 볼 수 있어요. 여기서는 공개된 타고난 성격 풀이를 바탕으로 답변드릴게요.`,
-    close: '오늘 해 볼 만한 일을 하나 권할게요.',
-  },
   jae: {
     register: 'banmal',
     open: '자, 정리해 보자. 사주에서 보이는 것부터 짚을게.',
@@ -144,7 +138,7 @@ const RULE_VOICE: Record<ChatCounselor, { register: keyof typeof TODAY_ACTION; o
 const CRISIS_VOICE: (typeof RULE_VOICE)[ChatCounselor] = {
   register: 'haeyo',
   open: null,
-  locked: RULE_VOICE.yeon.locked,
+  locked: (title) => `${title} 풀이는 전체 풀이를 열면 볼 수 있어요. 여기서는 공개된 타고난 성격 풀이를 바탕으로 답변드릴게요.`,
   close: '오늘 할 수 있는 작은 일을 하나 적어 둘게요.',
 };
 /** 채팅에는 없는 화면 위치('아래 …에서')를 가리키는 문장 — 풀이 섹션을 옮겨 쓸 때 뺀다 */
@@ -216,7 +210,7 @@ export function createChatService(config: AppConfig, db: Db, profiles: ProfileSe
       return (await db.select().from(chatMessages).where(inRoom(userId, profileId, counselor)).orderBy(asc(chatMessages.createdAt), asc(chatMessages.id))).map(toDto);
     },
 
-    /** 상담사별 대화방 목록 — 다섯 상담사 순서대로, 방마다 마지막 메시지(앞 80자)와 시각. 대화가 없는 방은 null */
+    /** 상담사별 대화방 목록 — 네 상담사 순서대로, 방마다 마지막 메시지(앞 80자)와 시각. 대화가 없는 방은 null */
     async rooms(userId: string, profileId: string): Promise<ChatRoomDto[]> {
       await profiles.getOwned(userId, profileId);
       return Promise.all(

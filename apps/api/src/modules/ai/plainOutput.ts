@@ -44,12 +44,10 @@ export interface PlainAllowance {
 
 /**
  * 상담사 말투에서 성인 일상어로 쓰이는 CHILDISH 낱말 — 그 상담사 답에서만 허용한다.
- * - 연: "두근거리는 마음"(연애 감정을 받아 주는 말)
  * - 재: "콕 집어 말하면"(돌려 말하지 않는 말투)
  */
 const COUNSELOR_TONE_WORDS: Record<ChatCounselor, readonly string[]> = {
   jin: [],
-  yeon: ['두근'],
   jae: ['콕'],
   mong: [],
   do: [],

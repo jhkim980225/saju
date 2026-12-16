@@ -133,13 +133,13 @@ describe('오늘 화면 — 하루를 길게 읽는 섹션', () => {
     expect(within(products).getAllByRole('link')).toHaveLength(4);
   });
 
-  it('이 운세로 상담하기 — 가장 좋은 분야(연애)를 맡는 연을 말투가 드러나는 한 줄과 함께 보여 주고, 연의 방으로 잇는다', async () => {
+  it('이 운세로 상담하기 — 가장 좋은 분야(연애)를 맡는 진을 말투가 드러나는 한 줄과 함께 보여 주고, 진의 방으로 잇는다', async () => {
     mocks.dailyByBirth.mockImplementation(async (_b: unknown, date: string) => baseDto(date));
     await renderToday();
     const card = screen.getByRole('region', { name: '이 운세로 상담하기' });
-    expect(within(card).getByText('오늘은 연애가 가장 높아요. 연에게 이어서 물어볼 수 있어요.')).toBeInTheDocument();
-    expect(within(card).getByText('마음 쓰이는 사람이 있다면 그 이야기부터 들어 드릴게요.')).toBeInTheDocument();
-    expect(within(card).getByRole('link', { name: '연에게 물어보기' })).toHaveAttribute('href', '/ask/yeon?from=today');
+    expect(within(card).getByText('오늘은 연애가 가장 높아요. 진에게 이어서 물어볼 수 있어요.')).toBeInTheDocument();
+    expect(within(card).getByText('결론부터 말씀드리겠습니다. 오늘 흐름을 짧게 정리해 드리겠습니다.')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: '진에게 물어보기' })).toHaveAttribute('href', '/ask/jin?from=today');
   });
 
   it('시주를 모르면(원국 여섯 글자) 설명도 여섯 글자로 쓴다', async () => {

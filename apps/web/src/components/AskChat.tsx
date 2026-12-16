@@ -41,7 +41,7 @@ export function CounselorRow({ counselor, children, footer, className }: { couns
 export const counselorBubbleClass = 'whitespace-pre-line rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3 text-[15px] leading-relaxed';
 
 /**
- * 맞춤 질문 카드 — 곁에 있는 사람·하는 일·가장 궁금한 것을 차례로 묻는다(진행 막대). 답은 프로필마다 저장하고 다섯 상담사가 함께 쓴다.
+ * 맞춤 질문 카드 — 곁에 있는 사람·하는 일·가장 궁금한 것을 차례로 묻는다(진행 막대). 답은 프로필마다 저장하고 네 상담사가 함께 쓴다.
  * 답할 때마다 onAnswer 로 저장하고, 마지막 답을 고르면 onDone.
  */
 export function ContextQuiz({ counselor, value, onAnswer, onDone }: { counselor: ChatCounselor; value: StoredChatContext; onAnswer: (field: ChatContextField, option: string) => void; onDone: () => void }) {

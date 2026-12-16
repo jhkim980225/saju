@@ -1,5 +1,5 @@
 /**
- * 시나리오 6 — 물어보기: 상담사 목록(다섯 줄) → 진의 대화방 → 먼저 건네는 인사·맞춤 질문 카드 → 추천 질문 → 규칙 기반 답변(AI 키 없음) + 질문권 미차감,
+ * 시나리오 6 — 물어보기: 상담사 목록(네 줄) → 진의 대화방 → 먼저 건네는 인사·맞춤 질문 카드 → 추천 질문 → 규칙 기반 답변(AI 키 없음) + 질문권 미차감,
  * 상담사별 대화방(다른 상담사 방은 비어 있고, 목록에 마지막 메시지가 보인다), 잘못된 상담사 주소는 목록으로.
  */
 import { buyViaApi, createProfileViaApi, expect, injectSession, signupViaApi, test, walletViaApi } from './support/fixtures';
@@ -11,13 +11,13 @@ test('물어보기: 추천 질문 → 규칙 기반 답변, 질문권은 차감�
   expect((await walletViaApi(api, tokens.accessToken)).credits).toBe(10);
   await injectSession(page, tokens);
 
-  // 상담사 목록 — 다섯 줄, 대화가 없으면 한 줄 소개
+  // 상담사 목록 — 네 줄, 대화가 없으면 한 줄 소개
   await page.goto('/ask');
   await expect(page.getByRole('heading', { name: '물어보기' })).toBeVisible();
   const counselors = page.getByRole('list', { name: '상담사 목록' }).getByRole('link');
-  await expect(counselors).toHaveCount(5);
+  await expect(counselors).toHaveCount(4);
   await expect(counselors.nth(0)).toHaveAttribute('href', '/ask/jin');
-  await expect(counselors.nth(2)).toHaveAttribute('href', '/ask/jae');
+  await expect(counselors.nth(1)).toHaveAttribute('href', '/ask/jae');
   await expect(counselors.nth(0)).toContainText('결론부터 말하고 근거를 짧게 붙이는 상담사');
   await expect(page.getByText(/AI 상담을 준비 중이어서.*질문권은 차감되지 않아요/)).toBeVisible();
 
