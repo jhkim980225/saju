@@ -45,47 +45,34 @@
 
 ## 진 생성 프롬프트(드리미나)
 
-진은 처음에 상품 카드 그림의 주인공으로 만들었고, 같은 인물을 첫 화면 머리말(`hero.webp`)과 물어보기 상담사 얼굴로 같이 쓴다(2026-12-12 운영자가 드리미나로 생성). 아래는 그때 드린 프롬프트이고, 운영자가 드리미나에서 고쳐 쓴 최종 문장은 따로 남아 있지 않다.
-
-프롬프트는 '주인공 설정 + 장면 + 공통 문장' 순서로 잇는다.
-
-주인공 설정(맨 앞):
+진은 처음에 상품 카드 그림의 주인공으로 만들었고, 같은 인물을 첫 화면 머리말(`hero.webp`)과 물어보기 상담사 얼굴로 같이 쓴다. 아래는 운영자가 2026-12-12 드리미나에서 실제로 쓴 한국어 프롬프트다. 영어 프롬프트보다 한국어 프롬프트가 진의 얼굴 느낌(차갑고 날카로운 눈, 굵은 선, 그림자를 줄인 셀 채색)을 더 잘 냈다.
 
 ```
-Main character: a handsome Korean man in his late 20s, sharp eyes with a cool gaze, slightly messy black hair falling over the forehead, wearing a deep navy modern hanbok jacket with gold crescent moon embroidery on the collar, a thin gold tassel ornament.
+20대 후반의 잘생긴 한국 남자, 앞머리가 한쪽 눈을 살짝 가리는 흑발, 금색 초승달 자수가 놓인 짙은 남색 개량한복 저고리, 가슴에 늘어뜨린 작은 금색 술 장식, 큰 보름달이 뜬 짙은 남보라색 밤하늘 배경. 한국 로맨스 웹툰의 차갑고 시크한 서브 남자 주인공 화풍, 또렷하고 굵은 검은 선, 턱 아래와 머리카락에만 깔끔한 그림자가 들어간 셀 채색, 날렵한 턱선의 잘생긴 얼굴, 끝이 살짝 올라간 가늘고 날카로운 눈, 정면을 바라보는 무심한 눈빛, 웃지 않고 입을 다문 채 한쪽 입꼬리만 아주 살짝 올라감, 눈높이 시점, 3/4 측면, 차가운 은빛 달빛이 얼굴을 밝게 비춤, 신비롭지만 무섭지 않은 분위기, 상반신이 화면을 꽉 채우는 구도, 정사각형 1:1, 오른쪽 아래 모서리는 빈 배경, 글자 없음, 로고 없음, 실존 인물이나 기존 웹툰 캐릭터와 닮지 않은 창작 인물.
 ```
 
-장면(가운데) — 첫 카드·상담사 얼굴에 쓴 '책을 펼쳐 읽는' 장면:
-
-```
-He flips open an old hand-bound book with glowing gold characters, eyes narrowed in focus.
-```
-
-공통 문장(맨 뒤):
-
-```
-Semi-realistic Korean webtoon style, sharp clean line art, detailed cel shading, intense charismatic expression, upper body close-up filling the frame, moonlit night mood, deep navy and warm gold color palette, square 1:1, no text, no logo, no watermark, adult man, original character not resembling any real person or existing webtoon character.
-```
-
-첫 화면 머리말 전용으로 뽑을 때는 끝에 "세로 4:5 비율, 인물은 화면 위쪽, 아래 절반은 별이 있는 빈 밤하늘"(vertical 4:5, character in the upper part of the frame, the lower half an empty starry night sky)을 덧붙인다. 상품 카드 그림도 같은 주인공 설정에 상품마다 장면만 바꿔 만들었다.
+프롬프트는 앞 문장(인물·옷·배경)과 뒤 문장(화풍·얼굴·조명·구도)으로 나뉜다. 다른 상담사를 만들 때는 뒤 문장의 화풍·선·채색·얼굴형 단어를 그대로 두고, 앞 문장과 표정·조명만 바꾼다. 상품 카드 그림은 같은 인물에 상품마다 장면만 바꿔 만들었다.
 
 ## 재·도 생성 프롬프트(드리미나)
 
 운영자 방향(2026-12-16): 진과 같은 그림체로 뽑되 머리색·옷 색·옷 모양을 다르게 하고, 여성 이용자를 대상으로 한 로맨스 웹툰풍 미남으로 만든다. 진·몽이 모두 검은 머리에 남색 옷이라 재는 짙은 갈색 머리와 와인색 옷, 도는 은회색 머리와 상아색·청록 옷으로 갈랐다.
 
-- 드리미나의 이미지 참조에 진 그림(`hero.webp`)을 넣고 참조 강도를 중간 이하로 둔다. 너무 세면 얼굴까지 진을 닮는다.
+2026-12-17 에 처음 쓴 영어 프롬프트('2D Korean romance webtoon style ... soft cel shading, glossy hair highlights')로 뽑으니 얼굴이 진보다 부드럽고 둥근 애니풍으로 나왔다. 그래서 진의 실제 한국어 프롬프트를 바탕으로 다시 썼다.
+
+재(팩폭형, 솔직하고 현실적인 친한 형): 짙은 갈색 머리, 소매를 걷은 와인색 저고리, 금색 엽전 무늬 자수와 엽전 장식, 정면을 똑바로 보는 자신감 있는 눈빛, 따뜻한 등불빛.
+
+```
+20대 후반의 잘생긴 한국 남자, 이마를 살짝 드러내며 뒤로 넘긴 짙은 갈색 짧은 머리와 이마로 흘러내린 앞머리 몇 가닥, 팔뚝까지 소매를 걷어 올린 짙은 와인색 개량한복 저고리, 옷깃에 놓인 금색 엽전 무늬 자수, 가슴에 붉은 끈으로 늘어뜨린 작은 금색 엽전 장식, 큰 보름달이 뜨고 종이 등불이 걸린 짙은 남보라색 밤하늘 배경. 한국 로맨스 웹툰의 차갑고 시크한 서브 남자 주인공 화풍, 또렷하고 굵은 검은 선, 턱 아래와 머리카락에만 깔끔한 그림자가 들어간 셀 채색, 날렵한 턱선의 잘생긴 얼굴, 끝이 살짝 올라간 가늘고 날카로운 눈, 정면을 똑바로 바라보는 자신감 있는 눈빛, 입을 다문 채 한쪽 입꼬리가 올라간 여유 있는 미소, 눈높이 시점, 3/4 측면, 한쪽에서 따뜻한 주황색 등불빛이 얼굴을 밝게 비춤, 신비롭지만 무섭지 않은 분위기, 상반신이 화면을 꽉 채우는 구도, 정사각형 1:1, 오른쪽 아래 모서리는 빈 배경, 글자 없음, 로고 없음, 실존 인물이나 기존 웹툰 캐릭터와 닮지 않은 창작 인물.
+```
+
+도(분석형, 논리적이고 침착함): 은회색 반묶음 머리와 은비녀, 얇은 금테 둥근 안경, 상아색 속저고리 위 짙은 청록 겉옷과 은색 구름무늬 자수, 손에 든 덮은 책, 차가운 달빛과 대나무.
+
+```
+20대 후반의 잘생긴 한국 남자, 은회색 중단발 머리를 반만 묶어 은비녀를 꽂고 앞머리가 한쪽 눈썹을 살짝 가림, 얇은 금테 둥근 안경, 상아색 속저고리 위에 걸친 짙은 청록색 개량한복 겉옷, 옷깃에 놓인 은색 구름무늬 자수, 한 손에 든 덮은 옛 책, 큰 보름달이 뜨고 대나무 잎이 보이는 짙은 남보라색 밤하늘 배경. 한국 로맨스 웹툰의 차갑고 시크한 서브 남자 주인공 화풍, 또렷하고 굵은 검은 선, 턱 아래와 머리카락에만 깔끔한 그림자가 들어간 셀 채색, 날렵한 턱선의 잘생긴 얼굴, 끝이 살짝 올라간 가늘고 날카로운 눈, 안경 너머로 정면을 바라보는 차분하고 냉정한 눈빛, 웃지 않고 입을 다문 표정, 눈높이 시점, 3/4 측면, 차가운 은빛 달빛이 얼굴을 밝게 비춤, 신비롭지만 무섭지 않은 분위기, 상반신이 화면을 꽉 채우는 구도, 정사각형 1:1, 오른쪽 아래 모서리는 빈 배경, 글자 없음, 로고 없음, 실존 인물이나 기존 웹툰 캐릭터와 닮지 않은 창작 인물.
+```
+
+- 진을 뽑을 때와 같은 생성 모델을 고른다. 모델이 다르면 같은 문장이어도 얼굴 그림체가 달라진다.
+- 진 그림을 이미지 참조로 넣을 때는 '스타일 참조'로 넣고 강도를 중간 이하로 둔다. '인물·얼굴 참조'로 넣거나 강도가 너무 세면 진과 같은 얼굴이 나온다.
 - 정사각형 원본(2048×2048 안팎)을 `apps/web/src/assets/cards/raw/` 에 넣고 위 파일 규칙대로 960×960 webp(`counselor-jae.webp`, `counselor-do.webp`)로 줄인다. 넣은 뒤 `Counselor.tsx` 의 `FACE` 값을 맞추고, 진·몽과 나란히 놓아 화풍이 맞는지 본다.
-
-재(일·돈, 솔직하고 현실적인 친한 형): 짙은 갈색 짧은 머리, 소매를 걷은 와인색 저고리, 금색 엽전 무늬 테두리와 엽전 장식, 자신감 있는 옅은 미소, 따뜻한 등불빛.
-
-```
-2D Korean romance webtoon style illustration, handsome Korean male lead, adult man in his twenties, upper body portrait, three-quarter view facing the viewer, face placed in the upper half of the frame, 1:1 square. Short dark chestnut brown hair swept back with a few loose strands over the forehead, sharp jawline, warm confident eyes, a slight playful smirk. Wearing a deep wine-red modern hanbok jeogori with sleeves rolled up to the forearms, black inner collar, gold embroidered trim with an old Korean coin pattern, a small gold coin pendant on a red cord at the chest. Night scene, full moon, deep navy sky (#060b24), warm amber lantern light from one side, soft bokeh of hanging paper lanterns in the background. Clean line art, soft cel shading, glossy hair highlights, elegant and refined. No text, no letters, no numbers, no logo, no watermark, not resembling any real person, celebrity, or existing character.
-```
-
-도(공부·진로·선택, 논리적이고 침착함): 은회색 반묶음 머리와 비녀, 얇은 금테 둥근 안경, 상아색 도포 위 짙은 청록 겉옷과 은색 구름무늬 자수, 가슴에 안은 덮은 책, 차가운 달빛과 대나무·등불 길.
-
-```
-2D Korean romance webtoon style illustration, handsome Korean male lead, adult man in his twenties, upper body portrait, three-quarter view facing the viewer, face placed in the upper half of the frame, 1:1 square. Medium-length silver ash gray hair, half tied up with a simple silver hairpin, soft bangs, thin round gold-rimmed glasses, calm intelligent eyes, gentle composed expression. Wearing an ivory white dopo robe layered under a deep teal green outer robe, silver cloud pattern embroidery on the collar, a thin teal cord belt, holding a closed old book against his chest. Night scene, full moon, deep navy sky (#060b24), cool silver moonlight, bamboo leaves and a path of small glowing lanterns in the soft background. Clean line art, soft cel shading, glossy hair highlights, elegant and refined. No text, no letters, no numbers, no logo, no watermark, not resembling any real person, celebrity, or existing character.
-```
 
 성격은 표정·머리·옷·소품으로만 드러내고, 나이를 짐작하게 하는 설정(주름 등)이나 직업 복장은 넣지 않는다. 도의 은회색 머리는 나이 설정이 아니라 색 구분을 위한 것이다.
