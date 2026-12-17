@@ -57,7 +57,7 @@
 
 ### 관리자 화면(`/admin`)
 
-- 서비스의 하단 탭 대신 자체 틀(`pages/admin/AdminLayout.tsx`)을 쓴다. 서비스 화면은 PC 에서도 가운데 480px 모바일 틀이지만, 관리자 화면에 들어가면 `<html data-layout="wide">` 가 붙어 틀이 풀리고 화면 전체 폭을 쓴다(`App.tsx` RootLayout). 넓은 배치는 관리자 전용 폭 구간 `a-sm:`(640px)·`a-md:`(768px)·`a-lg:`(1024px)·`a-xl:`(1280px)으로만 나눈다(일반 `lg:` 등은 지워 두어 효과가 없다, [결정 기록](../decisions/2026-12-mobile-frame.md)). 1024px 이상은 왼쪽 사이드바(대시보드·회원·주문·문의·상담·페르소나·질문권·운영 상태·콘텐츠 점검, 아래에 로그인한 관리자 이메일과 '서비스로 돌아가기'), 그보다 좁으면 위쪽 메뉴 줄이다.
+- 서비스의 하단 탭 대신 자체 틀(`pages/admin/AdminLayout.tsx`)을 쓴다. 서비스 화면은 PC 에서도 가운데 480px 모바일 틀이지만, 관리자 화면에 들어가면 `<html data-layout="wide">` 가 붙어 틀이 풀리고 화면 전체 폭을 쓴다(`App.tsx` RootLayout). 넓은 배치는 관리자 전용 폭 구간 `a-sm:`(640px)·`a-md:`(768px)·`a-lg:`(1024px)·`a-xl:`(1280px)으로만 나눈다(일반 `lg:` 등은 지워 두어 효과가 없다, [결정 기록](../decisions/2026-12-mobile-frame.md)). 1024px 이상은 왼쪽 사이드바(대시보드·회원·주문·문의·상담·페르소나·질문권·마케팅·운영 상태·콘텐츠 점검, 아래에 로그인한 관리자 이메일과 '서비스로 돌아가기'), 그보다 좁으면 위쪽 메뉴 줄이다.
 - 관리자 계정(`role` admin)만 메뉴와 내용을 본다. 그 밖에는 '관리자 로그인' 칸(이메일·비밀번호만, 서비스 소개·소셜 버튼 없음)만 보인다. 관리자 계정은 이메일 계정이며, 관리자가 아닌 계정으로 로그인하면 "관리자 계정이 아니에요"를 알린다. 마이 '내 활동' 메뉴의 '운영 통계'도 관리자에게만 보인다.
 - 관리자 계정은 서비스 화면에서도 결제 없이 모든 유료 콘텐츠를 열고, AI 상담·AI 꿈풀이에서 질문권을 쓰지 않는다(2026-12-13, 운영 점검용, [auth.md](auth.md) 「관리자 계정」).
 - 모든 `/admin` API 는 서버가 관리자인지 다시 확인한다(`x-admin-token` 도 받는다, `lib/admin.ts`). 요청 수 제한은 IP 당 60초 60회(`RATE_LIMIT_ADMIN`)다.
@@ -107,6 +107,9 @@
 - 질문권 원장 집계: 기간 안 지급·사용·환급·회수, 지금 잔액 합, 출처별 건수, 날짜별 매일 저녁 질문권 지급 결과, 잔액 구간별 인원. 집계만 내고 회원을 가리키는 값은 없다. 화면 배치·칸은 설계 보드(질문권)와 같고, 자세한 규칙은 [payments.md](payments.md) 「관리자 질문권 화면」, 응답 형식은 [API.md](../API.md) 「커머스」.
 - 저녁 8시 지급 기록은 예약 실행 기록(`cron_runs`)의 시각과 결과 수치(대상 회원·지급·건너뜀)를 쓴다. 결과 수치는 마이그레이션 0019 뒤의 실행부터 남으므로, 그 전 날은 원장으로 지급 수만 추정하고 '기록 전'을 붙인다.
 
+**마케팅(`/admin/marketing`, `GET /admin/marketing`)**
+- 신규 회원·가입 경로·첫 결제 전환·일별 추이(새 게스트·신규 회원·첫 결제·궁합 초대)·궁합 초대·오늘의 운세 푸시·출석과 외부 도구(GA4·메타 픽셀·카카오 픽셀·카카오톡 공유·웹 광고) 연결 상태. 집계 숫자만 내고 회원 목록·내보내기는 없다. 계산 방식과 화면은 [ads-analytics.md](ads-analytics.md) 「관리자 마케팅 화면」.
+
 **콘텐츠 점검(`/admin/content`, `GET /admin/content`)**
 - 판매 중인 상품의 결제창·스토어 상품 연결 상태, 마감이 있는 일, 그림 준비 상태(웹이 번들에서 계산). 화면 배치·칸은 설계 보드(콘텐츠 점검)와 같다. 응답 형식은 [API.md](../API.md) 「커머스」.
 - 마감이 있는 일(`listDeadlines`, 대시보드 '확인할 일'과 같은 목록): 2028 신년운세 상품·결제창 추가(2027-09-30, 상품이 생기면 완료), 통신판매업 신고 여부 판단(2027-12-31), AI 생성 그림·풀이 고지 문구 법무 확인(기한 '출시 전', 날짜 없음 — 코드로 완료를 알 수 없어 확인을 마치면 항목을 지운다). 상태는 완료 · 예정(30일보다 더 남음) · 곧 마감(30일 이내) · 기한 지남 · 남음(날짜 없는 일)이다.
@@ -134,7 +137,7 @@
 | 구분 | 경로 |
 |---|---|
 | 알림·집계·요약·정리 | `apps/api/src/modules/ops/service.ts`(`createOpsService`, `once`, `bump`, `refunded`, `partialRefund`, `inquiry`, `loginLocked`, `pushResult`, `dailyTicketResult`, `dailySummaryText`, `checkPendingPayments`, `flushWindows`, `cleanup`, `routeOf`, `EVENT_RETENTION_MS`, `DAILY_FREE_CHAT_RETENTION_MS`) |
-| 관리자 화면 | `apps/api/src/modules/ops/service.ts`(`stats`), `apps/api/src/modules/ops/routes.ts`(`GET /admin/stats`), `apps/api/src/modules/admin/`(회원·주문 조회), `apps/api/src/lib/admin.ts`(`adminGuard`), `apps/web/src/pages/admin/`(틀·대시보드·회원·회원 상세·주문·문의·운영 상태 `OpsPage.tsx`), 상담 `apps/api/src/modules/adminCounseling/`·페르소나 `apps/api/src/modules/adminPersonas/`(계약 `packages/shared/src/adminCounseling.ts`, 화면 `CounselingPage.tsx`·`PersonasPage.tsx`, 테스트 `apps/api/test/admin-counseling.test.ts`), 운영 상태·확인할 일 `apps/api/src/modules/adminOps/`(`CRON_JOBS`, `track`, `overview`, `todo`, `GET /admin/ops`·`GET /admin/todo`)와 계약 `packages/shared/src/adminOps.ts`, 문의 API `apps/api/src/modules/support/routes.ts`, 테스트 `apps/api/test/admin-stats.test.ts`·`e2e/admin.spec.ts` |
+| 관리자 화면 | `apps/api/src/modules/ops/service.ts`(`stats`), `apps/api/src/modules/ops/routes.ts`(`GET /admin/stats`), `apps/api/src/modules/admin/`(회원·주문 조회), `apps/api/src/lib/admin.ts`(`adminGuard`), `apps/web/src/pages/admin/`(틀·대시보드·회원·회원 상세·주문·문의·운영 상태 `OpsPage.tsx`), 상담 `apps/api/src/modules/adminCounseling/`·페르소나 `apps/api/src/modules/adminPersonas/`(계약 `packages/shared/src/adminCounseling.ts`, 화면 `CounselingPage.tsx`·`PersonasPage.tsx`, 테스트 `apps/api/test/admin-counseling.test.ts`), 마케팅 `apps/api/src/modules/adminMarketing/`(계약 `packages/shared/src/adminMarketing.ts`, 화면 `MarketingPage.tsx`, 테스트 `apps/api/test/admin-marketing.test.ts`), 운영 상태·확인할 일 `apps/api/src/modules/adminOps/`(`CRON_JOBS`, `track`, `overview`, `todo`, `GET /admin/ops`·`GET /admin/todo`)와 계약 `packages/shared/src/adminOps.ts`, 문의 API `apps/api/src/modules/support/routes.ts`, 테스트 `apps/api/test/admin-stats.test.ts`·`e2e/admin.spec.ts` |
 | 알림 전송·응답 뒤 작업 | `apps/api/src/lib/alert.ts`(`createOpsAlert` 는 전달 여부를 돌려준다, `withBackground`, `background`, `flushBackground`) |
 | 요청 ID 선점 | `apps/api/src/lib/requestClaim.ts`(`createRequestClaims`, `userEventsWhere`, `REQUEST_CLAIM_PROVIDER`), 쓰는 곳 `apps/api/src/modules/chat/service.ts`(`send`), `apps/api/src/modules/dream/service.ts`(`interpret`), 탈퇴 때 지우는 곳 `apps/api/src/modules/users/service.ts`(`deleteAccount`) |
 | 요청 수 제한·공용 미들웨어 | `apps/api/src/lib/http.ts`(`rateLimit`, `clientIp`, `RouteKit.sessionLimit`), `apps/api/src/app.ts`(`buildApp`, `RATE_LIMIT_EXEMPT`, `onError`), `apps/api/src/modules/auth/routes.ts`(경로별 제한) |

@@ -14,6 +14,7 @@ export const qk = {
   adminStats: (days: number) => ['adminStats', days] as const,
   adminCredits: (days: number) => ['admin', 'credits', days] as const,
   adminOps: (days: number) => ['admin', 'ops', days] as const,
+  adminMarketing: ['admin', 'marketing'] as const,
   adminTodo: ['admin', 'todo'] as const,
   adminUsers: (q: object) => ['admin', 'users', q] as const,
   adminUser: (id: string) => ['admin', 'user', id] as const,

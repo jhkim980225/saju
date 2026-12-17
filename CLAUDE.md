@@ -108,7 +108,7 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 | [push.md](docs/features/push.md) | 오늘의 운세 푸시 |
 | [attendance.md](docs/features/attendance.md) | 출석 체크(7일 연속 방문에 무상 질문권 1회) |
 | [support.md](docs/features/support.md) | 문의하기(오류 문의·의견 보내기·환불 요청, 내 문의 내역·답변), 관리자 문의 답변 |
-| [ads-analytics.md](docs/features/ads-analytics.md) | 광고, 보상형 광고, 분석, 공유 |
+| [ads-analytics.md](docs/features/ads-analytics.md) | 광고, 보상형 광고, 분석, 공유, 관리자 마케팅 화면(`/admin/marketing`, 가입·결제 전환·궁합 초대·푸시·출석 집계와 외부 도구 연결 상태) |
 | [seo.md](docs/features/seo.md) | 사전 렌더링, sitemap, 페이지 메타 |
 | [legal.md](docs/features/legal.md) | 약관, 처리방침, 사업자 정보 |
 | [ops.md](docs/features/ops.md) | 운영 알림, 어제 요약, 예약 실행, 요청 멱등성, 요청 수 제한 |

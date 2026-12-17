@@ -34,7 +34,8 @@ export function createFakeToss(): FakeToss {
       if (url.endsWith('/api-partner/v1/apps-in-toss/order/get-order-status')) {
         const order = fake.orders.get(body.orderId ?? '');
         if (!order) return ok({ orderId: body.orderId, status: 'NOT_FOUND', reason: '주문을 찾을 수 없어요.' });
-        return ok({ orderId: body.orderId, reason: '', statusDeterminedAt: '2026-11-17T01:00:00.000Z', ...order });
+        // 결제 확정 시각은 지금 기준으로 둔다. 고정 날짜면 30일 뒤 환불 확인 기간(REFUND_SYNC_WINDOW_MS) 밖으로 밀려 테스트가 깨진다
+        return ok({ orderId: body.orderId, reason: '', statusDeterminedAt: new Date(Date.now() - 60_000).toISOString(), ...order });
       }
       return new Response('not found', { status: 404 });
     },

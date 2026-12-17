@@ -31,6 +31,7 @@ import { createTossClient, type TossClient, type TossFetch } from './modules/tos
 import { createTossIapService } from './modules/commerce/tossIap.js';
 import { createTossRewardsService } from './modules/rewards/toss.js';
 import { createAdminOpsService } from './modules/adminOps/service.js';
+import { createAdminMarketingService } from './modules/adminMarketing/service.js';
 import { createAdminCounselingService } from './modules/adminCounseling/service.js';
 import { createAdminPersonasService, createCounselorSettingsService } from './modules/adminPersonas/service.js';
 
@@ -111,7 +112,9 @@ export function createServices(config: AppConfig, db: Db, deps: ServiceDeps = {}
   const tossRewards = createTossRewardsService(config, db, commerce, rewards, toss);
   // 관리자 운영 상태 — 예약 실행 기록(worker.ts run), 결제 웹훅 수신, 대시보드 '확인할 일'
   const adminOps = createAdminOpsService(db, { push: () => config.features.push && config.DAILY_PUSH_ENABLED, toss: () => tossIap.enabled() });
-  return { ops, admin, adminContent, adminCredits, adminOps, adminCounseling, adminPersonas, counselorSettings, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, compatInvites, ai, reports, chat, push, rewards, attendance, dailyTicket, support, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
+  // 관리자 마케팅 집계 — 신규 회원·가입 경로·첫 결제·궁합 초대·푸시·출석 숫자만
+  const adminMarketing = createAdminMarketingService(db, { push: () => config.features.push && config.DAILY_PUSH_ENABLED });
+  return { ops, admin, adminContent, adminCredits, adminOps, adminMarketing, adminCounseling, adminPersonas, counselorSettings, users, mail, auth, emailVerification, oauth, profiles, gateways, commerce, compatInvites, ai, reports, chat, push, rewards, attendance, dailyTicket, support, tarot, taekil, toss, tossAuth, tossIap, tossRewards };
 }
 
 export type Services = ReturnType<typeof createServices>;

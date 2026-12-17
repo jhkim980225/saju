@@ -298,6 +298,7 @@ export const api = {
   adminOps: (days: AdminStatsDays) => get<import('@saju/shared').AdminOpsDto>(`/admin/ops?days=${days}`, 'required'),
   adminTodo: () => get<import('@saju/shared').AdminTodoDto>('/admin/todo', 'required'),
   adminCredits: (days: AdminStatsDays) => get<import('@saju/shared').AdminCreditsDto>(`/admin/credits?days=${days}`, 'required'),
+  adminMarketing: () => get<import('@saju/shared').AdminMarketingDto>('/admin/marketing', 'required'),
   adminUsers: (q: { q?: string; kind: AdminUserKind; page: number }) => get<AdminUserListDto>(`/admin/users?${new URLSearchParams({ ...(q.q ? { q: q.q } : {}), kind: q.kind, page: String(q.page) })}`, 'required'),
   adminUser: (id: string) => get<AdminUserDetailDto>(`/admin/users/${encodeURIComponent(id)}`, 'required'),
   adminOrders: (q: { q?: string; status: AdminOrderStatusFilter; page: number }) => get<AdminOrderListDto>(`/admin/orders?${new URLSearchParams({ ...(q.q ? { q: q.q } : {}), status: q.status, page: String(q.page) })}`, 'required'),

@@ -75,6 +75,20 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 - 앱(Capacitor): `@capacitor/share` 는 기기 파일 경로만 받는데 파일 저장 플러그인이 없어 쓰지 않는다. 웹뷰가 Web Share API 파일 공유를 지원할 때(iOS WKWebView)만 선택지를 보이고, Android WebView 는 `navigator.share` 가 없어 숨긴다. 앱 웹뷰에는 내려받기가 없어 '기기에 저장'도 보이지 않는다.
 - 토스 빌드는 공유 시트가 `toss/replace/ShareSheet.tsx` 로 바뀌어 이미지 저장이 없다.
 
+### 관리자 마케팅 화면
+
+관리자 메뉴 '마케팅'(`/admin/marketing`, 2026-12-17)은 회원이 어디서 들어오고 결제·재방문으로 이어지는지를 집계 숫자로 본다. 서버 `GET /admin/marketing`(관리자만, 아니면 403, `no-store`)이 SQL 집계(count·sum·group by)로 계산하고, 이메일·이름·닉네임·생년월일·회원 ID 는 응답에 넣지 않는다. 회원 목록과 내보내기는 없다. 날짜는 모두 KST 이고 기간은 오늘을 포함한다(최근 7일 = 오늘과 그 앞 6일). 화면 문구는 다른 관리자 화면처럼 페이지 안에 둔다.
+
+| 카드 | 계산 방식 |
+|---|---|
+| 요약 | 최근 7일·그 앞 7일·최근 30일 신규 회원(`registered_at` 이 기간 안, 게스트에서 바뀐 회원 포함, 나중에 탈퇴한 회원도 센다. 관리자 통계의 가입 수와 같은 기준), 마케팅 수신 동의(`marketing_consent`, 탈퇴·게스트 제외)와 지금 회원 대비 비율, 푸시를 받는 회원(`push_enabled` 이고 `push_tokens` 가 하나 이상, 탈퇴·게스트 제외. 오늘의 운세 푸시는 게스트에게도 가므로 게스트 포함 수를 아래에 함께 적는다), 첫 결제 전환(최근 30일 신규 회원 가운데 `paid_at` 이 있는 주문이 하나 이상인 회원 수와 비율, 나중에 환불한 주문 포함) |
+| 가입 경로 | 최근 30일 신규 회원을 `users.provider` 별로 센다. 이메일·카카오·네이버·구글·애플은 0 이어도 보이고, 다른 값이 있으면 뒤에 붙는다. 게스트에서 회원이 된 계정은 그때 고른 방법으로 센다 |
+| 일별 추이(최근 14일, 최신이 위) | 새 게스트: 그날 `created_at` 인 계정 가운데 게스트로 만들어진 행. `provider='guest'` 만 세면 나중에 회원이 된 게스트가 빠지므로, `registered_at` 이 없거나(지금 게스트, 로그인으로 합쳐진 게스트) `registered_at` 이 `created_at` 보다 10초(`GUEST_CONVERT_GAP_MS`) 넘게 늦은 행(게스트로 시작해 회원이 된 계정)을 센다. 바로 가입한 계정은 두 값이 1초 안쪽으로 같다. 게스트는 기기마다 하나라 방문 수가 아니라는 설명을 화면에 단다(방문 수는 GA4). 신규 회원은 그날 `registered_at`, 첫 결제 회원은 회원마다 가장 이른 `paid_at`(환불된 주문 포함)이 그날인 수, 궁합 초대 만듦·초대 연결은 `compat_invites` 의 `created_at`·`connected_at` |
+| 궁합 초대 링크 | 최근 30일에 만든 초대 수, 그중 연결된 적이 있는 초대(`connected_at` 있음, 받은 사람이 공유를 그만둬도 남는다)와 연결률, 공유를 그만둔 초대(`revoked`), 연결되지 않은 채 기간이 지난 대기 초대(`pending` 이고 `expires_at` 이 지남) |
+| 오늘의 운세 푸시 | 하루 집계(`ops_counters` 의 `d:<날짜>:push.users`·`push.sent`·`push.failed`·`push.removed`·`push.skipped`, `ops.pushResult` 가 올린다)를 최근 7일 표로. 0 인 값은 남기지 않으므로 발송이 꺼져 있었거나 대상이 없던 날은 '기록 없음'이다. 하루 집계는 40일 보관이라 7일은 늘 남는다. 오른쪽 위에 예약 발송이 켜져 있는지(FCM 설정과 `DAILY_PUSH_ENABLED`)를 적는다 |
+| 재방문(출석) | 오늘 출석한 회원 수, 최근 7일 출석 수 합을 7로 나눈 일평균, 최근 30일 7일 연속 보상 수(`attendance.reward_credits > 0` 인 행). 출석은 회원만 하고, 정리 작업이 40일(`ATTENDANCE_RETENTION_MS`)보다 오래된 출석 행을 지운다. 화면 설명의 보관 일수는 응답의 `retentionDays` 로 적는다 |
+| 외부 도구 연결 상태 | GA4(`VITE_GA4_MEASUREMENT_ID`), 메타 픽셀(`VITE_META_PIXEL_ID`), 카카오 픽셀(`VITE_KAKAO_PIXEL_ID`), 카카오톡 공유(`VITE_KAKAO_JS_KEY`)는 지금 열린 웹 빌드에 값이 있는지만 보고 켜짐·꺼짐으로 보인다. 키 값은 화면·응답·로그에 내지 않는다. 웹 광고는 `GET /config` 의 `ads.enabled` 다. 꺼진 도구가 있으면 [ADS_ANALYTICS.md](../ADS_ANALYTICS.md)를 보라는 안내를 단다 |
+
 ## 관련 파일
 
 | 구분 | 경로 |
@@ -87,12 +101,14 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 | 결과 이미지 카드 | `apps/web/src/lib/shareCard.ts`(카드 글·줄바꿈), `apps/web/src/lib/shareCardCanvas.ts`(그리기), `apps/web/src/lib/shareImage.ts`(파일 공유·내려받기·`publicUrl`) |
 | 서버 광고 스위치 | `apps/api/src/modules/config/routes.ts`(`ads`), `apps/api/src/config/env.ts`(`ADS_ENABLED`, `ADS_PROVIDER`) |
 | 광고 보상 | `apps/api/src/modules/rewards/routes.ts`, `apps/api/src/modules/rewards/service.ts`(`handleAdmobSsv`, `todayCount`), `apps/api/src/modules/commerce/service.ts`(`grantDailyCapped`) |
+| 관리자 마케팅 화면 | `apps/api/src/modules/adminMarketing/`(`GET /admin/marketing`), 계약 `packages/shared/src/adminMarketing.ts`, 화면 `apps/web/src/pages/admin/MarketingPage.tsx`, 테스트 `apps/api/test/admin-marketing.test.ts`·`apps/web/src/pages/admin/__tests__/MarketingPage.test.tsx` |
 | 테스트 | `apps/web/src/lib/__tests__/marketing.test.ts`, `apps/web/src/lib/__tests__/shareCard.test.tsx`(카드 글·줄바꿈·공유 시트 흐름), `apps/web/src/native/__tests__/native.test.ts`('보상형 광고'), `apps/api/test/rewards.test.ts`, `apps/api/test/idempotency.test.ts`('질문권 한도가 있는 무상 지급') |
 
 ## API / 데이터 모델
 
 - `GET /config` 의 `ads: { enabled, provider }`, `GET /rewards/admob-ssv`(Google 호출, 인증 없음, IP 요청 수 제한에서 뺀다), `GET /rewards/status`(로그인 필요). 형식은 [API.md 보상형 광고 절](../API.md)을 본다.
 - 광고 보상 기록은 `webhook_events` 의 `admob:<transaction_id>` 행(payload 는 광고 단위·보상량·시각뿐이고 사용자 ID 는 두지 않는다, 30일 뒤 정리)과 `credit_ledger` 의 `reason='bonus'`, `memo='광고 보상'` 행이다. 하루 한도는 이 원장 행 수로 센다. 출석 보상(`memo='출석 보상'`, [attendance.md](attendance.md))은 memo 가 달라 이 한도에 들어가지 않는다.
+- 관리자 마케팅 집계 `GET /admin/marketing`(`AdminMarketingDto`)은 [API.md](../API.md) 「커머스」의 관리자 줄에 있다. 스키마 변경 없이 기존 표(`users`·`orders`·`push_tokens`·`compat_invites`·`attendance`·`ops_counters`)를 집계한다.
 - 키 목록과 위치(서버 vars·웹 빌드·앱 빌드 `.env.app`)는 [ENV_KEYS.md §7](../ENV_KEYS.md)에 있다.
 
 ## 비즈니스 규칙 & 엣지케이스

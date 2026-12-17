@@ -1413,5 +1413,7 @@ export * from './adminCredits.js';
 export * from './adminOps.js';
 // 관리자 콘텐츠 점검(GET /admin/content)
 export * from './adminContent.js';
+// 관리자 마케팅 집계(GET /admin/marketing)
+export * from './adminMarketing.js';
 // 관리자 상담(GET /admin/counseling)·페르소나(/admin/personas), 공개 상담사 목록(GET /chat/counselors)
 export * from './adminCounseling.js';

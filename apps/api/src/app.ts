@@ -40,6 +40,7 @@ import { adminContentRoutes } from './modules/adminContent/routes.js';
 import { opsRoutes } from './modules/ops/routes.js';
 import { supportRoutes } from './modules/support/routes.js';
 import { adminOpsRoutes } from './modules/adminOps/routes.js';
+import { adminMarketingRoutes } from './modules/adminMarketing/routes.js';
 import { adminCounselingRoutes } from './modules/adminCounseling/routes.js';
 import { adminPersonasRoutes } from './modules/adminPersonas/routes.js';
 
@@ -198,6 +199,7 @@ export function buildApp(opts: { config: AppConfig; db: Db; deps?: ServiceDeps; 
   api.route('/', adminCreditsRoutes(kit));
   api.route('/', adminContentRoutes(kit));
   api.route('/', adminOpsRoutes(kit));
+  api.route('/', adminMarketingRoutes(kit));
   api.route('/', adminCounselingRoutes(kit));
   api.route('/', adminPersonasRoutes(kit));
   api.route('/', supportRoutes(kit));

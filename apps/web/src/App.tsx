@@ -30,6 +30,7 @@ const AdminCounselingPage = lazyPage(() => import('./pages/admin/CounselingPage'
 const AdminPersonasPage = lazyPage(() => import('./pages/admin/PersonasPage'), 'AdminPersonasPage');
 const AdminCreditsPage = lazyPage(() => import('./pages/admin/CreditsPage'), 'AdminCreditsPage');
 const AdminOpsPage = lazyPage(() => import('./pages/admin/OpsPage'), 'AdminOpsPage');
+const AdminMarketingPage = lazyPage(() => import('./pages/admin/MarketingPage'), 'AdminMarketingPage');
 const AdminContentPage = lazyPage(() => import('./pages/admin/ContentPage'), 'AdminContentPage');
 const SupportPage = lazyPage(() => import('./pages/SupportPage'), 'SupportPage');
 const SupportWritePage = lazyPage(() => import('./pages/SupportPage'), 'SupportWritePage');
@@ -175,6 +176,7 @@ export const routes = [
           { path: 'counseling', element: <AdminCounselingPage /> },
           { path: 'personas', element: <AdminPersonasPage /> },
           { path: 'credits', element: <AdminCreditsPage /> },
+          { path: 'marketing', element: <AdminMarketingPage /> },
           { path: 'ops', element: <AdminOpsPage /> },
           { path: 'content', element: <AdminContentPage /> },
         ],
