@@ -9,7 +9,7 @@
 | 서 | 타로 | 타로 카드를 든 긴 머리 여성 | `apps/web/src/assets/cards/counselor-seo.webp` |
 | 몽(夢, 꿈) | 꿈해몽, 물어보기(감성형) | 짧은 머리 남성 | `apps/web/src/assets/cards/counselor-mong.webp` |
 | 재(財, 재물) | 물어보기(팩폭형) | 초콜릿빛 갈색 머리, 와인색 저고리(아직 없음) | `apps/web/src/assets/cards/counselor-jae.webp` |
-| 도(道, 길) | 물어보기(분석형) | 은회색 머리, 금테 안경, 청록 저고리(아직 없음) | `apps/web/src/assets/cards/counselor-do.webp` |
+| 도(道, 길) | 물어보기(분석형) | 은회색 머리, 금테 안경, 청록 저고리 | `apps/web/src/assets/cards/counselor-do.webp` |
 
 ## 파일 규칙
 
@@ -34,7 +34,7 @@
 | 서 | 3 | 0.54 | 0.245 |
 | 몽 | 2 | 0.46 | 0.28 |
 | 재 | 2(임시) | 0.5(임시) | 0.3(임시) |
-| 도 | 2(임시) | 0.5(임시) | 0.3(임시) |
+| 도 | 1.8 | 0.63 | 0.4 |
 
 값을 바꾼 뒤에는 모바일(390px) 화면에서 물어보기 목록·대화방, 타로·궁합·꿈해몽 머리말을 찍어 얼굴이 원 안에 들어오는지 본다.
 

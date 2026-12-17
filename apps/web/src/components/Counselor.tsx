@@ -22,9 +22,9 @@ const FACE: Record<CounselorKey, { scale: number; x: number; y: number }> = {
   yeon: { scale: 2.2, x: 0.45, y: 0.31 },
   seo: { scale: 3, x: 0.54, y: 0.245 },
   mong: { scale: 2, x: 0.46, y: 0.28 },
-  // 재·도는 아직 그림이 없어 달 아이콘으로 나온다. 아래 값은 임시이며, 그림(counselor-jae.webp·counselor-do.webp)이 들어오면 얼굴 자리에 맞춘다(docs/COUNSELOR_ART.md)
+  // 재는 아직 그림이 없어 달 아이콘으로 나온다. 아래 값은 임시이며, 그림(counselor-jae.webp)이 들어오면 얼굴 자리에 맞춘다(docs/COUNSELOR_ART.md)
   jae: { scale: 2, x: 0.5, y: 0.3 },
-  do: { scale: 2, x: 0.5, y: 0.3 },
+  do: { scale: 1.8, x: 0.63, y: 0.4 },
 };
 
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;

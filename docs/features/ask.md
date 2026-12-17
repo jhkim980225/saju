@@ -157,7 +157,7 @@
 | 연(緣, 인연) | (물어보기에는 없음, 2026-12-16 에 뺌) | 리포트와 같은 설명체 | | 궁합(`/compatibility`) 두 사람 고르기 카드 위 — [compatibility.md](compatibility.md) |
 | 서 | (물어보기에는 없음) | 리포트와 같은 설명체 | | 타로 홈(`/tarot`) 소개 아래, 결과의 AI 이야기 머리 — [tarot.md](tarot.md) |
 
-이름의 뜻(재물 재·길 도)과 그림 소품(재의 엽전·도의 책)은 분야를 나누던 때에 정했지만 바꾸지 않았다(그림을 이 프롬프트로 이미 뽑는 중이다, [../COUNSELOR_ART.md](../COUNSELOR_ART.md)).
+이름의 뜻(재물 재·길 도)과 그림 소품(재의 엽전, 도의 안경과 구름무늬)은 분야를 나누던 때에 정했지만 바꾸지 않았다(그림을 이 프롬프트로 이미 뽑는 중이다, [../COUNSELOR_ART.md](../COUNSELOR_ART.md)).
 
 ### 페르소나 하네스
 
@@ -201,7 +201,7 @@
 
 ### 화면 파일
 
-- `apps/web/src/pages/AskPage.tsx`(목록 `AskPage`, 대화방 `AskRoomPage`), `components/AskChat.tsx`, `components/Counselor.tsx`(`CounselorAvatar`·`CounselorIntro`·`FortuneCounselorCard`·`fortuneCardBody`, 얼굴 자리 `FACE`), `components/FortuneDraw.tsx`(`DrawCounselorLinks`), `pages/AskPage.tsx`(`suggestionList`), `lib/askChat.ts`(`topCategory`, `counselorVars`, `counselorPath`). 그림은 `productCards.ts` 의 `COUNSELOR_IMAGES`(재·도는 그림이 없어 달 아이콘), 문구는 `ko.json` 의 `counselors.<키>`, `ask.list.*`, `ask.room.*`, `ask.greeting.<상담사>.*`, `ask.counselorQuestions.<상담사>.*`, `ask.fromToday.*`, `ask.fortuneCard.*`.
+- `apps/web/src/pages/AskPage.tsx`(목록 `AskPage`, 대화방 `AskRoomPage`), `components/AskChat.tsx`, `components/Counselor.tsx`(`CounselorAvatar`·`CounselorIntro`·`FortuneCounselorCard`·`fortuneCardBody`, 얼굴 자리 `FACE`), `components/FortuneDraw.tsx`(`DrawCounselorLinks`), `pages/AskPage.tsx`(`suggestionList`), `lib/askChat.ts`(`topCategory`, `counselorVars`, `counselorPath`). 그림은 `productCards.ts` 의 `COUNSELOR_IMAGES`(재는 그림이 없어 달 아이콘), 문구는 `ko.json` 의 `counselors.<키>`, `ask.list.*`, `ask.room.*`, `ask.greeting.<상담사>.*`, `ask.counselorQuestions.<상담사>.*`, `ask.fromToday.*`, `ask.fortuneCard.*`.
 - 캐시 키는 `qk.chat(profileId, counselor)` 와 `qk.chatRooms(profileId)` 로 나눠 방끼리 섞이지 않는다. 화면도 메시지를 상담사로 한 번 더 거른다.
 - 대화방 주소(`/ask/`)는 색인하지 않는다(`NOINDEX_PREFIXES`, [seo.md](seo.md)). 목록 `/ask` 는 색인한다.
 - 그림 파일 규칙: [../COUNSELOR_ART.md](../COUNSELOR_ART.md).
