@@ -1,15 +1,15 @@
 # 광고·분석·공유 연동 가이드 (ADS_ANALYTICS)
 
 - 작성: 마케팅·광고팀
-- 기준일: 2026-10-12 작성, 2026-12-14 코드 대조
-- 현재 운영 상태(2026-12-14): **카카오톡 공유만 켜져 있습니다**(`VITE_KAKAO_JS_KEY`, 2026-12-09). GA4·Meta 픽셀·카카오 픽셀 키와 AdSense·애드핏 키는 없고, 서버 `ADS_ENABLED` 도 넣지 않아 웹 광고는 꺼져 있습니다. 앱(AdMob)은 앱 출시 보류로 쓰지 않습니다.
+- 기준일: 2026-10-12 작성, 2026-12-14 코드 대조, 2026-12-19 Cloudflare Web Analytics 추가
+- 현재 운영 상태(2026-12-14): **카카오톡 공유만 켜져 있습니다**(`VITE_KAKAO_JS_KEY`, 2026-12-09). GA4·Cloudflare Web Analytics·Meta 픽셀·카카오 픽셀 키와 AdSense·애드핏 키는 없고(GA4 와 Cloudflare Web Analytics 는 2026-12-19 에 운영자가 켜기로 함), 서버 `ADS_ENABLED` 도 넣지 않아 웹 광고는 꺼져 있습니다. 앱(AdMob)은 앱 출시 보류로 쓰지 않습니다.
 - 관련 문서: [`research/03-pricing-payments-ads.md`](research/03-pricing-payments-ads.md) §3 광고 모델, §5.7 광고 슬롯 위치, [`ENV_KEYS.md`](ENV_KEYS.md)
 - 원칙: **키가 없으면 아무 것도 렌더링·로드·전송하지 않습니다.** 키만 넣으면 동작합니다. 외부 SDK 는 npm 의존성 없이 공식 CDN `<script>` 를 런타임에 한 번만 동적 로드하고, 로드에 실패하면(광고 차단기 등) 조용히 무시합니다.
 
 | 구분 | 코드 |
 |---|---|
 | 광고 슬롯 (AdSense / 카카오 애드핏) | `apps/web/src/components/AdSlot.tsx` |
-| 분석·전환 추적 (GA4 / Meta Pixel / Kakao Pixel), 공용 스크립트 로더 `loadScript` | `apps/web/src/lib/analytics.ts` |
+| 분석·전환 추적 (GA4 / Meta Pixel / Kakao Pixel), 쿠키 없는 방문 통계(Cloudflare Web Analytics), 공용 스크립트 로더 `loadScript` | `apps/web/src/lib/analytics.ts` |
 | 공유 (카카오톡 / 시스템 공유 / 링크 복사) | `apps/web/src/lib/share.ts` |
 | 공유 바텀시트 UI | `apps/web/src/components/ShareSheet.tsx` |
 | 테스트 | `apps/web/src/lib/__tests__/marketing.test.ts` |
@@ -99,6 +99,15 @@
 2. 데이터 스트림 → **향상된 측정 → 페이지 조회수 → 고급 설정**에서 "브라우저 방문 기록 이벤트 기반 페이지 변경"을 **끕니다**. 코드가 라우트마다 `page_view` 를 수동으로 보내므로, 켜 두면 중복 집계됩니다.
 3. 관리 → 이벤트에서 `purchase`, `sign_up`, `begin_checkout` 을 **주요 이벤트(전환)**로 표시합니다.
 4. 데이터 보관 기간(기본 2개월 → 14개월)을 정하고, 개인정보 처리방침의 보유 기간과 맞춥니다.
+
+### 2.3.1 Cloudflare Web Analytics — `VITE_CF_BEACON_TOKEN`
+
+쿠키 없이 방문 수, 많이 본 페이지, 들어온 경로(referrer), 나라, 기기를 세는 무료 방문 통계입니다. 이벤트(결제·가입)는 받지 않으므로 전환은 GA4 로 봅니다.
+
+1. Cloudflare 대시보드 → **Analytics & Logs → Web Analytics → Add a site** → 호스트 이름에 `daldalsaju.com` 을 넣습니다.
+2. 자동 설치(automatic setup)를 고르는 화면이 나오면 **끄고 JS 스니펫 방식**을 고릅니다. 코드가 비콘을 직접 넣으므로, 자동 설치를 같이 켜면 두 번 셀 수 있습니다.
+3. 스니펫의 `data-cf-beacon='{"token": "…"}'` 에 있는 토큰 값만 `VITE_CF_BEACON_TOKEN` 에 넣고 다시 배포합니다. 공개 값이라 웹 번들에 그대로 들어갑니다.
+4. 코드는 `spa: true` 로 넣어 화면 이동도 방문 페이지로 셉니다. 결과는 같은 메뉴에서 봅니다(반영까지 몇 분 걸림).
 
 ### 2.4 Meta Pixel — `VITE_META_PIXEL_ID`
 

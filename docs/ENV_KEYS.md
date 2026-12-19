@@ -115,7 +115,8 @@
 | `VITE_PUBLIC_WEB_URL`, `VITE_DEEPLINK_HOSTS`, `VITE_APP_URL_SCHEME` | web(`.env.app`) | 앱 소셜 로그인 콜백·딥링크 기준 웹 도메인 | — |
 | `ADMOB_REWARDED_AD_UNITS` | api·vars | **우리 앱의** 보상형 광고 단위 ID 허용 목록(콤마 구분). 운영에서 비어 있으면 SSV 지급 거부(타 앱 광고 단위로 보상 탈취 방지) | AdMob 콘솔 > 광고 단위 |
 | `REWARDED_AD_CREDITS`, `REWARDED_AD_DAILY_LIMIT` | api·vars | 보상형 광고 1회당 무상 질문권(기본 1) / 하루 한도(기본 3). AdMob 콘솔의 "서버 측 확인 URL"에 `{API}/api/v1/rewards/admob-ssv` 등록 | — (Google 공개키로 서명 검증, 별도 키 불필요) |
-| `VITE_GA4_MEASUREMENT_ID` | web | 방문·전환 분석 | Google Analytics 4 |
+| `VITE_GA4_MEASUREMENT_ID` | web | 방문·유입 경로·전환 분석 | Google Analytics 4 |
+| `VITE_CF_BEACON_TOKEN` | web | 쿠키 없는 방문 통계 | Cloudflare Web Analytics |
 | `VITE_META_PIXEL_ID` | web | 메타 광고 전환 | Meta 이벤트 관리자 |
 | `VITE_KAKAO_PIXEL_ID` | web | 카카오 광고 전환 | 카카오모먼트 |
 | `VITE_KAKAO_JS_KEY` | web | 카카오톡 공유 | 카카오 디벨로퍼스 > 앱 > 플랫폼 키 > JavaScript 키 (+ 그 키의 JavaScript SDK 도메인 등록). CSP `form-action` 에 `https://*.kakao.com` 이 있어야 공유 창이 열린다(`public/_headers`) |

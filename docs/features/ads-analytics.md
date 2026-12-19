@@ -16,7 +16,8 @@
 | 웹 광고(AdSense·카카오 애드핏) | 키 없어 꺼짐(`ADS_ENABLED` 꺼짐, 웹 빌드에 광고 키 없음) |
 | 앱 보상형 광고(AdMob) | 앱 전용 |
 | 앱 배너·전면 광고 | 미구현(알려진 이슈 5) |
-| GA4·메타 픽셀·카카오 픽셀 | 키 없어 꺼짐(웹 빌드 `apps/web/.env` 에 분석 키가 없음) |
+| GA4·메타 픽셀·카카오 픽셀 | 키 없어 꺼짐(웹 빌드 `apps/web/.env` 에 분석 키가 없음). GA4 는 2026-12-19 에 켜기로 함 |
+| Cloudflare Web Analytics | 2026-12-19 코드 추가. 토큰(`VITE_CF_BEACON_TOKEN`)을 넣으면 켜짐. 쿠키 없이 방문 수·페이지·유입 경로만 센다([ADS_ANALYTICS.md §2.3.1](../ADS_ANALYTICS.md)) |
 | 링크 복사·시스템 공유 | 운영 중 |
 | 결과 이미지 저장·공유(사주·궁합) | 웹 운영 중. 앱은 웹뷰가 파일 공유를 지원할 때만(Android 는 숨김) |
 | 카카오톡 공유 | 켜짐(2026-12-09, 카카오 앱 '달달사주' ID 1685745 의 JavaScript 키, SDK 도메인 daldalsaju.com·www·localhost:5173). 키는 gitignore 된 `apps/web/.env` 에 있다 |
@@ -83,11 +84,11 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 |---|---|
 | 요약 | 최근 7일·그 앞 7일·최근 30일 신규 회원(`registered_at` 이 기간 안, 게스트에서 바뀐 회원 포함, 나중에 탈퇴한 회원도 센다. 관리자 통계의 가입 수와 같은 기준), 마케팅 수신 동의(`marketing_consent`, 탈퇴·게스트 제외)와 지금 회원 대비 비율, 푸시를 받는 회원(`push_enabled` 이고 `push_tokens` 가 하나 이상, 탈퇴·게스트 제외. 오늘의 운세 푸시는 게스트에게도 가므로 게스트 포함 수를 아래에 함께 적는다), 첫 결제 전환(최근 30일 신규 회원 가운데 `paid_at` 이 있는 주문이 하나 이상인 회원 수와 비율, 나중에 환불한 주문 포함) |
 | 가입 경로 | 최근 30일 신규 회원을 `users.provider` 별로 센다. 이메일·카카오·네이버·구글·애플은 0 이어도 보이고, 다른 값이 있으면 뒤에 붙는다. 게스트에서 회원이 된 계정은 그때 고른 방법으로 센다 |
-| 일별 추이(최근 14일, 최신이 위) | 새 게스트: 그날 `created_at` 인 계정 가운데 게스트로 만들어진 행. `provider='guest'` 만 세면 나중에 회원이 된 게스트가 빠지므로, `registered_at` 이 없거나(지금 게스트, 로그인으로 합쳐진 게스트) `registered_at` 이 `created_at` 보다 10초(`GUEST_CONVERT_GAP_MS`) 넘게 늦은 행(게스트로 시작해 회원이 된 계정)을 센다. 바로 가입한 계정은 두 값이 1초 안쪽으로 같다. 게스트는 기기마다 하나라 방문 수가 아니라는 설명을 화면에 단다(방문 수는 GA4). 신규 회원은 그날 `registered_at`, 첫 결제 회원은 회원마다 가장 이른 `paid_at`(환불된 주문 포함)이 그날인 수, 궁합 초대 만듦·초대 연결은 `compat_invites` 의 `created_at`·`connected_at` |
+| 일별 추이(최근 14일, 최신이 위) | 새 게스트: 그날 `created_at` 인 계정 가운데 게스트로 만들어진 행. `provider='guest'` 만 세면 나중에 회원이 된 게스트가 빠지므로, `registered_at` 이 없거나(지금 게스트, 로그인으로 합쳐진 게스트) `registered_at` 이 `created_at` 보다 10초(`GUEST_CONVERT_GAP_MS`) 넘게 늦은 행(게스트로 시작해 회원이 된 계정)을 센다. 바로 가입한 계정은 두 값이 1초 안쪽으로 같다. 게스트는 기기마다 하나라 방문 수가 아니라는 설명을 화면에 단다(방문 수는 GA4 나 Cloudflare 방문 통계). 신규 회원은 그날 `registered_at`, 첫 결제 회원은 회원마다 가장 이른 `paid_at`(환불된 주문 포함)이 그날인 수, 궁합 초대 만듦·초대 연결은 `compat_invites` 의 `created_at`·`connected_at` |
 | 궁합 초대 링크 | 최근 30일에 만든 초대 수, 그중 연결된 적이 있는 초대(`connected_at` 있음, 받은 사람이 공유를 그만둬도 남는다)와 연결률, 공유를 그만둔 초대(`revoked`), 연결되지 않은 채 기간이 지난 대기 초대(`pending` 이고 `expires_at` 이 지남) |
 | 오늘의 운세 푸시 | 하루 집계(`ops_counters` 의 `d:<날짜>:push.users`·`push.sent`·`push.failed`·`push.removed`·`push.skipped`, `ops.pushResult` 가 올린다)를 최근 7일 표로. 0 인 값은 남기지 않으므로 발송이 꺼져 있었거나 대상이 없던 날은 '기록 없음'이다. 하루 집계는 40일 보관이라 7일은 늘 남는다. 오른쪽 위에 예약 발송이 켜져 있는지(FCM 설정과 `DAILY_PUSH_ENABLED`)를 적는다 |
 | 재방문(출석) | 오늘 출석한 회원 수, 최근 7일 출석 수 합을 7로 나눈 일평균, 최근 30일 7일 연속 보상 수(`attendance.reward_credits > 0` 인 행). 출석은 회원만 하고, 정리 작업이 40일(`ATTENDANCE_RETENTION_MS`)보다 오래된 출석 행을 지운다. 화면 설명의 보관 일수는 응답의 `retentionDays` 로 적는다 |
-| 외부 도구 연결 상태 | GA4(`VITE_GA4_MEASUREMENT_ID`), 메타 픽셀(`VITE_META_PIXEL_ID`), 카카오 픽셀(`VITE_KAKAO_PIXEL_ID`), 카카오톡 공유(`VITE_KAKAO_JS_KEY`)는 지금 열린 웹 빌드에 값이 있는지만 보고 켜짐·꺼짐으로 보인다. 키 값은 화면·응답·로그에 내지 않는다. 웹 광고는 `GET /config` 의 `ads.enabled` 다. 꺼진 도구가 있으면 [ADS_ANALYTICS.md](../ADS_ANALYTICS.md)를 보라는 안내를 단다 |
+| 외부 도구 연결 상태 | GA4(`VITE_GA4_MEASUREMENT_ID`), 메타 픽셀(`VITE_META_PIXEL_ID`), 카카오 픽셀(`VITE_KAKAO_PIXEL_ID`), 카카오톡 공유(`VITE_KAKAO_JS_KEY`), Cloudflare 방문 통계(`VITE_CF_BEACON_TOKEN`)는 지금 열린 웹 빌드에 값이 있는지만 보고 켜짐·꺼짐으로 보인다. 키 값은 화면·응답·로그에 내지 않는다. 웹 광고는 `GET /config` 의 `ads.enabled` 다. 꺼진 도구가 있으면 [ADS_ANALYTICS.md](../ADS_ANALYTICS.md)를 보라는 안내를 단다 |
 
 ## 관련 파일
 
@@ -129,6 +130,7 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 
 - **개인정보 필터**: 속성 이름이 `email`·`birth*`·`dob`·`phone*`·`name`·`nickname`·`address`·`gender`·`year`·`month`·`day`·`hour`·`minute`·`password`·`token` 등이면 버리고, 이메일이나 날짜(`YYYY-MM-DD`, `YYYYMMDD`)처럼 보이는 값도 버린다.
 - **주소 정리**: `page_location` 에는 `utm_*`·`gclid`·`gbraid`·`wbraid`·`fbclid` 만 남기고 나머지 쿼리(OAuth `code`, 결제 키 등)와 해시를 지운다.
+- **Cloudflare 방문 통계**: `initAnalytics` 가 토큰이 있으면 `static.cloudflareinsights.com/beacon.min.js` 를 `data-cf-beacon`(`{ token, spa: true }`)과 함께 한 번 넣는다. `track` 이벤트는 보내지 않는다. 개발 모드에서는 넣지 않고, 토스 빌드는 `toss/replace/analytics.ts` 가 대신하므로 들어가지 않는다. 처리방침 7번(행태정보)에 쿠키 없는 방문 통계로 적었다(2026-12-19 개정).
 - **중복 집계 방지**: SPA 라서 GA4 자동 `page_view` 를 끄고(`send_page_view: false`) 라우트마다 직접 보낸다. 메타 픽셀은 history 자동 PageView 를 끄고(`disablePushState`), 자동 수집(`autoConfig`)도 끈다. GA4 콘솔의 "방문 기록 기반 페이지 변경"도 꺼야 한다([ADS_ANALYTICS.md §2.3](../ADS_ANALYTICS.md)).
 - **금액**: `price`·`value` 는 원 단위 정수, 통화는 항상 `KRW` 다. `purchase` 는 메타 `eventID` 와 GA4 `transaction_id` 를 주문 ID 로 맞춘다.
 - **결제 전환 한 번만**: 같은 주문 ID 의 `purchase` 는 이 기기에서 한 번만 보낸다(최근 50개를 `yd.analytics.purchases` 에 둔다). 결제 확인 화면을 다시 열어도, 주문 ID 로 거르지 못하는 카카오 픽셀에도 겹치지 않는다.

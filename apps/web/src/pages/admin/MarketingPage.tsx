@@ -43,7 +43,8 @@ function Tools() {
   const env = import.meta.env;
   const ads = config.data?.ads;
   const tools: { label: string; on: boolean; note: string }[] = [
-    { label: 'GA4', on: hasKey(env.VITE_GA4_MEASUREMENT_ID), note: '방문·전환 분석' },
+    { label: 'GA4', on: hasKey(env.VITE_GA4_MEASUREMENT_ID), note: '방문·유입 경로·전환 분석' },
+    { label: 'Cloudflare 방문 통계', on: hasKey(env.VITE_CF_BEACON_TOKEN), note: '쿠키 없는 방문 수(Cloudflare 대시보드)' },
     { label: '메타 픽셀', on: hasKey(env.VITE_META_PIXEL_ID), note: '메타 광고 전환' },
     { label: '카카오 픽셀', on: hasKey(env.VITE_KAKAO_PIXEL_ID), note: '카카오 광고 전환' },
     { label: '카카오톡 공유', on: hasKey(env.VITE_KAKAO_JS_KEY), note: '공유 시트의 카카오톡 버튼' },
@@ -113,7 +114,7 @@ function Marketing({ data }: { data: AdminMarketingDto }) {
         <Head
           title="일별 추이"
           right="최근 14일 · 최신이 위"
-          desc="새 게스트는 그날 게스트로 만들어진 계정 수예요. 나중에 회원이 되었거나 로그인으로 합쳐진 게스트도 세요. 게스트는 기기마다 하나라 같은 기기로 다시 오면 세지 않고, 저장소를 지운 기기는 다시 세므로 정확한 방문 수가 아니에요. 방문 수는 GA4 에서 봐요."
+          desc="새 게스트는 그날 게스트로 만들어진 계정 수예요. 나중에 회원이 되었거나 로그인으로 합쳐진 게스트도 세요. 게스트는 기기마다 하나라 같은 기기로 다시 오면 세지 않고, 저장소를 지운 기기는 다시 세므로 정확한 방문 수가 아니에요. 방문 수는 GA4 나 Cloudflare 방문 통계에서 봐요."
         />
         <Table
           head={['날짜', '새 게스트', '신규 회원', '첫 결제 회원', '궁합 초대 만듦', '초대 연결']}

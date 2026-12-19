@@ -53,6 +53,12 @@ describe('처리방침', () => {
     expect(history.indexOf('2026-12-13 문의하기로 받는 항목')).toBeLessThan(history.indexOf('2026-12-14'));
   });
 
+  it('쿠키 없는 방문 통계(Cloudflare Web Analytics)와 2026-12-19 개정 이력을 적는다', () => {
+    const body = text(webPrivacy(EMPTY).body);
+    expect(body).toContain('Cloudflare, Inc.(Cloudflare Web Analytics)가 쿠키 없이 방문 페이지, 들어온 경로, 브라우저 정보를 모으며');
+    expect(body).toContain('2026-12-19 쿠키 없는 방문 통계(Cloudflare Web Analytics) 추가');
+  });
+
   it('약관·처리방침 변경은 화면 위쪽 공지로 알린다고 적는다', () => {
     expect(text(webTerms(EMPTY).body)).toContain('서비스 화면 위쪽의 공지로 알립니다');
     expect(text(webPrivacy(EMPTY).body)).toContain('서비스 화면 위쪽의 공지로 알립니다');

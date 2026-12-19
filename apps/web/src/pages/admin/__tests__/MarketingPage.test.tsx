@@ -94,6 +94,7 @@ describe('AdminMarketingPage', () => {
     vi.stubEnv('VITE_META_PIXEL_ID', '');
     vi.stubEnv('VITE_KAKAO_PIXEL_ID', '');
     vi.stubEnv('VITE_KAKAO_JS_KEY', '');
+    vi.stubEnv('VITE_CF_BEACON_TOKEN', 'cf-secret-token');
     mocks.adminMarketing.mockResolvedValue(data);
     mocks.config.mockResolvedValue({ ads: { enabled: false, provider: 'none' } });
     const { container } = renderPage();
@@ -103,9 +104,11 @@ describe('AdminMarketingPage', () => {
     expect(state('메타 픽셀')).toBe('꺼짐');
     expect(state('카카오 픽셀')).toBe('꺼짐');
     expect(state('카카오톡 공유')).toBe('꺼짐');
+    expect(state('Cloudflare 방문 통계')).toBe('켜짐');
     expect(state('웹 광고')).toBe('꺼짐');
     expect(tools.getByText(/docs\/ADS_ANALYTICS\.md/)).toBeTruthy();
     expect(container.textContent).not.toContain('G-SECRETVALUE1');
+    expect(container.textContent).not.toContain('cf-secret-token');
   });
 
   it('불러오지 못하면 다시 시도 안내를 보인다', async () => {

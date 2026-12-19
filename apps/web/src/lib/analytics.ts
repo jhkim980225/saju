@@ -1,7 +1,8 @@
 /**
- * 분석/전환 추적 — GA4(gtag.js) · Meta Pixel · Kakao Pixel.
+ * 분석/전환 추적 — GA4(gtag.js) · Meta Pixel · Kakao Pixel · Cloudflare Web Analytics.
  *
- * - 키(VITE_GA4_MEASUREMENT_ID / VITE_META_PIXEL_ID / VITE_KAKAO_PIXEL_ID)가 없는 매체는 스크립트를 로드하지 않고 아무 것도 보내지 않는다.
+ * - 키(VITE_GA4_MEASUREMENT_ID / VITE_META_PIXEL_ID / VITE_KAKAO_PIXEL_ID / VITE_CF_BEACON_TOKEN)가 없는 매체는 스크립트를 로드하지 않고 아무 것도 보내지 않는다.
+ * - Cloudflare Web Analytics 는 쿠키 없이 방문 페이지·유입 경로만 세는 방문 통계다. 이벤트는 보내지 않고, SPA 화면 이동은 비콘이 스스로 센다(spa:true).
  * - 개발 모드(import.meta.env.DEV)는 디버그 모드: 스크립트를 로드하지 않고 매체별로 "보낼 내용"을 console.debug 로만 출력한다.
  * - SPA 이므로 GA4 자동 page_view 는 끄고(send_page_view:false) 라우트 변경 때 track('page_view') 로 수동 전송한다(App.tsx RootLayout).
  *   Meta Pixel 의 history 자동 PageView 도 끈다(disablePushState) — 중복 집계 방지.
@@ -115,6 +116,7 @@ const g = () => window as unknown as TrackingGlobals;
 const GTAG_SRC = 'https://www.googletagmanager.com/gtag/js';
 const META_SRC = 'https://connect.facebook.net/en_US/fbevents.js';
 const KAKAO_PIXEL_SRC = 'https://t1.daumcdn.net/kas/static/kp.js';
+const CF_BEACON_SRC = 'https://static.cloudflareinsights.com/beacon.min.js';
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
@@ -123,13 +125,14 @@ function envIds() {
     ga4: str(import.meta.env.VITE_GA4_MEASUREMENT_ID),
     meta: str(import.meta.env.VITE_META_PIXEL_ID),
     kakao: str(import.meta.env.VITE_KAKAO_PIXEL_ID),
+    cf: str(import.meta.env.VITE_CF_BEACON_TOKEN),
   };
 }
 
 const state = {
   initialized: false,
   debug: false,
-  ids: { ga4: '', meta: '', kakao: '' },
+  ids: { ga4: '', meta: '', kakao: '', cf: '' },
   kakaoQueue: [] as KakaoCall[],
   kakaoFailed: false,
 };
@@ -146,10 +149,12 @@ export function initAnalytics(): void {
       ga4: Boolean(ids.ga4),
       meta: Boolean(ids.meta),
       kakao: Boolean(ids.kakao),
+      cf: Boolean(ids.cf),
     });
     return;
   }
 
+  if (ids.cf) initCfBeacon(ids.cf);
   if (ids.ga4) initGa4(ids.ga4);
   if (ids.meta) initMeta(ids.meta);
   if (ids.kakao) initKakao();
@@ -193,6 +198,16 @@ export async function recoverWebPurchase(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Cloudflare Web Analytics 비콘 — 공식 스니펫처럼 data-cf-beacon 에 토큰을 담아 한 번만 넣는다 */
+function initCfBeacon(token: string) {
+  if (document.querySelector(`script[src="${CF_BEACON_SRC}"]`)) return;
+  const s = document.createElement('script');
+  s.defer = true;
+  s.src = CF_BEACON_SRC;
+  s.setAttribute('data-cf-beacon', JSON.stringify({ token, spa: true }));
+  document.head.appendChild(s);
 }
 
 function initGa4(id: string) {

@@ -12,7 +12,7 @@ vi.mock('@/hooks/queries', () => ({ useConfig: () => ({ data: cfg.value }) }));
 const ENV_KEYS = [
   'VITE_GA4_MEASUREMENT_ID',
   'VITE_META_PIXEL_ID',
-  'VITE_KAKAO_PIXEL_ID',
+  'VITE_KAKAO_PIXEL_ID', 'VITE_CF_BEACON_TOKEN',
   'VITE_KAKAO_JS_KEY',
   'VITE_ADSENSE_CLIENT_ID',
   'VITE_ADSENSE_SLOT_RESULT_BOTTOM',
@@ -92,6 +92,19 @@ describe('analytics', () => {
     const config = (w().dataLayer as IArguments[]).map((x) => Array.from(x)).find((x) => x[0] === 'config');
     expect(config?.[1]).toBe('G-TEST123');
     expect(config?.[2]).toMatchObject({ send_page_view: false });
+  });
+
+  it('Cloudflare 방문 통계: 토큰이 있으면 비콘을 SPA 모드로 한 번만 넣고, 이벤트는 보내지 않는다', async () => {
+    vi.stubEnv('VITE_CF_BEACON_TOKEN', 'cf-token-1');
+    const a = await import('../analytics');
+    a.initAnalytics();
+    a.initAnalytics();
+    a.track('purchase', { product: 'report_saju_lifetime', price: 9900 });
+    const beacons = scripts('https://static.cloudflareinsights.com/beacon.min.js');
+    expect(beacons).toHaveLength(1);
+    expect(JSON.parse(beacons[0]!.getAttribute('data-cf-beacon')!)).toEqual({ token: 'cf-token-1', spa: true });
+    expect(w().gtag).toBeUndefined();
+    expect(allScripts()).toBe(1);
   });
 
   it('loadScript 는 같은 src 를 한 번만 삽입한다', async () => {
