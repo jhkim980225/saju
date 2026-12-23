@@ -1,11 +1,11 @@
 # 플러스 구독과 질문권 100회를 빼고 일회성 상품만 판다
 
 - 날짜: 2026-10-15
-- 상태: 채택
+- 상태: 채택 (2026-12-13 부터 `isPremium` 판정은 관리자 계정의 전체 이용에 쓰인다. 아래 「감수한 것」의 "누구도 플러스가 되지 않는다"는 일반 회원에게만 맞다: [2026-12-admin-full-access.md](./2026-12-admin-full-access.md))
 - 관련 커밋:
   - `79c5413` 상품: 플러스 구독·질문권 100회 제외(일회성 판매만)
   - `f70f2ff` 주제별 리포트: 연애·결혼운, 재물·직업운(각 4,900원, 일회성)
-- 관련 문서: [PRD.md](../PRD.md) §2·§3, [FEATURES.md](../FEATURES.md) §22 11번, [PAYMENTS.md](../PAYMENTS.md) §3.1, [features/payments.md](../features/payments.md), [features/reports.md](../features/reports.md), [features/ask.md](../features/ask.md)
+- 관련 문서: [PRD.md](../PRD.md) §2·§3, 옛 [FEATURES.md](../FEATURES.md) §22 11번(2026-11-26 에 [features/](../features) 로 나눠 옮김), [PAYMENTS.md](../PAYMENTS.md) §3.1, [features/payments.md](../features/payments.md), [features/reports.md](../features/reports.md), [features/ask.md](../features/ask.md)
 
 ## 맥락
 
@@ -34,5 +34,5 @@
 - 플러스 판정 코드(`isPremium`, `premiumUntil`)가 화면 곳곳에 남아 있지만 구독 상품이 없어 누구도 플러스가 되지 않는다(옛 FEATURES.md §22 11번, 지금은 각 기능 문서의 "주의사항 / 알려진 이슈"). PRD §3 의 광고 규칙 "프리미엄 사용자 제외"도 해당하는 사용자가 없다.
 
 남은 일:
-- 쓰이지 않는 구독 처리 코드를 지울지 정한다. 지금은 동작에 문제가 없다고 FEATURES.md 가 적는다. TODO: 확인 필요.
+- 쓰이지 않는 구독 처리 코드를 지울지 정한다. 지금은 동작에 문제가 없다고 옛 FEATURES.md 가 적었고, 지금은 [features/payments.md](../features/payments.md) '주의사항 / 알려진 이슈'의 구독 잔재 항목이 같은 내용을 적는다. TODO: 확인 필요.
 - 신년운세는 2027년분만 있어 2027-09-30 까지 2028년 상품과 그로블 결제창을 추가해야 한다(옛 FEATURES.md §22 10번, 지금은 각 기능 문서의 "주의사항 / 알려진 이슈").

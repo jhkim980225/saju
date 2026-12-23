@@ -64,7 +64,7 @@
 - 토스 로그인(보류): `apps/api/src/modules/toss/auth.ts`
 - 웹: `apps/web/src/lib/session.ts`, `apps/web/src/lib/api.ts`(401 재시도·refresh), `apps/web/src/pages/AuthPages.tsx`, `apps/web/src/pages/PasswordPages.tsx`, `apps/web/src/pages/MyPage.tsx`(계정 요약·저장한 사주·내 활동), `apps/web/src/pages/SettingsPage.tsx`(로그인 방법·비밀번호 변경·로그아웃·탈퇴), `apps/web/src/hooks/useLogout.ts`(로그아웃 공용), `apps/web/src/components/HeaderActions.tsx`·`MyDrawer.tsx`(머리말 버튼·마이페이지 패널), `apps/web/src/hooks/usePurchase.ts`
 - 앱: `apps/web/src/native/storage.ts`(세션 보안 저장)
-- 테스트: `apps/api/test/login-throttle.test.ts`, `password.test.ts`, `email-verification.test.ts`, `oauth-push.test.ts`(카카오 요청 범위 파싱·이메일 확인 표시 포함), `kakao-email.test.ts`(카카오 이메일 저장·채우기·충돌·관리자 표시), `account-link.test.ts`, `security.test.ts`, `idempotency.test.ts`, `concurrency.test.ts`(게스트 시작 경쟁 포함), `rate-limit.test.ts`, `apps/web/src/native/__tests__/storage.test.ts`, `apps/web/src/pages/__tests__/AuthPages.test.tsx`(가입 화면 인증 흐름), `apps/web/src/components/__tests__/HeaderActions.test.tsx`·`e2e/header-actions.spec.ts`(패널의 게스트·회원별 내용, 회원탈퇴 연결)
+- 테스트: `apps/api/test/login-throttle.test.ts`, `password.test.ts`, `email-verification.test.ts`, `oauth-push.test.ts`(카카오 요청 범위 파싱·이메일 확인 표시 포함), `kakao-email.test.ts`(카카오 이메일 저장·채우기·충돌·관리자 표시), `account-link.test.ts`, `security.test.ts`, `idempotency.test.ts`, `concurrency.test.ts`(게스트 시작 경쟁 포함), `rate-limit.test.ts`, `mail-binding.test.ts`(Cloudflare Email Service 바인딩 길), `security-hardening.test.ts`, `toss-auth.test.ts`(토스 로그인, 보류), `apps/web/src/native/__tests__/storage.test.ts`, `apps/web/src/pages/__tests__/AuthPages.test.tsx`(가입 화면 인증 흐름), `apps/web/src/components/__tests__/HeaderActions.test.tsx`·`e2e/header-actions.spec.ts`(패널의 게스트·회원별 내용, 회원탈퇴 연결)
 
 ## API / 데이터 모델
 

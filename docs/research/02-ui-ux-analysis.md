@@ -8,7 +8,9 @@
 > **현재 결정과 다른 점**(2026-12-14 덧붙임): 이 문서는 2026-10-12 조사 기록이라 본문은 고치지 않았습니다.
 > - §7 의 "먹과 여백" 방향은 2026-10-16 에 "밤하늘과 달빛" 테마로 바뀌었고, 2026-11-23 부터 기본은 밝은 화면입니다([2026-10-night-sky-theme.md](../decisions/2026-10-night-sky-theme.md)).
 > - PC 에서도 가운데 480px 모바일 틀로 보여 주고 PC 전용 배치는 두지 않습니다([2026-12-mobile-frame.md](../decisions/2026-12-mobile-frame.md)).
-> - 2026-12 부터 첫 화면·상품 카드·AI 상담사(진·연·서·몽)에 웹툰풍 생성 그림을 씁니다. 실사 인물 사진은 쓰지 않고 'AI 상담사'라고 밝힙니다([2026-12-role-ai-counselors.md](../decisions/2026-12-role-ai-counselors.md)).
+> - 2026-12 부터 첫 화면·상품 카드·AI 상담사에 웹툰풍 생성 그림을 씁니다. 실사 인물 사진은 쓰지 않고 'AI 상담사'라고 밝힙니다([2026-12-role-ai-counselors.md](../decisions/2026-12-role-ai-counselors.md)). 상담사는 2026-12-16 부터 여섯(진·재·몽·도·연·서)이고, 물어보기에서 고르는 상담사는 진·재·몽·도 넷입니다([2026-12-persona-counselors.md](../decisions/2026-12-persona-counselors.md)). 그림이 AI 생성물이라는 화면 안내는 2026-12-15 에 뺐습니다([2026-12-remove-ai-image-notice.md](../decisions/2026-12-remove-ai-image-notice.md)).
+> - (2026-12-23 덧붙임) §7.10 입력 폼 상세 사양 등에 적은 '출생지(태어난 곳)' 칸은 2026-12-15 에 없앴고 서울 경도 기준으로 계산합니다([2026-12-remove-birthplace.md](../decisions/2026-12-remove-birthplace.md)). 첫 화면에 펼쳐 두던 입력 폼은 버튼과 팝업으로 바꿨습니다([2026-12-landing-form-popup.md](../decisions/2026-12-landing-form-popup.md)).
+> - (2026-12-23 덧붙임) 상점은 묶음 없이 한 목록에서 하나를 골라 결제 버튼 하나로 결제합니다([2026-12-store-single-list.md](../decisions/2026-12-store-single-list.md)).
 > - 서비스명은 여덟자가 아니라 달달사주입니다([2026-11-rename-daldalsaju.md](../decisions/2026-11-rename-daldalsaju.md)).
 
 ---

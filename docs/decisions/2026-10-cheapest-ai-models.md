@@ -6,7 +6,7 @@
   - `ae6492f` 첫 커밋: `ANTHROPIC_MODEL` 기본 `claude-haiku-5-5`, `ANTHROPIC_MODEL_PREMIUM` 기본 `claude-sonnet-5-5`
   - `bb49fd7` 타로·택일 AI 재시도를 결과당 3회, 10분 간격으로 제한
   - `464c569` 하루 요약에 AI 호출 수와 예상 비용을 넣음
-- 관련 문서: [COSTS.md](../COSTS.md), [ENV_KEYS.md](../ENV_KEYS.md) §3, [FEATURES.md](../FEATURES.md) §0.2, [features/ask.md](../features/ask.md), [features/reports.md](../features/reports.md), [features/dream.md](../features/dream.md), [features/taekil.md](../features/taekil.md), [features/tarot.md](../features/tarot.md)
+- 관련 문서: [COSTS.md](../COSTS.md), [ENV_KEYS.md](../ENV_KEYS.md) §3, 옛 [FEATURES.md](../FEATURES.md) §0.2(2026-11-26 에 [features/](../features) 로 나눠 옮김), [features/ask.md](../features/ask.md), [features/reports.md](../features/reports.md), [features/dream.md](../features/dream.md), [features/taekil.md](../features/taekil.md), [features/tarot.md](../features/tarot.md)
 
 ## 맥락
 

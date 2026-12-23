@@ -7,8 +7,10 @@
 
 > **현재 결정과 다른 점**(2026-12-14 덧붙임): 이 문서는 2026-10-12 조사 기록이라 본문은 고치지 않았습니다. 지금 상품과 가격은 `apps/api/src/modules/commerce/catalog.ts` 가 기준입니다.
 > - §6.4 의 '2027 신년운세 기간 한정 프로모션'처럼 기한을 둔 가격은 쓰지 않습니다. 가격은 고정입니다([2026-11-fixed-prices-no-discount.md](../decisions/2026-11-fixed-prices-no-discount.md)).
-> - S3 의 월운 구독은 하지 않습니다([2026-10-one-time-products-only.md](../decisions/2026-10-one-time-products-only.md)). S9 의 보상 수단으로 적은 쿠폰은 두지 않고, 출석 체크는 7일 연속 방문에 무상 질문권 1회를 줍니다([features/attendance.md](../features/attendance.md)).
+> - S3 의 월운 구독은 하지 않습니다([2026-10-one-time-products-only.md](../decisions/2026-10-one-time-products-only.md)). S9 의 보상 수단으로 적은 쿠폰은 두지 않고, 출석 체크는 7일 연속 방문에 무상 질문권 1회를 주고, 2026-12-15 부터 로그인한 회원만 대상입니다([features/attendance.md](../features/attendance.md), [2026-12-attendance-members-only.md](../decisions/2026-12-attendance-members-only.md)). 회원에게는 매일 저녁 8시에 무상 질문권 1회도 줍니다(무상 2회까지, [2026-12-daily-evening-ticket.md](../decisions/2026-12-daily-evening-ticket.md)).
 > - M9 에 적은 선물 구매는 2026-12-07 에 걷어냈습니다([2026-12-remove-gift.md](../decisions/2026-12-remove-gift.md)).
+> - 경쟁 서비스의 '출생지를 고르면 시간 자동 보정'과 달리 2026-12-15 부터 태어난 곳을 묻지 않고 서울 경도 기준으로 보정합니다([2026-12-remove-birthplace.md](../decisions/2026-12-remove-birthplace.md)).
+> - (2026-12-23 덧붙임) AI 상담은 2026-12-16 부터 말투 유형이 다른 AI 상담사 넷(진·재·몽·도)의 대화방입니다([2026-12-persona-counselors.md](../decisions/2026-12-persona-counselors.md)).
 
 ---
 

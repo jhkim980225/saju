@@ -1,12 +1,12 @@
 # 결과를 먼저 보여 주고 가입은 나중에 받는다
 
 - 날짜: 2026-10-15 (첫 커밋에 이미 들어 있는 결정이다. 결정을 내린 날은 TODO: 확인 필요)
-- 상태: 채택
+- 상태: 채택 (원칙은 그대로다. 2026-12 에 회원에게만 주는 것이 생겼다. 출석 체크와 출석 보상은 회원 전용이고([2026-12-attendance-members-only.md](./2026-12-attendance-members-only.md)), 매일 저녁 질문권도 회원만 받으며([2026-12-daily-evening-ticket.md](./2026-12-daily-evening-ticket.md)), 로그인한 회원은 기기에 남은 입력값 대신 저장한 사주만 쓴다([2026-12-member-saved-saju-only.md](./2026-12-member-saved-saju-only.md)). 비회원이 가입 없이 입력·결과 화면까지 가는 흐름은 바뀌지 않았다)
 - 관련 커밋:
   - `ae6492f` 첫 커밋: 게스트 계정, 게스트에서 회원으로 전환, 결제는 회원만
   - `37dca41` 게스트 병합 때 타로 기록과 무상 질문권도 옮기도록 보완
   - `464c569` 게스트 전환과 병합 로그인이 동시에 들어와도 한 번만 처리
-- 관련 문서: [architecture.md](../architecture.md) §3.1, [PRD.md](../PRD.md) §3·§4, [SECURITY_REVIEW.md](../SECURITY_REVIEW.md), [FEATURES.md](../FEATURES.md) §13·§22, [features/auth.md](../features/auth.md), [features/saju.md](../features/saju.md), [features/payments.md](../features/payments.md)
+- 관련 문서: [architecture.md](../architecture.md) §3.1, [PRD.md](../PRD.md) §3·§4, [SECURITY_REVIEW.md](../SECURITY_REVIEW.md), 옛 [FEATURES.md](../FEATURES.md) §13·§22(2026-11-26 에 [features/](../features) 로 나눠 옮김), [features/auth.md](../features/auth.md), [features/saju.md](../features/saju.md), [features/payments.md](../features/payments.md)
 
 ## 맥락
 

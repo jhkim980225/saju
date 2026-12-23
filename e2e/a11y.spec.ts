@@ -8,8 +8,7 @@ import { BIRTH_PARTNER, createProfileViaApi, expect, fullReadingButton, goToResu
 const ROLES = ['img', 'button', 'link', 'radio', 'checkbox', 'switch', 'textbox'] as const;
 
 /**
- * 알려진 제품 버그(docs/QA.md BUG-01) — 결과 화면 "섹션 바로가기"의 오행·용신·신살·십신 칩이 빈 링크로 렌더링된다.
- * 아래 test.fixme 로 따로 추적하고, 화면별 스모크에서는 제외한다. 수정되면 이 목록을 비우고 fixme 를 해제할 것.
+ * 이름 없는 요소 검사에서 빼 둘 알려진 예외. BUG-01(결과 화면 "섹션 바로가기" 칩의 빈 링크)은 고쳐져서 지금은 비어 있다.
  */
 const KNOWN_UNNAMED: string[] = [];
 

@@ -1,7 +1,7 @@
 # 범용 코인 없이 질문권만 두고, 원장을 유상·무상으로 나눠 무상분부터 차감한다
 
 - 날짜: 2026-10-15 (첫 커밋에 이미 들어 있는 결정이다. 근거가 된 리서치의 기준일은 2026-10-12)
-- 상태: 채택
+- 상태: 채택 (아래 「결정」의 무상 지급 목록은 2026-10 기준이다. 그 뒤 출석 보상(7일 연속 방문에 1회, 회원만: [2026-12-attendance-members-only.md](./2026-12-attendance-members-only.md))과 매일 저녁 질문권(회원에게 1회, 무상 2회까지: [2026-12-daily-evening-ticket.md](./2026-12-daily-evening-ticket.md))이 더해졌다. AI 장애 환급은 2026-11-26 부터 차감한 몫 그대로 돌려준다(아래 「감수한 것」). 충전 화폐를 두지 않는 결정은 2026-12-13 에 다시 확인했다: [2026-12-no-credit-currency.md](./2026-12-no-credit-currency.md))
 - 관련 커밋:
   - `ae6492f` 첫 커밋: PRD §3 "범용 코인 없음", `users.credits`·`users.paid_credits`, `credit_ledger`(`source` paid·free, `channel`)
   - `79c5413` 질문권 100회 상품을 빼고 일회성 상품만 판매

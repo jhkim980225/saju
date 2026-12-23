@@ -1,6 +1,6 @@
 # 운영 (알림 · 예약 실행 · 요청 처리 공통 규칙)
 
-> 기준일: 2026-12-15. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §0.3의 요청 수 제한·본문 크기·오류 형식 항목을 대체하고, [DEPLOY.md §4](../DEPLOY.md)의 운영 알림 설명을 코드 기준으로 보충한다. 시크릿 넣는 법, 배포, 백업·복구 명령은 DEPLOY.md 에 있다. 인증·세션 규칙은 [auth.md](auth.md), 결제 멱등성과 관리자 API 는 [payments.md](payments.md)에 있다.
+> 기준일: 2026-12-23. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §0.3의 요청 수 제한·본문 크기·오류 형식 항목을 대체하고, [DEPLOY.md §4](../DEPLOY.md)의 운영 알림 설명을 코드 기준으로 보충한다. 시크릿 넣는 법, 배포, 백업·복구 명령은 DEPLOY.md 에 있다. 인증·세션 규칙은 [auth.md](auth.md), 결제 멱등성과 관리자 API 는 [payments.md](payments.md)에 있다.
 
 ## 목적
 
@@ -15,9 +15,9 @@
 |---|---|
 | 운영 알림·어제 요약 | 운영 중. `OPS_ALERT_WEBHOOK_URL` 시크릿이 운영 Worker 에 들어 있다(2026-11-26 시크릿 이름 목록으로 확인). 없으면 로그(`[ops-alert]`)만 남는다 |
 | 예약 실행(`0 23 * * *`, `*/10 * * * *`) | 운영 중 |
-| 예약 실행(`0 11 * * *`, 매일 저녁 질문권) | 코드 반영(2026-12-15). 배포하면 켜진다 |
-| 예약 실행 기록·운영 상태 화면(`/admin/ops`)·대시보드 '확인할 일' | 코드 반영(2026-12-16). 운영 D1 에 마이그레이션 0017 을 적용한 뒤 배포하면 기록이 쌓이기 시작한다 |
-| 예약 실행 결과 수치(`cron_runs.result`)·웹훅 중복 수신 표시·마감 목록 공유(설계 보드와 맞춤) | 코드 반영(2026-12-17). 운영 D1 에 마이그레이션 0019 를 적용한 뒤 배포해야 한다(0019 전에 배포하면 예약 실행 기록 쓰기가 실패한다 — 예약 작업은 그대로 돈다) |
+| 예약 실행(`0 11 * * *`, 매일 저녁 질문권) | 운영 중(2026-12-15 코드 반영, 그 뒤 배포됨. 2026-12-23 에 Worker 배포 목록에서 마지막 배포가 2026-12-19 임을 확인) |
+| 예약 실행 기록·운영 상태 화면(`/admin/ops`)·대시보드 '확인할 일' | 운영 중(2026-12-16 코드 반영). 마이그레이션 0017 은 운영 D1 에 적용되어 있다(2026-12-23 `wrangler d1 migrations list DB --remote` 로 미적용 없음 확인) |
+| 예약 실행 결과 수치(`cron_runs.result`)·웹훅 중복 수신 표시·마감 목록 공유(설계 보드와 맞춤) | 운영 중(2026-12-17 코드 반영). 마이그레이션 0019 도 운영 D1 에 적용되어 있다(2026-12-23 확인). 새 환경을 만들 때는 0019 를 적용한 뒤 배포해야 한다(0019 전에 배포하면 예약 실행 기록 쓰기가 실패하고, 예약 작업은 그대로 돈다) |
 | 요청 수 제한 | 운영 중(운영 모드에서만) |
 | 요청 ID 멱등(AI 상담·AI 꿈풀이) | 운영 중 |
 | 서비스 공지(`SERVICE_NOTICES`) | 코드 있음. 운영 값은 비어 있다 |
@@ -108,7 +108,7 @@
 - 저녁 8시 지급 기록은 예약 실행 기록(`cron_runs`)의 시각과 결과 수치(대상 회원·지급·건너뜀)를 쓴다. 결과 수치는 마이그레이션 0019 뒤의 실행부터 남으므로, 그 전 날은 원장으로 지급 수만 추정하고 '기록 전'을 붙인다.
 
 **마케팅(`/admin/marketing`, `GET /admin/marketing`)**
-- 신규 회원·가입 경로·첫 결제 전환·일별 추이(새 게스트·신규 회원·첫 결제·궁합 초대)·궁합 초대·오늘의 운세 푸시·출석과 외부 도구(GA4·메타 픽셀·카카오 픽셀·카카오톡 공유·웹 광고) 연결 상태. 집계 숫자만 내고 회원 목록·내보내기는 없다. 계산 방식과 화면은 [ads-analytics.md](ads-analytics.md) 「관리자 마케팅 화면」.
+- 신규 회원·가입 경로·첫 결제 전환·일별 추이(새 게스트·신규 회원·첫 결제·궁합 초대)·궁합 초대·오늘의 운세 푸시·출석과 외부 도구(GA4·메타 픽셀·카카오 픽셀·카카오톡 공유·Cloudflare 방문 통계·웹 광고) 연결 상태. 집계 숫자만 내고 회원 목록·내보내기는 없다. 계산 방식과 화면은 [ads-analytics.md](ads-analytics.md) 「관리자 마케팅 화면」.
 
 **콘텐츠 점검(`/admin/content`, `GET /admin/content`)**
 - 판매 중인 상품의 결제창·스토어 상품 연결 상태, 마감이 있는 일, 그림 준비 상태(웹이 번들에서 계산). 화면 배치·칸은 설계 보드(콘텐츠 점검)와 같다. 응답 형식은 [API.md](../API.md) 「커머스」.
@@ -152,7 +152,7 @@
 
 ## API / 데이터 모델
 
-- **`ops_counters`**(`key`, `value`, `note`, `updated_at`): 키가 `d:<KST 날짜>:<이름>` 이면 하루 집계, `b:<종류>:<창 끝 시각 ms>` 이면 묶음 창이다. 하루 집계 이름은 `server.error`, `ai.fail`, `ai.kind.<report|taekil|chat|tarot|dream>`, `ai.model.<모델>.<calls|in|out|cw|cr>`, `auth.locked`, `webhook.rejected`, `refund.count`, `refund.amount`, `refund.partial.count`, `refund.partial.amount`, `push.<users|skipped|sent|failed|removed>` 다.
+- **`ops_counters`**(`key`, `value`, `note`, `updated_at`): 키가 `d:<KST 날짜>:<이름>` 이면 하루 집계, `b:<종류>:<창 끝 시각 ms>` 이면 묶음 창이다. 하루 집계 이름은 `server.error`, `ai.fail`, `ai.kind.<report|taekil|chat|tarot|dream|persona_eval>`, `ai.model.<모델>.<calls|in|out|cw|cr>`, `auth.locked`, `webhook.rejected`, `refund.count`, `refund.amount`, `refund.partial.count`, `refund.partial.amount`, `push.<users|skipped|sent|failed|removed>`, `ticket.daily`(매일 저녁 질문권을 받은 회원 수)다.
 - **`users.registered_at`**(마이그레이션 0004): 회원 가입 또는 게스트 전환 시각. 기존 회원은 `created_at` 으로 채웠다(게스트에서 전환한 기존 회원은 전환 시각을 알 수 없다). 하루 요약의 가입·탈퇴·전체 회원 수가 이 값으로 회원을 가른다.
 - **`orders.metadata`** 의 `firstPolledAt`(결제 확인 화면의 첫 조회), `awaitingAt`(화면에 머물러 다시 조회한 시각, 그로블처럼 결제창 링크 방식만), `delayAlerted`(지연 알림이 전달된 시각). 표시 규칙은 [payments.md](payments.md).
 - **`webhook_events`**: 결제 웹훅·스토어 알림·환불 표시, 광고 보상(`admob:<거래 ID>`, `tossad:*`), 요청 ID 선점 행(`<chat|dream>:<사용자 ID>:<요청 ID>`, provider `app`)을 담는다. 보관 기간은 아래 "기록 정리"에 있다.

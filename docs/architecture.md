@@ -29,7 +29,9 @@
                      │ modules: auth · users · profiles · saju · fortune · compatibility · │
                      │   reports · chat · tarot · dream · zodiac · tojeong · taekil ·     │
                      │   commerce · rewards · push · mail · ops · config · toss · support │
-                     │   admin · attendance · compatInvites                               │
+                     │   attendance · compatInvites · dailyTicket · admin · adminContent ·│
+                     │   adminCounseling · adminCredits · adminMarketing · adminOps ·     │
+                     │   adminPersonas                                                    │
                      │ interpretation(규칙 기반 해석·콘텐츠)   ai(Claude, 키 있을 때만)     │
                      │ Drizzle ── D1(SQLite) · Queues(리포트 다듬기) · Cron(요약·지연·푸시) │
                      └──────┬───────────────────────────┬────────────────────────────────┘
@@ -50,7 +52,7 @@
 | 운영 | Cloudflare Workers(정적 파일과 API 를 Worker 하나로), D1, Queues, Cron Triggers, Rate Limiting | 서버 관리가 없고 Workers Paid(월 $5) 플랜 안에서 돈다. 웹과 API 가 같은 출처다 ([결정 기록](./decisions/2026-11-cloudflare-workers-d1.md)) |
 | 프론트 | React 19, Vite 7, Tailwind v4, React Router 7, TanStack Query, Zustand | 모바일 배치 하나만 쓰는 SPA 를 Capacitor 로 그대로 앱에 옮긴다. PC 에서도 가운데 480px 틀에 모바일 화면을 보여 주고, 관리자 화면만 넓게 쓴다 ([결정 기록](./decisions/2026-12-mobile-frame.md)) |
 | 앱 | Capacitor 8 | 웹 코드를 다시 쓰고 IAP·푸시 같은 네이티브 기능만 더한다 ([APP_PORTING.md](./APP_PORTING.md)) |
-| AI | Anthropic Claude(`@anthropic-ai/sdk`) | 키가 있을 때만 리포트 문장 다듬기·상담·꿈풀이·유료 타로 이야기에 쓴다. 키가 없으면 규칙 기반으로만 동작한다 |
+| AI | Anthropic Claude(`@anthropic-ai/sdk`) | 키가 있을 때만 리포트 문장 다듬기·상담·꿈풀이·택일 상세 다듬기·유료 타로 이야기에 쓴다. 키가 없으면 규칙 기반으로만 동작한다 |
 
 ## 2. 디렉터리
 
@@ -65,11 +67,11 @@ apps/api/src
   db/                    schema · client(D1) · atomic(원자적 쓰기) · local(테스트용 libSQL·Miniflare) · seed(상품)
   lib/                   alert(운영 알림·백그라운드 작업) · requestClaim(요청 멱등성) · tokens · password · http · errors
   modules/<도메인>/       routes.ts(HTTP) + service.ts(규칙). interpretation/ 은 해석 생성기와 콘텐츠 문안
-  jobs/dailyPush.ts      08:00 KST 오늘의 운세 푸시
+  jobs/                  dailyPush.ts(08:00 KST 오늘의 운세 푸시) · dailyTicket.ts(20:00 KST 매일 저녁 질문권)
 apps/api/drizzle         마이그레이션 SQL(0000~0019)
 apps/api/wrangler.jsonc  Worker 설정: 정적 파일 · D1 · Queue · Cron · 요청 수 제한 · vars
 apps/web/src             pages · components · hooks · lib(api·session·payments·analytics·share·platform·legal) · native · toss · i18n/ko.json
-apps/web/scripts         prerender.mts(SEO 사전 렌더링) · 토스 빌드 점검 스크립트
+apps/web/scripts         prerender.mts(SEO 사전 렌더링) · convert-tarot.mjs(타로 카드 변환) · 토스 빌드 점검·캡처 스크립트
 apps/web/android, ios    Capacitor 네이티브 프로젝트
 e2e/                     Playwright 시나리오
 ```
@@ -141,7 +143,7 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 - 지운 표: `0007_gifts.sql` 은 신년운세 선물하기의 `gifts` 표와 인덱스를 만들었고, 기능을 걷어내면서 `0010_drop_gifts.sql` 에서 표를 지웠다(SQLite 는 표를 지우면 그 인덱스도 함께 지운다). 운영에 이미 적용한 0007 은 고치거나 지우지 않고, 0010 은 배포한 뒤에 적용한다([decisions/2026-12-remove-gift.md](./decisions/2026-12-remove-gift.md)).
 - 상품 시드: Worker 인스턴스마다 첫 요청 때 `app_meta` 의 `catalog_hash` 와 카탈로그 해시를 비교해서, 바뀌었을 때만 `products` 를 다시 넣는다(`db/seed.ts`).
 
-## 6. 외부 연동과 운영 설정 상태 (2026-12-14)
+## 6. 외부 연동과 운영 설정 상태 (2026-12-14, 분석 줄은 2026-12-23 에 고침)
 
 기능이 켜지는 조건은 `apps/api/src/config/env.ts` 의 `features` 와 `GET /config` 응답(`modules/config/routes.ts`)이다. 키 목록과 발급처는 [ENV_KEYS.md](./ENV_KEYS.md).
 
@@ -155,7 +157,7 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 | Cloudflare Email Service(또는 Resend) | 비밀번호 재설정 메일, 가입 이메일 인증번호(켜지면 이메일 가입에 인증 필수) | 켜짐(2026-12-13, 발신 도메인 daldalsaju.com, 이메일 가입은 인증번호 필수) | `MAIL_FROM` + send_email 바인딩 `EMAIL`(또는 `RESEND_API_KEY`) |
 | FCM | 오늘의 운세 푸시(앱 전용) | 꺼짐(키 없음) | FCM 키 3종 + `DAILY_PUSH_ENABLED=true`(설정됨) |
 | AdSense·애드핏·AdMob | 웹 광고, 앱 보상형 광고 | 꺼짐 | 서버 `ADS_ENABLED` + 웹 빌드 `VITE_*` 키 |
-| GA4·메타·카카오 픽셀 | 분석 | 꺼짐(웹 빌드에 키 없음) | `VITE_*` 키 |
+| GA4·Cloudflare Web Analytics·메타·카카오 픽셀 | 분석, 쿠키 없는 방문 통계 | 꺼짐(2026-12-23 이 PC 의 `apps/web/.env` 에 키 없음). GA4 와 Cloudflare Web Analytics 는 2026-12-19 에 켜기로 했고 코드는 준비됨, 키 발급이 남음 | `VITE_GA4_MEASUREMENT_ID`·`VITE_CF_BEACON_TOKEN`·`VITE_META_PIXEL_ID`·`VITE_KAKAO_PIXEL_ID` |
 | 카카오톡 공유 | 공유 | 켜짐(2026-12-09) | 웹 빌드 `VITE_KAKAO_JS_KEY` |
 | Discord 웹훅 | 운영 알림·어제 요약 | 켜짐 | `OPS_ALERT_WEBHOOK_URL` |
 | 토스 | 미니앱 로그인·결제·광고 | 보류 | Worker 의 `TOSS_MTLS` 바인딩(`wrangler.jsonc` 에 없음) |
@@ -178,7 +180,7 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 
 - **배포**: Worker `dalbit-saju` 하나가 웹과 API 를 함께 낸다. 웹은 Workers Static Assets(`apps/web/dist`)이고, 정적 파일에 없는 주소는 `not_found_handling: none` 이라 Worker 코드로 와서 화면 주소는 `index.html`(SPA fallback), `/assets/*`·확장자가 있는 파일 주소는 캐시하지 않는 404 를 낸다(`worker.ts` 의 `assetFallback`). `html_handling: drop-trailing-slash` 로 사전 렌더링한 `<경로>/index.html` 을 `/경로` 로 낸다. `/api/*` 와 `/health` 만 Worker 코드가 먼저 받는다(`assets.run_worker_first`). 같은 출처라 웹에는 CORS 가 필요 없고, `CORS_ORIGINS` 는 Capacitor 앱을 위해 둔다. 절차는 [DEPLOY.md](./DEPLOY.md).
 - **Worker 진입점**(`src/worker.ts`): `fetch`(Hono 앱), `scheduled`(Cron), `queue`(리포트 다듬기, 큐 `dalbit-saju-jobs`, `max_batch_size` 1).
-- **Cron**: `*/10 * * * *` 결제 확인 지연·묶음 알림 정리, `0 23 * * *`(08:00 KST) 어제 요약·집계 정리·오늘의 운세 푸시·토스 환불 확인. 두 일정이 23:00 UTC 에 겹치므로 매일 실행은 10분 작업을 건너뛴다. 자세한 내용은 [features/ops.md](./features/ops.md).
+- **Cron**: `*/10 * * * *` 결제 확인 지연·묶음 알림 정리, `0 23 * * *`(08:00 KST) 어제 요약·집계 정리·오늘의 운세 푸시·토스 환불 확인, `0 11 * * *`(20:00 KST) 매일 저녁 질문권(`jobs/dailyTicket.ts`). 08:00 과 20:00 실행은 10분 작업을 하지 않는다(같은 시각의 `*/10` 실행이 따로 돈다). 실행마다 `cron_runs` 에 기록을 남긴다. 자세한 내용은 [features/ops.md](./features/ops.md).
 - **운영 모드**(`NODE_ENV=production`): JWT 시크릿(32자 이상)이 있고 `PAYMENT_PROVIDER` 가 mock 이 아니어야 기동한다.
 - Smart Placement(D1 가까이에서 실행)와 observability(로그)를 켜 두었다. 로그는 `npx wrangler tail dalbit-saju` 나 대시보드에서 본다.
 - **백업·복구**: D1 Time Travel(최근 30일), [DEPLOY.md](./DEPLOY.md) §4.

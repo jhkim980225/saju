@@ -136,7 +136,7 @@ Node 22.13 이상, npm workspaces. 구조와 흐름은 [docs/architecture.md](do
 | [TAROT_ART.md](docs/TAROT_ART.md) | 타로 카드 그림 출처 |
 | [TAROT_PROMPTS.md](docs/TAROT_PROMPTS.md) | 웹툰 타로 덱 78장 이미지 생성 프롬프트와 변환 방법 |
 | [MATCH_ART.md](docs/MATCH_ART.md) | '서로 끌리는 상대' 인물 그림 파일 규칙과 생성 프롬프트 |
-| [COUNSELOR_ART.md](docs/COUNSELOR_ART.md) | 상담사(진·연·서·몽) 그림 파일 규칙, 원 안 얼굴 자리 맞추기 |
+| [COUNSELOR_ART.md](docs/COUNSELOR_ART.md) | 상담사(진·연·서·몽·재·도) 그림 파일 규칙, 원 안 얼굴 자리 맞추기, 진·재·도 생성 프롬프트(재 그림은 아직 없음) |
 | [FREE_CARD_ART.md](docs/FREE_CARD_ART.md) | 전체 운세 무료 카드 9장·안내 배너 2장의 그림 파일 규칙과 생성 프롬프트, 그림이 모두 들어오면 카드로 바뀌는 조건 |
 | [FEATURES.md](docs/FEATURES.md) | 옛 기능구현명세(2026-11-26 에 features/ 로 나눔): 옛 절이 옮겨 간 곳 안내만 남음 |
 | [research/](docs/research) | 경쟁 서비스·타로 시장 분석, 카피 리소스 |

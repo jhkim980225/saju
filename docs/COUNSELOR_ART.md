@@ -13,7 +13,7 @@
 
 ## 파일 규칙
 
-- 상담사 사진(연·서·몽): 정사각형 960×960 webp, 품질 80 안팎, 장당 100KB 이하. 인물은 위쪽 절반에 두고 배경은 밤하늘 남색 계열로 맞춘다.
+- 상담사 사진(연·서·몽·도, 재도 들어오면 같은 규칙): 정사각형 960×960 webp, 품질 80 안팎, 장당 100KB 이하. 인물은 위쪽 절반에 두고 배경은 밤하늘 남색 계열로 맞춘다.
 - 원본(2000×2000 등)은 `apps/web/src/assets/cards/raw/`(커밋하지 않음)에 두고, 저장소 루트의 sharp 로 줄인다. 변환 방법은 `apps/web/scripts/convert-tarot.mjs` 와 같다(`resize(960, 960)` → `webp({ quality: 80 })`).
 - 같은 그림을 상품 카드에도 쓴다: '사주 궁합' 카드(`compat.webp`)는 연, '질문 타로' 카드(`tarot.webp`)는 서. 상품 카드는 세로 3:4 768×1024 webp(품질 78)이고, 정사각형 원본에서 폭의 3/4 을 인물 가운데로 잘라 만든다([assets/cards/raw/README.md](../apps/web/src/assets/cards/raw/README.md)).
 - 그림은 `apps/web/src/components/productCards.ts` 의 `COUNSELOR_IMAGES` 로 꺼낸다. 파일이 없는 상담사는 남색 원에 달 아이콘이 나온다.
@@ -99,3 +99,5 @@
 ```
 
 성격은 표정·머리·옷·소품으로만 드러내고, 나이를 짐작하게 하는 설정(주름 등)이나 직업 복장은 넣지 않는다. 도의 은회색 머리는 나이 설정이 아니라 색 구분을 위한 것이다.
+
+관련 결정: [상담사 그림은 진 원본을 참조 그림으로 넣어 제작](decisions/2026-12-counselor-art-reference-image.md)

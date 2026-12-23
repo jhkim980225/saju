@@ -19,7 +19,7 @@ export type BusinessInfo = Record<BizKey, string>;
 /**
  * 지금 문서의 시행일 — VITE_BIZ_EFFECTIVE_DATE 가 없을 때 쓴다. 가장 늦은 개정의 시행일이다.
  * 2026-11-25 처음 게시, 2026-12-12 개정(카카오 로그인 이메일, 카카오톡 채널 광고성 정보 수신), 2026-12-13 개정(문의하기로 받는 항목과 보관 기간),
- * 2026-12-14 개정(궁합 초대로 공유되는 정보).
+ * 2026-12-14 개정(궁합 초대로 공유되는 정보), 2026-12-19 개정(쿠키 없는 방문 통계 Cloudflare Web Analytics).
  * 개정마다 처리방침 끝의 개정 이력(PRIVACY_HISTORY)에 한 줄을 더한다. 개정 공지는 서버 SERVICE_NOTICES 로 띄운다
  */
 const DEFAULT_EFFECTIVE_DATE = '2026-12-19';

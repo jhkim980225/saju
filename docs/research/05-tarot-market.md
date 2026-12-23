@@ -12,8 +12,8 @@
 - 조사 대상: 사주아이 + 국내 앱 19개 + 국내 웹 8곳 + 해외 5개
 
 > **현재 결정과 다른 점**(2026-12-14 덧붙임): 이 문서는 2026-10-12 조사 기록이라 본문은 고치지 않았습니다. 지금 상품과 가격은 `apps/api/src/modules/commerce/catalog.ts` 가 기준입니다.
-> - §6.3·§7.8 D1 의 '이름 없는 해석가, 가상 캐릭터 진행자 비권장'과 달리 2026-12-13 부터 역할별 AI 상담사를 둡니다(타로는 '서'). 'AI 상담사'라고 밝히고 경력·후기·숫자는 붙이지 않습니다([2026-12-role-ai-counselors.md](../decisions/2026-12-role-ai-counselors.md)). 가공 경력 금지(§6, [2026-10-no-fictional-experts.md](../decisions/2026-10-no-fictional-experts.md))는 그대로입니다.
-> - §7.7 의 자체 먹선 카드 대신 1909년 웨이트-스미스 원판 스캔을 쓰고 있고([2026-10-waite-smith-tarot-art.md](../decisions/2026-10-waite-smith-tarot-art.md)), 웹툰풍 덱으로 바꾸는 작업이 진행 중입니다([TAROT_ART.md](../TAROT_ART.md)).
+> - §6.3·§7.8 D1 의 '이름 없는 해석가, 가상 캐릭터 진행자 비권장'과 달리 2026-12-13 부터 역할별 AI 상담사를 둡니다(타로는 '서'). 'AI 상담사'라고 밝히고 경력·후기·숫자는 붙이지 않습니다([2026-12-role-ai-counselors.md](../decisions/2026-12-role-ai-counselors.md)). 가공 경력 금지(§6, [2026-10-no-fictional-experts.md](../decisions/2026-10-no-fictional-experts.md))는 그대로입니다. 물어보기(AI 상담)는 2026-12-16 부터 말투 유형이 다른 상담사 넷(진·재·몽·도)의 대화방입니다([2026-12-persona-counselors.md](../decisions/2026-12-persona-counselors.md)).
+> - §7.7 의 자체 먹선 카드 대신 1909년 웨이트-스미스 원판 스캔을 쓰고 있고([2026-10-waite-smith-tarot-art.md](../decisions/2026-10-waite-smith-tarot-art.md)), 웹툰풍 덱으로 바꾸는 작업이 진행 중입니다([TAROT_ART.md](../TAROT_ART.md), [2026-12-webtoon-tarot-deck.md](../decisions/2026-12-webtoon-tarot-deck.md)).
 > - §7.4 상품안과 달리 양자택일은 3장 990원(`tarot_choice_3`), 궁합 타로는 5장 2,900원(`tarot_compat_5`)이고, 열두 달 타로(`tarot_year_2027`)는 없습니다.
 > - 사주아이 등 다른 서비스는 화면 구조만 참고하고 문구·캐릭터·그림은 쓰지 않습니다([PRD.md](../PRD.md)). 서비스명은 여덟자가 아니라 달달사주입니다.
 

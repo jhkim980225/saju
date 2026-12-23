@@ -1,6 +1,6 @@
 # AI 상담 · 질문권 사용
 
-> 기준일: 2026-12-16. 질문권 상품·원장·환불은 [payments.md](./payments.md)에서 다룬다. 이 문서는 질문권을 **쓰는** 규칙만 다룬다.
+> 기준일: 2026-12-23. 질문권 상품·원장·환불은 [payments.md](./payments.md)에서 다룬다. 이 문서는 질문권을 **쓰는** 규칙만 다룬다.
 
 ## 목적
 
@@ -48,7 +48,7 @@
 
 ## API / 데이터 모델
 
-- `GET /chat?profileId`, `POST /chat`, `DELETE /chat?profileId`(모두 인증 필요, 게스트 토큰 허용), `GET /wallet`. 요청·응답 형식은 [API.md 「유료 리포트 · AI 상담」](../API.md)을 본다. `DELETE /chat` 은 화면의 '대화 지우기'가 부른다.
+- `GET /chat?profileId&counselor`, `GET /chat/rooms?profileId`(상담사별 마지막 메시지 앞 80자와 시각), `POST /chat`, `DELETE /chat?profileId&counselor`(모두 인증 필요, 게스트 토큰 허용), `GET /wallet`. `counselor` 를 주지 않으면 진의 방으로 본다(`DEFAULT_CHAT_COUNSELOR`). `GET /chat/counselors` 는 목록에 보이는 상담사 키를 주는 공개 경로다(인증 없음, 60초 캐시). 요청·응답 형식은 [API.md 「유료 리포트 · AI 상담」](../API.md)을 본다. `DELETE /chat` 은 화면의 '대화 지우기'가 부른다.
 - 보상형 광고: `GET /rewards/admob-ssv`(Google 서명), `GET /rewards/status`. [API.md 「보상형 광고 (앱)」](../API.md).
 - 대화는 `chat_messages` 에 사용자 질문과 답을 한 줄씩 저장한다. 질문 줄에는 들어온 경로(`source`: 상담사 목록 `list`·오늘의 운세 카드 `today`·운세 뽑기 링크 `draw`, 모르면 null), 답 줄에는 답의 종류(`reply_kind`: `ai`·`rule`·`filtered`·`crisis`)를 남긴다(마이그레이션 0018, 아래 「관리자 상담·페르소나 화면」). 프로필 ID 에는 외래 키가 없으므로, 프로필을 지울 때 `profiles/service.ts` 의 `remove` 가 그 프로필의 대화를 같은 묶음에서 지운다.
 - 질문권 원장(`credit_ledger`)의 차감 줄은 `ref_type` 으로 쓴 곳을 구분한다. 상담은 `chat`, 꿈풀이는 `dream` 이고 `ref_id` 는 질문(또는 꿈풀이) ID 다.
@@ -98,7 +98,7 @@
 - 모델은 `ANTHROPIC_MODEL`(기본 `claude-haiku-5-5`)이다. 호출 하나의 제한 시간은 60초이고, SDK 가 실패한 호출을 최대 2번 다시 보낸다.
 - 보내는 내용은 공통 지시문(`CHAT_COMMON`) + 상담사 문단(`chatPersonaText`) + `[상담 대상: 이름]` 과 사주 요약(원국·십신·오행 개수·강약·용신·희신·신살·현재 대운·오늘 날짜) + 같은 방(사용자·프로필·상담사)의 직전 대화 12개 + 새 질문이다. 세 system 블록에 모두 캐시 표시(`cache_control`)를 건다.
 - 사주 요약의 오늘 날짜와 현재 대운은 KST 날짜(`todayInSeoul`)로 정한다.
-- 답이 오면 문체 검사(`cleanAiText`)를 거친다. 괄호 속 한자 표기('경금(庚金)')는 괄호째 지우고, 그 밖의 한자·'당신'·비유·유아적인 표현(`plainGuard.ts` 의 목록)이 든 문장은 뺀다. 사용자가 직접 쓴 질문·이전 질문에 있는 표현은 허용한다. 명리학 용어는 처음 나올 때 뜻을 붙여 쓸 수 있으므로 막지 않는다. 빼야 할 문장이 3분의 1을 넘으면 답 전체를 쓰지 않는다(`filtered`).
+- 답이 오면 문체 검사(`cleanAiText`)를 거친다. 괄호 속 한자 표기('경금(庚金)')는 괄호째 지우고, 그 밖의 한자·'당신'·비유·유아적인 표현(`modules/interpretation/plainGuard.ts` 의 목록)이 든 문장은 뺀다. 사용자가 직접 쓴 질문·이전 질문에 있는 표현은 허용한다. 명리학 용어는 처음 나올 때 뜻을 붙여 쓸 수 있으므로 막지 않는다. 빼야 할 문장이 3분의 1을 넘으면 답 전체를 쓰지 않는다(`filtered`).
 - 시스템 지시문은 결론을 첫 문장에, 3~6문장, 마지막에 오늘 할 수 있는 한 가지를 쓰게 한다. 질병·법률·투자·도박은 일반적인 성향만 말하고 전문가 상담을 권하게 한다. 자해·자살 암시가 있으면 사주 이야기를 멈추고 109·1577-0199 를 안내하게 한다. 문체 규칙은 [../PLAIN_KOREAN.md](../PLAIN_KOREAN.md)와 같다.
 - AI 결과는 세 가지로 나뉜다. 질문권 처리가 다르다.
 
@@ -128,8 +128,8 @@
 ### 대화 보관
 
 - 질문은 AI 를 부르기 전에 저장하고, 답은 그 뒤에 저장한다. AI 가 실패해도 질문과 규칙 기반 답이 함께 남는다.
-- 대화는 사용자가 지우기 전까지 기한 없이 남는다. 화면의 '대화 지우기'(`DELETE /chat`)는 그 프로필의 대화를 모두 지우고, 프로필을 지우면 그 프로필의 대화도 함께 지운다. 회원 탈퇴 때 모두 지우고, 게스트가 기존 계정으로 로그인하면 프로필과 함께 회원 계정으로 옮긴다(`users/service.ts` 의 `deleteAccount`, `mergeGuestInto`). 게스트의 무상 질문권도 함께 옮긴다.
-- 대화 기록 조회(`GET /chat`)는 전체를 한 번에 돌려준다. AI 에는 최근 12개만 보낸다.
+- 대화는 사용자가 지우기 전까지 기한 없이 남는다. 화면의 '대화 지우기'(`DELETE /chat`)는 그 프로필이 그 상담사와 나눈 대화(방 하나)만 지우고, 프로필을 지우면 그 프로필의 모든 방을 함께 지운다. 회원 탈퇴 때 모두 지우고, 게스트가 기존 계정으로 로그인하면 프로필과 함께 회원 계정으로 옮긴다(`users/service.ts` 의 `deleteAccount`, `mergeGuestInto`). 게스트의 무상 질문권도 함께 옮긴다.
+- 대화 기록 조회(`GET /chat`)는 그 방의 전체를 한 번에 돌려준다. AI 에는 최근 12개만 보낸다.
 
 ### 보상형 광고(앱 전용)
 
@@ -140,7 +140,7 @@
 ### 비용
 
 - 건당 추정 비용은 약 2원이다(입력 6천·출력 1천 토큰). 매일 저녁 질문권은 회원 1명당 하루 1회라 하루 최대 약 2원이다. 근거는 [../COSTS.md §2](../COSTS.md).
-- 질문을 보내면 분석 이벤트 `chat_sent` 를 남긴다. 분석은 키가 없어 꺼져 있다([ads-analytics.md](./ads-analytics.md)).
+- 질문을 보내면 분석 이벤트 `chat_sent` 를 남긴다. 분석 도구의 키가 빌드에 들어 있을 때만 전송된다(운영 빌드에 키가 들어 있는지는 확인 필요, [ads-analytics.md](./ads-analytics.md)).
 
 ## 상담사
 
@@ -157,7 +157,7 @@
 | 연(緣, 인연) | (물어보기에는 없음, 2026-12-16 에 뺌) | 리포트와 같은 설명체 | | 궁합(`/compatibility`) 두 사람 고르기 카드 위 — [compatibility.md](compatibility.md) |
 | 서 | (물어보기에는 없음) | 리포트와 같은 설명체 | | 타로 홈(`/tarot`) 소개 아래, 결과의 AI 이야기 머리 — [tarot.md](tarot.md) |
 
-이름의 뜻(재물 재·길 도)과 그림 소품(재의 엽전, 도의 안경과 구름무늬)은 분야를 나누던 때에 정했지만 바꾸지 않았다(그림을 이 프롬프트로 이미 뽑는 중이다, [../COUNSELOR_ART.md](../COUNSELOR_ART.md)).
+이름의 뜻(재물 재·길 도)과 그림 소품(재의 엽전, 도의 안경과 구름무늬)은 분야를 나누던 때에 정했지만 바꾸지 않았다(그림을 이 프롬프트로 이미 뽑는 중이다, [../COUNSELOR_ART.md](../COUNSELOR_ART.md)). 기준일에 그림이 있는 상담사는 진(첫 화면 머리말 그림 `hero` 를 같이 씀)·몽(`counselor-mong.webp`)·도(`counselor-do.webp`, 2026-12-17 추가)이고, 재는 그림 파일(`counselor-jae.webp`)이 아직 없어 남색 원에 달 아이콘으로 나온다.
 
 ### 페르소나 하네스
 
@@ -187,7 +187,7 @@
 
 - **기록 칸**(마이그레이션 `0018_counseling_admin.sql`): `chat_messages.source` 는 질문을 보낼 때 웹이 실어 보낸 경로다(`POST /chat` 의 `source`, 모르는 값은 400). 상담사 목록에서 고르면 라우터 상태 `{ from: 'list' }`, 운세 뽑기 결과 링크는 `?from=today` 에 상태 `{ from: 'draw' }`, 오늘의 운세 카드는 `?from=today` 만 실려 주소와 기존 동작은 그대로다. 주소로 바로 들어오면 싣지 않는다. `chat_messages.reply_kind` 는 서버가 답을 저장할 때 정한다: 질문에 위기 표현이 있으면 `crisis`(AI 답이어도), AI 답이면 `ai`, AI 출력이 문체 검사에서 탈락했으면 `filtered`, 그 밖(AI 꺼짐·장애·거절)은 `rule`. 0018 전의 줄은 둘 다 비어 있어 '기록 전'·'경로 모름'으로 센다.
 - **상담 집계**(`GET /admin/counseling?days=7|14|30`): 기간 안(KST 날짜) 질문 수, AI 답 비율(종류를 아는 답 가운데 `ai`), 문체 검사 탈락, 질문권 환급(원장 `ai_refund` 가운데 상담 차감을 돌려준 것), 위기 안내 수와 상담사별 질문·대화방(프로필×상담사)·회원/게스트 방·답의 종류·환급, 경로×상담사 질문 수. 사용자가 지운 대화는 셀 수 없고, 대화를 지워 상담사를 알 수 없는 환급은 요약에만 따로 센다(`refundsWithoutRoom`).
-- **목록에 보이기**(`counselor_settings`): 관리자가 상담사를 숨기면 상담사 목록·오늘의 운세 카드·운세 뽑기 아래 링크에서 빠진다. 웹은 공개 목록 `GET /chat/counselors`(인증 없음, 60초 캐시)를 받아 거르고, 받지 못하면 넷 모두 보인다. 숨긴 상담사에게 새 질문을 보내면 서버가 질문권 차감·요청 ID 선점 전에 409 `COUNSELOR_HIDDEN`('지금은 재와 새로 상담할 수 없어요. 다른 상담사를 골라 주세요.')로 거절한다. 지난 대화는 주소로 들어가 그대로 볼 수 있다. **진은 숨길 수 없다**(`ALWAYS_VISIBLE_COUNSELOR`, 400): 상담사를 주지 않은 질문과 옛 요청이 진에게 가고, 그래서 넷을 모두 끄는 일이 생기지 않는다.
+- **목록에 보이기**(`counselor_settings`, `PATCH /admin/personas/:counselor`): 관리자가 상담사를 숨기면 상담사 목록·오늘의 운세 카드·운세 뽑기 아래 링크에서 빠진다. 웹은 공개 목록 `GET /chat/counselors`(인증 없음, 60초 캐시)를 받아 거르고, 받지 못하면 넷 모두 보인다. 숨긴 상담사에게 새 질문을 보내면 서버가 질문권 차감·요청 ID 선점 전에 409 `COUNSELOR_HIDDEN`('지금은 재와 새로 상담할 수 없어요. 다른 상담사를 골라 주세요.')로 거절한다. 지난 대화는 주소로 들어가 그대로 볼 수 있다. **진은 숨길 수 없다**(`ALWAYS_VISIBLE_COUNSELOR`, 400): 상담사를 주지 않은 질문과 옛 요청이 진에게 가고, 그래서 넷을 모두 끄는 일이 생기지 않는다.
 - **페르소나 보기**(`GET /admin/personas`): `COUNSELOR_PERSONAS` 정의 전체, 보이기 상태, 공통 규칙(`CHAT_COMMON`)과 실제 요청과 같은 함수(`buildChatRequest`)로 조립한 지시문 미리보기(사주 요약 자리는 '[사용자 사주 요약]', 이름은 '이름'), 최근 말투 점검 30건. 화면은 왼쪽에 상담사 넷, 오른쪽에 유형·높임 단계·성격·답하는 순서·말투 규칙·말버릇·예시·정체를 밝히는 말·하지 않는 것·바꿀 수 없는 공통 규칙을 보인다. 정의는 코드가 기준이라 화면에서 고치지 않는다(보기 전용).
 - **말투 점검**(`POST /admin/personas/:counselor/eval`): 상담사 하나에게 평가 스크립트와 같은 예시 사주·예시 질문(`PERSONA_EVAL_QUESTIONS`, 지금 6개)을 실제 모델(`ANTHROPIC_MODEL`)로 묻고, `judgeAnswer`·`summarizeEval` 로 판정해 `persona_evals` 에 요약과 질문·답 전문을 저장한다. 첫 질문을 혼자 보낸 뒤(캐시를 만들려고) 나머지를 함께 보낸다. 실제 사용자 정보는 쓰지 않는다. 화면은 실행 전에 '실제 모델을 N번 불러요'를 확인받는다. AI 키가 없으면 501 `NOT_CONFIGURED`. 같은 상담사의 점검이 5분 안에 실행 중이면 409(`atomic` 의 guard 로 동시 요청도 하나만 통과), 5분을 넘긴 '실행 중' 기록은 실패로 보이고 막지 않는다. 질문 하나가 실패하면 그 답만 '거절·빈 답'·'API 오류 NNN'·'호출 실패'로 남긴다. 토큰은 운영 집계에 `persona_eval` 종류로 더해 AI 비용에 들어간다. 기록은 정리하지 않는다. 점검 기록 표의 줄을 누르면 `GET /admin/personas/:counselor/evals/:id` 로 답 전문과 답마다의 판정을 본다.
 
@@ -201,16 +201,18 @@
 
 ### 화면 파일
 
-- `apps/web/src/pages/AskPage.tsx`(목록 `AskPage`, 대화방 `AskRoomPage`), `components/AskChat.tsx`, `components/Counselor.tsx`(`CounselorAvatar`·`CounselorIntro`·`FortuneCounselorCard`·`fortuneCardBody`, 얼굴 자리 `FACE`), `components/FortuneDraw.tsx`(`DrawCounselorLinks`), `pages/AskPage.tsx`(`suggestionList`), `lib/askChat.ts`(`topCategory`, `counselorVars`, `counselorPath`). 그림은 `productCards.ts` 의 `COUNSELOR_IMAGES`(재는 그림이 없어 달 아이콘), 문구는 `ko.json` 의 `counselors.<키>`, `ask.list.*`, `ask.room.*`, `ask.greeting.<상담사>.*`, `ask.counselorQuestions.<상담사>.*`, `ask.fromToday.*`, `ask.fortuneCard.*`.
+- `apps/web/src/pages/AskPage.tsx`(목록 `AskPage`, 대화방 `AskRoomPage`), `components/AskChat.tsx`, `components/Counselor.tsx`(`CounselorAvatar`·`CounselorIntro`·`FortuneCounselorCard`·`fortuneCardBody`, 얼굴 자리 `FACE`), `components/FortuneDraw.tsx`(`DrawCounselorLinks`), `pages/AskPage.tsx`(`suggestionList`), `lib/askChat.ts`(`topCategory`, `counselorVars`, `counselorPath`). 그림은 `components/productCards.ts` 의 `COUNSELOR_IMAGES`(진·몽·도는 그림, 재는 그림이 없어 달 아이콘. 파일은 `apps/web/src/assets/cards/`), 문구는 `ko.json` 의 `counselors.<키>`, `ask.list.*`, `ask.room.*`, `ask.greeting.<상담사>.*`, `ask.counselorQuestions.<상담사>.*`, `ask.fromToday.*`, `ask.fortuneCard.*`.
 - 캐시 키는 `qk.chat(profileId, counselor)` 와 `qk.chatRooms(profileId)` 로 나눠 방끼리 섞이지 않는다. 화면도 메시지를 상담사로 한 번 더 거른다.
 - 대화방 주소(`/ask/`)는 색인하지 않는다(`NOINDEX_PREFIXES`, [seo.md](seo.md)). 목록 `/ask` 는 색인한다.
 - 그림 파일 규칙: [../COUNSELOR_ART.md](../COUNSELOR_ART.md).
 - 궁합·타로·꿈해몽 화면의 상담사 소개는 얼굴과 이름일 뿐이고 답을 만드는 방식은 그대로다. AI 가 쓴 글이 아닌 규칙 기반 결과에는 '○○가 쓴 풀이' 같은 표시를 붙이지 않는다.
 
+관련 결정: [상담사 그림은 진 원본을 참조 그림으로 넣어 제작](../decisions/2026-12-counselor-art-reference-image.md), [관리자 계정은 모든 기능을 열고 질문권을 차감하지 않음](../decisions/2026-12-admin-full-access.md)
+
 ## 주의사항 / 알려진 이슈
 
 1. 해결(2026-11-26): FEATURES.md §6 의 환급 서술을 코드에 맞췄다. 서비스 쪽 장애(`unavailable`)와 문체 검사 탈락(`filtered`)일 때만 하루 5번까지 돌려주고, 거절은 차감한 채로 둔다. 이 규칙은 의도한 동작이다.
-2. 해결(2026-11-26): 상담 화면에 '대화 지우기'를 넣었다. `apps/web/src/lib/api.ts` 의 `chatClear` 가 `DELETE /chat` 을 부르고, 확인 시트를 거친 뒤 지금 고른 프로필의 대화를 지운다.
+2. 해결(2026-11-26): 상담 화면에 '대화 지우기'를 넣었다. `apps/web/src/lib/api.ts` 의 `chatClear` 가 `DELETE /chat` 을 부르고, 확인 시트를 거친 뒤 지금 고른 프로필의 대화를 지운다(2026-12-16 부터는 그 상담사의 방만).
 3. 해결(2026-11-26): 프로필을 지우면 `profiles/service.ts` 의 `remove` 가 그 프로필의 `chat_messages` 를 같은 묶음에서 지운다. 볼 수 없는 대화가 탈퇴 전까지 남지 않는다.
 4. 해결(2026-11-26): `chartSummary` 의 오늘 날짜와 현재 대운을 KST 날짜(`todayInSeoul`)로 정한다. KST 0~9시에 하루 전 날짜나 전년도 대운이 AI 에 가지 않는다.
 5. 해결(2026-11-26): 위기 표현 패턴을 `packages/shared/src/crisis.ts` 의 `CRISIS_PATTERN` 하나로 합쳐 상담·꿈풀이·타로 질문 화면이 같이 쓴다('목숨을 끊', '극단적 선택' 포함). 서버도 같은 패턴으로 판정해 규칙 기반 상담 답변 맨 앞에 상담 전화 안내를 넣는다.

@@ -71,7 +71,7 @@
 |---|---|---|---|
 | `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | api·secret | 서버 발송(HTTP v1) | Firebase 콘솔 > 프로젝트 설정 > 서비스 계정 > 새 비공개 키 |
 | `DAILY_PUSH_ENABLED` | api·vars | 매일 08:00 KST 오늘의 운세 발송 — Cron Trigger(`0 23 * * *`)가 이 값이 true 이고 FCM 키가 있을 때만 보낸다 | — |
-| `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_VAPID_KEY` | web | 웹 푸시 토큰 발급 | Firebase 콘솔 > 웹 앱 / Cloud Messaging > 웹 푸시 인증서 |
+| `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_VAPID_KEY` | web | 웹 푸시 토큰 발급용 자리. 웹 푸시는 미구현이라 지금 웹 코드는 이 값을 읽지 않는다(`.env.example` 에 자리만 있음, [`AUTH_PUSH.md`](./AUTH_PUSH.md) 6-1) | Firebase 콘솔 > 웹 앱 / Cloud Messaging > 웹 푸시 인증서 |
 
 ## 6. 메일 — 비밀번호 재설정 · 가입 이메일 인증 (Cloudflare Email Service 또는 Resend)
 
@@ -116,7 +116,7 @@
 | `ADMOB_REWARDED_AD_UNITS` | api·vars | **우리 앱의** 보상형 광고 단위 ID 허용 목록(콤마 구분). 운영에서 비어 있으면 SSV 지급 거부(타 앱 광고 단위로 보상 탈취 방지) | AdMob 콘솔 > 광고 단위 |
 | `REWARDED_AD_CREDITS`, `REWARDED_AD_DAILY_LIMIT` | api·vars | 보상형 광고 1회당 무상 질문권(기본 1) / 하루 한도(기본 3). AdMob 콘솔의 "서버 측 확인 URL"에 `{API}/api/v1/rewards/admob-ssv` 등록 | — (Google 공개키로 서명 검증, 별도 키 불필요) |
 | `VITE_GA4_MEASUREMENT_ID` | web | 방문·유입 경로·전환 분석 | Google Analytics 4 |
-| `VITE_CF_BEACON_TOKEN` | web | 쿠키 없는 방문 통계 | Cloudflare Web Analytics |
+| `VITE_CF_BEACON_TOKEN` | web | 쿠키 없는 방문 통계(`src/lib/analytics.ts` 가 SPA 모드 비콘을 넣는다). | Cloudflare Web Analytics([`ADS_ANALYTICS.md`](./ADS_ANALYTICS.md) §2.3.1) |
 | `VITE_META_PIXEL_ID` | web | 메타 광고 전환 | Meta 이벤트 관리자 |
 | `VITE_KAKAO_PIXEL_ID` | web | 카카오 광고 전환 | 카카오모먼트 |
 | `VITE_KAKAO_JS_KEY` | web | 카카오톡 공유 | 카카오 디벨로퍼스 > 앱 > 플랫폼 키 > JavaScript 키 (+ 그 키의 JavaScript SDK 도메인 등록). CSP `form-action` 에 `https://*.kakao.com` 이 있어야 공유 창이 열린다(`public/_headers`) |

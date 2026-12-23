@@ -1,8 +1,8 @@
 # 광고·분석·공유 연동 가이드 (ADS_ANALYTICS)
 
 - 작성: 마케팅·광고팀
-- 기준일: 2026-10-12 작성, 2026-12-14 코드 대조, 2026-12-19 Cloudflare Web Analytics 추가
-- 현재 운영 상태(2026-12-14): **카카오톡 공유만 켜져 있습니다**(`VITE_KAKAO_JS_KEY`, 2026-12-09). GA4·Cloudflare Web Analytics·Meta 픽셀·카카오 픽셀 키와 AdSense·애드핏 키는 없고(GA4 와 Cloudflare Web Analytics 는 2026-12-19 에 운영자가 켜기로 함), 서버 `ADS_ENABLED` 도 넣지 않아 웹 광고는 꺼져 있습니다. 앱(AdMob)은 앱 출시 보류로 쓰지 않습니다.
+- 기준일: 2026-10-12 작성, 2026-12-14 코드 대조, 2026-12-19 Cloudflare Web Analytics 추가, 2026-12-23 코드 대조
+- 현재 운영 상태(2026-12-23, 이 PC 의 `apps/web/.env` 에 값이 있는지로 확인): **카카오톡 공유만 켜져 있습니다**(`VITE_KAKAO_JS_KEY`, 2026-12-09). GA4·Cloudflare Web Analytics·Meta 픽셀·카카오 픽셀 키와 AdSense·애드핏 키는 없고(GA4 와 Cloudflare Web Analytics 는 2026-12-19 에 운영자가 켜기로 함), 서버 `ADS_ENABLED` 도 넣지 않아 웹 광고는 꺼져 있습니다. 앱(AdMob)은 앱 출시 보류로 쓰지 않습니다.
 - 관련 문서: [`research/03-pricing-payments-ads.md`](research/03-pricing-payments-ads.md) §3 광고 모델, §5.7 광고 슬롯 위치, [`ENV_KEYS.md`](ENV_KEYS.md)
 - 원칙: **키가 없으면 아무 것도 렌더링·로드·전송하지 않습니다.** 키만 넣으면 동작합니다. 외부 SDK 는 npm 의존성 없이 공식 CDN `<script>` 를 런타임에 한 번만 동적 로드하고, 로드에 실패하면(광고 차단기 등) 조용히 무시합니다.
 
@@ -214,7 +214,9 @@ AdSense 승인 후 **루트 도메인**에 `ads.txt` 를 게시해야 수익이 
 - [ ] 카카오 디벨로퍼스 Web 플랫폼에 운영·스테이징·개발 도메인 등록
 - [x] 개인정보 처리방침에 4장 문구 반영(`legal.ts`, 법무 검토는 남음)
 - [ ] AdSense 승인 후 `public/ads.txt` 게시
-- [ ] CSP 를 도입한다면 허용 목록에 추가할 도메인
-  - script-src: `pagead2.googlesyndication.com`, `www.googletagmanager.com`, `connect.facebook.net`, `t1.daumcdn.net`, `t1.kakaocdn.net`
+- [ ] CSP 에 `script-src`·`connect-src`·`frame-src` 를 더한다면 허용 목록에 추가할 도메인(지금 `apps/web/public/_headers` 의 CSP 는 `object-src`·`base-uri`·`frame-ancestors`·`form-action` 만 걸어 스크립트 출처를 막지 않는다)
+  - script-src: `pagead2.googlesyndication.com`, `www.googletagmanager.com`, `connect.facebook.net`, `t1.daumcdn.net`, `t1.kakaocdn.net`, `static.cloudflareinsights.com`(Cloudflare Web Analytics 비콘)
   - frame-src: `googleads.g.doubleclick.net`, `tpc.googlesyndication.com`, 카카오 광고 도메인
   - connect-src: `*.google-analytics.com`, `www.facebook.com`
+
+관련 결정: [방문 통계로 GA4 와 Cloudflare Web Analytics 를 함께 사용](decisions/2026-12-visit-analytics-ga4-cloudflare.md)

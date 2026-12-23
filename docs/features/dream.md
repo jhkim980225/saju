@@ -1,6 +1,6 @@
 # 꿈해몽
 
-> 기준일: 2026-12-14. 질문권 차감·환급의 공통 규칙은 [ask.md](./ask.md), 질문권 구매는 [payments.md](./payments.md)를 본다.
+> 기준일: 2026-12-23. 질문권 차감·환급의 공통 규칙은 [ask.md](./ask.md), 질문권 구매는 [payments.md](./payments.md)를 본다.
 
 ## 목적
 
@@ -24,14 +24,14 @@
 3. 질문권이 모자라면 402 이고 화면은 질문권 결제 시트(`chat_pack_10`, `chat_pack_30` 차례, 값싼 10회를 골라 둔다. AI 상담과 같다)를 연다. 앱에서는 질문권이 한 번 쓰는 수(`ai.creditCost`)보다 적을 때 보상형 광고 카드가 보인다(관리자 제외, [ask.md](./ask.md)).
 4. 입력 중이거나 결과에 위기 신호가 있으면 화면이 자살예방상담전화 109 안내를 띄운다. 판정 기준은 AI 상담과 같은 공용 패턴(`CRISIS_PATTERN`)이다.
 5. 결과에는 찾은 상징 목록(사전 링크), 풀이, 쓴 질문권과 남은 질문권, 면책 문구가 보인다.
-6. 꿈해몽 상담사는 '몽'(夢, 꿈. 짧은 머리 남성 그림, AI 상담사)이다. 사전 첫 화면 소개 글 아래와 AI 꿈풀이 입력 카드 맨 위('어떤 꿈을 꾸셨나요?' 위)에 동그란 사진·이름·'꿈에 나온 상징을 풀어 드리는 AI 상담사'(`CounselorIntro`)를 둔다. AI 가 쓴 결과(`generator === 'ai'`)에는 머리에 몽의 작은 사진과 '몽이 꿈 이야기를 읽고 쓴 풀이'(`counselors.mong.resultBy`)를 붙이고, 규칙 기반 기본 풀이에는 붙이지 않는다. 상담사 전체: [ask.md](ask.md) '상담사', 그림 규칙: [../COUNSELOR_ART.md](../COUNSELOR_ART.md).
+6. 꿈해몽 상담사는 '몽'(夢, 꿈. 짧은 머리 남성 그림, AI 상담사)이다. 몽은 물어보기의 감성형 상담사이기도 하지만(2026-12-16), 꿈풀이는 물어보기의 페르소나 지시문을 쓰지 않고 꿈풀이 지시문(`DREAM_SYSTEM`)과 리포트와 같은 설명체로 답한다. 사전 첫 화면 소개 글 아래와 AI 꿈풀이 입력 카드 맨 위('어떤 꿈을 꾸셨나요?' 위)에 동그란 사진·이름·'꿈에 나온 상징을 풀어 드리는 AI 상담사'(`CounselorIntro`)를 둔다. AI 가 쓴 결과(`generator === 'ai'`)에는 머리에 몽의 작은 사진과 '몽이 꿈 이야기를 읽고 쓴 풀이'(`counselors.mong.resultBy`)를 붙이고, 규칙 기반 기본 풀이에는 붙이지 않는다. 상담사 전체: [ask.md](ask.md) '상담사', 그림 규칙: [../COUNSELOR_ART.md](../COUNSELOR_ART.md).
 
 ## 관련 파일
 
 | 구분 | 경로 |
 |---|---|
 | 사전 데이터 | `packages/shared/src/dream/entries/`(분류별 11개 파일), `packages/shared/src/dream/types.ts`(`DREAM_CATEGORIES`, 문안 원칙 주석) |
-| 검색·상징 추출 | `packages/shared/src/dream/search.ts`, `packages/shared/src/dream/index.ts`(`searchDreams`, `extractDreamSymbols`, `dreamInterpretSchema`, `DREAM_CRISIS_PATTERN`, `DREAM_DISCLAIMER`), `packages/shared/src/crisis.ts`(`CRISIS_PATTERN`, `CRISIS_LINE`) |
+| 검색·상징 추출 | `packages/shared/src/dream/search.ts`, `packages/shared/src/dream/index.ts`(`DREAM_CATEGORY_META`, `searchDreams`, `extractDreamSymbols`, `dreamInterpretSchema`, `DREAM_TEXT_MIN`·`DREAM_TEXT_MAX`, `DREAM_CRISIS_PATTERN`, `DREAM_DISCLAIMER`), `packages/shared/src/crisis.ts`(`CRISIS_PATTERN`, `CRISIS_LINE`) |
 | 라우트·서비스 | `apps/api/src/modules/dream/routes.ts`, `apps/api/src/modules/dream/service.ts`(`composeRuleBased`, `DREAM_NOTICE`) |
 | AI | `apps/api/src/modules/ai/service.ts`(`DREAM_SYSTEM`, `dreamInterpret`), `apps/api/src/modules/ai/plainOutput.ts`(문체 검사) |
 | 화면 | `apps/web/src/pages/DreamPages.tsx`, `apps/web/src/components/Counselor.tsx`(상담사 몽) |
@@ -53,7 +53,7 @@
 - 항목마다 길몽·흉몽·중립 표시와 상황별 풀이(variation)가 있다. 키워드와 별칭은 사전 전체에서 겹치지 않는다(테스트로 확인).
 - 문안 원칙: 해몽 사이트·책의 문장을 옮기지 않고 달달사주가 직접 썼다. 단정·공포 조장·흉사 예언·의료/심리 진단·성별 단정(태몽)·결혼·출산 전제·도박 권유를 쓰지 않는다. 흉몽도 관리할 점으로 바꿔 말한다. 화면에는 "전해 오는 민속 해석을 바탕으로 달달사주 콘텐츠팀이 정리한 풀이"라고 밝힌다.
 - 2026-11 정확성 점검에서 돈 꿈(받는 꿈은 근심, 주거나 잃는 꿈은 근심이 사라짐), 피 = 재물, 반대 꿈, 감옥 = 길몽 같은 전통 해석을 보완했고 길흉 표시와 본문이 어긋나던 항목을 고쳤다([../ACCURACY_REVIEW.md §5](../ACCURACY_REVIEW.md)).
-- 사전 화면 본문 중간에 콘텐츠 광고 자리(`web_content_mid`)가 있다. 광고는 키가 없어 꺼져 있다([ads-analytics.md](./ads-analytics.md)).
+- 사전 화면 본문 중간에 콘텐츠 광고 자리(`web_content_mid`)가 있다. 광고는 키가 빌드에 들어 있을 때만 그려진다(운영 빌드에 키가 들어 있는지는 확인 필요, [ads-analytics.md](./ads-analytics.md)).
 
 ### AI 꿈풀이
 
@@ -68,6 +68,8 @@
 - **위기 문구**: 자해·자살을 암시하는 말(`DREAM_CRISIS_PATTERN`, 공용 `CRISIS_PATTERN` 과 같다)이 있으면 응답에 `crisis: true` 를 넣고, 기본 풀이 맨 앞에 109 안내를 붙인다. AI 풀이일 때는 AI 지시문이 풀이를 줄이고 109·1577-0199 를 권하게 한다.
 - **같은 요청 한 번만 처리**: `requestId` 가 같은 요청은 한 번만 차감한다. 처음 풀이는 저장하지 않으므로, 두 번째 요청에는 같은 꿈 이야기로 엮은 기본 풀이(`generator: rule`)와 처음 요청의 `creditsCharged` 를 돌려준다(AI 를 다시 부르지 않는다). 처리 중이면 409 다. 웹은 보낼 때마다 새 ID 를 만든다.
 - 비용은 건당 약 2원(입력 4천·출력 1.5천 토큰)으로 추정한다([../COSTS.md](../COSTS.md)).
+
+관련 결정: [관리자 계정은 모든 기능을 열고 질문권을 차감하지 않음](../decisions/2026-12-admin-full-access.md)
 
 ## 주의사항 / 알려진 이슈
 

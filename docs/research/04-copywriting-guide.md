@@ -9,6 +9,8 @@
 > - §5.1 의 추천 서비스명 「여덟자」는 쓰지 않았고, 달빛사주를 거쳐 지금은 달달사주입니다([2026-11-rename-daldalsaju.md](../decisions/2026-11-rename-daldalsaju.md)).
 > - 풀이·안내 글의 문체 기준은 §5.3 의 "다정한 해석가"가 아니라 처음 접하는 성인 대상의 차분한 전문 설명체입니다([PLAIN_KOREAN.md](../PLAIN_KOREAN.md), [2026-10-plain-korean-tone.md](../decisions/2026-10-plain-korean-tone.md)).
 > - 화면 문구는 `copy-ko.json` 이 아니라 `apps/web/src/i18n/ko.json` 에 있습니다.
+> - (2026-12-23 덧붙임) 물어보기(AI 상담)의 답과 상담사 말투로 쓴 화면 문구만 상담사별 말투를 따릅니다(진 '~습니다', 몽·도 '~해요', 재는 반말). 한자·'당신'·비유 금지는 그대로입니다([2026-12-persona-counselors.md](../decisions/2026-12-persona-counselors.md)).
+> - (2026-12-23 덧붙임) §6.2 입력 폼 문구 표의 '태어난 곳' 칸은 2026-12-15 에 없앴습니다([2026-12-remove-birthplace.md](../decisions/2026-12-remove-birthplace.md)).
 
 ---
 

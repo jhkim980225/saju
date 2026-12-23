@@ -1,11 +1,11 @@
 # 웹을 먼저 출시하고 토스 미니앱·iOS 빌드·외부 키 실연동은 뒤로 미룬다
 
 - 날짜: 2026-11-25 (토스 미니앱 보류가 처음 기록된 커밋 날짜다. iOS 빌드와 외부 키 실연동을 미룬 결정은 PRD §5 가 2026-10-12 사용자 결정으로 적는다)
-- 상태: 채택
+- 상태: 채택 (토스 미니앱과 iOS 빌드 보류는 그대로다. 아래 「결과와 영향」의 꺼진 기능 목록은 2026-11-25 기준이고 그 뒤 달라졌다. [LAUNCH_TODO.md](../LAUNCH_TODO.md) 기준으로 2026-12-09 에 구글·카카오 로그인과 카카오톡 공유를 켰고 네이버 로그인은 검수 전이며, 2026-12-11 에 고객센터 이메일을 넣었고, 2026-12-13 에 메일 발송을 Resend 가 아닌 Cloudflare Email Service 로 켰다. 분석 도구는 2026-12-19 에 켜기로 했다: [2026-12-visit-analytics-ga4-cloudflare.md](./2026-12-visit-analytics-ga4-cloudflare.md))
 - 관련 커밋:
   - `ae6492f` 첫 커밋: PRD §5 에 "iOS 빌드는 출시 준비 시점, 외부 연동은 키 발급 후 실연동 검증" 기록
   - `37dca41` 운영 도메인·그로블 결제 연결, 토스 미니앱 코드(보류) 포함
-- 관련 문서: [FEATURES.md](../FEATURES.md) §0.2·§21·§22, [PRD.md](../PRD.md) §2·§5, [API.md](../API.md), [features/toss-miniapp.md](../features/toss-miniapp.md), [features/auth.md](../features/auth.md), [features/push.md](../features/push.md), [features/ads-analytics.md](../features/ads-analytics.md)
+- 관련 문서: 옛 [FEATURES.md](../FEATURES.md) §0.2·§21·§22(2026-11-26 에 [features/](../features) 로 나눠 옮김), [PRD.md](../PRD.md) §2·§5, [API.md](../API.md), [features/toss-miniapp.md](../features/toss-miniapp.md), [features/auth.md](../features/auth.md), [features/push.md](../features/push.md), [features/ads-analytics.md](../features/ads-analytics.md)
 
 ## 맥락
 
@@ -29,9 +29,9 @@
 - 외부 키를 모두 갖추기 전에 웹 하나로 결제와 AI 기능을 운영할 수 있게 되었다.
 
 감수한 것:
-- 코드는 있지만 꺼진 기능이 많다(FEATURES.md §0.2·§22.1). 로그인 화면에는 이메일 로그인만 보인다. 비밀번호 재설정은 문의 안내로 바뀌는데 `SUPPORT_EMAIL` 이 비어 있어 받는 주소가 없다. 분석 도구가 꺼져 있어 `purchase` 같은 전환 이벤트가 기록되지 않는다. 웹 광고와 카카오톡 공유도 꺼져 있다.
+- 코드는 있지만 꺼진 기능이 많다(옛 FEATURES.md §0.2·§22.1). 로그인 화면에는 이메일 로그인만 보인다. 비밀번호 재설정은 문의 안내로 바뀌는데 `SUPPORT_EMAIL` 이 비어 있어 받는 주소가 없다. 분석 도구가 꺼져 있어 `purchase` 같은 전환 이벤트가 기록되지 않는다. 웹 광고와 카카오톡 공유도 꺼져 있다.
 - 꺼진 기능은 운영 환경에서 실제 외부 서비스와 연결해 본 적이 없다.
-- 토스 미니앱은 보류 중에도 코드를 유지해야 한다. 토스 결제는 리포트·타로에 딸린 질문권을 주지 않고, 환불 알림이 없어 Cron 이 하루 한 번 환불 여부를 다시 확인하는 별도 규칙이 있다(FEATURES.md §21).
+- 토스 미니앱은 보류 중에도 코드를 유지해야 한다. 토스 결제는 리포트·타로에 딸린 질문권을 주지 않고, 환불 알림이 없어 Cron 이 하루 한 번 환불 여부를 다시 확인하는 별도 규칙이 있다(옛 FEATURES.md §21, 지금은 [features/toss-miniapp.md](../features/toss-miniapp.md)).
 - 앱 인앱결제, 푸시, 보상형 광고는 앱 전용이라 앱 출시 전까지 쓰이지 않는다.
 
 남은 일:

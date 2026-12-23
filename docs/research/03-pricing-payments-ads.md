@@ -11,6 +11,8 @@
 > - 구독(사주플러스)과 질문권 100회는 팔지 않습니다([2026-10-one-time-products-only.md](../decisions/2026-10-one-time-products-only.md)). §5.3 의 '범용 코인 없음'은 그대로이고, 충전 화폐(크레딧) 제도도 2026-12-13 에 다시 검토해 도입하지 않기로 했습니다([2026-12-no-credit-currency.md](../decisions/2026-12-no-credit-currency.md)). 질문권은 유상·무상 모두 유효기간이 없습니다.
 > - 웹 결제는 토스페이먼츠가 아니라 그로블 결제창으로 받습니다([2026-10-groble-web-payments.md](../decisions/2026-10-groble-web-payments.md)). 스토어 상품 ID 는 `com.daldalsaju.*` 입니다.
 > - 판매 중인 상품: 첫 사주 미니 리포트 990원(계정당 1회, 결과 화면의 재물·연애·직업 섹션을 엶), 평생 사주분석서 9,900원(질문권 3회), 2027 신년운세 5,900원, 사주 궁합 5,900원, 연애·결혼운·재물·직업운 각 4,900원, 2027 신년 패키지 16,900원(질문권 10회), 질문권 10회 3,900원·30회 9,900원, 타로 깊은 풀이 990~4,900원, 택일 상세 990원.
+> - (2026-12-23 덧붙임) §4·§5.8 의 출석·초대 보상 제안 가운데 구현한 것은 출석 체크(7일 연속 방문에 무상 질문권 1회, 회원만)이고, 따로 회원에게 매일 저녁 8시에 무상 질문권 1회를 줍니다(무상 2회까지). 친구 초대 보상과 쿠폰은 없습니다([2026-12-attendance-members-only.md](../decisions/2026-12-attendance-members-only.md), [2026-12-daily-evening-ticket.md](../decisions/2026-12-daily-evening-ticket.md)).
+> - (2026-12-23 덧붙임) 분석 도구는 2026-12-19 에 GA4 와 쿠키 없는 Cloudflare Web Analytics 를 함께 켜기로 했습니다. 메타 픽셀·카카오 픽셀과 웹 광고는 키가 없어 꺼져 있습니다([2026-12-visit-analytics-ga4-cloudflare.md](../decisions/2026-12-visit-analytics-ga4-cloudflare.md), [features/ads-analytics.md](../features/ads-analytics.md)). §5.9 의 환경 변수 이름은 제안이고 실제 이름은 [ENV_KEYS.md](../ENV_KEYS.md) 가 기준입니다.
 
 ---
 

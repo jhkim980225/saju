@@ -102,10 +102,10 @@
 
 **테이블**
 
-- `orders`: 상태는 `pending | paid | failed | canceled | refunded` 다. `(provider, provider_payment_key)` 유니크가 같은 결제의 재사용을 막는다. `metadata` 에는 대상(`profileId`, `partnerProfileId`, `readingId`)과 결제 확인 화면 첫 조회 시각(`firstPolledAt`), 결제 확인 대기 표시(`awaitingAt`, `delayAlerted`), 반복 결제 표시(`repeatOf`)가 들어간다.
+- `orders`: 상태는 `pending | paid | failed | canceled | refunded` 다. `(provider, provider_payment_key)` 유니크가 같은 결제의 재사용을 막는다. `metadata` 에는 대상(`profileId`, `partnerProfileId`, `readingId`)과 결제 확인 화면 첫 조회 시각(`firstPolledAt`), 결제 확인 대기 표시(`awaitingAt`, `delayAlerted`), 반복 결제 표시(`repeatOf`), 대상 미정 표시(`pendingTarget`), 열어 봄 표시(`openedAt`), 환불 요청 시각·사유(`refundRequestedAt`, `refundReason`)가 들어간다.
 - `entitlements`: `(user_id, key)` 유니크다. `order_id` 로 어느 주문이 준 권한인지 기록해 환불 때 그 주문분만 지운다. 두 주문이 같은 키를 주면(평생 사주분석서와 신년 패키지 등) 행은 먼저 지급한 주문 ID 로 하나만 남으므로, 그 주문을 회수할 때 같은 키를 주는 다른 `paid` 주문이 있으면 지우지 않고 그 주문 ID 로 넘긴다. 1회권은 사용할 때 실제 키로 바뀌며 원래 주문 ID 를 물려받는다.
 - `credit_ledger`: `reason`(purchase·consume·refund·bonus·admin), `source`(paid·free), `channel`(web·ios·android·toss·system), `ref_type`·`ref_id`(주문 `order`, 상담 `chat`, 꿈풀이 `dream`, AI 장애 환급 `ai_refund`, 출석 보상 `attendance`)를 남긴다. 무상 지급의 종류는 아래 「질문권 원장」의 표처럼 `memo` 로도 가른다. `users.credits` 는 합계, `users.paid_credits` 는 유상분이다.
-- `webhook_events`: 기본 키 하나로 여러 용도를 겸한다. `<결제사>:<이벤트 ID>`(웹훅·스토어 알림 중복 방지, `processed_at` 이 있어야 처리 완료), `<결제사>:voided:<결제 키>`(먼저 환불된 결제 표시), `<결제사>:duplicate:<결제 키>`(지급하지 않은 결제 기록, `event_type=DUPLICATE_PAYMENT`), `<종류>:<사용자>:<요청 ID>`(상담·꿈풀이 요청 ID 선점)다. 그로블 알림 사본에서는 구매자 이름·연락처·설문 답·카드번호를 지운다.
+- `webhook_events`: 기본 키 하나로 여러 용도를 겸한다. `<결제사>:<이벤트 ID>`(웹훅·스토어 알림 중복 방지, `processed_at` 이 있어야 처리 완료), `<결제사>:voided:<결제 키>`(먼저 환불된 결제 표시), `<결제사>:duplicate:<결제 키>`(지급하지 않은 결제 기록, `event_type=DUPLICATE_PAYMENT`), `<결제사>:<이벤트 ID>#dup:<n>`(이미 처리한 이벤트를 다시 받은 표시, `event_type=DUPLICATE_EVENT`, 이벤트마다 5줄까지 남기고 30일 뒤 지운다, 2026-12-17, [ops.md](./ops.md) 「웹훅 중복 수신 표시」), `<종류>:<사용자>:<요청 ID>`(상담·꿈풀이 요청 ID 선점)다. 그로블 알림 사본에서는 구매자 이름·연락처·설문 답·카드번호를 지운다.
 
 ## 비즈니스 규칙 & 엣지케이스
 
@@ -135,7 +135,7 @@
 **그로블 웹훅**
 
 - 서명은 `HMAC-SHA256(secret, "{timestamp}.{원문}")` 이고 시각은 ±5분이다. 시크릿 교체 중 24시간은 이전 시크릿 서명도 받는다. 서명 실패는 400(그로블이 다시 보내지 않음), 처리 오류는 5xx(그로블이 최대 7회 다시 보냄)다. 410 은 그로블이 엔드포인트를 꺼 버리므로 쓰지 않는다.
-- 같은 이벤트 ID 는 `processed_at` 기준으로 한 번만 처리한다. 처리 중 오류로 끝난 이벤트는 재전송 때 다시 처리한다. 이벤트 ID 만 바꿔 다시 온 같은 결제는 주문 상태로 걸러진다.
+- 같은 이벤트 ID 는 `processed_at` 기준으로 한 번만 처리한다. 처리를 마친 이벤트를 다시 받으면 처리하지 않고 중복 수신 표시(`DUPLICATE_EVENT`)만 남기며, 관리자 운영 상태 화면(`/admin/ops`)이 최근 웹훅을 처리함·중복·대상 미정·환불 필요·처리 안 됨으로 나눠 보여 준다([ops.md](./ops.md)). 처리 중 오류로 끝난 이벤트는 재전송 때 다시 처리한다. 이벤트 ID 만 바꿔 다시 온 같은 결제는 주문 상태로 걸러진다.
 - `GROBLE_REF_PREFIX` 가 다른 결제 완료 알림은 같은 그로블 계정을 쓰는 다른 서비스의 것으로 보고 기록만 한다. ref 없이 링크로 바로 산 결제도 200 으로 받고 기록만 한다.
 - `payment.completed` 가 미결 주문에 오면 다음 순서로 판정한다.
   1. 이 결제 키가 이미 환불 표시돼 있으면 지급하지 않고 `refunded(REFUNDED_BEFORE_PAID)` 로 닫는다. 그로블은 알림 순서를 보장하지 않는다.
@@ -203,7 +203,7 @@
 
 **운영 알림**: 결제 완료, 환불·결제 취소 회수, 환불이 필요한 결제(중복 결제, 이미 가진 콘텐츠 재결제, 금액·결제창 불일치, 한도 초과, 결제사 자동 취소 실패), 지급하지 않은 App Store 결제(고객에게 Apple 환불 요청을 안내한 거래), 부분 환불, 결제 확인 지연, 웹훅 서명 검증 실패 때 나간다. 주문 ID·결제 키·금액만 넣고 이메일·연락처는 넣지 않는다. 알림 채널과 하루 요약은 [ops.md](./ops.md) 를 본다.
 
-**관리자 API**: 결제에 쓰는 쓰기 API 는 `POST /admin/orders/:id/refund { reason(1~200자) }` 와 `POST /admin/users/:id/credits { amount(1~1000), memo }`(무상 지급) 두 개다. 관리자 화면(`/admin`)의 회원 상세가 이 두 API 를 부른다: 결제 완료 주문의 '환불' 버튼(그로블·인앱결제 주문은 버튼 대신 '그로블 판매자 화면에서 환불'·'스토어에서 환불' 안내)과 '무상 질문권 지급' 칸(메모 기본값 `운영 지급`). 조회 API(`GET /admin/stats`·`/admin/users`·`/admin/users/:id`·`/admin/orders`)와 화면 구성은 [ops.md](./ops.md) 「관리자 화면」, 문의 답변(`/admin/inquiries`)은 [support.md](./support.md)를 본다.
+**관리자 API**: 결제에 쓰는 쓰기 API 는 `POST /admin/orders/:id/refund { reason(1~200자) }` 와 `POST /admin/users/:id/credits { amount(1~1000), memo }`(무상 지급) 두 개다. 관리자 화면(`/admin`)의 회원 상세가 이 두 API 를 부른다: 결제 완료 주문의 '환불' 버튼(그로블·인앱결제 주문은 버튼 대신 '그로블 판매자 화면에서 환불'·'스토어에서 환불' 안내)과 '무상 질문권 지급' 칸(메모 기본값 `운영 지급`). 조회 API(`GET /admin/stats`·`/admin/users`·`/admin/users/:id`·`/admin/orders`·`/admin/ops`·`/admin/todo`)와 화면 구성은 [ops.md](./ops.md) 「관리자 화면」, 문의 답변(`/admin/inquiries`)은 [support.md](./support.md), 상담·페르소나(`/admin/counseling`·`/admin/personas`)는 [ask.md](./ask.md), 마케팅 집계(`/admin/marketing`)는 [ads-analytics.md](./ads-analytics.md)를 본다. 아래 콘텐츠 점검(`GET /admin/content`)과 질문권 집계(`GET /admin/credits`)는 이 문서가 다룬다.
 
 **관리자 콘텐츠 점검**(`/admin/content`, 2026-12-16, 2026-12-17 설계 보드와 맞춤): 화면 하나에 세 표를 둔다. 칸·문구는 관리자 설계 아티팩트의 콘텐츠 점검 보드와 같다.
 - 상품과 결제창 연결(칸: 상품, 가격, 그로블 결제창, 스토어 상품 ID, 상태 / 오른쪽 위 '가격은 서버 값 그대로, 할인 표시 없음'): `GET /admin/content`(`modules/adminContent`)가 `catalog.ts` 의 판매 중인 상품(출시 예정 제외)마다 이름·가격·스토어 상품 ID 와 `GROBLE_PRODUCT_LINKS` 에 결제창이 있는지를 준다. 화면은 상품 이름만 보이고 상품 ID 는 마우스를 올리면 보인다. 상태는 '정상' 또는 '결제창 없음'(주문 때 501, 상점에서 결제 버튼이 막힘)이다. 링크 주소·결제창 ID 는 응답에 넣지 않고 있다·없다만 준다. 웹 결제사가 그로블이 아니면(개발의 mock 등) 그 사실을, 비밀 값 형식이 틀리면 읽지 못했다는 사실만 화면 위쪽에 알린다.
@@ -226,6 +226,8 @@
 **보관함·결제 내역**: 보관함은 볼 권한이 남은 리포트와 상세가 열린 택일 결과를 최신순으로 보여 주고, 리포트 화면에서 PDF 로 저장한다. 결제 내역은 주문 목록(결제창을 열기만 한 `pending` 주문은 숨긴다. 주문마다 상품 이름·주문번호·결제일·금액·상태만 보여 주고 결제 대행사 이름은 보여 주지 않는다)과 질문권 원장(서버는 최근 100건을 주고 화면은 그 가운데 20건)을 보여 주고, 그 아래에 "열람한 리포트는 청약철회가 제한될 수 있고 환불 문의는 고객센터로" 안내를 둔다. 문의처는 `SUPPORT_EMAIL` 다음 `VITE_BIZ_EMAIL` 순서다.
 
 **남용 방지(2026-11-30)**: 주문에는 상품에 필요한 대상(`profileId`·`partnerProfileId`·`readingId`)만 저장한다. 한 사용자가 24시간 안에 만든 미결제 주문(결제 대기·실패·취소)이 `MAX_UNPAID_ORDERS_PER_DAY`(30)건이면 새 주문은 429 다. ID 칸은 64자, 결제 실패 사유는 코드 100자·문구 200자까지 받는다. 설정하지 않은 결제사의 웹훅 경로는 검증 전에 404 를 준다. 결제 실패 화면은 주소의 문구를 보여 주지 않고, 주소에 주문 ID 가 있을 때만 실패 처리를 요청한다.
+
+관련 결정: [상점은 묶음 없는 한 목록](../decisions/2026-12-store-single-list.md), [관리자 계정은 모든 기능을 열고 질문권을 차감하지 않음](../decisions/2026-12-admin-full-access.md)
 
 ## 주의사항 / 알려진 이슈
 

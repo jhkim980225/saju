@@ -1,6 +1,6 @@
 # 광고 · 분석 · 공유
 
-> 기준일: 2026-11-26. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §15·§17과 §0.2·§22 중 광고·분석·공유 항목을 대체한다. 매체별 키 발급, 콘솔 설정, 처리방침 문구 초안, ads.txt 게시, 운영 체크리스트는 [ADS_ANALYTICS.md](../ADS_ANALYTICS.md)에 있다. 토스 미니앱의 광고는 [toss-miniapp.md](toss-miniapp.md)에 있다.
+> 기준일: 2026-11-26(2026-12-23 에 코드와 다시 대조했다). `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §15·§17과 §0.2·§22 중 광고·분석·공유 항목을 대체한다. 매체별 키 발급, 콘솔 설정, 처리방침 문구 초안, ads.txt 게시, 운영 체크리스트는 [ADS_ANALYTICS.md](../ADS_ANALYTICS.md)에 있다. 토스 미니앱의 광고는 [toss-miniapp.md](toss-miniapp.md)에 있다.
 
 ## 목적
 
@@ -16,8 +16,8 @@
 | 웹 광고(AdSense·카카오 애드핏) | 키 없어 꺼짐(`ADS_ENABLED` 꺼짐, 웹 빌드에 광고 키 없음) |
 | 앱 보상형 광고(AdMob) | 앱 전용 |
 | 앱 배너·전면 광고 | 미구현(알려진 이슈 5) |
-| GA4·메타 픽셀·카카오 픽셀 | 키 없어 꺼짐(웹 빌드 `apps/web/.env` 에 분석 키가 없음). GA4 는 2026-12-19 에 켜기로 함 |
-| Cloudflare Web Analytics | 2026-12-19 코드 추가. 토큰(`VITE_CF_BEACON_TOKEN`)을 넣으면 켜짐. 쿠키 없이 방문 수·페이지·유입 경로만 센다([ADS_ANALYTICS.md §2.3.1](../ADS_ANALYTICS.md)) |
+| GA4·메타 픽셀·카카오 픽셀 | 키 없어 꺼짐(2026-12-23 기준 작업 트리의 `apps/web/.env` 에 분석 키가 없음). GA4 는 2026-12-19 에 켜기로 했고, 운영 빌드에 측정 ID(`VITE_GA4_MEASUREMENT_ID`)를 넣었는지는 확인 필요(관리자 마케팅 화면의 '외부 도구 연결 상태'로 본다) |
+| Cloudflare Web Analytics | 2026-12-19 코드 추가. 토큰(`VITE_CF_BEACON_TOKEN`)을 넣으면 켜짐(2026-12-23 기준 작업 트리의 `apps/web/.env` 에는 없다. 운영 빌드에 넣었는지는 확인 필요). 쿠키 없이 방문 수·페이지·유입 경로만 센다([ADS_ANALYTICS.md §2.3.1](../ADS_ANALYTICS.md)) |
 | 링크 복사·시스템 공유 | 운영 중 |
 | 결과 이미지 저장·공유(사주·궁합) | 웹 운영 중. 앱은 웹뷰가 파일 공유를 지원할 때만(Android 는 숨김) |
 | 카카오톡 공유 | 켜짐(2026-12-09, 카카오 앱 '달달사주' ID 1685745 의 JavaScript 키, SDK 도메인 daldalsaju.com·www·localhost:5173). 키는 gitignore 된 `apps/web/.env` 에 있다 |
@@ -153,9 +153,11 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 
 **비밀 값이 든 주소**: `/password/reset`, `/auth/callback/*`, `/payments/*`, 궁합 초대 링크 `/invite/*` 에서는 Meta·카카오 픽셀 PageView 를 보내지 않는다. 초대 링크는 경로에 토큰이 있어 GA4 `page_location` 에도 `/invite/_` 로 가린 주소를 보낸다. 픽셀 SDK 는 주소 전체(재설정 token, 로그인 code)를 보내기 때문이다. GA4 는 쿼리를 지운 주소를 보내므로 그대로 보낸다. 카카오 SDK 는 버전 고정 주소에 SRI(`integrity`)를 붙여 불러온다(2026-11-30 보안 점검).
 
+관련 결정: [방문 통계로 GA4 와 Cloudflare Web Analytics 를 함께 사용](../decisions/2026-12-visit-analytics-ga4-cloudflare.md)
+
 ## 주의사항 / 알려진 이슈
 
-1. **광고·분석은 꺼져 있다**: 웹 광고·분석 3종은 키가 없다(카카오톡 공유는 2026-12-09 에 켰다). 분석이 꺼져 있어 `purchase` 같은 전환이 기록되지 않는다. 남김(외부 작업): 매체 키 발급과 웹 빌드 설정은 운영자가 한다([ADS_ANALYTICS.md](../ADS_ANALYTICS.md)).
+1. **광고·분석은 꺼져 있다**: 웹 광고·분석 3종(GA4·메타 픽셀·카카오 픽셀)과 Cloudflare 방문 통계는 작업 트리의 웹 빌드 설정에 키가 없다(카카오톡 공유는 2026-12-09 에 켰다). GA4 와 Cloudflare 방문 통계는 2026-12-19 에 켜기로 했으나 운영 빌드에 값이 들어갔는지는 확인 필요다. 분석이 꺼져 있어 `purchase` 같은 전환이 기록되지 않는다. 남김(외부 작업): 매체 키 발급과 웹 빌드 설정은 운영자가 한다([ADS_ANALYTICS.md](../ADS_ANALYTICS.md)).
 2. 문서만 고침(2026-11-26): **광고 자리 목록이 문서와 다르던 문제**. [ADS_ANALYTICS.md §1.1](../ADS_ANALYTICS.md)에 띠별·별자리 상세 하단과 타로 결과 하단의 `result_bottom` 을 넣었다. 이 문서의 표가 코드 기준이다.
 3. 문서만 고침(2026-11-26): **ADS_ANALYTICS 의 앱 광고 키 이름**. §1.5 를 실제 이름 `VITE_ADMOB_UNIT_REWARDED_CHAT_{IOS,ANDROID}`, `VITE_ADMOB_UNIT_BANNER_RESULT_{IOS,ANDROID}`, `VITE_ADMOB_TESTING`(`apps/web/src/native/env.ts`)으로 고쳤다.
 4. 문서만 고침(2026-11-26): **ADS_ANALYTICS §4 의 낡은 처리방침 문구**. §4 를 "처리방침은 `apps/web/src/lib/legal.ts` 의 7번(행태정보와 쿠키)·8번(카카오톡 공유)과 5·6번(FCM·AdMob 포함)에 반영됐다"로 바꿨다.

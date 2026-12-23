@@ -1,7 +1,7 @@
 # QA — 테스트 전략 · 실행 · 발견 이슈
 
 > 작성: QA팀 · 처음 기준일 2026-10-12(그때 E2E 35개 중 30개 통과, 5개 `test.fixme`, 실패 0. 5건은 같은 날 고쳐 35/35 통과, 아래 3절)
-> 개수 갱신 2026-12-14: 엔진 188 · API 777 · 웹 341 단위·통합 테스트 모두 통과(`npm test -w <패키지>`), E2E 는 `npx playwright test --list` 기준 106개 × 2 프로젝트 = 212개(이번 갱신에서 E2E 는 실행하지 않았다)
+> 개수 갱신 2026-12-23: 엔진 188 · API 912 · 웹 428 단위·통합 테스트 모두 통과(`npm test -w <패키지>`, 워크스페이스는 `@saju/core`·`@saju/api`·`@saju/web`. 웹은 다른 작업과 함께 돌린 첫 실행에서 2개가 실패했고 단독으로 다시 돌려 모두 통과했다), E2E 는 `npx playwright test --list` 기준 111개 × 2 프로젝트 = 222개(이번 갱신에서 E2E 는 실행하지 않았다)
 
 ## 1. 테스트 전략
 
@@ -10,9 +10,9 @@
 | 층 | 위치 | 도구 | 무엇을 보나 | 현재 규모 |
 |---|---|---|---|---|
 | 엔진 단위 | `packages/saju-core/test` | Vitest | 일진·절입 시각(KASI 대조)·입춘 기준 년주·경도/서머타임 보정·야자시, lunar-javascript 와 무작위 3,000건 교차 검증, 십신·12운성·신살·대운·궁합, 토정비결·택일·띠·별자리(천문 계산 대조) | 188 (6개 파일) |
-| API 통합 | `apps/api/test` | Vitest + Hono 앱에 요청을 바로 넣는 `app.inject` 도우미(인메모리 SQLite · libSQL). `TEST_D1=1` 이면 같은 테스트를 실제 D1(Miniflare)에서 실행 | 인증·게스트 전환, 프로필 소유권, 잠금 섹션 서버 절단, 주문·결제 승인·금액 검증·멱등, 웹훅, IAP, 환불, 보상형 광고, 동시 요청, 보안 회귀, 콘텐츠 문체 검사(`plain-*.test.ts`) | 777 (55개 파일) |
-| 웹 단위 | `apps/web/src/**/*.test.*` | Vitest + Testing Library(jsdom) | 폼 검증·변환, 화면·컴포넌트(`pages/__tests__`·`components/__tests__`), 결제 SDK 연동부(가짜 SDK 주입), 네이티브 계층, 토스 빌드, 광고·분석 | 341 (42개 파일) |
-| **E2E** | `e2e/*.spec.ts` | Playwright 1.64 (Chromium) | 화면 흐름 전체: 입력 → 결과 → 결제 → 잠금 해제, 탭 화면, 설정, 오류 화면, 접근성 스모크, 타로, 관리자·문의 | 106 × 2 (모바일·PC, 36개 파일) |
+| API 통합 | `apps/api/test` | Vitest + Hono 앱에 요청을 바로 넣는 `app.inject` 도우미(인메모리 SQLite · libSQL). `TEST_D1=1` 이면 같은 테스트를 실제 D1(Miniflare)에서 실행 | 인증·게스트 전환, 프로필 소유권, 잠금 섹션 서버 절단, 주문·결제 승인·금액 검증·멱등, 웹훅, IAP, 환불, 보상형 광고, 동시 요청, 보안 회귀, 콘텐츠 문체 검사(`plain-*.test.ts`) | 912 (63개 파일) |
+| 웹 단위 | `apps/web/src/**/*.test.*` | Vitest + Testing Library(jsdom) | 폼 검증·변환, 화면·컴포넌트(`pages/__tests__`·`components/__tests__`), 결제 SDK 연동부(가짜 SDK 주입), 네이티브 계층, 토스 빌드, 광고·분석 | 428 (53개 파일) |
+| **E2E** | `e2e/*.spec.ts` | Playwright 1.64 (Chromium) | 화면 흐름 전체: 입력 → 결과 → 결제 → 잠금 해제, 탭 화면, 설정, 오류 화면, 접근성 스모크, 타로, 관리자·문의 | 111 × 2 (모바일·PC, 37개 파일) |
 
 (단위·통합 개수는 `npm test` 기준이며 팀장 작업에 따라 바뀔 수 있다.)
 
@@ -21,8 +21,8 @@
 - **임시 DB:** 로컬 D1 저장 폴더 `apps/api/.wrangler/e2e-state` 를 매 실행 시작 때 지우고 마이그레이션부터 새로 만든다(`e2e/support/start-api.mjs`). API 설정은 `playwright.config.ts` 의 `webServer.env` 로 만든 파일(`apps/api/.wrangler/e2e.env`)만 쓰고, 개인 키가 든 `apps/api/.env` 는 읽지 않는다.
 - **외부 네트워크 차단:** localhost 이외 요청(폰트 CDN·분석·광고·결제 SDK)은 픽스처에서 모두 차단한다. 결제는 mock, AI 키는 비워서 규칙 기반 답변을 쓴다.
 - **모바일 기준:** 390×844, `isMobile`, 터치, `ko-KR`, `Asia/Seoul`, 라이트 색상 모드.
-- **PC:** 같은 시나리오를 1440×900(`desktop-chromium` 프로젝트)에서도 실행한다 — 서비스 화면은 가운데 480px 모바일 틀(`mobile-frame.spec.ts` 가 틀 폭과 하단 탭·버튼 막대·시트 위치를 확인), 관리자 화면만 넓은 배치. 전체 212개.
-- **데이터 독립성:** 테스트마다 새 게스트·회원을 만든다. 병렬(워커 3)로 돌려도 서로 영향을 주지 않는다. 화면과 무관한 준비(가입·프로필·구매)는 API 로 하고, 세션은 `localStorage['yd.session']` 에 주입한다(`e2e/support/fixtures.ts`).
+- **PC:** 같은 시나리오를 1440×900(`desktop-chromium` 프로젝트)에서도 실행한다 — 서비스 화면은 가운데 480px 모바일 틀(`mobile-frame.spec.ts` 가 틀 폭과 하단 탭·버튼 막대·시트 위치를 확인), 관리자 화면만 넓은 배치. 전체 222개.
+- **데이터 독립성:** 테스트마다 새 게스트·회원을 만든다. 병렬(워커 3, CI 는 2)로 돌려도 서로 영향을 주지 않는다. 화면과 무관한 준비(가입·프로필·구매)는 API 로 하고, 세션은 `localStorage['yd.session']` 에 주입한다(`e2e/support/fixtures.ts`).
 - **요청 제한:** 같은 IP 에서 계정을 많이 만들지만, 요청 수 제한(Cloudflare Rate Limiting 바인딩)은 운영 모드(`NODE_ENV=production`)에서만 켜지므로 E2E 서버(`development`)에서는 막히지 않는다.
 - **선택자:** 역할·접근 가능한 이름·화면 문구(`apps/web/src/i18n/ko.json`)를 쓴다. 클래스 선택자는 꼭 필요한 곳(궁합 점수 숫자)에만 쓴다.
 
@@ -85,7 +85,7 @@
 | 34 | `tojeong.spec.ts` | 토정비결 | 비회원 양력 → 괘 결과 → 새로고침 유지 → 음력 윤달, 없는 음력 날짜 안내, 저장한 사주로 보고 신년운세로 |
 | 35 | `pay-first.spec.ts` | 사주 없이 먼저 결제 | 사주가 없는 회원이 상점에서 사람 고르기 없이 결제 → 완료 화면 '내 사주 입력하기' → 입력 화면 안내 → 저장하면 보관함에 리포트·권한 키가 그 사주로 바뀜 / 사주를 저장하기 전에는 마이·보관함·상점에 안내, 같은 상품을 다시 결제하면 안내하고 결제하지 않음 |
 
-`test.fixme` 5개는 아래 “발견 이슈”의 재현 테스트다. 제품이 고쳐지면 `fixme` 를 `test` 로 바꾸면 그대로 회귀 테스트가 된다.
+처음(2026-10-12)에는 아래 “발견 이슈” 5건을 `test.fixme` 재현 테스트로 두었고, 같은 날 제품을 고치면서 모두 `test` 로 바꿔 회귀 테스트가 됐다. 지금 `e2e/` 에 `test.fixme` 는 없다.
 
 ## 2. 실행 방법
 
@@ -104,7 +104,6 @@ npm run test:e2e                   # API(:4100)·Web(:5180) 자동 기동 → �
 | UI 모드 | `npx playwright test --ui` |
 | 반복 실행(불안정 테스트 찾기) | `npx playwright test --repeat-each=3` |
 | 리포트 열기 | `npx playwright show-report` (`playwright-report/`, git 제외) |
-| fixme 재현 확인 | 해당 `test.fixme(` 를 잠시 `test.only(` 로 바꿔 실행 |
 
 - 설정: `playwright.config.ts` (retries 0, `trace: on-first-retry`, 실패 시 스크린샷, 리포터 list + html)
 - 포트 바꾸기: `E2E_API_PORT`, `E2E_WEB_PORT` 환경 변수

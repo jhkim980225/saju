@@ -39,7 +39,7 @@ export type CounselorKey = 'jin' | 'yeon' | 'jae' | 'mong' | 'do' | 'seo';
 
 /**
  * 상담사 사진(정사각형, 인물이 위쪽) — 진은 첫 화면 머리말 그림을 같이 쓰고, 나머지는 `counselor-<키>.webp`(960×960).
- * 재·도는 아직 그림이 없어 달 아이콘으로 나온다.
+ * 재는 아직 그림이 없어 달 아이콘으로 나온다.
  * 파일이 없는 상담사는 undefined 이고, 화면은 남색 원에 달 아이콘을 그린다. 그림 규칙: docs/COUNSELOR_ART.md
  */
 export const COUNSELOR_IMAGES: Partial<Record<CounselorKey, string>> = {
