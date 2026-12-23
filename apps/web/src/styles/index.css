@@ -653,3 +653,124 @@ h3 {
     animation: none;
   }
 }
+
+/* ── 인터랙션 효과 ─────────────────────────────────────────────── */
+/* 누름 반응 — 버튼·카드 링크를 누르는 동안 살짝 줄어든다(글 안의 링크는 inline 이라 변하지 않는다) */
+:where(button, a, [role='button']):where(:not(:disabled)) {
+  transition: scale 140ms var(--ease-ink);
+}
+:where(button, a, [role='button']):where(:not(:disabled)):active {
+  scale: 0.97;
+}
+/* 상품·무료 카드 — 마우스를 올리면 살짝 떠오른다(터치 기기 제외) */
+[data-card],
+[data-free-card],
+[data-banner] {
+  transition:
+    translate 220ms var(--ease-ink),
+    scale 140ms var(--ease-ink),
+    filter 220ms var(--ease-ink);
+}
+@media (hover: hover) {
+  [data-card]:hover,
+  [data-free-card]:hover,
+  [data-banner]:hover {
+    translate: 0 -4px;
+  }
+}
+/* 스크롤 등장(lib/motion.ts useReveal) */
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+[data-reveal='pending'] {
+  opacity: 0;
+}
+[data-reveal='in'] {
+  animation: reveal-in 520ms var(--ease-ink) both;
+}
+/* 화면 전환 — 주소가 바뀌면 새 화면이 옅게 나타난다. 고정 요소(하단 탭·결제 버튼)가 흔들리지 않게 투명도만 바꾼다 */
+.animate-page {
+  animation: fade-in 220ms var(--ease-ink) both;
+}
+/* 점수 막대가 왼쪽에서 자라난다 */
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+.animate-bar {
+  transform-origin: left center;
+  animation: bar-grow 700ms var(--ease-ink) both;
+}
+/* 상담사가 답을 쓰는 동안 보이는 점 세 개 */
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    opacity: 0.35;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+.typing-dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.typing-dots > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: typing-dot 1200ms ease-in-out infinite;
+}
+.typing-dots > span:nth-child(2) {
+  animation-delay: 160ms;
+}
+.typing-dots > span:nth-child(3) {
+  animation-delay: 320ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button, a, [role='button']):active {
+    scale: none;
+  }
+  [data-card],
+  [data-free-card],
+  [data-banner] {
+    transition: none;
+    translate: none !important;
+  }
+  [data-reveal] {
+    opacity: 1;
+    animation: none;
+  }
+  .animate-page,
+  .animate-bar {
+    animation: none;
+  }
+  .typing-dots > span {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+@media print {
+  [data-reveal] {
+    opacity: 1 !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}

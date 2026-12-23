@@ -2,6 +2,7 @@ import type { ReadingSection } from '@saju/shared';
 import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '@/lib/copy';
+import { useReveal } from '@/lib/motion';
 import { BasisNote, Button, ScoreBar, cx } from './ui';
 
 /** 섹션 key → 카피 가이드의 기능 라벨/감성 제목 */
@@ -72,10 +73,12 @@ export function ReadingSectionCard({ section, onUnlock, price, productName, comp
   // 리포트 맨 앞 '한눈에 보기'(points)는 리포트가 정한 제목 그대로('한눈에 보는 서윤님')
   const { label, title } = section.points?.length ? { label: '', title: section.title } : sectionLabels(section);
   const locked = Boolean(section.locked);
+  const revealRef = useReveal<HTMLElement>();
   // 서버가 목차를 주면 그걸 쓴다(신년운세·궁합처럼 같은 key 라도 내용이 다른 화면)
   const toc = section.toc ?? TOC[section.key] ?? TOC[section.key.replace(/\d+/, '')] ?? ['시기별 흐름과 구체적인 조언'];
   return (
     <section
+      ref={revealRef}
       id={`sec-${section.key}`}
       className={cx(
         'scroll-mt-28 border-t border-line py-8 first:border-t-0',

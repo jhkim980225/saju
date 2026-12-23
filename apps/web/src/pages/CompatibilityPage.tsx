@@ -13,7 +13,7 @@ import { ShareSheet } from '@/components/ShareSheet';
 import { OpenReportCard, ReportCtaCard } from '@/components/OpenReportCard';
 import { CompatInviteEntry, CompatInviteList } from '@/components/CompatInvitePanel';
 import { toast } from '@/components/Toast';
-import { Button, Card, EmptyState, ErrorState, PageHeader, ScoreBar, Spinner, cx } from '@/components/ui';
+import { Button, Card, CountUp, EmptyState, ErrorState, PageHeader, ScoreBar, Spinner, cx } from '@/components/ui';
 import { qk, useProducts, useProfiles } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { usePurchase } from '@/hooks/usePurchase';
@@ -200,7 +200,7 @@ export function CompatibilityPage() {
                     <p className="text-sm text-ink-3">
                       {r.a.name} × {r.b.name}
                     </p>
-                    <p className="tabular mt-3 font-serif text-6xl font-semibold">{r.result.score}</p>
+                    <p className="tabular mt-3 font-serif text-6xl font-semibold"><CountUp value={r.result.score} /></p>
                     <p className="mt-1 text-sm font-semibold text-gold">{r.gradeLabel}</p>
                     <p className="mt-4 font-serif text-lg leading-snug lg:text-xl">{r.headline}</p>
                     <p className="mt-2 text-xs text-ink-3">두 사람의 태어난 날 글자(일간·일지)와 띠의 관계, 오행의 보완 정도를 달달사주 기준으로 환산한 점수예요(100점 만점, 서비스 자체 지표).</p>

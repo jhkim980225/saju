@@ -76,6 +76,21 @@ apps/web/android, ios    Capacitor 네이티브 프로젝트
 e2e/                     Playwright 시나리오
 ```
 
+### 2.1 화면 효과 (웹 공통)
+
+화면 전체에 걸리는 움직임은 `apps/web/src/styles/index.css` 의 '인터랙션 효과' 절과 `apps/web/src/lib/motion.ts` 에 모아 둔다(2026-12-23 추가).
+
+| 효과 | 구현 |
+|---|---|
+| 누름 반응 | 버튼·카드 링크를 누르는 동안 0.97배로 줄어든다(전역 CSS, `scale` 속성) |
+| 카드 떠오름 | 상품·무료 카드·배너(`data-card`·`data-free-card`·`data-banner`)에 마우스를 올리면 4px 올라간다(터치 기기 제외) |
+| 스크롤 등장 | 풀이 섹션(`ReadingSectionCard`)이 화면 아래에서 보이기 시작할 때 한 번 떠오른다(`useReveal`, `data-reveal`) |
+| 화면 전환 | 경로가 바뀌면 새 화면이 220ms 동안 옅게 나타난다(`App.tsx` RootLayout, 투명도만 바꿔 고정 요소가 흔들리지 않는다) |
+| 숫자·막대 | 궁합 점수가 0 에서 올라가고(`CountUp`), 점수 막대(`ScoreBar`)가 왼쪽에서 자란다 |
+| 상담 대화 | 새 말풍선이 아래에서 올라오고, 답을 기다리는 동안 점 세 개가 움직인다 |
+
+`prefers-reduced-motion` 이면 모두 끈다. 스크롤 등장은 처음부터 화면 안에 있는 요소에는 걸지 않고, 인쇄할 때는 CSS 가 숨김을 푼다. 테스트(jsdom)처럼 `matchMedia` 가 없는 환경은 움직임을 줄인 것으로 본다.
+
 ## 3. 요청 처리 흐름
 
 `apps/api/src/app.ts` 의 미들웨어는 아래 순서로 실행된다.

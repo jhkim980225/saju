@@ -1,6 +1,7 @@
 import { AlertCircle, Loader2 } from 'lucide-react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
 import { forwardRef } from 'react';
+import { useCountUp } from '@/lib/motion';
 import { IS_TOSS } from '@/lib/platform';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -196,7 +197,7 @@ export function ScoreBar({ score, label }: { score: number; label?: string }) {
   return (
     <div className="flex items-center gap-3" aria-label={label ? `${label} ${score}점` : `${score}점`}>
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle">
-        <div className="h-full rounded-full bg-action transition-[width] duration-500" style={{ width: `${score}%` }} />
+        <div className="h-full rounded-full bg-action animate-bar transition-[width] duration-500" style={{ width: `${score}%` }} />
       </div>
       <span className="tabular w-8 text-right text-sm font-semibold text-ink-2">{score}</span>
     </div>
@@ -230,4 +231,9 @@ export function IconButton({ label, onClick, children }: { label: string; onClic
       {children}
     </button>
   );
+}
+
+/** 0 에서 값까지 올라가는 숫자(점수 등). 움직임 줄이기 설정이면 바로 값을 보여 준다 */
+export function CountUp({ value }: { value: number }) {
+  return <>{useCountUp(value)}</>;
 }

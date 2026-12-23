@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Suspense, lazy, useEffect, useLayoutEffect, type ComponentType } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, type ComponentType } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration, useLocation } from 'react-router';
 import { TabLayout } from './components/AppShell';
 import { NoticeBar } from './components/NoticeBar';
@@ -99,6 +99,15 @@ function RootLayout() {
     track('page_view', { path: location.pathname });
   }, [location.pathname]);
   useRouteMeta(location.pathname);
+  // 화면 전환 효과: 주소(경로)가 바뀔 때마다 옅게 나타나는 애니메이션을 다시 시작한다
+  const pageRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = pageRef.current;
+    if (!el) return;
+    el.classList.remove('animate-page');
+    void el.offsetWidth;
+    el.classList.add('animate-page');
+  }, [location.pathname]);
   const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
   // 서비스 화면은 PC 에서도 가운데 480px 모바일 틀(styles/index.css)이고, 넓은 표를 쓰는 관리자 화면만 틀을 푼다.
   // 그리기 전에 바꿔야 관리자 화면이 틀 안에 잠깐 보였다가 넓어지지 않는다
@@ -127,9 +136,11 @@ function RootLayout() {
       <ScrollRestoration />
       {/* 약관 변경 등 서비스 공지(GET /config notices) */}
       <NoticeBar />
-      <Suspense fallback={<Spinner />}>
-        <Outlet />
-      </Suspense>
+      <div ref={pageRef}>
+        <Suspense fallback={<Spinner />}>
+          <Outlet />
+        </Suspense>
+      </div>
       <ToastHost />
     </>
   );

@@ -454,7 +454,7 @@ function AskRoom({ counselor }: { counselor: ChatCounselor }) {
                     {d.key === today.iso && showFirstQuiz && quiz}
                     {d.items.map((m) =>
                       m.role === 'user' ? (
-                        <li key={m.id} data-msg className="flex flex-col items-end">
+                        <li key={m.id} data-msg className="animate-dot flex flex-col items-end">
                           <div data-bubble className="max-w-[82%] whitespace-pre-line rounded-2xl rounded-tr-md bg-action px-4 py-3 text-[15px] leading-relaxed text-on-action">
                             {m.content}
                           </div>
@@ -463,7 +463,7 @@ function AskRoom({ counselor }: { counselor: ChatCounselor }) {
                           </time>
                         </li>
                       ) : (
-                        <li key={m.id} data-msg>
+                        <li key={m.id} data-msg className="animate-dot">
                           <CounselorRow
                             counselor={counselor}
                             footer={
@@ -489,7 +489,13 @@ function AskRoom({ counselor }: { counselor: ChatCounselor }) {
                 {send.isPending && (
                   <li>
                     <CounselorRow counselor={counselor}>
-                      <div className={cx(counselorBubbleClass, 'text-sm text-ink-3')}>{t('ask.typing')}…</div>
+                      <div className={cx(counselorBubbleClass, 'text-sm text-ink-3')}>{t('ask.typing')}
+                        <span className="typing-dots" aria-hidden>
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                      </div>
                     </CounselorRow>
                   </li>
                 )}
