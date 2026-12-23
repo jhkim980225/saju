@@ -124,7 +124,7 @@ test('비회원 결제 → 기존 회원 로그인 → 게스트 사주를 이�
   await expect(lockedSections(page)).toHaveCount(0);
 });
 
-test('첫 사주 미니 리포트(990원): 재물·연애·직업만 열리고, 계정당 1회라 다시 살 수 없다', async ({ page, api }) => {
+test('사주 미니 리포트(990원): 재물·연애·직업만 열리고, 같은 사주로는 다시 살 수 없다(다른 사주는 살 수 있다)', async ({ page, api }) => {
   const { tokens } = await signupViaApi(api);
   const profile = await createProfileViaApi(api, tokens.accessToken, '서윤');
   await injectSession(page, tokens);
@@ -135,10 +135,10 @@ test('첫 사주 미니 리포트(990원): 재물·연애·직업만 열리고, 
   for (const key of ['wealth', 'love', 'career', 'health', 'daeun']) await expect(locked(key)).toHaveCount(1);
 
   // 미니 리포트로 잠긴 섹션(재물운)의 버튼은 상품 이름과 990원을 적고, 결제 시트는 그 상품을 맨 앞에 골라 둔다
-  await locked('wealth').getByRole('button', { name: '첫 사주 미니 리포트 열기 · 990원' }).click();
+  await locked('wealth').getByRole('button', { name: '사주 미니 리포트 열기 · 990원' }).click();
   const sheet = page.getByRole('dialog');
-  await expect(sheet.getByRole('radio')).toHaveText([/첫 사주 미니 리포트/, /평생 사주분석서/, /2027 신년 패키지/]);
-  await expect(sheet.getByRole('radio', { name: /첫 사주 미니 리포트/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByRole('radio')).toHaveText([/사주 미니 리포트/, /평생 사주분석서/, /2027 신년 패키지/]);
+  await expect(sheet.getByRole('radio', { name: /사주 미니 리포트/ })).toHaveAttribute('aria-checked', 'true');
   // 평생 사주분석서의 범위('8개 영역 …')는 미니 리포트를 고른 동안 소제목에 내지 않는다
   await expect(sheet.getByText('8개 영역 · 대운 흐름 · 올해 월별 흐름')).toHaveCount(0);
   await sheet.getByRole('button', { name: '990원 결제하기' }).click();
@@ -161,18 +161,18 @@ test('첫 사주 미니 리포트(990원): 재물·연애·직업만 열리고, 
   await expect(page).toHaveURL(/\/store\?product=report_saju_lifetime$/);
   await expect(page.getByRole('radio', { name: /^평생 사주분석서/ }).first()).toHaveAttribute('aria-checked', 'true');
 
-  // 계정당 1회: 상점에서 구매 완료로 표시하고 고를 수 없다 — 고를 수 있는 다음 상품(평생 사주분석서)이 골라져 있다
+  // 계정당 1회 제한은 없다(2026-12-23): 상점에서 계속 고를 수 있는 상품으로 보인다
   await page.goto('/store');
-  const mini = page.getByRole('radio', { name: /^첫 사주 미니 리포트/ });
-  await expect(mini).toBeDisabled();
-  await expect(mini).toContainText('구매 완료');
-  await expect(page.getByRole('radio', { name: /^평생 사주분석서/ })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('button', { name: '평생 사주분석서 결제하기' })).toBeEnabled();
+  const mini = page.getByRole('radio', { name: /^사주 미니 리포트/ });
+  await expect(mini).toBeEnabled();
+  await expect(mini).not.toContainText('구매 완료');
 
-  // 서버도 두 번째 구매를 거절
+  // 같은 사주로 다시 사는 것은 서버가 거절하고, 다른 사주로는 살 수 있다
   await expect(buyViaApi(api, tokens.accessToken, 'report_saju_mini', profile.id)).rejects.toThrow(/40\d/);
+  const other = await createProfileViaApi(api, tokens.accessToken, '지훈');
+  await buyViaApi(api, tokens.accessToken, 'report_saju_mini', other.id);
   const orders = await apiCall<{ productId: string; status: string }[]>(api, 'GET', '/orders', { token: tokens.accessToken });
-  expect(orders.filter((o) => o.productId === 'report_saju_mini' && o.status === 'paid')).toHaveLength(1);
+  expect(orders.filter((o) => o.productId === 'report_saju_mini' && o.status === 'paid')).toHaveLength(2);
 });
 
 test.describe('결제 실패·위변조', () => {

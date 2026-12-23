@@ -1,6 +1,6 @@
 import { Share2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ProductDto, ReadingSection } from '@saju/shared';
+import { COMPAT_LENSES, COMPAT_LENS_LABEL, type CompatLens, type ProductDto, type ReadingSection } from '@saju/shared';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
@@ -36,7 +36,13 @@ export function CompatibilityPage() {
   const b = params.get('b') ?? undefined;
   const qc = useQueryClient();
   const [picking, setPicking] = useState<'a' | 'b' | null>(null);
-  const [paywall, setPaywall] = useState(false);
+  /** 결제 시트에 올릴 상품 — 누른 잠금 카드의 상품을 맨 앞에 둔다(null 이면 닫힘) */
+  const [paywall, setPaywallIds] = useState<string[] | null>(null);
+  const bundleId = `bundle_newyear_${targetFortuneYear()}`;
+  const FULL_IDS = ['report_compat', bundleId];
+  const setPaywall = (open: boolean) => setPaywallIds(open ? FULL_IDS : null);
+  // 관계 유형 — 주소에 고른 값이 있으면 그것으로, 없으면 서버가 상대 사주의 관계에서 정한다
+  const lensParam = COMPAT_LENSES.find((l) => l === params.get('lens'));
   /** 가진 궁합 1회권 수 — 잠금을 눌렀을 때 1회권이 있으면 바로 쓰지 않고 이 수와 함께 먼저 묻는다 */
   const [ticketAsk, setTicketAsk] = useState<number | null>(null);
   const [checking, setChecking] = useState(false);
@@ -44,9 +50,10 @@ export function CompatibilityPage() {
   const purchase = usePurchase();
   const { data: products } = useProducts();
   const compatProduct = products?.find((p) => p.id === 'report_compat');
+  const miniProduct = products?.find((p) => p.id === 'report_compat_mini');
   const desktop = useDesktop();
 
-  const result = useQuery({ queryKey: ['compat', a, b], queryFn: () => api.compatibility({ profileIdA: a, profileIdB: b }), enabled: Boolean(a && b && a !== b) });
+  const result = useQuery({ queryKey: ['compat', a, b, lensParam ?? null], queryFn: () => api.compatibility({ profileIdA: a, profileIdB: b, ...(lensParam ? { lens: lensParam } : {}) }), placeholderData: (prev) => prev, enabled: Boolean(a && b && a !== b) });
   useEffect(() => {
     if (result.data) track('compatibility_viewed', { score: result.data.result.score });
   }, [result.data]);
@@ -89,6 +96,12 @@ export function CompatibilityPage() {
     setParams(next, { replace: true });
     setPicking(null);
   };
+  const setLens = (lens: CompatLens) => {
+    const next = new URLSearchParams(params);
+    if (a && !next.get('a')) next.set('a', a);
+    next.set('lens', lens);
+    setParams(next, { replace: true });
+  };
   const nameOf = (id?: string) => list.find((p) => p.id === id)?.name;
   const r = result.data;
   // 궁합 초대 링크 — 상대의 생년월일을 몰라도 링크로 함께 본다. PC 는 오른쪽 4칸, 모바일은 결과 아래에 한 번만 그린다
@@ -100,7 +113,7 @@ export function CompatibilityPage() {
   );
 
   const onPurchase = async (product: ProductDto) => {
-    await purchase({ product, profileId: a, partnerProfileId: product.requiresPartner ? b : undefined, returnTo: `/compatibility?a=${a}&b=${b}`, profileName: nameOf(a) });
+    await purchase({ product, profileId: a, partnerProfileId: product.requiresPartner ? b : undefined, returnTo: `/compatibility?a=${a}&b=${b}${lensParam ? `&lens=${lensParam}` : ''}`, profileName: nameOf(a) });
   };
 
   return (
@@ -135,10 +148,35 @@ export function CompatibilityPage() {
                     {nameOf(b) ?? `+ ${t('compatibility.pickPerson')}`}
                   </button>
                 </div>
+                {/* 관계 유형 — 같은 두 사람이라도 관계에 따라 '궁합 핵심' 풀이가 달라진다 */}
+                {b && (
+                  <div className="mt-5">
+                    <p id="compat-lens-label" className="text-sm font-semibold text-ink-2">
+                      {t('compatibility.lensTitle')}
+                    </p>
+                    <div role="radiogroup" aria-labelledby="compat-lens-label" className="mt-2 flex flex-wrap gap-2">
+                      {COMPAT_LENSES.map((l) => {
+                        const on = (lensParam ?? r?.lens) === l;
+                        return (
+                          <button
+                            key={l}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            onClick={() => setLens(l)}
+                            className={cx('h-10 rounded-full border px-4 text-sm font-semibold transition active:scale-95', on ? 'border-ink bg-ink text-surface' : 'border-line-strong bg-surface text-ink-2 hover:border-ink')}
+                          >
+                            {COMPAT_LENS_LABEL[l]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             {/* PC 전용 리포트 안내 — 잠금 카드와 같은 흐름(1회권 확인 → 결제 시트) */}
-            {r && compatProduct && r.sections.some((s: ReadingSection) => s.locked) && <ReportCtaCard product={compatProduct} onClick={() => void onUnlock()} labelId="compat-report-cta" />}
+            {r && compatProduct && r.locked && <ReportCtaCard product={compatProduct} onClick={() => void onUnlock()} labelId="compat-report-cta" />}
             {desktop && invitePanel}
           </div>
 
@@ -184,9 +222,11 @@ export function CompatibilityPage() {
                     <ReadingSectionCard
                       key={s.key}
                       section={s}
-                      onUnlock={() => void onUnlock()}
-                      price={compatProduct?.purchasable ? won(compatProduct.price) : undefined}
-                      compactLock={r.sections.findIndex((x: ReadingSection) => x.locked) < i}
+                      onUnlock={() => (s.unlockProductId === 'report_compat_mini' ? setPaywallIds(['report_compat_mini', ...FULL_IDS]) : void onUnlock())}
+                      price={s.unlockProductId === 'report_compat_mini' ? (miniProduct?.purchasable ? won(miniProduct.price) : undefined) : compatProduct?.purchasable ? won(compatProduct.price) : undefined}
+                      productName={s.unlockProductId === 'report_compat_mini' ? miniProduct?.name : undefined}
+                      // 상품마다 첫 잠금 카드만 크게 그린다(궁합 핵심 한 장, 상세 궁합 한 장)
+                      compactLock={r.sections.findIndex((x: ReadingSection) => x.locked && x.unlockProductId === s.unlockProductId) < i}
                       card
                     />
                   ))}
@@ -261,7 +301,7 @@ export function CompatibilityPage() {
         </p>
       </BottomSheet>
       {/* 신년 패키지는 대상 연도의 것을 넣는다 — 그해 상품이 없으면 결제 시트가 목록에서 뺀다 */}
-      <PaywallSheet open={paywall} onClose={() => setPaywall(false)} productIds={['report_compat', `bundle_newyear_${targetFortuneYear()}`]} subtitle="잘 맞는 점 · 부딪히는 점 · 함께 지내는 법" onPurchase={onPurchase} />
+      <PaywallSheet open={paywall !== null} onClose={() => setPaywall(false)} productIds={paywall ?? FULL_IDS} subtitle="잘 맞는 점 · 부딪히는 점 · 함께 지내는 법" onPurchase={onPurchase} />
     </div>
   );
 }

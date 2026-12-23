@@ -73,7 +73,7 @@ test('상점: 판매 상품·가격 (일회성 판매만, 출시 예정 없음)'
   const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const card = (name: string) => page.getByRole('radio', { name: new RegExp(`^${escape(name)}`) });
   const onSale: [string, string][] = [
-    ['첫 사주 미니 리포트', '990원'],
+    ['사주 미니 리포트', '990원'],
     ['평생 사주분석서', '9,900원'],
     ['2027 신년운세', '5,900원'],
     ['사주 궁합 리포트', '5,900원'],

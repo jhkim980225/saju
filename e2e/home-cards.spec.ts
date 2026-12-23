@@ -9,7 +9,7 @@ import { expect, test } from './support/fixtures';
 
 /** 카드 이름 → 연결 주소 */
 const CARDS: [RegExp, string][] = [
-  [/^첫 사주 미니 리포트/, '/saju'],
+  [/^사주 미니 리포트/, '/saju'],
   [/^(NEW )?\d{4} 신년운세/, '/yearly'],
   [/^연애·결혼운/, '/saju#topic-reports'],
   [/^사주 궁합/, '/compatibility'],
@@ -26,7 +26,7 @@ for (const path of ['/', '/menu']) {
     await expect(grid.getByRole('link')).toHaveCount(8);
     for (const [name, href] of CARDS) await expect(grid.getByRole('link', { name })).toHaveAttribute('href', href);
     // 가격은 catalog.ts 값 — 정가 취소선·할인 표시는 없다
-    await expect(grid.getByRole('link', { name: /^첫 사주 미니 리포트/ })).toContainText('990원');
+    await expect(grid.getByRole('link', { name: /^사주 미니 리포트/ })).toContainText('990원');
     await expect(grid.getByRole('link', { name: /^평생 사주분석서/ })).toContainText('9,900원');
     await expect(grid.locator('s, del')).toHaveCount(0);
     await expect(grid).not.toContainText('할인');

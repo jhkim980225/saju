@@ -37,7 +37,7 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/profiles` | ✓ | 목록(대표 우선) |
-| POST | `/profiles` | ✓ | `{ name, relation?, relationLabel?, birth, cityName?, isPrimary? }` — 날짜 유효성(음력·윤달 포함) 검증. `relation` 기본값 `self`, 값은 `self·spouse·lover·parent·child·sibling·friend·colleague·other`(예전 값 `partner·family` 도 받음). `relationLabel` 은 `other`(직접 입력)일 때만 저장(10자 이내), 응답 `ProfileDto.relationLabel`. 관계가 `self` 이거나 첫 사주면 대표가 된다. 계정당 50개(동시 요청에도 넘지 않음, 넘으면 400) |
+| POST | `/profiles` | ✓ | `{ name, relation?, relationLabel?, birth, cityName?, isPrimary? }` — 날짜 유효성(음력·윤달 포함) 검증. `relation` 기본값 `self`, 값은 `self·spouse·lover·parent·child·sibling·friend·colleague·boss·character·other`(예전 값 `partner·family` 도 받음. `boss` 상사·`character` 최애·캐릭터는 2026-12-23 추가). `relationLabel` 은 `other`(직접 입력)일 때만 저장(10자 이내), 응답 `ProfileDto.relationLabel`. 관계가 `self` 이거나 첫 사주면 대표가 된다. 계정당 50개(동시 요청에도 넘지 않음, 넘으면 400) |
 | GET / PATCH / DELETE | `/profiles/:id` | ✓ | 조회/수정/삭제 (소유자만). PATCH 는 보낸 필드만 바꾼다(기본값 없음). 구매한 리포트·택일 상세가 묶인 사주의 출생 정보 변경은 409. 대표를 끄거나(`isPrimary: false`) 지우면 남은 사주(관계 `self` 우선)를 대표로 올린다. DELETE 는 지우기 전에 이 사주로 산 리포트 중 아직 없는 것을 만들어 보관함에 남긴다 |
 
 ## 사주 · 운세 · 궁합
@@ -51,7 +51,7 @@
 | POST | `/fortune/daily` | - | 비회원 오늘의 운세 `{ birth, date?, name? }` — `name` 이 있으면 "서윤님," 하고 부른다. 응답(`DailyFortuneDto`)에는 GET 과 같이 덧붙임 칸 `energy { headline, groups: [{ key, label, element, base, today }] }`(비겁·식상·재성·관성·인성 순서, `base` 원국 글자 수·`today` 일진에서 더해지는 0~2), `tips [{ label, text }]`('1분 실천'·'오늘의 마음가짐'), `meals [{ label, menu, reason }]`(점심·저녁), `spot { place, reason }`, `helper { who, reason }`, `closing` 이 들어 있다. 규칙은 [features/fortune.md](features/fortune.md) |
 | POST | `/fortune/month` | opt | 이달의 흐름 `{ profileId|birth, year, month }` → `{ year, month, profileId, days: [{ date, score, grade, gradeLabel, headline }] }`. 날마다 `/fortune/daily` 와 같은 값(총운 점수·등급·한 줄), 전부 무료. `profileId` 는 로그인 필요(없으면 401, 남의 프로필 404). 볼 수 있는 달은 KST 이번 달 앞뒤 1달(지난달~다음 달), 그 밖은 400 |
 | GET | `/fortune/yearly?profileId&year` | ✓ | 신년운세(미구매 시 총운·첫 두 달만) |
-| POST | `/compatibility` | opt | `{ profileIdA|birthA, profileIdB|birthB }` → 점수·근거(상세는 구매 시). 같은 프로필 ID 두 번은 400 |
+| POST | `/compatibility` | opt | `{ profileIdA|birthA, profileIdB|birthB, lens? }` → 점수·근거·섹션(`CompatibilityDto`, 상세는 구매 시). `lens` 는 관계 유형 `romance·family·friend·work·boss·fan` 가운데 하나이고, 보내지 않으면 상대 사주의 관계에서 정한다(본인이 B 쪽이면 A 의 관계, 정할 수 없으면 `romance`). 응답의 `lens` 가 실제로 쓴 값이다. `sections` 순서는 `summary`(무료), `lens`(궁합 핵심, `unlockProductId: report_compat_mini`), `strengths`·`cautions`·`advice`(`unlockProductId: report_compat`)이고, `locked` 는 상세 궁합(뒤 세 섹션)이 잠겼는지를 말한다. 같은 프로필 ID 두 번은 400 |
 
 ## 유료 리포트 · AI 상담
 | 메서드 | 경로 | 인증 | 설명 |
@@ -126,8 +126,8 @@
 ## 커머스
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
-| GET | `/products` | opt | 상품 카탈로그(판매가·계정당 구매 가능 여부. 가격은 고정이고 정가·할인 마감 칸은 없다) |
-| POST | `/orders` | ✓(회원) | `{ productId, profileId?, partnerProfileId?, readingId?, resumeOrderId? }` → 결제창 파라미터(`CheckoutDto`). 409 `details.reason`: `PAYMENT_IN_PROGRESS`(같은 상품·대상의 결제를 30분 안에 시작함, `orderId` 를 `resumeOrderId` 로 보내면 같은 주문의 결제창), `ALREADY_OWNED`(이미 가진 리포트·풀이), `ALREADY_PAID`(이어서 결제하려던 주문이 결제 확인됨), `PENDING_TARGET`(사주 없이 먼저 결제한 같은 상품이 있음). 결제창 링크형 결제사(그로블)만 진행 중 확인을 한다. 사주에 묶이는 리포트는 `profileId` 가 필요하지만, 저장한 사주가 하나도 없는 회원은 `profileId` 없이 주문할 수 있다(사주 없이 먼저 결제하기, 2026-12-15): 리포트 권한을 맡아 두었다가 사주를 처음 저장하면(`POST /profiles`) 그 사주로 연다 |
+| GET | `/products` | opt | 상품 카탈로그(판매가·계정당 구매 가능 여부. 가격은 고정이고 정가·할인 마감 칸은 없다). `requiresPartner` 는 상대 사주를 함께 받는 상품(`report_compat`·`report_compat_mini`)에서 참이다. 2026-12-23 부터 `perUserLimit`·`badge` 가 있는 상품이 없다 |
+| POST | `/orders` | ✓(회원) | `{ productId, profileId?, partnerProfileId?, readingId?, resumeOrderId? }` → 결제창 파라미터(`CheckoutDto`). `report_compat_mini` 는 `profileId`·`partnerProfileId` 가 모두 있어야 하고 없거나 같으면 400 이다. 409 `details.reason`: `PAYMENT_IN_PROGRESS`(같은 상품·대상의 결제를 30분 안에 시작함, `orderId` 를 `resumeOrderId` 로 보내면 같은 주문의 결제창), `ALREADY_OWNED`(이미 가진 리포트·풀이), `ALREADY_PAID`(이어서 결제하려던 주문이 결제 확인됨), `PENDING_TARGET`(사주 없이 먼저 결제한 같은 상품이 있음). 결제창 링크형 결제사(그로블)만 진행 중 확인을 한다. 사주에 묶이는 리포트는 `profileId` 가 필요하지만, 저장한 사주가 하나도 없는 회원은 `profileId` 없이 주문할 수 있다(사주 없이 먼저 결제하기, 2026-12-15): 리포트 권한을 맡아 두었다가 사주를 처음 저장하면(`POST /profiles`) 그 사주로 연다 |
 | POST | `/orders/pending-targets/assign { profileId }` | ✓ | 사주 없이 먼저 결제한 주문(`needsProfile`)의 대상을 이 사주로 정한다 → `{ assigned }`(정한 주문 수). 사주가 둘 이상이라 자동으로 정해지지 않은 경우에 쓴다. 내 사주가 아니면 400, 그 사주로 같은 리포트를 이미 가졌으면 409 `ALREADY_OWNED` |
 | POST | `/orders/:id/refund-request { reason }` | ✓ | 고객 환불 요청. `reason` 은 `not_opened`(구매 7일 안·열지 않음·함께 받은 유상 질문권 안 씀, 질문권 팩은 기간 없음) 또는 `duplicate`(같은 대상으로 같은 상품을 먼저 결제한 주문이 있음). 주문 `metadata` 에 `refundRequestedAt`·`refundReason` 을 남기고 운영 알림을 한 번 보낸다(다시 요청하면 알림 없이 같은 응답). 실제 환불은 하지 않는다. 남의 주문 404, 결제 완료가 아니거나 조건에 맞지 않는 사유 409, 인앱결제 400 |
 | GET | `/orders`, `/orders/:id` | ✓ | 주문 내역(`refundRequestedAt`, 지금 요청할 수 있는 사유 `refundReasons`, 사주 없이 먼저 결제해 대상이 정해지지 않았는지 `needsProfile` 포함. `refundReasons` 는 목록에서만 채우고 단건은 빈 배열). 그로블 미결 주문을 `/orders/:id` 로 조회하면 첫 조회 시각을 남기고, 20초 넘게 지나 다시 조회하면 결제 확인 대기 표시(`awaitingAt`)를 남긴다(결제 확인 지연 알림 대상) |

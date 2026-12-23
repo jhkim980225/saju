@@ -9,7 +9,7 @@ test('다른 사람 추가: 관계를 고르지 않으면 안내하고, 직접 �
   await injectSession(page, tokens);
 
   await page.goto('/profiles/new?save=1&next=/my');
-  for (const label of ['나', '배우자', '연인', '부모', '자녀', '형제자매', '친구', '동료', '직접 입력']) {
+  for (const label of ['나', '배우자', '연인', '부모', '자녀', '형제자매', '친구', '동료', '상사', '최애·캐릭터', '직접 입력']) {
     await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'false');
   }
   await fillBirthForm(page, { name: '민지', date: '19970105', time: '10:30', gender: 'female' });

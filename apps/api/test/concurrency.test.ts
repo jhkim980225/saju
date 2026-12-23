@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { createDb, runMigrations, type Db } from '../src/db/local.js';
-import { creditLedger, entitlements, orders, reports, users } from '../src/db/schema.js';
+import { creditLedger, entitlements, orders, products, reports, users } from '../src/db/schema.js';
 import { seedProducts } from '../src/db/seed.js';
 
 let app: App;
@@ -23,6 +23,8 @@ beforeAll(async () => {
   ({ db, close } = createDb(':memory:'));
   await runMigrations(db);
   await seedProducts(db);
+  // 계정당 구매 한도 장치 검사용: 지금 카탈로그에는 한도가 있는 상품이 없어서(미니 리포트 한도는 2026-12-23 에 없앰) 이 파일에서만 미니 리포트에 한도 1회를 건다
+  await db.update(products).set({ perUserLimit: 1 }).where(eq(products.id, 'report_saju_mini'));
   app = await buildApp({ config, db });
 });
 afterAll(async () => {

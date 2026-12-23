@@ -12,7 +12,7 @@
 
 | 기능 | 운영 상태 (FEATURES.md §0.2 기준, 2026-11-25) |
 |---|---|
-| 웹 그로블 결제 · 상점 · 결제 시트 · 보관함 · 결제 내역 · 관리자 API | 운영 중(그로블 결제창 15개 연결 완료) |
+| 웹 그로블 결제 · 상점 · 결제 시트 · 보관함 · 결제 내역 · 관리자 API | 운영 중(그로블 결제창 15개 연결, 2026-12-14 기준. 2026-12-23 에 더한 `report_compat_mini` 의 결제창 연결은 확인 필요) |
 | App Store · Google Play 인앱결제와 스토어 환불 알림 | 앱 전용(앱 출시 전, 키 없음) |
 | 토스페이먼츠 · 포트원 V2 | 대안 코드만 있음(운영에서 꺼짐) |
 | mock 결제 | 개발 전용. 운영 모드에서 `PAYMENT_PROVIDER=mock` 이면 기동하지 않는다 |
@@ -43,11 +43,11 @@
 
 **앱(인앱결제)**: 스토어 결제창을 띄우기 전에 `POST /payments/iap/check` 로 살 수 있는지 확인한다(판매 중지·출시 예정·한도 초과·이미 가진 콘텐츠·대상 오류면 결제를 시작하지 않는다). 스토어 구매 뒤 앱이 영수증(iOS transactionId, Android purchaseToken)을 `POST /payments/iap/verify` 로 보내고, 서버 검증이 성공한 뒤에만 `finish`·`consume` 한다. 서버가 지급을 거절하면 응답의 `details.finish` 를 따른다(아래 「인앱결제」). 앱은 결제마다 대상(프로필·리딩) 기록을 한 건씩 남기고(`yd.iapPendingTargets`, 영수증을 받으면 그 건에 붙인다), 검증 전에 앱이 꺼진 거래는 다음 실행·복귀 때 `recoverInAppPurchases` 가 그 기록으로 다시 검증한다. 앱 쪽 연결: [../APP_PORTING.md](../APP_PORTING.md) §7.
 
-**상점 구성(2026-12-15 변경)**: 묶음 제목 없이 상품 전체를 한 목록에 진열한다(서버 목록 차례: 미니·평생·신년운세·궁합·주제별 리포트 2종·신년 패키지·질문권 10회·30회). 그전에는 '사주 리포트'·'주제별 리포트'·'AI 상담 질문권' 세 묶음으로 나누고 묶음마다 결제 버튼을 두었는데, 운영자가 카테고리로 나누지 말고 상품을 그대로 진열하라고 결정했다. PC 에서도 화면 가운데의 모바일 틀 안에 같은 한 열 목록으로 보인다(모바일 틀 결정, [../decisions/2026-12-mobile-frame.md](../decisions/2026-12-mobile-frame.md)). 타로·택일 상품은 결과 하나를 여는 상품이라 상점에 나오지 않고 각 결과 화면의 결제 시트에서만 판다. 이미 산 주제별 리포트는 사람 고르기 창에서 그 프로필이 '구매함 · 리포트 열기'로 바뀌고, 계정당 한도를 다 쓴 상품은 '구매 완료'로 표시되어 고를 수 없다. 결제 시트는 "이용약관(제5조 청약 철회와 환불 포함)에 동의" 문구를 보여 준다([legal.md](./legal.md)).
+**상점 구성(2026-12-15 변경)**: 묶음 제목 없이 상품 전체를 한 목록에 진열한다(서버 목록 차례: 미니·평생·신년운세·궁합·관계별 미니 궁합·주제별 리포트 2종·신년 패키지·질문권 10회·30회). 그전에는 '사주 리포트'·'주제별 리포트'·'AI 상담 질문권' 세 묶음으로 나누고 묶음마다 결제 버튼을 두었는데, 운영자가 카테고리로 나누지 말고 상품을 그대로 진열하라고 결정했다. PC 에서도 화면 가운데의 모바일 틀 안에 같은 한 열 목록으로 보인다(모바일 틀 결정, [../decisions/2026-12-mobile-frame.md](../decisions/2026-12-mobile-frame.md)). 타로·택일 상품은 결과 하나를 여는 상품이라 상점에 나오지 않고 각 결과 화면의 결제 시트에서만 판다. 이미 산 주제별 리포트는 사람 고르기 창에서 그 프로필이 '구매함 · 리포트 열기'로 바뀌고, 계정당 한도(`perUserLimit`)를 다 쓴 상품은 '구매 완료'로 표시되어 고를 수 없다(2026-12-23 부터 한도가 있는 상품이 없어 지금은 이렇게 표시되는 상품이 없다). 관계별 미니 궁합은 두 사람을 정해야 살 수 있어서, 상점에서 고르고 결제 버튼을 누르면 결제하지 않고 안내(`store.compatMiniGuide`)와 함께 궁합 화면(`/compatibility`)으로 보낸다. 결제 시트는 "이용약관(제5조 청약 철회와 환불 포함)에 동의" 문구를 보여 준다([legal.md](./legal.md)).
 
 **상점 구매 흐름(2026-12-13 변경)**: 상품마다 '구매하기' 버튼을 두지 않고, 상품을 세로 목록으로 보여 주고 하나를 골라(라디오) 결제 버튼 하나로 결제한다. 목록이 길어서 결제 버튼은 화면 아래쪽(하단 탭 막대 위)에 붙어 따라온다. 경쟁 서비스 충전 화면의 구조만 참고했고, 보너스 수량·BEST 배지처럼 할인이나 근거 없는 표시는 두지 않는다(서버 `badge` 는 그대로 보여 준다).
 - 한 줄: 상품 그림(첫 화면 상품 카드와 같은 그림, 질문권은 AI 상담 배너 그림) · 이름 · 서버 배지 · 판매가, 오른쪽에 라디오 원. 고른 줄은 테두리가 강조되고 설명이 펼쳐진다. 가격은 판매가 하나뿐이다(정가 취소선·할인 마감 없음).
-- 기본 선택: 목록에서 고를 수 있는 첫 상품(서버 목록 차례, 값싼 단품이 먼저). `/store#credits` 로 오면 첫 질문권 상품을 고른다. 주소에 `?product=<상품 ID>` 가 있으면(평생 사주분석서 견본의 '평생 사주분석서 고르러 가기' 등) 그 상품을 먼저 골라 둔다. 서버 배지를 기본으로 삼지 않는다(판매 근거 없는 '인기'·'가장 인기' 배지는 2026-12-13 에 뺐고, 지금 남은 배지는 '계정당 1회'뿐이다) — '계정당 1회'처럼 추천이 아닌 배지가 있고, 비싼 상품을 미리 골라 두면 모르고 더 큰 금액을 결제할 수 있어서다. 고른 상품을 살 수 없게 되면(구매 완료) 고를 수 있는 첫 상품으로 돌아간다.
+- 기본 선택: 목록에서 고를 수 있는 첫 상품(서버 목록 차례, 값싼 단품이 먼저). `/store#credits` 로 오면 첫 질문권 상품을 고른다. 주소에 `?product=<상품 ID>` 가 있으면(평생 사주분석서 견본의 '평생 사주분석서 고르러 가기' 등) 그 상품을 먼저 골라 둔다. 서버 배지를 기본으로 삼지 않는다(판매 근거 없는 '인기'·'가장 인기' 배지는 2026-12-13 에 뺐고, 마지막으로 남았던 '계정당 1회' 배지도 2026-12-23 에 없어져 지금은 배지가 달린 상품이 없다). 배지에는 '계정당 1회'처럼 추천이 아닌 것도 있을 수 있고, 비싼 상품을 미리 골라 두면 모르고 더 큰 금액을 결제할 수 있어서다. 고른 상품을 살 수 없게 되면(구매 완료) 고를 수 있는 첫 상품으로 돌아간다.
 - 버튼: '<고른 상품 이름> 결제하기'. 바로 아래에 결제 전 약관 동의 문구(`TermsConsent`)를 둔다. 사주가 필요한 상품은 버튼을 누르면 사람 고르기 창(누구의 사주로 볼까요?)이 열리고, 질문권은 바로 결제창으로 간다. 저장한 사주가 하나도 없는 회원은 사람 고르기 창 없이 바로 결제한다(아래 「사주 없이 먼저 결제하기」). 고를 수 있는 상품이 없으면 버튼은 '지금 구매할 수 있는 상품이 없어요'로 비활성화된다. 평생 사주분석서(또는 그것이 든 신년 패키지)를 고르면 버튼과 약관 문구 아래에 견본 링크(`SampleReportLink`, [reports.md](./reports.md#견본))가 붙는다.
 - 출시 예정(`comingSoon`)·구매 불가(`purchasable=false`) 상품은 목록에 흐리게 보이고 '준비 중'·'구매 완료'로 표시되며 고를 수 없다.
 - 접근성: `role="radiogroup"`(이름 '상품 선택')과 `role="radio"`. Tab 은 고른 줄 하나에만 들어오고, 화살표(위·아래·왼쪽·오른쪽)·Home·End 로 고를 수 있는 줄 사이를 옮기며 바로 고른다(고를 수 없는 줄은 건너뛰고, 끝에서 처음으로 돈다). 다음 Tab 은 결제 버튼이다.
@@ -58,7 +58,7 @@
 저장한 사주가 하나도 없는 회원은 사주에 묶이는 리포트(미니·평생·신년운세·주제별 리포트·신년 패키지)를 대상 없이 먼저 결제하고, 결제한 뒤에 사주를 저장한다. 그전에는 상점의 사람 고르기 창에 '사주 추가하기' 버튼만 나와 결제하려던 사람이 입력 폼으로 보내졌다. 결정 기록: [../decisions/2026-12-pay-first-add-saju-later.md](../decisions/2026-12-pay-first-add-saju-later.md).
 
 - 주문: `POST /orders` 에 `profileId` 가 없으면 서버가 저장한 사주 수를 세어 0일 때만 받는다(1개 이상이면 지금처럼 400). 주문 metadata 에 `pendingTarget: true` 를 적는다. 대상이 정해지지 않은 같은 상품을 다시 결제하려 하면 409 `PENDING_TARGET` 이다.
-- 지급: 사주에 묶이는 권한은 `pending:<권한 템플릿>:<주문 ID>` 키(예: `pending:report:lifetime:ORD-…`)로 맡아 둔다. 리포트 열람 판정은 `report:` 로 시작하는 키만 보므로 리포트는 아직 열리지 않는다. 질문권과 궁합 1회권은 결제 즉시 준다. 궁합 리포트는 두 사람을 정하지 않고 사면 원래 궁합 1회권으로 지급하므로 대상 미정 주문으로 표시하지 않는다.
+- 지급: 사주에 묶이는 권한은 `pending:<권한 템플릿>:<주문 ID>` 키(예: `pending:report:lifetime:ORD-…`)로 맡아 둔다. 리포트 열람 판정은 `report:` 로 시작하는 키만 보므로 리포트는 아직 열리지 않는다. 질문권과 궁합 1회권은 결제 즉시 준다. 궁합 리포트는 두 사람을 정하지 않고 사면 원래 궁합 1회권으로 지급하므로 대상 미정 주문으로 표시하지 않는다. 관계별 미니 궁합은 두 사람을 정해야만 주문할 수 있어(없으면 400) 이 흐름에 들어오지 않는다.
 - 대상 정하기: 그 회원이 사주를 처음 저장하면(`POST /profiles`, 저장한 사주가 1개가 되는 순간) 서버가 방금 저장한 사주로 정한다(`commerce.assignPendingToFirstProfile`). `atomic` 한 묶음에서 권한 키를 실제 키(`report:lifetime:<프로필 ID>`)로 바꾸고 주문 metadata 에 `profileId` 를 적은 뒤, 지급 직후와 같이 리포트를 미리 만든다. 사주가 이미 둘 이상이면 자동으로 정하지 않고 화면에서 골라 `POST /orders/pending-targets/assign { profileId }` 로 정한다. 그 사주로 같은 리포트를 이미 가졌으면 409 `ALREADY_OWNED` 다.
 - 주문 응답(`OrderDto`)의 `needsProfile` 이 대상 미정 주문을 알린다.
 - 화면: 상점은 저장한 사주가 없는 회원에게 사람 고르기 창을 띄우지 않는다. 결제 완료 화면은 '내 사주 입력하기' 버튼으로 `/profiles/new?save=1&relation=self&next=/my/reports` 에 보낸다. 사주 입력 화면 위쪽에는 지금 저장하는 사주로 리포트가 열리고 저장한 뒤에는 사람을 바꿀 수 없다는 안내(`PendingSaveNotice`)가 나온다. 사주를 저장하지 않고 나간 회원에게는 마이·보관함·상점 위쪽에 '결제한 리포트를 열 사주를 정해 주세요' 안내(`PendingReportNotice`)가 계속 보이고, 사주가 이미 있으면 같은 안내에서 사주를 고른다.
@@ -75,7 +75,7 @@
 - 요청 ID 선점·운영 알림: `apps/api/src/lib/requestClaim.ts`, `apps/api/src/lib/alert.ts`, `apps/api/src/modules/ops/service.ts`(`checkPendingPayments`), `apps/api/src/worker.ts`(10분 예약 실행)
 - 웹: `apps/web/src/lib/payments/index.ts`(`startCheckout`, `recoverInAppPurchases`), `apps/web/src/lib/payments/iapTargets.ts`(앱 결제 복구 대상 기록), `apps/web/src/lib/payments/providers.ts`, `apps/web/src/hooks/usePurchase.ts`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/ProductPicker.tsx`, `apps/web/src/pages/StorePage.tsx`, `apps/web/src/pages/PaymentResultPages.tsx`, `apps/web/src/pages/PaymentsPage.tsx`, `apps/web/src/pages/ReportsPage.tsx`
 - 앱: `apps/web/src/native/purchases.ts`, `apps/web/src/native/index.ts`
-- 테스트: `apps/api/test/commerce-rules.test.ts`(공유 권한 환불·한도 초과 상태·인앱결제 거절과 복구), `apps/api/test/groble.test.ts`, `payments.providers.test.ts`, `duplicate-payment.test.ts`, `idempotency.test.ts`, `store-notifications.test.ts`(가짜 인증서 체인 `test/helpers/appleChain.ts`), `toss-iap.test.ts`, `concurrency.test.ts`, `catalog.test.ts`, `security.test.ts`, `apps/web/src/lib/payments/__tests__/`(`iap.test.ts` 포함), `apps/web/src/pages/__tests__/PaymentResultPages.test.tsx`
+- 테스트: `apps/api/test/commerce-rules.test.ts`(공유 권한 환불·한도 초과 상태·인앱결제 거절과 복구), `compat-mini.test.ts`(관계별 미니 궁합을 사는 규칙, 사주 미니 리포트를 사주마다 사는 규칙), `apps/api/test/groble.test.ts`, `payments.providers.test.ts`, `duplicate-payment.test.ts`, `idempotency.test.ts`, `store-notifications.test.ts`(가짜 인증서 체인 `test/helpers/appleChain.ts`), `toss-iap.test.ts`, `concurrency.test.ts`, `catalog.test.ts`, `security.test.ts`, `apps/web/src/lib/payments/__tests__/`(`iap.test.ts` 포함), `apps/web/src/pages/__tests__/PaymentResultPages.test.tsx`
 
 ## API / 데이터 모델
 
@@ -85,10 +85,11 @@
 
 | 상품 ID | 가격 | 지급 권한 | 질문권 | 비고 |
 |---|---:|---|---:|---|
-| `report_saju_mini` | 990 | `report:mini:<프로필>` | 0 | 계정당 1회(`perUserLimit=1`) |
+| `report_saju_mini` | 990 | `report:mini:<프로필>` | 0 | 저장한 사주마다 따로 산다. 계정당 1회 제한(`perUserLimit=1`)과 배지는 2026-12-23 에 없앴다 |
 | `report_saju_lifetime` | 9,900 | `report:lifetime:<프로필>` | 3 | |
 | `report_newyear_2027` | 5,900 | `report:yearly:<프로필>:2027` | 0 | 기한 없이 같은 가격(2026-11-26 결정, 연말 인상 없음) |
 | `report_compat` | 5,900 | `report:compatibility:<a>:<b>`(정렬) | 0 | 상대가 없으면 1회권 `ticket:compatibility:<주문>` |
+| `report_compat_mini` | 990 | `report:compat_mini:<a>:<b>`(정렬, `compatMiniKey`) | 0 | 관계별 미니 궁합. 두 사람을 정해야만 산다(`requiresPair`, 1회권으로 맡아 두지 않음). 궁합 화면의 '궁합 핵심' 섹션 하나를 열고 보관함 문서는 없다 |
 | `report_love`, `report_career_wealth` | 각 4,900 | `report:<종류>:<프로필>` | 0 | |
 | `bundle_newyear_2027` | 16,900 | 평생 + 2027 신년 + 궁합 1회권 | 10 | |
 | `chat_pack_10`, `chat_pack_30` | 3,900 / 9,900 | 없음 | 10 / 30 | `credit_pack` |
@@ -97,6 +98,7 @@
 | `tarot_celtic_10` | 4,900 | `tarot:reading:<리딩>` | 3 | `readingId` 필수 |
 | `report_taekil` | 990 | `taekil:reading:<택일 결과>` | 0 | `readingId` 필수, 그 결과 하나만 열림 |
 
+- 2026-12-23 부터 카탈로그에 구매 한도(`perUserLimit`)가 있는 상품과 배지(`badge`)가 달린 상품이 없다. 한도 장치(주문 생성과 인앱결제 전 확인의 한도 검사, `settleTx` 의 한도 guard, `PER_USER_LIMIT` 사유와 주문 상태)는 코드에 그대로 있다. 테스트 4개 파일(`commerce-rules`·`concurrency`·`security`·`toss-iap`)은 그 파일 안에서만 미니 리포트에 한도 1회를 걸어 이 장치를 검사한다. 아래 규칙에서 '한도'를 말하는 곳은 한도가 있는 상품에만 적용된다.
 - 카탈로그는 Worker 인스턴스의 첫 요청 때 `app_meta.catalog_hash` 가 바뀌었을 때만 `products` 에 다시 넣는다. 카탈로그에서 뺀 상품은 지우지 않고 `active=false` 로 둔다(지난 주문이 참조한다).
 - 상품별 화면·무료 범위는 [reports.md](./reports.md), [compatibility.md](./compatibility.md), [tarot.md](./tarot.md), [taekil.md](./taekil.md), 질문권 사용은 [ask.md](./ask.md)·[dream.md](./dream.md)를 본다.
 
@@ -114,9 +116,9 @@
 **주문 생성(`createOrder`)**
 
 - 게스트는 403(`reason: LOGIN_REQUIRED`)이다. 웹은 403 을 받으면 로그인 화면으로 보낸다.
-- 리포트 상품은 내 프로필이, 궁합은 상대도 내 프로필이어야 한다. 타로·택일 상품은 내 결과 ID 이고 펼침 방식·상품이 맞아야 한다.
-- 계정당 한도를 넘었으면 409 다. 결제사가 설정되지 않았거나, 그로블 결제창이 연결되지 않은 상품은 주문을 만들기 전에 501 `NOT_CONFIGURED` 다.
-- 같은 대상으로 이미 가진 리포트·풀이는 409 `ALREADY_OWNED` 다. 리포트에 덤으로 딸린 질문권은 따지지 않고, 질문권 팩과 1회권이 든 상품(신년 패키지·상대 없는 궁합)은 해당하지 않는다.
+- 리포트 상품은 내 프로필이, 궁합은 상대도 내 프로필이어야 한다. 관계별 미니 궁합(`report_compat_mini`)은 두 사람(`profileId`·`partnerProfileId`)이 모두 있어야 하고, 하나라도 없거나 같은 사람이면 400 이다(`requiresPair`). 사주 없이 먼저 결제하거나 1회권으로 맡아 두는 경로가 없다. 타로·택일 상품은 내 결과 ID 이고 펼침 방식·상품이 맞아야 한다.
+- 계정당 한도(`perUserLimit`)가 있는 상품에서 한도를 넘었으면 409 다(지금 카탈로그에는 한도가 있는 상품이 없다). 결제사가 설정되지 않았거나, 그로블 결제창이 연결되지 않은 상품은 주문을 만들기 전에 501 `NOT_CONFIGURED` 다.
+- 같은 대상으로 이미 가진 리포트·풀이는 409 `ALREADY_OWNED` 다(`ownsAllGrants`). 그 권한을 덮는 상위 권한을 가진 경우도 같다: 평생 사주분석서(`report:lifetime:<프로필>`)가 있는 사주의 미니 리포트, 같은 두 사람의 사주 궁합 리포트(`report:compatibility:<a>:<b>`)가 있는 조합의 관계별 미니 궁합이다. 사주 미니 리포트는 사주마다 따로 살 수 있고, 같은 사주로 다시 사는 것은 이 규칙이 막는다. 이 검사는 권한 행만 보므로 관리자 계정(권한 행 없이 모든 기능이 열림)에는 걸리지 않는다. 리포트에 덤으로 딸린 질문권은 따지지 않고, 질문권 팩과 1회권이 든 상품(신년 패키지·상대 없는 궁합)은 해당하지 않는다.
 - 결제창 링크형 결제사(그로블)에서만, 같은 상품·같은 대상·같은 금액의 미결 주문이 30분(`CHECKOUT_RESUME_WINDOW_MS`) 안에 있으면 409 `PAYMENT_IN_PROGRESS { orderId, amount, productId }` 다. `resumeOrderId` 가 그 주문이면 같은 주문의 결제창을 다시 준다. 이어서 결제하려던 주문이 그사이 확정됐으면 409 `ALREADY_PAID` 다.
 - 두 탭에서 동시에 주문하면 주문을 넣은 뒤 다시 조회해 가장 먼저 만든 것만 남기고 나머지는 `canceled(DUPLICATE_CHECKOUT)` 와 409 로 끝낸다.
 - 가격은 고정이다(2026-11-26 사용자 결정). 어떤 상품에도 정가 취소선·할인 배지·기한 있는 가격을 두지 않는다. `apps/api/test/catalog.test.ts` 가 이를 검사한다.
@@ -125,7 +127,7 @@
 **지급(`settle`)**: 웹 승인·웹훅·인앱결제가 모두 이 함수를 지난다. `atomic` 하나에서 아래 조건을 실행 시점에 다시 확인하고, 하나라도 깨지면 batch 전체를 취소하고 처음부터 다시 판단한다([../architecture.md](../architecture.md) 「D1 동시성」).
 
 - 주문이 아직 `pending` 이나 `failed` 다. 그래서 동시 승인·웹훅 경쟁에서도 지급은 정확히 1회다.
-- 계정당 구매 횟수가 한도 미만이다. 주문 생성 때만 확인하면 주문을 여러 개 만들어 우회할 수 있다.
+- 계정당 구매 횟수가 한도 미만이다(한도가 있는 상품만). 주문 생성 때만 확인하면 주문을 여러 개 만들어 우회할 수 있다.
 - 이 결제 키의 무효 표시(`voided`)가 없다. 환불 알림이 완료 알림과 겹쳐도 환불된 결제를 지급하지 않는다.
 - 통과하면 주문 `paid`, 권한 지급, 유상 질문권 적립(원장 `channel` 은 결제 채널)을 한 batch 로 쓴다. 토스 미니앱 결제는 리포트·타로에 딸린 질문권을 주지 않는다(질문권 팩은 준다).
 - batch 가 끝난 뒤에만 결제 완료 운영 알림과 지급 알림을 보낸다. 지급 알림은 산 리포트를 미리 만드는 데 쓰이고([reports.md](./reports.md)), 실패해도 결제 응답을 깨지 않는다.
@@ -227,7 +229,7 @@
 
 **남용 방지(2026-11-30)**: 주문에는 상품에 필요한 대상(`profileId`·`partnerProfileId`·`readingId`)만 저장한다. 한 사용자가 24시간 안에 만든 미결제 주문(결제 대기·실패·취소)이 `MAX_UNPAID_ORDERS_PER_DAY`(30)건이면 새 주문은 429 다. ID 칸은 64자, 결제 실패 사유는 코드 100자·문구 200자까지 받는다. 설정하지 않은 결제사의 웹훅 경로는 검증 전에 404 를 준다. 결제 실패 화면은 주소의 문구를 보여 주지 않고, 주소에 주문 ID 가 있을 때만 실패 처리를 요청한다.
 
-관련 결정: [상점은 묶음 없는 한 목록](../decisions/2026-12-store-single-list.md), [관리자 계정은 모든 기능을 열고 질문권을 차감하지 않음](../decisions/2026-12-admin-full-access.md)
+관련 결정: [미니 리포트를 사주마다 사게 하고 관계별 미니 궁합을 더함](../decisions/2026-12-mini-per-person-and-relation-compat.md), [상점은 묶음 없는 한 목록](../decisions/2026-12-store-single-list.md), [관리자 계정은 모든 기능을 열고 질문권을 차감하지 않음](../decisions/2026-12-admin-full-access.md)
 
 ## 주의사항 / 알려진 이슈
 
@@ -250,3 +252,5 @@
 17. 해결: architecture.md 「권한(entitlement)과 질문권」의 원장 `channel` 목록에 `toss` 가 들어가 있다(2026-11-26 확인).
 18. 미구현(출시 뒤 검토): Apple `CONSUMPTION_REQUEST` 소비 정보 회신(고객 동의 절차가 없어 기록만), Apple 인증서 OCSP 폐기 확인, Google Voided Purchases API 정기 대조, Google Play 구매의 서버 측 acknowledge, Google 구독 검증. 내장 Apple Root CA - G3 는 2039-04-30 에 만료된다([../PAYMENTS.md](../PAYMENTS.md) §8, [../SECURITY_REVIEW.md](../SECURITY_REVIEW.md) 「남은 권장 사항」).
 19. 토스 미니앱 결제는 환불 알림이 없어 Cron 이 하루 한 번 최근 주문의 환불 여부를 다시 확인한다. 보류 기능이라 [toss-miniapp.md](./toss-miniapp.md) 에서 다룬다.
+20. 미구현(앱 출시 전에 고칠 것, 2026-12-23): 관계별 미니 궁합(`report_compat_mini`)은 앱 인앱결제로 살 수 없다. 스토어 상품 ID(iOS `com.daldalsaju.report.compatmini`, Android `report_compat_mini`)는 카탈로그에 있지만, 인앱결제 확인·검증(`iapVerifySchema`, `resolveIapTarget`)이 `profileId`·`readingId` 만 받고 상대(`partnerProfileId`)를 받지 않는다. 두 사람이 모두 있는지 보는 확인(`requiresPair`)도 웹 주문 생성(`createOrder`)에만 있다. 이대로 앱에서 결제하면 상대 자리가 빈 권한 키(`report:compat_mini:<프로필>:undefined`)가 지급되어 궁합 핵심이 열리지 않는다. 앱은 출시 전이라 지금 영향은 없다. 토스 미니앱 주문 의도에도 같은 확인이 없고, 토스 SKU 에는 연결하지 않았다([toss-miniapp.md](./toss-miniapp.md)). 2026-12-23 추가: 잘못된 권한 키가 지급되지 않도록 인앱결제 결제 전 확인(`resolveIapTarget`)과 토스 주문 의도(`createIntent`)가 이 상품을 400 으로 거절한다.
+21. 운영자 할 일(2026-12-23): 관계별 미니 궁합의 그로블 990원 결제창을 새로 만들고 비밀 값 `GROBLE_PRODUCT_LINKS` 에 `report_compat_mini=<링크>` 를 더해야 한다. 그 전에는 운영에서 이 상품 주문이 501 `NOT_CONFIGURED` 다([../LAUNCH_TODO.md](../LAUNCH_TODO.md) §3).

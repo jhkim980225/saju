@@ -20,7 +20,7 @@ import { badRequest, notFound, paymentRequired } from '../../lib/errors.js';
 import { safeErrorText } from '../../lib/log.js';
 import { newId } from '../../lib/ids.js';
 import { polishChunkCount, type AiService } from '../ai/service.js';
-import { compatKey, type CommerceService, type FulfilledEvent } from '../commerce/service.js';
+import { compatKey, compatMiniKey, type CommerceService, type FulfilledEvent } from '../commerce/service.js';
 import { buildCareerWealthReport } from '../interpretation/careerWealthReport.js';
 import { buildLoveReport } from '../interpretation/loveReport.js';
 import { targetFortuneYear, type ReadingAccess } from '../interpretation/reading.js';
@@ -82,6 +82,8 @@ export function createReportService(db: Db, profiles: ProfileService, commerce: 
   const yearlyUnlocked = async (userId: string, profileId: string, year: number) =>
     (await commerce.isPremium(userId)) || commerce.hasEntitlement(userId, `report:yearly:${profileId}:${year}`);
   const compatUnlocked = async (userId: string, a: string, b: string) => (await commerce.isPremium(userId)) || commerce.hasEntitlement(userId, compatKey(a, b));
+  /** 관계별 궁합 핵심(미니 궁합) — 미니 궁합을 샀거나 같은 두 사람의 궁합 리포트를 가졌으면 열린다 */
+  const compatMiniUnlocked = async (userId: string, a: string, b: string) => (await compatUnlocked(userId, a, b)) || commerce.hasEntitlement(userId, compatMiniKey(a, b));
   const topicUnlocked = async (userId: string, type: TopicReportType, profileId: string) =>
     (await commerce.isPremium(userId)) || commerce.hasEntitlement(userId, `report:${type}:${profileId}`);
 
@@ -375,6 +377,7 @@ export function createReportService(db: Db, profiles: ProfileService, commerce: 
     access,
     yearlyUnlocked,
     compatUnlocked,
+    compatMiniUnlocked,
     topicUnlocked,
     create,
     open,

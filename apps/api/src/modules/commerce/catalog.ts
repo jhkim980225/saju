@@ -6,6 +6,7 @@
  *   report:lifetime        → report:lifetime:<profileId>
  *   report:mini            → report:mini:<profileId>
  *   report:yearly:<YYYY>   → report:yearly:<profileId>:<YYYY>
+ *   report:compat_mini     → report:compat_mini:<profileA>:<profileB> (두 사람을 정해야만 살 수 있다. 같은 두 사람의 궁합 리포트 권한으로도 열린다)
  *   report:compatibility   → report:compatibility:<profileA>:<profileB> (상대 미지정 시 ticket 으로 지급)
  *   report:love / report:career_wealth → report:<kind>:<profileId>
  *   ticket:compatibility   → ticket:compatibility:<orderId> (나중에 궁합 1회 열람에 사용)
@@ -31,13 +32,12 @@ export interface CatalogItem {
 export const CATALOG: CatalogItem[] = [
   {
     id: 'report_saju_mini',
-    name: '첫 사주 미니 리포트',
-    description: '돈·연애·일에 대한 풀이(재물운·연애운·직업운)를 열어 볼 수 있어요. 계정마다 한 번만 살 수 있어요.',
+    name: '사주 미니 리포트',
+    description: '돈·연애·일에 대한 풀이(재물운·연애운·직업운)를 열어 볼 수 있어요. 저장한 사주마다 따로 살 수 있어요.',
     type: 'one_time',
     price: 990,
+    // 계정당 1회 제한은 2026-12-23 에 없앴다 — 가족·친구 사주마다 살 수 있고, 같은 사주는 한 번 사면 계속 본다(ownsAllGrants)
     grants: ['report:mini'],
-    perUserLimit: 1,
-    badge: '계정당 1회',
     iosProductId: 'com.daldalsaju.report.mini',
     androidProductId: 'report_saju_mini',
   },
@@ -72,6 +72,16 @@ export const CATALOG: CatalogItem[] = [
     grants: ['report:compatibility'],
     iosProductId: 'com.daldalsaju.report.compat',
     androidProductId: 'report_compat',
+  },
+  {
+    id: 'report_compat_mini',
+    name: '관계별 미니 궁합',
+    description: '연인·가족·친구·직장 동료·상사·최애 가운데 고른 관계에 맞춰 두 사람의 역할, 잘 맞는 점, 조심할 점, 바로 해 볼 수 있는 일을 알려 드려요. 두 사람 조합마다 따로 살 수 있어요.',
+    type: 'one_time',
+    price: 990,
+    grants: ['report:compat_mini'],
+    iosProductId: 'com.daldalsaju.report.compatmini',
+    androidProductId: 'report_compat_mini',
   },
   // ── 주제별 리포트 (docs/research/01-competitor-features.md S8) — 프로필 하나, 일회성 ──
   {

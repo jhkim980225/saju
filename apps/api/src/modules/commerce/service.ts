@@ -101,7 +101,9 @@ export async function seedCatalog(db: Db) {
 }
 
 export const requiresProfile = (p: Pick<Product, 'grants'>) => p.grants.some((g) => g.startsWith('report:'));
-export const requiresPartner = (p: Pick<Product, 'grants'>) => p.grants.includes('report:compatibility');
+export const requiresPartner = (p: Pick<Product, 'grants'>) => p.grants.includes('report:compatibility') || p.grants.includes('report:compat_mini');
+/** 두 사람을 정해야만 살 수 있는 상품(미니 궁합) — 궁합 리포트와 달리 1회권으로 맡아 두지 않는다 */
+export const requiresPair = (p: Pick<Product, 'grants'>) => p.grants.includes('report:compat_mini');
 /** 타로 상세 리딩처럼 특정 리딩 하나를 여는 상품 */
 export const requiresReading = (p: Pick<Product, 'grants'>) => p.grants.includes('tarot:reading') || p.grants.includes('taekil:reading');
 
@@ -119,6 +121,12 @@ export const balanceNow = (userId: string) => sql<number>`(select ${users.credit
 export function compatKey(a: string, b: string) {
   const [x, y] = [a, b].sort();
   return `report:compatibility:${x}:${y}`;
+}
+
+/** 미니 궁합 권한 키 — 궁합 리포트처럼 두 사람의 순서와 무관하다 */
+export function compatMiniKey(a: string, b: string) {
+  const [x, y] = [a, b].sort();
+  return `report:compat_mini:${x}:${y}`;
 }
 
 export function createCommerceService(config: AppConfig, db: Db, gateways: Gateways, ops?: OpsService) {
@@ -295,6 +303,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     return product.grants.map((g) => {
       if (g === 'ticket:compatibility') return `ticket:compatibility:${order.id}`;
       if (g === 'report:compatibility') return meta.profileId && meta.partnerProfileId ? compatKey(meta.profileId, meta.partnerProfileId) : `ticket:compatibility:${order.id}`;
+      if (g === 'report:compat_mini') return compatMiniKey(String(meta.profileId), String(meta.partnerProfileId));
       if (g.startsWith('report:yearly:')) return meta.profileId ? `report:yearly:${meta.profileId}:${g.split(':')[2]}` : pending(g);
       if (g === 'tarot:reading') return `tarot:reading:${meta.readingId}`;
       if (g === 'taekil:reading') return `taekil:reading:${meta.readingId}`;
@@ -316,7 +325,9 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
     if (keys.length === 0 || keys.some((k) => k.startsWith('ticket:') || k.startsWith('pending:') || k.includes('undefined'))) return false;
     const now = Date.now();
     // 평생 사주분석서(report:lifetime)는 미니 리포트(report:mini)가 여는 섹션을 모두 연다 — 평생 권한이 있으면 미니도 가진 것으로 본다(계정당 1회 기회를 헛되이 쓰지 않게)
-    const covering = (k: string) => (k.startsWith('report:mini:') ? [k, `report:lifetime:${k.slice('report:mini:'.length)}`] : [k]);
+    // 미니 궁합(report:compat_mini)이 여는 섹션은 같은 두 사람의 궁합 리포트(report:compatibility)로도 열린다
+    const covering = (k: string) =>
+      k.startsWith('report:mini:') ? [k, `report:lifetime:${k.slice('report:mini:'.length)}`] : k.startsWith('report:compat_mini:') ? [k, `report:compatibility:${k.slice('report:compat_mini:'.length)}`] : [k];
     const rows = await db.select({ key: entitlements.key, expiresAt: entitlements.expiresAt }).from(entitlements).where(and(eq(entitlements.userId, userId), inArray(entitlements.key, keys.flatMap(covering))));
     const owned = new Set(rows.filter((r) => r.expiresAt === null || r.expiresAt > now).map((r) => r.key));
     return keys.every((k) => covering(k).some((c) => owned.has(c)));
@@ -653,6 +664,8 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
    * 대상이 내 것인지, 리딩 상품이면 내 리딩인지 확인한다. 반환값은 주문 metadata 다
    */
   const resolveIapTarget = async (userId: string, product: Product, input: { profileId?: string; readingId?: string }) => {
+    // 두 사람을 정해야 하는 상품(미니 궁합)은 인앱결제가 상대 사주를 받지 않아 팔 수 없다 — 결제 전 확인에서 막는다
+    if (requiresPair(product)) throw badRequest('이 상품은 달달사주 웹에서 살 수 있어요.');
     let profileId = input.profileId;
     if (requiresProfile(product)) {
       if (!profileId) {
@@ -701,6 +714,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       // 저장한 사주가 하나도 없는 회원은 사주 없이 먼저 결제할 수 있다 — 결제한 뒤 사주를 저장하면 그 사주로 리포트가 열린다(2026-12-15 운영자 결정).
       // 사주가 있는 회원은 지금처럼 결제 전에 대상을 고른다(결제한 뒤에는 사람을 바꿀 수 없다)
       let pendingTarget = false;
+      if (requiresPair(product) && (!dto.profileId || !dto.partnerProfileId || dto.profileId === dto.partnerProfileId)) throw badRequest('궁합을 볼 두 사람을 먼저 선택해 주세요.');
       if (requiresProfile(product)) {
         if (dto.profileId) await assertOwnedProfile(userId, dto.profileId);
         else {

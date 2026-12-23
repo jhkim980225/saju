@@ -52,15 +52,15 @@ test('키보드로 고르기: 화살표·Home·End 로 옮기며 고르고, Tab 
   const saju = page.getByRole('region', { name: '상품', exact: true });
   const radio = (name: string) => saju.getByRole('radio', { name: new RegExp(`^${name}`) });
   const pay = (name: string) => saju.getByRole('button', { name: `${name} 결제하기` });
-  await expect(radio('첫 사주 미니 리포트')).toHaveAttribute('aria-checked', 'true');
+  await expect(radio('사주 미니 리포트')).toHaveAttribute('aria-checked', 'true');
   // Tab 으로 들어올 줄은 고른 줄 하나뿐이다
   await expect(saju.getByRole('radio').and(page.locator('[tabindex="0"]'))).toHaveCount(1);
 
-  await radio('첫 사주 미니 리포트').focus();
+  await radio('사주 미니 리포트').focus();
   await page.keyboard.press('ArrowDown');
   await expect(radio('평생 사주분석서')).toBeFocused();
   await expect(radio('평생 사주분석서')).toHaveAttribute('aria-checked', 'true');
-  await expect(radio('첫 사주 미니 리포트')).toHaveAttribute('aria-checked', 'false');
+  await expect(radio('사주 미니 리포트')).toHaveAttribute('aria-checked', 'false');
   await expect(pay('평생 사주분석서')).toBeVisible();
 
   await page.keyboard.press('End');
@@ -68,11 +68,11 @@ test('키보드로 고르기: 화살표·Home·End 로 옮기며 고르고, Tab 
   await expect(pay('AI 상담 질문권 30회')).toBeVisible();
   // 끝에서 아래로 가면 처음으로 돈다
   await page.keyboard.press('ArrowDown');
-  await expect(radio('첫 사주 미니 리포트')).toBeFocused();
+  await expect(radio('사주 미니 리포트')).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(radio('AI 상담 질문권 30회')).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(radio('첫 사주 미니 리포트')).toHaveAttribute('aria-checked', 'true');
+  await expect(radio('사주 미니 리포트')).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('ArrowRight');
   await expect(radio('평생 사주분석서')).toHaveAttribute('aria-checked', 'true');
 

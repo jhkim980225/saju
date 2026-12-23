@@ -27,7 +27,10 @@ import { compatInvites, profiles, type CompatInvite, type Profile } from '../../
 import { conflict, notFound } from '../../lib/errors.js';
 import { newId, randomToken } from '../../lib/ids.js';
 import { hashToken } from '../../lib/tokens.js';
-import { buildCompatibilitySections } from '../interpretation/reading.js';
+import { buildCompatibilitySections, type CompatOptions } from '../interpretation/reading.js';
+
+/** 초대 궁합은 점수와 한 줄 평만 쓴다 — 섹션은 잠긴 채로 만든다 */
+const INVITE_VIEW: CompatOptions = { unlocked: false, lensUnlocked: false, lens: 'romance' };
 import type { ProfileService } from '../profiles/service.js';
 
 const DAY = 86_400_000;
@@ -216,10 +219,10 @@ export function createCompatInviteService(config: AppConfig, db: Db, profileServ
       const meChart = profileService.chartOf(me);
       const partnerChart = profileService.chartOf(partner);
       const r = calculateCompatibility(meChart, partnerChart);
-      const built = buildCompatibilitySections(meChart, partnerChart, r, { a: me.name, b: partnerName }, false);
+      const built = buildCompatibilitySections(meChart, partnerChart, r, { a: me.name, b: partnerName }, INVITE_VIEW);
       // 한 줄 평은 두 사람이 같은 글을 보게 초대한 사람 → 받은 사람 순서로 고른다
       const headline =
-        role === 'inviter' ? built.headline : buildCompatibilitySections(partnerChart, meChart, calculateCompatibility(partnerChart, meChart), { a: partnerName, b: me.name }, false).headline;
+        role === 'inviter' ? built.headline : buildCompatibilitySections(partnerChart, meChart, calculateCompatibility(partnerChart, meChart), { a: partnerName, b: me.name }, INVITE_VIEW).headline;
       return {
         inviteId: row.id,
         role,

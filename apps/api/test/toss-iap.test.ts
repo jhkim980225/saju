@@ -5,7 +5,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { createDb, runMigrations } from '../src/db/local.js';
 import { seedProducts } from '../src/db/seed.js';
-import { creditLedger, orders } from '../src/db/schema.js';
+import { creditLedger, orders, products } from '../src/db/schema.js';
 import { parseTossSkus, tossPriceFor } from '../src/modules/commerce/tossCatalog.js';
 import { createFakeToss } from './helpers/tossFake.js';
 
@@ -33,6 +33,8 @@ describe('토스 인앱 결제', () => {
   beforeAll(async () => {
     await runMigrations(db);
     await seedProducts(db);
+    // 계정당 구매 한도 장치 검사용: 지금 카탈로그에는 한도가 있는 상품이 없어서(미니 리포트 한도는 2026-12-23 에 없앰) 이 파일에서만 미니 리포트에 한도 1회를 건다
+    await db.update(products).set({ perUserLimit: 1 }).where(eq(products.id, 'report_saju_mini'));
     app = buildApp({ config: loadConfig(ENV), db, deps: { tossFetch: toss.fetch } });
     toss.codes.set('code-a', 'anon-A').set('code-b', 'anon-B');
     const a = await api('POST', '/auth/toss', { body: { code: 'code-a' } });

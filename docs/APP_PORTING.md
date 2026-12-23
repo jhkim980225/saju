@@ -431,10 +431,11 @@ else window.location.assign(url);
 
 | 서버 ID | 이름 | 가격(원) | App Store 상품 ID | Play 상품 ID | 유형 |
 |---|---|---:|---|---|---|
-| `report_saju_mini` | 첫 사주 미니 리포트 (계정당 1회) | 990 | `com.daldalsaju.report.mini` | `report_saju_mini` | 소모성 |
+| `report_saju_mini` | 사주 미니 리포트 (저장한 사주마다 구매) | 990 | `com.daldalsaju.report.mini` | `report_saju_mini` | 소모성 |
 | `report_saju_lifetime` | 평생 사주분석서 (질문권 3회 포함) | 9,900 | `com.daldalsaju.report.lifetime` | `report_saju_lifetime` | 소모성 |
 | `report_newyear_2027` | 2027 신년운세 | 5,900 | `com.daldalsaju.report.newyear2027` | `report_newyear_2027` | 소모성 |
 | `report_compat` | 사주 궁합 리포트 | 5,900 | `com.daldalsaju.report.compat` | `report_compat` | 소모성 |
+| `report_compat_mini` | 관계별 미니 궁합 (두 사람 조합마다 구매, 두 사람 지정 필요) | 990 | `com.daldalsaju.report.compatmini` | `report_compat_mini` | 소모성 |
 | `report_love` | 연애·결혼운 리포트 (프로필 1명) | 4,900 | `com.daldalsaju.report.love` | `report_love` | 소모성 |
 | `report_career_wealth` | 재물·직업운 리포트 (프로필 1명) | 4,900 | `com.daldalsaju.report.careerwealth` | `report_career_wealth` | 소모성 |
 | `bundle_newyear_2027` | 2027 신년 패키지 (사주분석서·2027 신년운세·궁합 1회·질문권 10회) | 16,900 | `com.daldalsaju.bundle.newyear2027` | `bundle_newyear_2027` | 소모성 |
@@ -451,6 +452,7 @@ else window.location.assign(url);
 - 스토어 가격은 각 스토어의 원화 가격 포인트에서 고릅니다. 3,900·5,900원 포인트가 있는지 확인하고, 없으면 catalog 가격을 맞춥니다(research/03 §5.2).
 - 앱에 스토어 ID 가 없는 상품은 `startCheckout` 이 "앱에서 아직 구매할 수 없어요" 오류를 냅니다. 앱에서는 이런 상품을 **목록에서 숨기는 것**을 권장합니다.
 - 타로 상품(`tarot_*`)은 리딩 1건을 여는 상품이라 상점 목록에는 나오지 않고 타로 결과 화면의 결제 시트에서만 팝니다(`readingId` 필수). 4,900원 가격 포인트도 확인하세요.
+- 관계별 미니 궁합(`report_compat_mini`, 2026-12-23 추가)은 두 사람을 정해야 사는 상품입니다. 그런데 인앱결제 확인·검증(`/payments/iap/check`·`/payments/iap/verify`, `iapVerifySchema`)은 `profileId`·`readingId` 만 받고 상대(`partnerProfileId`)를 받지 않습니다. 이대로 앱에서 팔면 두 사람 조합에 권한이 걸리지 않으므로, 스토어에 등록하기 전에 서버와 앱에 상대 전달을 넣어야 합니다(미구현, [features/payments.md](./features/payments.md) 알려진 이슈 20번).
 - 주제별 리포트(`report_love`·`report_career_wealth`)는 사주분석서처럼 `profileId` 가 필요합니다(`/payments/iap/verify` 에 함께 보냄). 같은 사람의 같은 리포트를 두 번 사지 않도록 상점·내 사주 화면은 이미 산 프로필이면 '보고서 열기'로 바꿔 보여 줍니다.
 
 ### 7.2 App Store Connect

@@ -39,8 +39,12 @@ test('궁합: 상대 추가 → 점수와 잠금 → 번들 결제 → 1회권�
   const lockedCount = await lockedSections(page).count();
   expect(lockedCount).toBeGreaterThan(0);
 
-  // 잠금 해제 시도 → 권한 없음(402) → 결제 시트 → 번들 선택 → 목업 결제
-  await lockedSections(page).first().getByRole('button', { name: /전체 풀이 열기/ }).click();
+  // 관계 유형 — 상대 사주의 관계(연인)에서 '연인·부부'가 골라져 있고, 첫 잠금 카드는 990원 미니 궁합이다
+  await expect(page.getByRole('radio', { name: '연인·부부' })).toHaveAttribute('aria-checked', 'true');
+  await expect(lockedSections(page).first().getByRole('button', { name: '관계별 미니 궁합 열기 · 990원' })).toBeVisible();
+
+  // 상세 궁합 잠금 해제 시도 → 권한 없음(402) → 결제 시트 → 번들 선택 → 목업 결제
+  await page.getByRole('button', { name: /전체 풀이 열기/ }).first().click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByText('잘 맞는 점 · 부딪히는 점 · 함께 지내는 법')).toBeVisible();
   await expect(sheet.getByRole('radio')).toHaveCount(2);
@@ -60,7 +64,7 @@ test('궁합: 상대 추가 → 점수와 잠금 → 번들 결제 → 1회권�
   await expect(lockedSections(page)).toHaveCount(lockedCount);
 
   // 잠금 해제 → 어느 두 사람에게 쓸지 먼저 묻는다 → 1회권 사용
-  await lockedSections(page).first().getByRole('button', { name: /전체 풀이 열기/ }).click();
+  await page.getByRole('button', { name: /전체 풀이 열기/ }).first().click();
   const ask = page.getByRole('dialog');
   await expect(ask.getByText(/궁합 1회권 1장을 가지고 있어요\. 서윤 × 지훈 궁합에/)).toBeVisible();
   await ask.getByRole('button', { name: '1회권 1장 쓰기' }).click();

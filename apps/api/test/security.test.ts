@@ -2,6 +2,8 @@
  * QA 보안·로직 리뷰(docs/QA.md) 회귀 테스트 — 결제 동시성, 권한 재사용, 유료 콘텐츠 노출 경로.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { products } from '../src/db/schema.js';
 import type { App } from '../src/app.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
@@ -17,6 +19,8 @@ beforeAll(async () => {
   const { db } = createDb(':memory:');
   await runMigrations(db);
   await seedProducts(db);
+  // 계정당 구매 한도 장치 검사용: 지금 카탈로그에는 한도가 있는 상품이 없어서(미니 리포트 한도는 2026-12-23 에 없앰) 이 파일에서만 미니 리포트에 한도 1회를 건다
+  await db.update(products).set({ perUserLimit: 1 }).where(eq(products.id, 'report_saju_mini'));
   app = await buildApp({ config, db });
 });
 afterAll(() => app.close());

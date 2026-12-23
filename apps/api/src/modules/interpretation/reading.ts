@@ -51,7 +51,8 @@ import {
   type TenGod,
   type TenGodGroup,
 } from '@saju/core';
-import { GRADE_PLAIN_LABEL, TEN_GOD_PLAIN_LABEL, type DailyFortuneDto, type ReadingDto, type ReadingSection, type YearlyFortuneDto } from '@saju/shared';
+import { LENS_BASIS, LENS_CARE, LENS_FAN_NOTE, LENS_FIT, LENS_MECHANISM, LENS_ROLE, LENS_TIPS, type StemRel } from './content/compatLens.js';
+import { COMPAT_LENS_LABEL, GRADE_PLAIN_LABEL, TEN_GOD_PLAIN_LABEL, type CompatLens, type DailyFortuneDto, type ReadingDto, type ReadingSection, type YearlyFortuneDto } from '@saju/shared';
 import {
   DAY_MASTERS,
   DAY_PILLARS,
@@ -582,7 +583,7 @@ export type ReadingAccess = 'none' | 'mini' | 'full';
 /**
  * 기본 풀이. access 에 따라 유료 섹션을 잠근다.
  * - none: 무료 섹션만 공개
- * - mini: 첫 사주 미니 리포트(990원) — 재물·연애·직업 공개
+ * - mini: 사주 미니 리포트(990원) — 재물·연애·직업 공개
  * - full: 평생 사주분석서 — 전체 공개
  * 용어 뜻은 화면 순서(총평은 '한눈에 보는 나' 카드가 대신하므로 빼고)대로 처음 나온 자리에 붙인다.
  */
@@ -1025,8 +1026,53 @@ export const COMPAT_GRADE_LABEL = { excellent: '아주 잘 맞는 사이', good:
  * 궁합 섹션 — 무료: 두 사람이 어떤 사람인지 + 잘 맞는 점 두 가지까지 / 유료: 끌림·조심할 점·조언.
  * names 는 프로필 이름(비회원은 입력 이름, 없으면 '나'·'상대'). 이름이 없으면 '나'와 '상대'로 부른다.
  */
-export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: CompatibilityResult, names: { a: string; b: string }, unlocked: boolean) {
+/** {A}·{B}·{A은}… 자리에 두 사람 이름과 받침에 맞는 조사를 넣는다(content/compatLens.ts) */
+function fillPeople(text: string, A: string, B: string): string {
+  const pair: Record<string, [string, string]> = { 은: ['은', '는'], 이: ['이', '가'], 을: ['을', '를'], 과: ['과', '와'] };
+  return text.replace(/\{([AB])(은|이|을|과)?\}/g, (_m, who: string, j?: string) => {
+    const word = who === 'A' ? A : B;
+    if (!j) return word;
+    if (word === '나' && j === '이') return '내가';
+    return josa(word, pair[j]![0], pair[j]![1]);
+  });
+}
+
+/**
+ * 관계별 궁합 핵심(미니 궁합) 섹션 — 관계 유형에 맞춘 역할 구도, 잘 맞는 점, 조심할 점, 바로 해 볼 일.
+ * swap 이면 a 가 그 관계의 상대(상사·최애 등)다 — 풀이는 늘 '보는 쪽 → 상대' 방향으로 쓴다
+ */
+function compatLensSection(a: SajuChart, b: SajuChart, r: CompatibilityResult, A: string, B: string, lens: CompatLens, swap: boolean): ReadingSection {
+  const me = swap ? b : a;
+  const other = swap ? a : b;
+  const [nameMe, nameOther] = swap ? [B, A] : [A, B];
+  const rel = mod(ELEMENTS.indexOf(other.dayMaster.element) - ELEMENTS.indexOf(me.dayMaster.element), 5) as StemRel;
+  const fill = (s: string) => fillPeople(s, nameMe, nameOther);
+  const [role, advice] = LENS_ROLE[lens][rel];
+  return {
+    key: 'lens',
+    title: `${COMPAT_LENS_LABEL[lens]} 궁합 핵심`,
+    summary: '두 사람의 역할 · 잘 맞는 점 · 조심할 점',
+    paragraphs: [fill(`${LENS_MECHANISM[rel]} ${role}`), fill(advice), fill(LENS_FIT[lens][band(r.categories.personality)]), fill(LENS_CARE[lens][band(r.categories.stability)])],
+    tips: LENS_TIPS[lens],
+    basis: [LENS_BASIS, ...(lens === 'fan' ? [LENS_FAN_NOTE] : [])].join(' · '),
+    toc: ['두 사람의 역할', '잘 맞는 점과 조심할 점', '바로 해 볼 수 있는 일 세 가지'],
+  };
+}
+
+export interface CompatOptions {
+  /** 상세 궁합(사주 궁합 리포트)을 열었는가 */
+  unlocked: boolean;
+  /** 관계별 궁합 핵심(미니 궁합)을 열었는가 — 상세 궁합을 가졌으면 함께 열린다 */
+  lensUnlocked: boolean;
+  lens: CompatLens;
+  /** a 가 그 관계의 상대인가(b 가 본인) */
+  swap?: boolean;
+}
+
+export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: CompatibilityResult, names: { a: string; b: string }, opts: CompatOptions) {
   const PRODUCT = 'report_compat';
+  const { unlocked, lens } = opts;
+  const romantic = lens === 'romance';
   const na = displayName(names.a);
   const nb = displayName(names.b);
   const A = na ? `${na}님` : '나';
@@ -1100,14 +1146,16 @@ export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: Compat
         '궁합 점수와 등급은 일간·일지·띠·오행·용신·배우자성의 관계를 합산한 달달사주 기준이에요',
       ].join(' · '),
     },
+    lock(compatLensSection(a, b, r, A, B, lens, opts.swap ?? false), !(opts.lensUnlocked || unlocked), 'report_compat_mini'),
     lock(
       {
         key: 'strengths',
-        title: '서로 끌리는 이유',
+        title: romantic ? '서로 끌리는 이유' : '잘 맞는 이유',
         summary: pos.length >= 3 ? '잘 맞는 점이 여러 가지 있어요' : pos.length ? '잘 맞는 점이 분명히 있어요' : '시간을 두고 가까워지는 사이예요',
-        paragraphs: [COMPAT_CATEGORY_PLAIN.romance[band(r.categories.romance)], ...restPos.map((l) => l.text), COMPAT_CATEGORY_PLAIN.complement[band(r.categories.complement)]],
+        // 끌림(연애) 문장은 연인·부부 관계로 볼 때만 넣는다
+        paragraphs: [...(romantic ? [COMPAT_CATEGORY_PLAIN.romance[band(r.categories.romance)]] : []), ...restPos.map((l) => l.text), COMPAT_CATEGORY_PLAIN.complement[band(r.categories.complement)]],
         ...(restPos.length ? { basis: terms(restPos) } : {}),
-        toc: ['두 사람이 서로 끌리는 이유', '함께 있으면 좋은 점'],
+        toc: [romantic ? '두 사람이 서로 끌리는 이유' : '두 사람이 잘 맞는 이유', '함께 있으면 좋은 점'],
       },
       !unlocked,
       PRODUCT,
@@ -1132,8 +1180,8 @@ export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: Compat
         key: 'advice',
         title: '더 좋은 관계를 위한 조언',
         summary: COMPAT_ADVICE_SUMMARY[r.grade],
-        paragraphs: [FORTUNE_TEMPLATES.compatibilityAdvice[r.grade], ...loveLines],
-        toc: ['두 사람에게 맞는 관계 조언', '서로의 연애 방식'],
+        paragraphs: [FORTUNE_TEMPLATES.compatibilityAdvice[r.grade], ...(romantic ? loveLines : [])],
+        toc: ['두 사람에게 맞는 관계 조언', ...(romantic ? ['서로의 연애 방식'] : [])],
       },
       !unlocked,
       PRODUCT,

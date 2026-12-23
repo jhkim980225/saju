@@ -2,6 +2,7 @@ import type { ProductDto } from '@saju/shared';
 import { ArrowLeft, ChevronRight, Loader2, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { toast } from '@/components/Toast';
 import { TermsConsent } from '@/components/TermsConsent';
 import { CREDITS_ANCHOR } from '@/components/MyDrawer';
 import { Page } from '@/components/AppShell';
@@ -122,6 +123,12 @@ export function StorePage() {
   };
   // 타로·택일처럼 결과 하나를 여는 상품(requiresReading)은 아래 목록에서 빼므로 여기에 오지 않는다
   const onClick = (p: ProductDto) => {
+    // 관계별 미니 궁합은 두 사람을 정해야 살 수 있다 — 두 사람과 관계를 고르는 궁합 화면으로 보낸다
+    if (p.grants.includes('report:compat_mini')) {
+      toast(t('store.compatMiniGuide'));
+      navigate('/compatibility');
+      return;
+    }
     if (p.requiresProfile && !payFirst) setTarget(p);
     else void buy(p);
   };

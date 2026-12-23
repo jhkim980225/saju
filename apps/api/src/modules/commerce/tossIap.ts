@@ -20,7 +20,7 @@ import { orders, products, profiles, users, type Order, type Product } from '../
 import { AppError, badRequest, conflict, notConfigured, notFound } from '../../lib/errors.js';
 import { newOrderId } from '../../lib/ids.js';
 import { TossApiError, type TossClient, type TossOrder } from '../toss/client.js';
-import { currentPrice, requiresProfile, requiresReading, type CommerceService } from './service.js';
+import { currentPrice, requiresPair, requiresProfile, requiresReading, type CommerceService } from './service.js';
 import { parseTossSkus, tossPriceFor } from './tossCatalog.js';
 
 export const TOSS_IAP_PROVIDER = 'iap_toss';
@@ -112,6 +112,7 @@ export function createTossIapService(config: AppConfig, db: Db, commerce: Commer
       const sku = skuByProduct.get(product.id);
       if (!sku) throw notConfigured(`${product.name} 토스 상품`, ['TOSS_IAP_SKUS']);
       if (product.comingSoon) throw badRequest('곧 출시될 상품이에요.');
+      if (requiresPair(product)) throw badRequest('이 상품은 달달사주 웹에서 살 수 있어요.');
       if (product.perUserLimit !== null && (await kit.paidCount(userId, product.id)) >= product.perUserLimit) {
         throw conflict('이미 구매한 상품이에요. (계정당 1회)', { reason: 'PER_USER_LIMIT' });
       }

@@ -81,7 +81,7 @@ const FREE_CARD_LABEL: Record<FreeCardKey, string> = {
 const GUIDE_BANNER_LABEL: Record<GuideBannerKey, string> = { basics: '사주 기초', accuracy: '계산 방법' };
 
 const PRODUCT_CARD_LABEL: Record<ProductCardKey, string> = {
-  mini: '첫 사주 미니 리포트',
+  mini: '사주 미니 리포트',
   yearly: '신년운세',
   love: '연애·결혼운',
   compat: '사주 궁합',

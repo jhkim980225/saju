@@ -6,7 +6,7 @@
  * - 궁합: 60쌍 × 잠김/풀림 × 이름 있음/없음('나'·'상대')
  */
 import { calculateCompatibility, calculateSaju, type BirthInput, type SajuChart } from '@saju/core';
-import { TEN_GOD_PLAIN_LABEL, type DailyFortuneDto, type ReadingSection, type YearlyFortuneDto } from '@saju/shared';
+import { COMPAT_LENSES, TEN_GOD_PLAIN_LABEL, type DailyFortuneDto, type ReadingSection, type YearlyFortuneDto } from '@saju/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { App } from '../src/app.js';
 import { buildApp } from '../src/app.js';
@@ -181,9 +181,13 @@ describe('궁합 — 사람이 말하듯 쉬운 말', () => {
       for (const [pi, [a, b]] of pairs.entries()) {
         for (const unlocked of [false, true]) {
           const r = calculateCompatibility(a, b);
-          const built = buildCompatibilitySections(a, b, r, { a: na, b: nb }, unlocked);
-          const where = `쌍 ${pi} ${unlocked ? '풀림' : '잠김'} ${na}×${nb}`;
-          expect(built.sections.map((s) => s.key), where).toEqual(['summary', 'strengths', 'cautions', 'advice']);
+          // 관계 유형 여섯 가지를 쌍마다 돌아가며 본다(본인이 뒤쪽인 경우도 섞는다)
+          const lens = COMPAT_LENSES[pi % COMPAT_LENSES.length]!;
+          const built = buildCompatibilitySections(a, b, r, { a: na, b: nb }, { unlocked, lensUnlocked: unlocked, lens, swap: pi % 4 === 3 });
+          const where = `쌍 ${pi} ${unlocked ? '풀림' : '잠김'} ${na}×${nb} ${lens}`;
+          expect(built.sections.map((s) => s.key), where).toEqual(['summary', 'lens', 'strengths', 'cautions', 'advice']);
+          expect(built.sections[1]!.unlockProductId, where).toBe(unlocked ? undefined : 'report_compat_mini');
+          if (unlocked) expect(built.sections[1]!.paragraphs.join(' '), where).not.toMatch(/[{}]/);
           const summary = built.sections[0]!;
           expect(summary.locked, where).toBeUndefined();
           expect(summary.basis, where).toMatch(/일간 /);

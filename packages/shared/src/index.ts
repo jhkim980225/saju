@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { CHAT_COUNSELORS, type ChatCounselor } from './counselors.js';
-import { PROFILE_RELATIONS, RELATION_LABEL_MAX, type ProfileRelation } from './profile';
+import { COMPAT_LENSES, type CompatLens, PROFILE_RELATIONS, RELATION_LABEL_MAX, type ProfileRelation } from './profile';
 import type {
   CompatibilityResult,
   DaeunInfo,
@@ -66,6 +66,7 @@ export const birthInputSchema = z.object({
 });
 export type BirthInputDto = z.input<typeof birthInputSchema>;
 
+export { COMPAT_LENSES, COMPAT_LENS_LABEL, compatLensOf, type CompatLens } from './profile';
 export { PROFILE_RELATIONS, RELATION_LABEL, RELATION_LABEL_MAX, SELECTABLE_RELATIONS, relationText, type ProfileRelation } from './profile';
 export { kstYear, targetFortuneYear } from './fortuneYear';
 
@@ -425,6 +426,8 @@ export const compatibilityRequestSchema = z.object({
   profileIdB: idString.optional(),
   birthB: birthInputSchema.optional(),
   nameB: z.string().max(20).optional(),
+  /** 관계 유형 — 없으면 상대 사주의 관계에서 정한다(정할 수 없으면 연인·부부) */
+  lens: z.enum(COMPAT_LENSES).optional(),
 }).refine((v) => (v.profileIdA || v.birthA) && (v.profileIdB || v.birthB), { message: '두 사람의 정보가 모두 필요합니다.' });
 export type CompatibilityRequestDto = z.input<typeof compatibilityRequestSchema>;
 
@@ -435,7 +438,10 @@ export interface CompatibilityDto {
   gradeLabel: string;
   headline: string;
   sections: ReadingSection[];
+  /** 상세 궁합(사주 궁합 리포트) 섹션이 잠겨 있는가 */
   locked: boolean;
+  /** 이 풀이에 쓴 관계 유형 */
+  lens: CompatLens;
 }
 
 export interface ManseDto {

@@ -16,6 +16,7 @@ const AREAS: Record<string, string[]> = {
   '오늘·신년·궁합·무료 풀이': [
     'apps/api/src/modules/interpretation/content/fortuneTemplates.ts',
     'apps/api/src/modules/interpretation/content/plainFortune.ts',
+    'apps/api/src/modules/interpretation/content/compatLens.ts',
     'apps/api/src/modules/interpretation/content/dailyExtras.ts',
     'apps/api/src/modules/interpretation/content/plain.ts',
     'apps/api/src/modules/interpretation/content/elements.ts',

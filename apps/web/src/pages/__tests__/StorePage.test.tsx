@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement as h } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSession } from '../../lib/session';
 import { StorePage } from '../StorePage';
@@ -47,7 +47,7 @@ const product = (id: string, name: string, price: number, over: Partial<ProductD
 });
 
 const PRODUCTS = [
-  product('report_saju_mini', '첫 사주 미니 리포트', 990, { grants: ['report:mini'], badge: '계정당 1회', purchasable: false }),
+  product('report_saju_mini', '사주 미니 리포트', 990, { grants: ['report:mini'], badge: '계정당 1회', purchasable: false }),
   product('report_saju_lifetime', '평생 사주분석서', 9900, { grants: ['report:lifetime'], badge: '가장 인기' }),
   product('report_love', '연애·결혼운 리포트', 4900, { grants: ['report:love'] }),
   product('report_career_wealth', '재물·직업운 리포트', 4900, { grants: ['report:career_wealth'] }),
@@ -86,8 +86,20 @@ describe('상점 — 골라서 결제', () => {
     expect(within(saju).getByRole('link', { name: /평생 사주분석서 견본 보기/ })).toHaveAttribute('href', '/reports/sample');
 
     // 미니 리포트를 고르면 견본 링크는 사라진다(견본은 평생 사주분석서의 것)
-    await userEvent.setup().click(within(saju).getByRole('radio', { name: /첫 사주 미니 리포트/ }));
+    await userEvent.setup().click(within(saju).getByRole('radio', { name: /사주 미니 리포트/ }));
     expect(within(saju).queryByRole('link', { name: /견본 보기/ })).not.toBeInTheDocument();
+  });
+
+  it('관계별 미니 궁합은 두 사람을 정해야 살 수 있어서, 결제하지 않고 궁합 화면으로 보낸다', async () => {
+    m.products.mockResolvedValue([...PRODUCTS, product('report_compat_mini', '관계별 미니 궁합', 990, { grants: ['report:compat_mini'], requiresPartner: true })]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, { initialEntries: ['/store'] }, h(Routes, null, h(Route, { path: '/store', element: h(StorePage) }), h(Route, { path: '/compatibility', element: h('p', null, '궁합 화면') })))));
+    const all = await list();
+    const user = userEvent.setup();
+    await user.click(within(all).getByRole('radio', { name: /관계별 미니 궁합/ }));
+    await user.click(screen.getByRole('button', { name: '관계별 미니 궁합 결제하기' }));
+    expect(await screen.findByText('궁합 화면')).toBeInTheDocument();
+    expect(m.purchase).not.toHaveBeenCalled();
   });
 
   it('묶음 제목 없이 한 목록에 진열하고, 결제 버튼은 화면에 하나뿐이며 고른 상품 이름을 쓴다', async () => {
@@ -123,7 +135,7 @@ describe('상점 — 골라서 결제', () => {
   it('이미 산 상품(계정당 1회)은 고를 수 없고, 고를 수 있는 첫 상품이 골라져 있다', async () => {
     renderStore();
     const saju = await list();
-    expect(within(saju).getByRole('radio', { name: /첫 사주 미니 리포트.*구매 완료/ })).toBeDisabled();
+    expect(within(saju).getByRole('radio', { name: /사주 미니 리포트.*구매 완료/ })).toBeDisabled();
     expect(within(saju).getByRole('radio', { name: /평생 사주분석서/ })).toHaveAttribute('aria-checked', 'true');
     expect(within(saju).getByRole('button', { name: '평생 사주분석서 결제하기' })).toBeEnabled();
   });

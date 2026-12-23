@@ -115,7 +115,7 @@ Worker 의 `scheduled` 와 `queue` 도 같은 백그라운드 범위 안에서 �
 결제 전 중복 차단, 웹훅 멱등 처리, 환불 규칙은 [features/payments.md](./features/payments.md), 결제사별 연동 절차는 [PAYMENTS.md](./PAYMENTS.md).
 
 ### 4.4 권한(entitlement)과 질문권
-- 상품의 `grants` 템플릿이 지급할 때 실제 키로 바뀐다: `report:lifetime:<profileId>`, `report:mini:<profileId>`, `report:yearly:<profileId>:2027`, `report:compatibility:<a>:<b>`(정렬), `ticket:compatibility:<orderId>`(1회권, 사용할 때 실제 키로 교환).
+- 상품의 `grants` 템플릿이 지급할 때 실제 키로 바뀐다: `report:lifetime:<profileId>`, `report:mini:<profileId>`, `report:yearly:<profileId>:2027`, `report:compatibility:<a>:<b>`(정렬), `report:compat_mini:<a>:<b>`(정렬, 관계별 미니 궁합), `ticket:compatibility:<orderId>`(1회권, 사용할 때 실제 키로 교환).
 - 관리자 계정(`role=admin`)은 권한 키 없이 모든 유료 콘텐츠를 열고(`commerce.isPremium`), AI 상담·꿈풀이에서 질문권을 쓰지 않는다(`commerce.isAdmin`, 2026-12-13, 운영 점검용).
 - 질문권: `users.credits`(합계) + `users.paidCredits`(유상분) + `credit_ledger`(원장, source=paid/free, channel=web/ios/android/toss/system). 사용할 때는 무상분부터 차감해서 환불할 수 있는 유상분을 남긴다.
 
