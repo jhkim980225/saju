@@ -35,7 +35,7 @@ function productArt(p: ProductDto): string | undefined {
   if (g.some((x) => x.startsWith('report:yearly'))) return PRODUCT_CARD_IMAGES.yearly;
   if (g.includes('report:mini')) return PRODUCT_CARD_IMAGES.mini;
   if (g.includes('report:lifetime')) return PRODUCT_CARD_IMAGES.lifetime;
-  if (g.includes('report:compatibility')) return PRODUCT_CARD_IMAGES.compat;
+  if (g.includes('report:compatibility') || g.includes('report:compat_mini')) return PRODUCT_CARD_IMAGES.compat;
   if (g.includes('report:love')) return PRODUCT_CARD_IMAGES.love;
   if (g.includes('report:career_wealth')) return PRODUCT_CARD_IMAGES.wealth;
   if (g.some((x) => x.startsWith('tarot:'))) return PRODUCT_CARD_IMAGES.tarot;
