@@ -2,7 +2,7 @@
 
 - 날짜: 2026-12-23
 - 상태: 채택 ([2026-10-mini-report-once-per-account.md](./2026-10-mini-report-once-per-account.md) 의 '계정당 1회'를 대체한다. 990원 가격과 미니 리포트가 여는 범위는 그대로다)
-- 관련 커밋: 이 기록을 쓸 때는 커밋 전이다(`feat/cloudflare` 작업 트리). 커밋한 뒤 해시를 적는다.
+- 관련 커밋: `cf347e9`
 - 관련 문서: [features/payments.md](../features/payments.md) 카탈로그·주문 생성, [features/compatibility.md](../features/compatibility.md) '관계 유형과 궁합 핵심', [features/saju.md](../features/saju.md) 잠금 규칙·관계, [features/reports.md](../features/reports.md), [2026-11-fixed-prices-no-discount.md](./2026-11-fixed-prices-no-discount.md), [2026-12-no-credit-currency.md](./2026-12-no-credit-currency.md), [2026-10-no-fictional-experts.md](./2026-10-no-fictional-experts.md)
 
 ## 맥락
