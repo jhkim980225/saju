@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { AccuracyLink, BasicsLink, FortuneDirectory, MoreMenu, RelatedLinks } from '@/components/MoreMenu';
@@ -98,15 +98,17 @@ export function MansePage() {
                 </p>
                 {beforeIpchun && <p className="mt-1 text-sm text-ink-3">사주에서는 입춘(2월 4일 무렵)을 한 해의 시작으로 보므로, 이날은 아직 지난해의 간지를 써요.</p>}
                 <div className="mt-4 grid grid-cols-3 gap-2 text-center lg:mt-6 lg:gap-4">
-                  {[
-                    ['연주', d.yearPillar],
-                    ['월주', d.monthPillar],
-                    ['일주', d.dayPillar],
-                  ].map(([k, v]) => (
+                  {(
+                    [
+                      ['연주', d.yearPillar],
+                      ['월주', d.monthPillar],
+                      ['일주', d.dayPillar],
+                    ] as const
+                  ).map(([k, v]) => (
                     <div key={k} className="rounded-xl bg-subtle py-3 lg:rounded-2xl lg:py-6">
                       <p className="text-xs text-ink-3 lg:text-sm">{k}</p>
                       <p className="mt-1 font-serif text-2xl lg:mt-2 lg:text-[2.5rem] lg:leading-tight">{v}</p>
-                      <p className="mt-0.5 text-sm text-ink-2 lg:mt-1 lg:text-base">{ganzhiKo(v!)}</p>
+                      <p className="mt-0.5 text-sm text-ink-2 lg:mt-1 lg:text-base">{ganzhiKo(v)}</p>
                     </div>
                   ))}
                 </div>

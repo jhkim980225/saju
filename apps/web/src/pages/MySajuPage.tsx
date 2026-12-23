@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { ReadingView } from '@/components/ReadingView';
-import { Chip, ErrorState, IconButton, PageHeader, Spinner, Button } from '@/components/ui';
+import { Chip, ErrorState, IconButton, PageHeader, Spinner } from '@/components/ui';
 import { useProfiles } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { api } from '@/lib/api';

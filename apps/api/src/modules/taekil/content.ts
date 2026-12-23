@@ -33,10 +33,10 @@ export const TAEKIL_DISCLAIMER =
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 export const weekdayKo = (weekday: number) => WEEK[weekday]!;
-/** '2026-11-14' + 6 → '11월 14일(토)' */
-export const dateLabel = (date: string, weekday: number) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일(${WEEK[weekday]})`;
 /** '2026-11-14' → '11월 14일' */
 const monthDay = (date: string) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
+/** '2026-11-14' + 6 → '11월 14일(토)' */
+export const dateLabel = (date: string, weekday: number) => `${monthDay(date)}(${WEEK[weekday]})`;
 const dayLabel = (d: TaekilDay) => dateLabel(d.almanac.date, d.almanac.weekday);
 const hz = (b: number) => BRANCHES[mod(b, 12)]!.hanja;
 /** 지지 → 띠 동물 '쥐' */
@@ -273,11 +273,6 @@ export function termOf(f: TaekilFactor): string {
   return f.detail ? `${label} · ${f.detail}` : label;
 }
 
-/** (호환) 요인 하나 → 풀어 쓴 문장 */
-export function reasonText(f: TaekilFactor, purpose: TaekilPurpose, ctx: ReasonContext = {}): string {
-  return plainReason(f, purpose, ctx).text;
-}
-
 /** 날짜 하나의 이유 목록 — 화면은 좋은 점 → 조심할 점 → 참고 순으로 묶어 보이므로, 그 순서로 용어의 뜻을 처음 한 번만 붙인다 */
 export function reasonsOf(d: TaekilDay, purpose: TaekilPurpose, ctx: Omit<ReasonContext, 'dayBranch'> = {}): TaekilReasonDto[] {
   const rc: ReasonContext = { ...ctx, dayBranch: d.almanac.ganzhi.branch, siblings: d.factors.map((f) => f.code), explained: new Set() };
@@ -393,6 +388,8 @@ export interface TaekilTextContext {
 }
 
 const reasonCtx = (ctx: TaekilTextContext) => ({ chart: ctx.chart, partnerName: ctx.partnerName });
+/** 추천 날짜(Top 3) — 순위 순서 */
+const topDays = (sel: TaekilSelection) => sel.top.map((date) => sel.days.find((d) => d.almanac.date === date)!);
 
 /** 날짜별 DTO — locked 면 등급·순위만 */
 export function dayDtos(ctx: TaekilTextContext, locked: boolean): TaekilDayDto[] {
@@ -437,9 +434,10 @@ const join = (xs: string[]) => xs.join(', ');
 /** 내 일지·띠와 잘 맞는/부딪히는 지지 */
 function personalPattern(chart: SajuChart): { friends: number[]; dayClash: number; yearClash: number } {
   const db = chart.pillars.day.branch.index;
-  const friends = Array.from({ length: 12 }, (_, b) => b).filter((b) => b !== db && (sixCombine(b, db) || halfCombine(b, db)));
-  const dayClash = Array.from({ length: 12 }, (_, b) => b).find((b) => branchClash(b, db))!;
-  const yearClash = Array.from({ length: 12 }, (_, b) => b).find((b) => branchClash(b, chart.pillars.year.branch.index))!;
+  const all = Array.from({ length: 12 }, (_, b) => b);
+  const friends = all.filter((b) => b !== db && (sixCombine(b, db) || halfCombine(b, db)));
+  const dayClash = all.find((b) => branchClash(b, db))!;
+  const yearClash = all.find((b) => branchClash(b, chart.pillars.year.branch.index))!;
   return { friends, dayClash, yearClash };
 }
 
@@ -453,7 +451,7 @@ function overviewSection(ctx: TaekilTextContext): ReadingSection {
   const noun = PURPOSE_NOUN[purpose];
   const p1 = `${josa(scope, '을', '를')} ${noun} 기준으로 살펴봤어요. 아주 좋은 날 ${c.best}일, 좋은 날 ${c.good}일, 평범한 날 ${c.normal}일, 조심할 날 ${c.caution}일, 피할 날 ${c.avoid}일이에요.`;
   const paragraphs = [p1];
-  const tops = sel.top.map((date) => sel.days.find((d) => d.almanac.date === date)!);
+  const tops = topDays(sel);
   const rc = reasonCtx(ctx);
   if (tops[0]) {
     const rest = tops.slice(1).map(dayLabel);
@@ -516,7 +514,7 @@ const PURPOSE_ADVICE: Record<TaekilPurpose, { basis: string; closing: string }> 
 
 function adviceSection(ctx: TaekilTextContext): ReadingSection {
   const { sel, purpose } = ctx;
-  const tops = sel.top.map((date) => sel.days.find((d) => d.almanac.date === date)!);
+  const tops = topDays(sel);
   const best = tops[0];
   const pa = PURPOSE_ADVICE[purpose];
   const paragraphs: string[] = [];

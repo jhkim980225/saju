@@ -18,7 +18,7 @@ import { AppError, badRequest, conflict } from '../../lib/errors.js';
 import { newId, randomToken } from '../../lib/ids.js';
 import { safeErrorText } from '../../lib/log.js';
 import { hashToken } from '../../lib/tokens.js';
-import { mailNotConfigured, type MailService } from '../mail/service.js';
+import { escapeHtml, mailNotConfigured, type MailService } from '../mail/service.js';
 import type { UserService } from '../users/service.js';
 
 /** 인증번호 유효 시간 */
@@ -51,8 +51,6 @@ export function sixDigitCode(): string {
     if (n < LIMIT) return String(n % 1_000_000).padStart(6, '0');
   }
 }
-
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** 가입 인증번호 메일 — 해요체 안내. 텍스트와 HTML 을 같은 내용으로 */
 export function buildEmailCodeMail(code: string, appName: string): { subject: string; text: string; html: string } {

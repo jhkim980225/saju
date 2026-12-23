@@ -2,11 +2,13 @@
  * 주제별 리포트(연애·결혼운 · 재물·직업운) 문장 도우미.
  * 문체 기준(docs/PLAIN_KOREAN.md): 정식 명리학 용어를 쓰되, 한 리포트에서 처음 나올 때 뜻을 붙인다(termTracker).
  * 한자·간지·점수는 근거(basis)에 둔다. 다른 리포트 모듈(report.ts)의 도우미에 기대지 않도록 여기서 따로 둔다.
+ * 오행 이름 표(EL_NAME·EL_TERM)·십성 무리 목록(GROUPS)·groupCount·groupOfElement 는 기본 풀이(reading.ts)·사주분석서(report.ts)·verdicts.ts 도 함께 쓴다.
  */
 import type { Element, SajuChart, TenGod, TenGodGroup } from '@saju/core';
-import { TEN_GOD_GROUP } from '@saju/core';
+import { ELEMENTS, TEN_GOD_GROUP, TEN_GOD_GROUPS } from '@saju/core';
 
-export const GROUPS: TenGodGroup[] = ['비겁', '식상', '재성', '관성', '인성'];
+/** 십성 무리 — 비겁·식상·재성·관성·인성 순서(엔진과 같은 목록) */
+export const GROUPS = TEN_GOD_GROUPS;
 
 /** 마지막 한글 글자의 받침 유무 — 따옴표·괄호는 건너뛴다 */
 function batchimOf(word: string): number | null {
@@ -126,7 +128,10 @@ export function termTracker(seen = new Set<string>()): Terms {
   return t;
 }
 
-/** 십성 무리별 글자 수 */
+/** 그 오행이 일간에게 어떤 십성 무리인지 — 일간과 같으면 비겁, 일간이 생하면 식상, 극하면 재성, 일간을 극하면 관성, 일간을 생하면 인성 */
+export const groupOfElement = (chart: SajuChart, e: Element): TenGodGroup => GROUPS[(ELEMENTS.indexOf(e) - ELEMENTS.indexOf(chart.dayMaster.element) + 5) % 5]!;
+
+/** 십성 무리별 글자 수(일간 제외, 지지는 본기 기준) — 기본 풀이·사주분석서·주제 리포트가 함께 쓴다 */
 export function groupCount(chart: SajuChart): Record<TenGodGroup, number> {
   const r: Record<TenGodGroup, number> = { 비겁: 0, 식상: 0, 재성: 0, 관성: 0, 인성: 0 };
   for (const [tg, n] of Object.entries(chart.tenGodCount) as [TenGod, number][]) r[TEN_GOD_GROUP[tg]] += n;
@@ -144,6 +149,19 @@ export const gradeWord = (score: number, low: string) => (score >= 80 ? '아주 
  */
 const SEASON: Record<number, string> = { 1: '늦겨울', 2: '이른 봄', 3: '봄', 4: '늦봄', 5: '이른 여름', 6: '여름', 7: '늦여름', 8: '이른 가을', 9: '가을', 10: '늦가을', 11: '이른 겨울', 12: '겨울' };
 export const seasonOf = (month: number) => SEASON[month]!;
+
+/**
+ * 점수가 높은 두 달(절기 기준 월운, 寅월부터 순서대로 준 점수) — 양력 달로, 달력 순으로 돌려준다.
+ * 寅월 ≈ 양력 2월 … 丑월 = 다음 해 1월. 점수가 같으면 앞선 달.
+ */
+export function bestTwoMonths(year: number, scores: number[]): { year: number; month: number }[] {
+  return scores
+    .map((s, i) => ({ i, s }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .slice(0, 2)
+    .sort((a, b) => a.i - b.i)
+    .map(({ i }) => (i === 11 ? { year: year + 1, month: 1 } : { year, month: i + 2 }));
+}
 
 /** 좋은 달 목록 — 같은 해면 '3월', 다음 해 1월이면 '2029년 1월' */
 export const monthsText = (year: number, ms: { year: number; month: number }[]) => ms.map((m) => (m.year === year ? `${m.month}월` : `${m.year}년 ${m.month}월`)).join('과 ');

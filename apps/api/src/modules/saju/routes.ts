@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { calculateSaju, computePillars, dayPillarOf, ganzhiHanja, isValidSolarDate, solarTermsOfYear, solarToLunar, utcToZoned, yearPillarOf, type SajuChart } from '@saju/core';
+import { calculateSaju, computePillars, dayPillarOf, ganzhiHanja, isValidSolarDate, solarTermsOfYear, solarToLunar, utcToZoned, yearPillarOf, ymdKey, type SajuChart } from '@saju/core';
 import { chartRequestSchema, type ManseDto, type SampleReportDto } from '@saju/shared';
 import { unauthorized } from '../../lib/errors.js';
 import { readJson, type AppContext, type AppEnv, type AuthUser, type RouteKit } from '../../lib/http.js';
@@ -105,7 +105,7 @@ export function sajuRoutes({ ctx, optionalAuth }: RouteKit) {
     const dp = dayPillarOf(d);
     const yp = yearPillarOf(raw.sajuYear);
     const dto: ManseDto = {
-      date: `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`,
+      date: ymdKey(d),
       lunar: solarToLunar(d),
       yearPillar: ganzhiHanja(yp.stem, yp.branch),
       monthPillar: ganzhiHanja(raw.month.stem, raw.month.branch),

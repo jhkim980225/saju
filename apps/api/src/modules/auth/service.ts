@@ -8,7 +8,7 @@ import { badRequest, unauthorized } from '../../lib/errors.js';
 import { newId, randomToken } from '../../lib/ids.js';
 import { hashPassword, verifyPassword } from '../../lib/password.js';
 import { hashToken, signAccessToken } from '../../lib/tokens.js';
-import { mailNotConfigured, type MailService } from '../mail/service.js';
+import { escapeHtml, mailNotConfigured, type MailService } from '../mail/service.js';
 import { createResetMailThrottle } from './loginThrottle.js';
 import type { UserService } from '../users/service.js';
 
@@ -22,8 +22,6 @@ export const PASSWORD_RESET_TTL_MS = 30 * 60_000;
  */
 export const REFRESH_REUSE_GRACE_MS = 30_000;
 export const PASSWORD_RESET_INVALID = '링크가 만료됐거나 이미 사용됐습니다. 다시 요청해 주세요.';
-
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** 재설정 메일 본문 — 차분한 안내체(docs/PLAIN_KOREAN.md). 텍스트와 HTML 을 같은 내용으로 */
 export function buildPasswordResetMail(link: string, appName: string): { subject: string; text: string; html: string } {

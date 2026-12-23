@@ -4,6 +4,7 @@
 import type { BirthInputDto, ProfileDto } from '@saju/shared';
 import { RELATION_LABEL, type ProfileRelation } from '@saju/shared/profile';
 import { t } from './copy';
+import { pad2 } from './format';
 
 export interface City {
   id: string;
@@ -210,8 +211,8 @@ export function profileToForm(p: ProfileDto): BirthFormState {
     name: p.name,
     calendar: b.calendar,
     isLeapMonth: b.isLeapMonth,
-    date: `${b.year}${String(b.month).padStart(2, '0')}${String(b.day).padStart(2, '0')}`,
-    time: b.hour === null ? '' : `${String(b.hour).padStart(2, '0')}:${String(b.minute ?? 0).padStart(2, '0')}`,
+    date: `${b.year}${pad2(b.month)}${pad2(b.day)}`,
+    time: b.hour === null ? '' : `${pad2(b.hour)}:${pad2(b.minute ?? 0)}`,
     timeUnknown: b.hour === null,
     gender: b.gender,
     cityId: city?.id ?? 'seoul',

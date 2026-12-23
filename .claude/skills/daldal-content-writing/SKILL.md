@@ -35,7 +35,7 @@ description: 달달사주에서 사용자에게 보이는 풀이·운세·안내
 | 화면 문구 | `apps/web/src/i18n/ko.json` (화면 글은 코드에 직접 쓰지 않는다) |
 | 오류 메시지 | `AppError` 계열, '~요' 체 |
 | 상품 이름·설명 | `apps/api/src/modules/commerce/catalog.ts` → `daldal-product-change` 스킬 |
-| AI 지시문 | `apps/api/src/modules/ai/service.ts` (`CHAT_COMMON`·`CHAT_VOICE`·`chatSystemFor`·`DREAM_SYSTEM`·`TAROT_SYSTEM`·`PLAIN_VOICE`) |
+| AI 지시문 | `apps/api/src/modules/ai/prompts.ts` (`REPORT_SYSTEM`·`CHAT_COMMON`·`CHAT_VOICE`·`chatSystemFor`·`DREAM_SYSTEM`·`TAROT_SYSTEM`·`PLAIN_VOICE`) |
 
 ## AI 지시문을 고칠 때
 

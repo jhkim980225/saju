@@ -101,14 +101,15 @@ type DreamClaim = { generator: DreamInterpretationDto['generator']; creditsCharg
 /** 사전 해석만으로 엮은 풀이(차감 정보 제외) — AI 미설정·실패, 같은 요청 ID 재전송 때 */
 function ruleBasedResult(text: string): Omit<DreamInterpretationDto, 'creditsCharged' | 'creditsLeft'> {
   const matches = extractDreamSymbols(text, 6);
-  const out = composeRuleBased(matches, DREAM_CRISIS_PATTERN.test(text));
+  const crisis = DREAM_CRISIS_PATTERN.test(text);
+  const out = composeRuleBased(matches, crisis);
   return {
     symbols: matches.map(toDreamSymbolDto),
     headline: out.headline,
     paragraphs: out.paragraphs,
     generator: 'rule',
     profileName: null,
-    crisis: DREAM_CRISIS_PATTERN.test(text),
+    crisis,
     notice: DREAM_NOTICE.rule,
     disclaimer: DREAM_DISCLAIMER,
   };

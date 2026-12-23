@@ -1,12 +1,12 @@
 /**
  * 띠별·별자리 운세 공용 — 한국 날짜 계산, 범위 표시, 결정적 문구 선택.
  */
-import { addDays, hashSeed, kstNoonUtc, utcToZoned } from '@saju/core';
+import { addDays, hashSeed, kstNoonUtc, utcToZoned, ymdKey } from '@saju/core';
 
 export type Ymd = { year: number; month: number; day: number };
 
-const pad = (n: number) => String(n).padStart(2, '0');
-export const isoOf = (d: Ymd) => `${d.year}-${pad(d.month)}-${pad(d.day)}`;
+/** 'YYYY-MM-DD' — 엔진의 날짜 키(ymdKey)와 같은 모양 */
+export const isoOf: (d: Ymd) => string = ymdKey;
 
 export function kstDateOf(utcMs: number): Ymd {
   const t = utcToZoned(utcMs, 'Asia/Seoul');

@@ -1,18 +1,22 @@
 /**
- * 관리자 화면 공용 조각 — 숫자 카드, 표, 쪽 넘김, 상태 표시, 관리자 로그인 칸
+ * 관리자 화면 공용 조각 — 숫자 카드, 표, 쪽 넘김, 상태 표시, 집계 기준 시각·새로 고침, 기간 고르기, 관리자 로그인 칸
  */
-import type { AdminOrderRowDto } from '@saju/shared';
+import { ADMIN_STATS_DAYS, type AdminOrderRowDto, type AdminStatsDays } from '@saju/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Copy } from 'lucide-react';
+import { Copy, RefreshCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { toast } from '@/components/Toast';
-import { Button, Card, Field, TextInput, cx } from '@/components/ui';
+import { Badge, Button, Card, Field, Segmented, TextInput, cx } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
 export const STATUS_LABEL: Record<AdminOrderRowDto['status'], string> = { pending: '결제 대기', paid: '결제 완료', failed: '실패', canceled: '취소', refunded: '환불' };
 export const num = (n: number) => n.toLocaleString('ko-KR');
 export const when = (t: number | null | undefined) => (t ? new Date(t).toLocaleString('ko-KR', { year: '2-digit', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
+/** 시:분 — 집계 기준 시각 표시 */
+export const hhmm = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+/** 전체 가운데 차지하는 몫(%) — 전체가 0 이면 '-' */
+export const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '-');
 
 export function AdminTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
@@ -20,6 +24,47 @@ export function AdminTitle({ children, right }: { children: ReactNode; right?: R
       <h1 className="text-2xl font-bold text-ink">{children}</h1>
       {right}
     </div>
+  );
+}
+
+/** 새로 고침 버튼 — 화면 제목 오른쪽에 둔다 */
+export function RefreshButton({ fetching, onRefresh }: { fetching: boolean; onRefresh: () => void }) {
+  return (
+    <Button size="sm" variant="ghost" onClick={onRefresh} loading={fetching} aria-label="새로 고침">
+      <RefreshCw className="size-4" />
+    </Button>
+  );
+}
+
+/** 집계 기준 시각(받았을 때만)과 새로 고침 버튼 */
+export function AsOfRefresh({ generatedAt, fetching, onRefresh }: { generatedAt: number | undefined; fetching: boolean; onRefresh: () => void }) {
+  return (
+    <div className="flex items-center gap-2 text-xs text-ink-3">
+      {generatedAt !== undefined && <Badge>{hhmm(generatedAt)} 기준</Badge>}
+      <RefreshButton fetching={fetching} onRefresh={onRefresh} />
+    </div>
+  );
+}
+
+/** 집계 기간(일) 고르기 */
+export function DaysPicker({ name, days, onChange }: { name: string; days: AdminStatsDays; onChange: (days: AdminStatsDays) => void }) {
+  return (
+    <div className="mb-4 w-56">
+      <Segmented name={name} value={String(days) as `${AdminStatsDays}`} onChange={(v) => onChange(Number(v) as AdminStatsDays)} options={ADMIN_STATS_DAYS.map((n) => ({ value: String(n) as `${AdminStatsDays}`, label: `${n}일` }))} />
+    </div>
+  );
+}
+
+/** 카드 머리 — 제목, 오른쪽 짧은 표시, 설명 */
+export function CardHead({ title, right, desc }: { title: string; right?: string; desc: string }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {right && <p className="text-xs text-ink-3">{right}</p>}
+      </div>
+      <p className="mt-1 text-xs text-ink-3">{desc}</p>
+    </>
   );
 }
 

@@ -35,12 +35,6 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   return node.replace(/\{\{(\w+)\}\}/g, (_, k: string) => (vars[k] !== undefined ? String(vars[k]) : `{{${k}}}`));
 }
 
-export const BRAND = {
-  name: t('brand.name'),
-  slogan: t('brand.slogan'),
-  tagline: t('brand.tagline'),
-};
-
 /** 이름 높임 — 이름이 없거나 '나'이면 높이지 않는다. '서윤님' / '나' */
 export const honorName = (name?: string | null): string => {
   const n = (name ?? '').trim();

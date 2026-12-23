@@ -35,7 +35,8 @@ export function TaekilPage() {
     return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today && d <= max ? d : addDaysIso(today, 1);
   })();
 
-  const [purpose, setPurpose] = useState<TaekilPurposeId>(isPurpose(params.get('purpose')) ? (params.get('purpose') as TaekilPurposeId) : 'move');
+  const purposeParam = params.get('purpose');
+  const [purpose, setPurpose] = useState<TaekilPurposeId>(isPurpose(purposeParam) ? purposeParam : 'move');
   const [profileId, setProfileId] = useState<string | null>(null);
   const [partnerId, setPartnerId] = useState<string | null>(null);
   const [mode, setMode] = useState<'range' | 'dates'>('range');

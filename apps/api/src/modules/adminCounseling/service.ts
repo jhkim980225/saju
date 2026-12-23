@@ -23,10 +23,9 @@ import {
 } from '@saju/shared';
 import type { Db } from '../../db/client.js';
 import { chatMessages, creditLedger, users } from '../../db/schema.js';
+import { kstDate, kstRecentDays } from '../../lib/kst.js';
 import { AI_REFUND_REF } from '../commerce/service.js';
-import { kstDate, kstDayStart } from '../ops/service.js';
 
-const DAY = 86_400_000;
 /** 상담 차감 줄 memo — ref_type 이 비어 있는 옛 줄을 가른다(chat 서비스의 consumeCredits 호출과 같다) */
 const CHAT_MEMO = 'AI 사주 상담';
 
@@ -42,9 +41,7 @@ export function createAdminCounselingService(db: Db, deps: { now?: () => number 
   return {
     async summary(days: AdminStatsDays): Promise<AdminCounselingDto> {
       const t = now();
-      const today = kstDate(t);
-      const end = kstDayStart(today) + DAY;
-      const start = end - days * DAY;
+      const { today, start, end } = kstRecentDays(t, days);
       const inRange = and(gte(m.createdAt, start), lt(m.createdAt, end));
       const refund = creditLedger;
 

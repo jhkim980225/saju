@@ -33,8 +33,8 @@
 | 사전 데이터 | `packages/shared/src/dream/entries/`(분류별 11개 파일), `packages/shared/src/dream/types.ts`(`DREAM_CATEGORIES`, 문안 원칙 주석) |
 | 검색·상징 추출 | `packages/shared/src/dream/search.ts`, `packages/shared/src/dream/index.ts`(`DREAM_CATEGORY_META`, `searchDreams`, `extractDreamSymbols`, `dreamInterpretSchema`, `DREAM_TEXT_MIN`·`DREAM_TEXT_MAX`, `DREAM_CRISIS_PATTERN`, `DREAM_DISCLAIMER`), `packages/shared/src/crisis.ts`(`CRISIS_PATTERN`, `CRISIS_LINE`) |
 | 라우트·서비스 | `apps/api/src/modules/dream/routes.ts`, `apps/api/src/modules/dream/service.ts`(`composeRuleBased`, `DREAM_NOTICE`) |
-| AI | `apps/api/src/modules/ai/service.ts`(`DREAM_SYSTEM`, `dreamInterpret`), `apps/api/src/modules/ai/plainOutput.ts`(문체 검사) |
-| 화면 | `apps/web/src/pages/DreamPages.tsx`, `apps/web/src/components/Counselor.tsx`(상담사 몽) |
+| AI | `apps/api/src/modules/ai/prompts.ts`(`DREAM_SYSTEM`), `apps/api/src/modules/ai/service.ts`(`dreamInterpret`), `apps/api/src/modules/ai/plainOutput.ts`(문체 검사) |
+| 화면 | `apps/web/src/pages/DreamPages.tsx`(사전 첫 화면·키워드 페이지), `apps/web/src/pages/dream/`(AI 꿈풀이 `DreamAskPage.tsx`, 공용 조각 `parts.tsx`), `apps/web/src/components/Counselor.tsx`(상담사 몽) |
 | SEO 사전 렌더링 | `apps/web/scripts/prerender.mts`(사전 첫 화면·분류·항목 주소) |
 | 테스트 | `apps/api/test/dream.test.ts`, `apps/web/src/components/__tests__/Counselor.test.tsx`(상담사 사진·소개), `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/duplicate-payment.test.ts`(같은 요청 ID), `apps/web/src/pages/__tests__/DreamPages.test.tsx`, `e2e/dream.spec.ts` |
 

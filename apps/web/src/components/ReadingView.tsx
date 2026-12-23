@@ -8,7 +8,7 @@ import { track } from '@/lib/analytics';
 import { IS_TOSS } from '@/lib/platform';
 import { honorOf, t } from '@/lib/copy';
 import { sajuCardOf } from '@/lib/shareCard';
-import { targetFortuneYear, won } from '@/lib/format';
+import { pad2, targetFortuneYear, won } from '@/lib/format';
 import { AdSlot } from './AdSlot';
 import { DaeunTimeline } from './DaeunTimeline';
 import { ELEMENT_COUNT_NOTE, ElementBars } from './ElementBars';
@@ -87,8 +87,7 @@ export function ReadingView({
   };
 
   const corr = chart.correctionMinutes;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const timeText = chart.hourKnown ? `${pad(chart.input.hour!)}:${pad(chart.input.minute ?? 0)}` : '시간 모름';
+  const timeText = chart.hourKnown ? `${pad2(chart.input.hour!)}:${pad2(chart.input.minute ?? 0)}` : '시간 모름';
 
   const lifetime = productById.get('report_saju_lifetime');
   // 미니 리포트로 재물·연애·직업을 연 사람 — 나머지(평생 사주분석서)로 넘어가는 안내를 직업 섹션 뒤에 둔다
@@ -109,7 +108,7 @@ export function ReadingView({
           {chart.hourKnown && corr !== 0 && chart.correctedTime && (
             // '보정 -32분' 대신 실제로 계산에 쓴 시각을 보여 준다 — 이유는 title 과 확인 화면에서
             <span title={t('result.correctionBadgeHint', { minutes: corr > 0 ? `+${corr}` : corr })}>
-              <Badge>{t('result.correctionBadgePlain', { time: `${pad(chart.correctedTime.hour)}:${pad(chart.correctedTime.minute)}` })}</Badge>
+              <Badge>{t('result.correctionBadgePlain', { time: `${pad2(chart.correctedTime.hour)}:${pad2(chart.correctedTime.minute)}` })}</Badge>
             </span>
           )}
           {isPremiumUser && <Badge tone="gold">전체 풀이</Badge>}
@@ -202,45 +201,48 @@ export function ReadingView({
 
       <div className="lg:col-span-8 lg:col-start-1 lg:row-start-4">
         <div className="mt-2 lg:mt-0">
-          {sections.map((s) => (
-            <div key={s.key}>
-              <ReadingSectionCard
-                section={s}
-                onUnlock={openPaywall}
-                price={s.locked ? ((p) => p && won(p.price))(unlockProductOf(s)) : undefined}
-                productName={s.locked ? unlockProductOf(s)?.name : undefined}
-                card
-                preview={
-                  s.key === 'daeun' ? (
-                    // 대운 칸(시작 나이·글자·시기의 성격)은 원국에서 바로 나오는 무료 정보다 — PC 는 오른쪽 보조 영역에 늘 있다
-                    <div className="mt-5 lg:hidden">
-                      <DaeunTimeline chart={chart} />
-                      <p className="mt-3 text-sm text-ink-3">{t('paywall.daeunPreview')}</p>
-                    </div>
-                  ) : undefined
-                }
-              />
-              {s.key === 'career' && miniOpened && lifetime && (
-                <Card className="mb-6 border-gold/40 lg:mb-0 lg:mt-5 lg:p-8">
-                  <h2 className="font-serif text-lg font-semibold lg:text-[22px]">{t('paywall.lifetimeNextTitle')}</h2>
-                  <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('paywall.lifetimeNextBody')}</p>
-                  <SampleReportLink className="mt-4" />
-                  {lifetime.purchasable && (
-                    <Button block className="mt-3 lg:h-14 lg:text-[17px]" onClick={() => openPaywall()}>
-                      {t('paywall.ctaProduct', { product: lifetime.name, price: won(lifetime.price) })}
-                    </Button>
+          {sections.map((s) => {
+            const unlockProduct = s.locked ? unlockProductOf(s) : undefined;
+            return (
+                <div key={s.key}>
+                  <ReadingSectionCard
+                    section={s}
+                    onUnlock={openPaywall}
+                    price={unlockProduct && won(unlockProduct.price)}
+                    productName={unlockProduct?.name}
+                    card
+                    preview={
+                      s.key === 'daeun' ? (
+                        // 대운 칸(시작 나이·글자·시기의 성격)은 원국에서 바로 나오는 무료 정보다 — PC 는 오른쪽 보조 영역에 늘 있다
+                        <div className="mt-5 lg:hidden">
+                          <DaeunTimeline chart={chart} />
+                          <p className="mt-3 text-sm text-ink-3">{t('paywall.daeunPreview')}</p>
+                        </div>
+                      ) : undefined
+                    }
+                  />
+                  {s.key === 'career' && miniOpened && lifetime && (
+                    <Card className="mb-6 border-gold/40 lg:mb-0 lg:mt-5 lg:p-8">
+                      <h2 className="font-serif text-lg font-semibold lg:text-[22px]">{t('paywall.lifetimeNextTitle')}</h2>
+                      <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('paywall.lifetimeNextBody')}</p>
+                      <SampleReportLink className="mt-4" />
+                      {lifetime.purchasable && (
+                        <Button block className="mt-3 lg:h-14 lg:text-[17px]" onClick={() => openPaywall()}>
+                          {t('paywall.ctaProduct', { product: lifetime.name, price: won(lifetime.price) })}
+                        </Button>
+                      )}
+                    </Card>
                   )}
-                </Card>
-              )}
-              {s.key === 'love' && reading.idealMatch && <IdealMatchCard match={reading.idealMatch} />}
-              {s.key === 'daeun' && !s.locked && (
-                // PC 에서는 오른쪽 보조 영역의 대운 카드가 대신한다
-                <div className="-mt-2 mb-6 lg:hidden">
-                  <DaeunTimeline chart={chart} />
+                  {s.key === 'love' && reading.idealMatch && <IdealMatchCard match={reading.idealMatch} />}
+                  {s.key === 'daeun' && !s.locked && (
+                    // PC 에서는 오른쪽 보조 영역의 대운 카드가 대신한다
+                    <div className="-mt-2 mb-6 lg:hidden">
+                      <DaeunTimeline chart={chart} />
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {reportCard && (

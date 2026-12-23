@@ -4,14 +4,16 @@
  */
 import type { Element } from './constants.js';
 import { BRANCHES, ELEMENT_INFO, STEMS, mainHiddenStem, mod } from './constants.js';
-import type { TenGod } from './basics.js';
+import type { TenGod, TenGodGroup } from './basics.js';
 import { STAGE_ENERGY, TEN_GOD_GROUP } from './basics.js';
 import type { SajuChart } from './chart.js';
 import type { LuckPillar } from './luck.js';
 import { luckPillar } from './luck.js';
 import type { PillarPosition, RelationType } from './relations.js';
-import { branchBreak, branchClash, branchHarm, branchPunish, branchWonjin, halfCombine, sixCombine, stemClash, stemCombine, threeCombineGroupOf } from './relations.js';
+import { branchBreak, branchClash, branchHarm, branchPunish, branchWonjin, halfCombine, sixCombine, stemClash, stemCombine } from './relations.js';
 import { gongmangOf } from './shinsal.js';
+import type { ElementFit } from './lookup.js';
+import { CHEONEUL, MUNCHANG, YANGIN, dohwaOf, elementFitOf, hwagaeOf, yeokmaOf } from './lookup.js';
 
 export type FortuneCategory = 'total' | 'wealth' | 'love' | 'career' | 'health' | 'study';
 export type FortuneScores = Record<FortuneCategory, number>;
@@ -43,11 +45,7 @@ export interface FortuneEvaluation {
   lucky: { element: Element; color: string; number: number; direction: string };
 }
 
-export type ElementFit = 'yongsin' | 'heesin' | 'gisin' | 'neutral';
-
-const CHEONEUL: number[][] = [[1, 7], [0, 8], [11, 9], [11, 9], [1, 7], [0, 8], [1, 7], [2, 6], [5, 3], [5, 3]];
-const MUNCHANG = [5, 6, 8, 9, 8, 9, 11, 0, 2, 3];
-const YANGIN: Record<number, number> = { 0: 3, 2: 6, 4: 6, 6: 9, 8: 0 };
+export type { ElementFit };
 
 /** 문자열 → 32bit 해시 (결정적 변동치) */
 export function hashSeed(s: string): number {
@@ -61,12 +59,6 @@ export function hashSeed(s: string): number {
 
 const clamp = (n: number, lo = 10, hi = 98) => Math.max(lo, Math.min(hi, Math.round(n)));
 
-function fitOf(chart: SajuChart, el: Element): ElementFit {
-  if (el === chart.yongsin.yongsin) return 'yongsin';
-  if (el === chart.yongsin.heesin) return 'heesin';
-  if (el === chart.yongsin.gisin) return 'gisin';
-  return 'neutral';
-}
 const FIT_SCORE: Record<ElementFit, number> = { yongsin: 1, heesin: 0.5, gisin: -1, neutral: 0 };
 
 export function gradeOf(score: number): FortuneGrade {
@@ -81,7 +73,7 @@ export function evaluateFortune(chart: SajuChart, target: { stem: number; branch
   const pillar = luckPillar(target.stem, target.branch, ds);
   const stemEl = STEMS[pillar.stem]!.element;
   const branchEl = STEMS[mainHiddenStem(pillar.branch)]!.element;
-  const fit = { stem: fitOf(chart, stemEl), branch: fitOf(chart, branchEl) };
+  const fit = { stem: elementFitOf(chart.yongsin, stemEl), branch: elementFitOf(chart.yongsin, branchEl) };
 
   const natal: { position: PillarPosition; stem: number; branch: number }[] = [];
   for (const p of [chart.pillars.year, chart.pillars.month, chart.pillars.day, chart.pillars.hour]) {
@@ -125,10 +117,11 @@ export function evaluateFortune(chart: SajuChart, target: { stem: number; branch
 
   const yb = chart.pillars.year.branch.index;
   const db = chart.pillars.day.branch.index;
-  const special = (fn: (g: [number, number, number]) => number) => [yb, db].some((b) => fn(threeCombineGroupOf(b)) === pillar.branch);
-  const isDohwa = special((g) => mod(g[1] + 9, 12));
-  const isYeokma = special((g) => mod(g[0] + 6, 12));
-  const isHwagae = special((g) => g[2]);
+  // 도화·역마·화개 — 년지·일지 삼합 기준
+  const special = (of: (base: number) => number) => [yb, db].some((b) => of(b) === pillar.branch);
+  const isDohwa = special(dohwaOf);
+  const isYeokma = special(yeokmaOf);
+  const isHwagae = special(hwagaeOf);
   if (isDohwa) highlights.push('dohwa');
   if (isYeokma) highlights.push('yeokma');
   if (isHwagae) highlights.push('hwagae');
@@ -153,8 +146,8 @@ export function evaluateFortune(chart: SajuChart, target: { stem: number; branch
     { tg: pillar.stemTenGod, fit: fit.stem },
     { tg: pillar.branchTenGod, fit: fit.branch },
   ];
-  const count = (g: string) => chars.filter((c) => TEN_GOD_GROUP[c.tg] === g).length;
-  const lift = (g: string) => chars.filter((c) => TEN_GOD_GROUP[c.tg] === g && c.fit !== 'gisin').length;
+  const count = (g: TenGodGroup) => chars.filter((c) => TEN_GOD_GROUP[c.tg] === g).length;
+  const lift = (g: TenGodGroup) => chars.filter((c) => TEN_GOD_GROUP[c.tg] === g && c.fit !== 'gisin').length;
   const has = (t: TenGod) => chars.some((c) => c.tg === t);
   const hasLift = (t: TenGod) => chars.some((c) => c.tg === t && c.fit !== 'gisin');
   const male = chart.input.gender === 'male';

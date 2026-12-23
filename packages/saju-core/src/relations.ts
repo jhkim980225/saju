@@ -2,7 +2,7 @@
  * 합충형파해(合沖刑破害)·원진 — 천간/지지 상호작용 탐지.
  */
 import type { Element } from './constants.js';
-import { mod } from './constants.js';
+import { ELEMENT_INFO, mod } from './constants.js';
 
 export type PillarPosition = 'year' | 'month' | 'day' | 'hour';
 export const POSITION_LABEL: Record<PillarPosition, string> = { year: '년', month: '월', day: '일', hour: '시' };
@@ -106,7 +106,7 @@ export function halfCombine(a: number, b: number): Element | null {
   return g.element;
 }
 
-const EL_KO: Record<Element, string> = { wood: '목', fire: '화', earth: '토', metal: '금', water: '수' };
+const elKo = (e: Element) => ELEMENT_INFO[e].hangul;
 
 export interface PositionedPillar {
   position: PillarPosition;
@@ -125,15 +125,15 @@ export function findRelations(pillars: PositionedPillar[]): Relation[] {
       const where = `${POSITION_LABEL[a.position]}·${POSITION_LABEL[b.position]}`;
 
       const sc = stemCombine(a.stem, b.stem);
-      if (sc) out.push({ type: '천간합', target: 'stem', positions: pos, chars: [a.stem, b.stem], element: sc, tone: 'positive', label: `${where} 천간합(${EL_KO[sc]})` });
+      if (sc) out.push({ type: '천간합', target: 'stem', positions: pos, chars: [a.stem, b.stem], element: sc, tone: 'positive', label: `${where} 천간합(${elKo(sc)})` });
       if (stemClash(a.stem, b.stem)) out.push({ type: '천간충', target: 'stem', positions: pos, chars: [a.stem, b.stem], tone: 'negative', label: `${where} 천간충` });
 
       const x = a.branch;
       const y = b.branch;
       const six = sixCombine(x, y);
-      if (six) out.push({ type: '육합', target: 'branch', positions: pos, chars: [x, y], element: six, tone: 'positive', label: `${where} 육합(${EL_KO[six]})` });
+      if (six) out.push({ type: '육합', target: 'branch', positions: pos, chars: [x, y], element: six, tone: 'positive', label: `${where} 육합(${elKo(six)})` });
       const half = halfCombine(x, y);
-      if (half) out.push({ type: '반합', target: 'branch', positions: pos, chars: [x, y], element: half, tone: 'positive', label: `${where} 반합(${EL_KO[half]})` });
+      if (half) out.push({ type: '반합', target: 'branch', positions: pos, chars: [x, y], element: half, tone: 'positive', label: `${where} 반합(${elKo(half)})` });
       if (branchClash(x, y)) out.push({ type: '충', target: 'branch', positions: pos, chars: [x, y], tone: 'negative', label: `${where} 충` });
       if (branchPunish(x, y)) {
         const self = mod(x, 12) === mod(y, 12);
@@ -150,13 +150,13 @@ export function findRelations(pillars: PositionedPillar[]): Relation[] {
   for (const g of THREE_COMBINE) {
     if (g.branches.every((b) => branchSet.includes(b))) {
       const ps = pillars.filter((p) => g.branches.includes(mod(p.branch, 12)));
-      out.push({ type: '삼합', target: 'branch', positions: ps.map((p) => p.position), chars: [...g.branches], element: g.element, tone: 'positive', label: `삼합 ${EL_KO[g.element]}국` });
+      out.push({ type: '삼합', target: 'branch', positions: ps.map((p) => p.position), chars: [...g.branches], element: g.element, tone: 'positive', label: `삼합 ${elKo(g.element)}국` });
     }
   }
   for (const g of DIRECTION_COMBINE) {
     if (g.branches.every((b) => branchSet.includes(b))) {
       const ps = pillars.filter((p) => g.branches.includes(mod(p.branch, 12)));
-      out.push({ type: '방합', target: 'branch', positions: ps.map((p) => p.position), chars: [...g.branches], element: g.element, tone: 'positive', label: `방합 ${EL_KO[g.element]}국` });
+      out.push({ type: '방합', target: 'branch', positions: ps.map((p) => p.position), chars: [...g.branches], element: g.element, tone: 'positive', label: `방합 ${elKo(g.element)}국` });
     }
   }
   return out;

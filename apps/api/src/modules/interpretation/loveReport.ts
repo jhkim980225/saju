@@ -36,9 +36,8 @@ import type { ReadingSection } from '@saju/shared';
 import { LOVE_REPORT as C, type DayBranchRelation, type LoveYearSignal } from './content/loveReport.js';
 import { displayName, nameSubject } from './content/plain.js';
 import { targetFortuneYear } from './reading.js';
-import { EL_NAME, EL_TERM, GROUPS, goodYears, gradeWord, groupCount, listPp, monthsText, pp, prt, ro, scoreBand, seasonOf, stemName, stemTerm, termTracker, yearsText } from './topicReportKit.js';
-import { daeunContinues, daeunEval, daeunVerdict, heesinCaveat, isLowGrade, rankTenGodGroups } from './verdicts.js';
-import { LUCK_CONTENT } from './content/luck.js';
+import { EL_NAME, EL_TERM, GROUPS, bestTwoMonths, goodYears, gradeWord, groupCount, listPp, monthsText, pp, prt, ro, scoreBand, seasonOf, stemName, stemTerm, termTracker, yearsText } from './topicReportKit.js';
+import { daeunContinues, daeunEval, daeunLuck, daeunVerdict, heesinCaveat, rankTenGodGroups } from './verdicts.js';
 
 /** 근거에 쓰는 관계 이름 — 해(害)는 연도의 '해'·지지 해(亥)와 헷갈리지 않게 한자를 붙인다 */
 const RELATION_TERM: Partial<Record<DayBranchRelation, string>> = { 해: '해(害)', 파: '파(破)' };
@@ -129,20 +128,14 @@ function loveYear(chart: SajuChart, year: number): LoveYear {
 
 /** 한 해 안에서 인연의 기운이 높은 두 달(절기 기준 월운) — 해마다 쓰는 신호와 같은 기준, 성별을 쓰지 않는다. 양력 달로 돌려준다 */
 function bestLoveMonths(chart: SajuChart, year: number): { year: number; month: number }[] {
-  const scored = wolun(chart.dayMaster.index, year).map((m, i) => {
+  const scores = wolun(chart.dayMaster.index, year).map((m) => {
     const ev = evaluateFortune(chart, m, `love-${year}-m${m.order}`);
     const day = ev.interactions.filter((x) => x.with === 'day');
     const has = (t: RelationType) => day.some((x) => x.type === t);
     const star = (t: TenGod, n: number) => (TEN_GOD_GROUP[t] === '재성' || TEN_GOD_GROUP[t] === '관성' ? n : 0);
-    const s = ev.scores.total + (has('육합') ? 8 : 0) + (has('반합') ? 5 : 0) + (has('천간합') ? 6 : 0) + (ev.highlights.includes('dohwa') ? 7 : 0) + star(m.stemTenGod, 5) + star(m.branchTenGod, 3) - (has('충') ? 4 : 0);
-    return { i, s };
+    return ev.scores.total + (has('육합') ? 8 : 0) + (has('반합') ? 5 : 0) + (has('천간합') ? 6 : 0) + (ev.highlights.includes('dohwa') ? 7 : 0) + star(m.stemTenGod, 5) + star(m.branchTenGod, 3) - (has('충') ? 4 : 0);
   });
-  // 寅월 ≈ 양력 2월 … 丑월 = 다음 해 1월
-  return scored
-    .sort((a, b) => b.s - a.s || a.i - b.i)
-    .slice(0, 2)
-    .sort((a, b) => a.i - b.i)
-    .map(({ i }) => (i === 11 ? { year: year + 1, month: 1 } : { year, month: i + 2 }));
+  return bestTwoMonths(year, scores);
 }
 
 /** 점수 높은 순(같으면 이른 해) */
@@ -252,7 +245,7 @@ export function buildLoveReport(chart: SajuChart, now = new Date(), rawName?: st
   const seasonMonth = (bestMonths.find((m) => m.year === best.year) ?? bestMonths[0]!).month;
   const daeunNow = chart.daeun.periods.find((p) => start >= p.startYear && start <= p.endYear);
   /** 대운의 연애 흐름 — 사주분석서의 대운 장과 같은 문구(등급이 낮으면 주의 쪽) */
-  const daeunLove = (p: (typeof chart.daeun.periods)[number]) => (isLowGrade(daeunEval(chart, p).grade) ? LUCK_CONTENT.daeun[p.stemTenGod].low.love : LUCK_CONTENT.daeun[p.stemTenGod].love);
+  const daeunLove = (p: (typeof chart.daeun.periods)[number]) => daeunLuck(p.stemTenGod, daeunEval(chart, p).grade).love;
 
   // ── 1. 요약 — 한눈에 보는 카드라 용어 없이 쓴다(용어는 각 장에서 처음 나올 때 풀이) ──
   const partner = C.partner[y.yongsin];

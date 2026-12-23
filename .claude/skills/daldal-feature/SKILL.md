@@ -15,7 +15,7 @@ description: 달달사주에 새 기능·화면·API 를 추가하거나 기존 
 
 ## 구현 순서
 
-1. **계약(`packages/shared/src/index.ts`).** 요청은 zod 스키마, 응답은 DTO 타입. 웹과 API 가 같이 쓴다.
+1. **계약(`packages/shared/src/<도메인>.ts`).** 요청은 zod 스키마, 응답은 DTO 타입. 웹과 API 가 같이 쓴다. 도메인별 파일에 정의하고 `index.ts` 에서 다시 내보낸다. 문구가 있는 새 파일을 만들면 `apps/api/test/plain-tone.test.ts` 의 '웹 화면 문구' 목록에도 더한다.
 2. **API 모듈(`apps/api/src/modules/<도메인>/`).**
    - `routes.ts`: HTTP 만. 요청 검증은 `parse(schema, body)`(`lib/validate.ts`). 인증은 라우트 함수가 받는 `RouteKit` 의 `authenticate`(로그인 필수, 예: `app.use('*', authenticate)`) 또는 `optionalAuth`(게스트 허용).
    - `service.ts`: 규칙. `create<이름>Service(db, …)` 형태로 만들고 `apps/api/src/services.ts` 에서 조립, `apps/api/src/app.ts` 에서 `api.route('/<경로>', …)` 로 붙인다.

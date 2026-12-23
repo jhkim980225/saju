@@ -32,7 +32,6 @@ export function canonicalOrigin(location: Pick<Location, 'protocol' | 'host'> = 
 
 function upsertCanonical(href: string): void {
   let el = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-  const created = !el;
   if (!el) {
     el = document.createElement('link');
     el.rel = 'canonical';

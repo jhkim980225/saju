@@ -30,6 +30,12 @@ function GradeBadge({ day }: { day: Pick<TaekilDayDto, 'grade' | 'gradeLabel'> }
 
 const GRADE_COUNTS_LABEL = '등급별 날짜 수';
 
+/** 상세 풀이 결제 버튼 글 — 가격을 아직 모르면 가격 없이 */
+const paywallCta = (price?: string) => (price ? t('taekil.paywall.cta', { price }) : t('taekil.paywall.ctaNoPrice'));
+
+/** 근거 묶음 제목의 색 */
+const REASON_TONE_CLASS = { good: 'text-success', bad: 'text-danger', info: 'text-ink-3' } as const;
+
 const lunarText = (d: TaekilDayDto) => (d.lunar ? `음력 ${d.lunar.isLeapMonth ? '윤' : ''}${d.lunar.month}.${d.lunar.day}` : '');
 
 /** 날짜 하나의 자세한 풀이 — 잠겨 있으면 등급만 */
@@ -69,7 +75,7 @@ function DaySheet({ day, locked, onClose, onUnlock, price }: { day: TaekilDayDto
               </p>
               <p className="mt-2 text-sm text-ink-2">{t('taekil.result.lockedDay')}</p>
               <Button block className="mt-4" onClick={onUnlock}>
-                {price ? t('taekil.paywall.cta', { price }) : t('taekil.paywall.ctaNoPrice')}
+                {paywallCta(price)}
               </Button>
             </div>
           ) : (
@@ -94,7 +100,7 @@ function DaySheet({ day, locked, onClose, onUnlock, price }: { day: TaekilDayDto
                 .filter((g) => g.items.length > 0)
                 .map((g) => (
                   <section key={g.tone} className="mt-5">
-                    <h3 className={cx('text-sm font-semibold', g.tone === 'good' ? 'text-success' : g.tone === 'bad' ? 'text-danger' : 'text-ink-3')}>{g.title}</h3>
+                    <h3 className={cx('text-sm font-semibold', REASON_TONE_CLASS[g.tone])}>{g.title}</h3>
                     <ul className="mt-2 space-y-3">
                       {g.items.map((r, i) => (
                         <li key={`${r.label}-${i}`} className="text-sm leading-relaxed">
@@ -266,6 +272,7 @@ export function TaekilResultPage() {
   const product = products?.find((p) => p.id === r?.productId);
   const price = product ? won(product.price) : undefined;
   const openDay = r?.days.find((d) => d.date === openDate) ?? null;
+  const notFound = q.error instanceof ApiError && q.error.status === 404;
 
   const unlock = () => {
     setOpenDate(null);
@@ -291,8 +298,8 @@ export function TaekilResultPage() {
         {(q.isLoading || (!token && !q.error)) && <Spinner />}
         {q.error && (
           <ErrorState
-            title={q.error instanceof ApiError && q.error.status === 404 ? t('taekil.error.notFound') : t('taekil.error.load')}
-            onRetry={q.error instanceof ApiError && q.error.status === 404 ? undefined : () => q.refetch()}
+            title={notFound ? t('taekil.error.notFound') : t('taekil.error.load')}
+            onRetry={notFound ? undefined : () => q.refetch()}
           />
         )}
         {r && (
@@ -333,7 +340,7 @@ export function TaekilResultPage() {
                   <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('taekil.paywall.lockBody')}</p>
                   <p className="mt-2 text-xs text-ink-3">{t('taekil.paywall.freeIncluded')}</p>
                   <Button block className="mt-4 lg:w-auto lg:px-10" onClick={unlock}>
-                    {price ? t('taekil.paywall.cta', { price }) : t('taekil.paywall.ctaNoPrice')}
+                    {paywallCta(price)}
                   </Button>
                 </Card>
               )}
@@ -412,7 +419,7 @@ export function TaekilResultPage() {
                     <p className="mt-2 text-sm leading-relaxed text-ink-2">{t('taekil.paywall.lockBody')}</p>
                     <p className="mt-2 text-xs text-ink-3">{t('taekil.paywall.freeIncluded')}</p>
                     <Button block size="lg" className="mt-5 h-[3.75rem]" onClick={unlock}>
-                      {price ? t('taekil.paywall.cta', { price }) : t('taekil.paywall.ctaNoPrice')}
+                      {paywallCta(price)}
                       <ArrowRight className="size-5" aria-hidden />
                     </Button>
                   </div>

@@ -22,7 +22,7 @@
 | 작괘 엔진 | `packages/saju-core/src/tojeong.ts`(`computeTojeong`, `TOJEONG_MIN_YEAR`, `TOJEONG_MAX_YEAR`, `TojeongYearError`) |
 | 라우트·결과 조립 | `apps/api/src/modules/tojeong/routes.ts`, `apps/api/src/modules/tojeong/reading.ts`(`buildTojeong`, `plainOverview`, `TOJEONG_FLOW_LABEL`, `TOJEONG_DISCLAIMER`) |
 | 144괘 원고 | `apps/api/src/modules/tojeong/content/gwae1.ts` ~ `apps/api/src/modules/tojeong/content/gwae8.ts`, `apps/api/src/modules/tojeong/content/index.ts`, `apps/api/src/modules/tojeong/content/types.ts` |
-| 공용 정의 | `packages/shared/src/tojeong.ts`(`tojeongDefaultYear`, `parseTojeongYear`, `TOJEONG_YEAR_MIN`, `TOJEONG_YEAR_MAX`), `packages/shared/src/index.ts`(`tojeongBirthSchema`, `tojeongRequestSchema`) |
+| 공용 정의 | `packages/shared/src/tojeong.ts`(`tojeongDefaultYear`, `parseTojeongYear`, `TOJEONG_YEAR_MIN`, `TOJEONG_YEAR_MAX`), `packages/shared/src/tojeongSchemas.ts`(`tojeongBirthSchema`, `tojeongRequestSchema`) |
 | 화면 | `apps/web/src/pages/TojeongPage.tsx`, `apps/web/src/lib/tojeong.ts`(`TOJEONG_BIRTH_KEY`, `validateTojeongForm`, `isTojeongYearError`, `FLOW_LABEL`) |
 | 테스트 | `packages/saju-core/test/tojeong.test.ts`, `apps/api/test/tojeong.test.ts`, `apps/web/src/lib/__tests__/tojeong.test.ts`, `e2e/tojeong.spec.ts` |
 

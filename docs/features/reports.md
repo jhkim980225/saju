@@ -54,14 +54,14 @@
 
 | 구분 | 경로 |
 |---|---|
-| 화면 | `apps/web/src/pages/ReportsPage.tsx`(보관함·본문, 견본 `SampleReportPage`), `apps/web/src/pages/StorePage.tsx`, `apps/web/src/pages/MySajuPage.tsx`, `apps/web/src/pages/YearlyPage.tsx`, `apps/web/src/pages/CompatibilityPage.tsx` |
+| 화면 | `apps/web/src/pages/ReportsPage.tsx`(보관함·본문, 견본 `SampleReportPage`), `apps/web/src/pages/reports/`(`printAsPdf.ts` 의 `printAsPdf`, `ReportAsideNav.tsx`, `ReportNotices.tsx`, `lifetimeTabs.ts`), `apps/web/src/pages/StorePage.tsx`, `apps/web/src/pages/MySajuPage.tsx`, `apps/web/src/pages/YearlyPage.tsx`, `apps/web/src/pages/CompatibilityPage.tsx` |
 | 컴포넌트 | `apps/web/src/components/OpenReportCard.tsx`(`useOpenReport`), `apps/web/src/components/TopicReportCards.tsx`(`useOwnedTopicReports`), `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/ReadingView.tsx`, `apps/web/src/components/SampleReportLink.tsx` |
 | 웹 로직 | `apps/web/src/hooks/usePurchase.ts`, `apps/web/src/native/`(앱 인쇄) |
-| API | `apps/api/src/modules/reports/routes.ts`, `apps/api/src/modules/reports/service.ts`, `apps/api/src/modules/saju/routes.ts`(견본 `/saju/sample-report`) |
+| API | `apps/api/src/modules/reports/routes.ts`, `apps/api/src/modules/reports/service.ts`, `apps/api/src/modules/reports/polish.ts`(다듬기 작업 `startPolish`·`runPolish`·`resumeIfStalled`, `POLISH_LEASE_MS`, `POLISH_HEARTBEAT_MS`), `apps/api/src/modules/saju/routes.ts`(견본 `/saju/sample-report`) |
 | 생성기 | `apps/api/src/modules/interpretation/report.ts`(`buildSajuAnalysis`, `buildYearlyReport`, `buildCompatibilityReport`), `apps/api/src/modules/interpretation/loveReport.ts`, `apps/api/src/modules/interpretation/careerWealthReport.ts`, `apps/api/src/modules/interpretation/topicReportKit.ts`, `apps/api/src/modules/interpretation/verdicts.ts`, `apps/api/src/modules/interpretation/content/reportPlain.ts`, `apps/api/src/modules/interpretation/content/loveReport.ts`, `apps/api/src/modules/interpretation/content/careerWealthReport.ts` |
-| AI | `apps/api/src/modules/ai/service.ts`(`enhanceSections`, `polishSections`, `chunkSections`, `REPORT_SYSTEM`), `apps/api/src/modules/interpretation/plainGuard.ts` |
+| AI | `apps/api/src/modules/ai/service.ts`(`enhanceSections`), `apps/api/src/modules/ai/polish.ts`(`polishSections`, `chunkSections`, `REPORT_CHUNK_CHARS`, `REPORT_CONCURRENCY`, `REPORT_GLOBAL_CONCURRENCY`), `apps/api/src/modules/ai/prompts.ts`(`REPORT_SYSTEM`), `apps/api/src/modules/interpretation/plainGuard.ts` |
 | 작업 처리 | `apps/api/src/worker.ts`(`queue` 처리기), `apps/api/wrangler.jsonc`(`queues`), `apps/api/src/services.ts`(`setFulfilledListener` 로 `prewarm` 연결) |
-| 권한·상품 | `apps/api/src/modules/commerce/catalog.ts`, `apps/api/src/modules/commerce/service.ts`(`entitlementKeys`, `ownsAllGrants`, `redeemTicket`, `currentPrice`) |
+| 권한·상품 | `apps/api/src/modules/commerce/catalog.ts`, `apps/api/src/modules/commerce/rules.ts`(`entitlementKeys`, `currentPrice`), `apps/api/src/modules/commerce/entitlements.ts`(`ownsAllGrants`, `redeemTicket`) |
 | 데이터 | `apps/api/src/db/schema.ts`(`reports`), `apps/api/drizzle/0000_init.sql`(`reports_target_uq`) |
 | 테스트 | `apps/api/test/report.test.ts`, `apps/api/test/report-polish.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/report-consistency.test.ts`, `apps/api/test/topic-report.test.ts`, `apps/api/test/topic-report-api.test.ts`, `apps/api/test/plain-report.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/catalog.test.ts`, `e2e/report.spec.ts`, `e2e/topic-report.spec.ts`, `e2e/purchase.spec.ts` |
 
@@ -128,7 +128,7 @@
 5. 해결(2026-11-26): **삭제한 프로필의 리포트**(FEATURES §22 #14). 프로필을 지우기 직전에 그 프로필로 산 리포트 중 아직 만들지 않은 것을 먼저 만든다(`materializeForProfile`). 그래서 미리 만들기가 실패한 채 프로필을 지워도 산 리포트가 보관함에 남는다. 이렇게 만든 리포트는 다듬기 작업이 실행될 때 프로필이 없으면 규칙 기반 본문으로 마무리한다. 의도된 동작으로 유지: 지운 프로필의 리포트는 보관함에 '삭제된 프로필'로 남고 본문도 열리지만, 근거 표는 출생 정보를 지웠으므로 다시 계산하지 않고 빠진다.
 6. 해결(2026-11-26): **진행률 조회가 가볍지 않던 문제**. `progress()` 가 본문(`content`)을 읽지 않고 권한 판정과 진행 칸만 읽는다. 끊긴 다듬기를 다시 맡길 때만 본문을 읽는다.
 7. 해결(2026-11-26): **보관함 목록의 권한 확인이 행마다 따로 나가던 문제**. `list()` 가 사용자의 `report:` 권한 키 전체와 구독 여부를 한 번씩만 읽고, 리포트마다 메모리에서 판정한다(`viewKeys`). 리포트 수와 무관하게 조회 수가 일정하다.
-8. 해결(2026-11-26): **평생 권한이 있어도 미니 리포트를 살 수 있던 문제**. 중복 구매 검사(`commerce/service.ts` 의 `ownsAllGrants`)가 `report:mini:<프로필>` 을 `report:lifetime:<프로필>` 로도 가진 것으로 본다. 평생 사주분석서가 있는 프로필로 미니 리포트를 주문하면 409(`ALREADY_OWNED`)라 계정당 1회 기회를 쓰지 않는다. 다른 프로필에는 그대로 살 수 있다. 회귀 테스트: `profile-report-fixes.test.ts`('미니 리포트').
+8. 해결(2026-11-26): **평생 권한이 있어도 미니 리포트를 살 수 있던 문제**. 중복 구매 검사(`commerce/entitlements.ts` 의 `ownsAllGrants`)가 `report:mini:<프로필>` 을 `report:lifetime:<프로필>` 로도 가진 것으로 본다. 평생 사주분석서가 있는 프로필로 미니 리포트를 주문하면 409(`ALREADY_OWNED`)라 계정당 1회 기회를 쓰지 않는다. 다른 프로필에는 그대로 살 수 있다. 회귀 테스트: `profile-report-fixes.test.ts`('미니 리포트').
 
 ### 미완성·운영 확인 필요
 

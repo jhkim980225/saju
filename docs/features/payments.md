@@ -68,7 +68,7 @@
 
 ## 관련 파일
 
-- 상품·주문·지급·환불: `apps/api/src/modules/commerce/catalog.ts`, `apps/api/src/modules/commerce/service.ts`, `apps/api/src/modules/commerce/routes.ts`
+- 상품·주문·지급·환불: `apps/api/src/modules/commerce/catalog.ts`, `apps/api/src/modules/commerce/service.ts`(주문·결제 승인·환불 요청, 모듈 밖에서 쓰는 이름을 내보냄), `apps/api/src/modules/commerce/routes.ts`. 같은 폴더의 `rules.ts`(공용 상수·규칙·권한 키), `core.ts`(결제 확정·지급·회수·환불 철회), `credits.ts`(질문권 원장), `entitlements.ts`(권한), `webhookEvents.ts`(웹훅·알림 이벤트 기록), `webhooks.ts`(결제사 웹훅), `storeIap.ts`(앱 인앱결제·스토어 서버 알림)
 - 결제사: `apps/api/src/modules/commerce/providers/`(`groble.ts`, `toss.ts`, `portone.ts`, `mock.ts`, `iap.ts`, `appleJws.ts`, `storeNotifications.ts`, `types.ts`, `index.ts`)
 - 토스 미니앱(보류): `apps/api/src/modules/commerce/tossIap.ts`, `apps/api/src/modules/commerce/tossCatalog.ts`
 - 원자적 쓰기·시드: `apps/api/src/db/atomic.ts`, `apps/api/src/db/seed.ts`, `apps/api/src/db/schema.ts`

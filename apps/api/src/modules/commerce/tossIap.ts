@@ -14,17 +14,16 @@ import { and, desc, eq, gte, isNull } from 'drizzle-orm';
 import type { PaymentResultDto, TossIapIntentCreateDto, TossIapIntentDto, TossIapProductDto } from '@saju/shared';
 import { ERROR_CODES } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
-import { atomic } from '../../db/atomic.js';
 import { isUniqueViolation, type Db } from '../../db/client.js';
 import { orders, products, profiles, users, type Order, type Product } from '../../db/schema.js';
 import { AppError, badRequest, conflict, notConfigured, notFound } from '../../lib/errors.js';
 import { newOrderId } from '../../lib/ids.js';
 import { TossApiError, type TossClient, type TossOrder } from '../toss/client.js';
+import { DAY } from './rules.js';
 import { currentPrice, requiresPair, requiresProfile, requiresReading, type CommerceService } from './service.js';
 import { parseTossSkus, tossPriceFor } from './tossCatalog.js';
 
 export const TOSS_IAP_PROVIDER = 'iap_toss';
-const DAY = 86_400_000;
 /** 대상 정보가 없는 복구에서 되짚어 볼 대기 주문의 기간 */
 const INTENT_LOOKBACK_MS = 7 * DAY;
 const REFUND_SYNC_WINDOW_MS = 30 * DAY;

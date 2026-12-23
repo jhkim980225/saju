@@ -28,10 +28,10 @@ import { conflict, notFound } from '../../lib/errors.js';
 import { newId, randomToken } from '../../lib/ids.js';
 import { hashToken } from '../../lib/tokens.js';
 import { buildCompatibilitySections, type CompatOptions } from '../interpretation/reading.js';
+import type { ProfileService } from '../profiles/service.js';
 
 /** 초대 궁합은 점수와 한 줄 평만 쓴다 — 섹션은 잠긴 채로 만든다 */
 const INVITE_VIEW: CompatOptions = { unlocked: false, lensUnlocked: false, lens: 'romance' };
-import type { ProfileService } from '../profiles/service.js';
 
 const DAY = 86_400_000;
 

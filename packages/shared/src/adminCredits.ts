@@ -3,14 +3,13 @@
  * 질문권 원장(credit_ledger)을 출처별로 묶은 집계만 담는다. 회원 이메일·이름·ID 는 넣지 않는다.
  */
 import { z } from 'zod';
-import { ADMIN_STATS_DAYS, type AdminStatsDays } from './index.js';
+import { ADMIN_STATS_DAYS, type AdminStatsDays } from './admin.js';
 
 /** 쿼리 — 기간은 관리자 통계와 같은 7·14·30일(ADMIN_STATS_DAYS) */
 export const adminCreditsQuery = z.object({
   days: z.coerce
     .number()
     .int()
-    // index.ts 가 이 파일을 다시 내보내므로(순환 import) ADMIN_STATS_DAYS 는 검사할 때만 읽는다
     .refine((d): d is AdminStatsDays => (ADMIN_STATS_DAYS as readonly number[]).includes(d), '기간은 7·14·30일 중에서 골라 주세요.')
     .default(7),
 });

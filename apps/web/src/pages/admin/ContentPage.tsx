@@ -6,14 +6,13 @@
  */
 import { ADMIN_DEADLINE_SOON_DAYS, type AdminContentDeadlineDto, type AdminContentDto } from '@saju/shared';
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
-import { Button, Card, ErrorState, Spinner, cx } from '@/components/ui';
+import { Card, ErrorState, Spinner, cx } from '@/components/ui';
 import { qk } from '@/hooks/queries';
 import { api } from '@/lib/api';
 import { won } from '@/lib/format';
 import { artGroups, type ArtGroupStatus } from './contentArt';
-import { AdminTitle, Table, num } from './ui';
+import { AdminTitle, RefreshButton, Table, num } from './ui';
 
 /** 오늘(KST 날짜) — 그림 준비 상태는 지금 열린 번들을 오늘 확인한 결과다 */
 const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
@@ -211,9 +210,7 @@ export function AdminContentPage() {
     <>
       <AdminTitle
         right={
-          <Button size="sm" variant="ghost" onClick={() => void content.refetch()} loading={content.isFetching} aria-label="새로 고침">
-            <RefreshCw className="size-4" />
-          </Button>
+          <RefreshButton fetching={content.isFetching} onRefresh={() => void content.refetch()} />
         }
       >
         콘텐츠 점검

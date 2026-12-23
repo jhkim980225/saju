@@ -5,33 +5,17 @@
  */
 import { ADMIN_MARKETING_PUSH_DAYS, type AdminMarketingDto } from '@saju/shared';
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
-import { Badge, Button, Card, ErrorState, Spinner, cx } from '@/components/ui';
+import { Card, ErrorState, Spinner, cx } from '@/components/ui';
 import { qk, useConfig } from '@/hooks/queries';
 import { api } from '@/lib/api';
-import { AdminTitle, Stat, Table, num } from './ui';
+import { AdminTitle, AsOfRefresh, CardHead, Stat, Table, num, pct } from './ui';
 
 const PROVIDER_LABEL: Record<string, string> = { email: '이메일', kakao: '카카오', naver: '네이버', google: '구글', apple: '애플', toss: '토스' };
 
-const hhmm = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '-');
 const people = (n: number) => `${num(n)}명`;
 const diff = (n: number) => (n > 0 ? `${num(n)}명 많음` : n < 0 ? `${num(-n)}명 적음` : '같음');
 /** 웹 빌드 키가 들어 있는지만 본다(값은 쓰지 않는다) */
 const hasKey = (v: unknown) => typeof v === 'string' && v.trim() !== '';
-
-/** 카드 머리 — 제목, 오른쪽 짧은 표시, 설명 */
-function Head({ title, right, desc }: { title: string; right?: string; desc: string }) {
-  return (
-    <>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {right && <p className="text-xs text-ink-3">{right}</p>}
-      </div>
-      <p className="mt-1 text-xs text-ink-3">{desc}</p>
-    </>
-  );
-}
 
 function OnOff({ on }: { on: boolean }) {
   return <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', on ? 'bg-success/10 text-success' : 'bg-subtle text-ink-3')}>{on ? '켜짐' : '꺼짐'}</span>;
@@ -53,7 +37,7 @@ function Tools() {
   const anyOff = tools.some((t) => !t.on);
   return (
     <Card className="p-4">
-      <Head title="외부 도구 연결 상태" desc="이 웹 빌드에 키가 들어 있는지만 봐요. 키 값은 보여 주지 않아요." />
+      <CardHead title="외부 도구 연결 상태" desc="이 웹 빌드에 키가 들어 있는지만 봐요. 키 값은 보여 주지 않아요." />
       <ul className="mt-3 divide-y divide-line text-sm">
         {tools.map((t) => (
           <li key={t.label} className="flex items-center justify-between gap-3 py-2">
@@ -92,7 +76,7 @@ function Marketing({ data }: { data: AdminMarketingDto }) {
 
       <div className="grid gap-4 a-lg:grid-cols-2">
         <Card className="p-4">
-          <Head title="가입 경로" right="최근 30일" desc="최근 30일 신규 회원을 회원 방법별로 셌어요. 게스트에서 회원이 된 경우도 그때 고른 방법으로 세요." />
+          <CardHead title="가입 경로" right="최근 30일" desc="최근 30일 신규 회원을 회원 방법별로 셌어요. 게스트에서 회원이 된 경우도 그때 고른 방법으로 세요." />
           <Table
             head={['회원 방법', '신규 회원', '비율']}
             rows={data.signupsByProvider.map((p) => [PROVIDER_LABEL[p.provider] ?? p.provider, people(p.count), pct(p.count, providerTotal)])}
@@ -100,7 +84,7 @@ function Marketing({ data }: { data: AdminMarketingDto }) {
         </Card>
 
         <Card className="p-4">
-          <Head title="궁합 초대 링크" right="최근 30일에 만든 초대" desc="초대 링크로 받은 사람이 들어와 연결되면 입소문으로 봐요." />
+          <CardHead title="궁합 초대 링크" right="최근 30일에 만든 초대" desc="초대 링크로 받은 사람이 들어와 연결되면 입소문으로 봐요." />
           <div className="mt-3 grid grid-cols-2 gap-2 a-sm:grid-cols-3">
             <Stat label="만든 초대" value={`${num(inv.created)}건`} />
             <Stat label="연결" value={`${num(inv.connected)}건`} sub={`연결률 ${pct(inv.connected, inv.created)}`} />
@@ -111,7 +95,7 @@ function Marketing({ data }: { data: AdminMarketingDto }) {
       </div>
 
       <Card className="p-4">
-        <Head
+        <CardHead
           title="일별 추이"
           right="최근 14일 · 최신이 위"
           desc="새 게스트는 그날 게스트로 만들어진 계정 수예요. 나중에 회원이 되었거나 로그인으로 합쳐진 게스트도 세요. 게스트는 기기마다 하나라 같은 기기로 다시 오면 세지 않고, 저장소를 지운 기기는 다시 세므로 정확한 방문 수가 아니에요. 방문 수는 GA4 나 Cloudflare 방문 통계에서 봐요."
@@ -124,7 +108,7 @@ function Marketing({ data }: { data: AdminMarketingDto }) {
 
       <div className="grid gap-4 a-lg:grid-cols-2">
         <Card className="p-4">
-          <Head
+          <CardHead
             title="오늘의 운세 푸시"
             right={data.push.enabled ? '발송 켜짐 · 매일 08:00 KST' : '발송 꺼짐'}
             desc={`최근 ${ADMIN_MARKETING_PUSH_DAYS}일의 발송 결과예요. 보냄·실패·지운 토큰은 기기 수, 대상·건너뜀은 사람 수예요. 발송이 꺼져 있었거나 보낼 대상이 없던 날은 기록이 없어요.`}
@@ -140,7 +124,7 @@ function Marketing({ data }: { data: AdminMarketingDto }) {
         </Card>
 
         <Card className="p-4">
-          <Head
+          <CardHead
             title="재방문(출석)"
             desc={`오늘의 운세를 연 회원의 출석 기록으로 셌어요. 출석은 회원만 하고, 출석 기록은 ${att.retentionDays}일 동안 보관한 뒤 지워요.`}
           />
@@ -163,12 +147,7 @@ export function AdminMarketingPage() {
     <>
       <AdminTitle
         right={
-          <div className="flex items-center gap-2 text-xs text-ink-3">
-            {marketing.data && <Badge>{hhmm(marketing.data.generatedAt)} 기준</Badge>}
-            <Button size="sm" variant="ghost" onClick={() => void marketing.refetch()} loading={marketing.isFetching} aria-label="새로 고침">
-              <RefreshCw className="size-4" />
-            </Button>
-          </div>
+          <AsOfRefresh generatedAt={marketing.data?.generatedAt} fetching={marketing.isFetching} onRefresh={() => void marketing.refetch()} />
         }
       >
         마케팅

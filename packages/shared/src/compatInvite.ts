@@ -5,7 +5,7 @@
  */
 import type { CompatibilityResult } from '@saju/core';
 import { z } from 'zod';
-import type { ReadingSection } from './index.js';
+import type { ReadingSection } from './saju.js';
 
 /** 호칭(초대한 사람 이름·받은 사람 이름) 최대 길이 */
 export const COMPAT_INVITE_LABEL_MAX = 20;

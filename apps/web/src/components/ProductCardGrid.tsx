@@ -17,6 +17,16 @@ const CARD_SHADE = 'bg-[linear-gradient(to_bottom,rgba(6,11,36,0)_35%,rgba(6,11,
 /** 그림 파일이 아직 없을 때의 밤하늘 바탕 */
 const NIGHT_FILL = 'bg-[radial-gradient(120%_80%_at_50%_20%,#26306a_0%,#111a45_55%,#060b24_100%)]';
 
+/** 카드 바탕 그림 — 카드 전체를 채운다. 그림 파일이 아직 없으면 밤하늘에 달(자리·크기는 카드마다 다르다) */
+function CardArt({ src, moonWrapClass, moonClass }: { src: string | undefined; moonWrapClass: string; moonClass: string }) {
+  if (src) return <img src={src} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />;
+  return (
+    <span aria-hidden className={cx('absolute inset-x-0', moonWrapClass, 'grid place-items-center')}>
+      <Moon className={cx(moonClass, 'text-[#f2c66d]')} strokeWidth={1.3} />
+    </span>
+  );
+}
+
 /* ── 상품 카드 8장 ── */
 
 interface ProductCard {
@@ -69,14 +79,7 @@ export function ProductCardGrid({ title, className, limit }: { title?: string; c
           return (
             <li key={c.key}>
               <Link to={c.to} data-card={c.key} className={cx('relative block aspect-[3/4] overflow-hidden rounded-3xl text-white shadow-[0_8px_24px_rgba(6,11,36,0.18)] transition-[filter] hover:brightness-110', NIGHT_FILL)}>
-                {PRODUCT_CARD_IMAGES[c.key] ? (
-                  <img src={PRODUCT_CARD_IMAGES[c.key]} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                ) : (
-                  // 그림 파일이 아직 없으면 밤하늘에 달
-                  <span aria-hidden className="absolute inset-x-0 top-[18%] grid place-items-center">
-                    <Moon className="size-14 text-[#f2c66d]" strokeWidth={1.3} />
-                  </span>
-                )}
+                <CardArt src={PRODUCT_CARD_IMAGES[c.key]} moonWrapClass="top-[18%]" moonClass="size-14" />
                 <span aria-hidden className={cx('absolute inset-0', CARD_SHADE)} />
                 {c.isNew && <span className="absolute left-3 top-3 rounded-full bg-[#e8c47c] px-2 py-0.5 text-[11px] font-bold tracking-wide text-[#060b24]">{t('productCards.new')}</span>}
                 <span className="absolute inset-x-0 bottom-0 block p-3.5">
@@ -134,13 +137,7 @@ export function FreeCardGrid({ className }: { className?: string }) {
         {freeCards().map((c) => (
           <li key={c.key}>
             <Link to={c.to} data-free-card={c.key} className={cx('relative block aspect-[3/4] overflow-hidden rounded-2xl text-white shadow-[0_6px_18px_rgba(6,11,36,0.16)] transition-[filter] hover:brightness-110', NIGHT_FILL)}>
-              {FREE_CARD_IMAGES[c.key] ? (
-                <img src={FREE_CARD_IMAGES[c.key]} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-              ) : (
-                <span aria-hidden className="absolute inset-x-0 top-[20%] grid place-items-center">
-                  <Moon className="size-9 text-[#f2c66d]" strokeWidth={1.3} />
-                </span>
-              )}
+              <CardArt src={FREE_CARD_IMAGES[c.key]} moonWrapClass="top-[20%]" moonClass="size-9" />
               <span aria-hidden className={cx('absolute inset-0', CARD_SHADE)} />
               <span className="absolute left-2 top-2 rounded-full bg-[#e8c47c] px-2 py-0.5 text-[11px] font-bold text-[#060b24]">{t('productCards.freeCards.tag')}</span>
               <strong className="absolute inset-x-0 bottom-0 block px-2.5 pb-2.5 text-[13px] font-bold leading-snug break-keep [text-shadow:0_1px_6px_rgba(6,11,36,0.6)]">{t(`productCards.freeCards.items.${c.key}`, { year: targetFortuneYear() })}</strong>
@@ -165,6 +162,11 @@ const BANNER_FADE: CSSProperties = {
   WebkitMaskImage: 'linear-gradient(to right, transparent 0%, #000 40%)',
 };
 
+/** 배너 그림 — 오른쪽 62% 를 채운다. 그림 파일이 없으면 그리지 않는다 */
+function BannerArt({ src }: { src: string | undefined }) {
+  return src ? <img src={src} alt="" loading="lazy" decoding="async" className="absolute inset-y-0 right-0 h-full w-[62%] object-cover" style={BANNER_FADE} /> : null;
+}
+
 export function FreeBanners({ className }: { className?: string }) {
   const titleId = useId();
   // 토스 미니앱 첫 버전에는 AI 상담이 없다
@@ -178,7 +180,7 @@ export function FreeBanners({ className }: { className?: string }) {
         {banners.map((b) => (
           <li key={b.key}>
             <Link to={b.to} data-banner={b.key} className={cx('relative flex min-h-[8.5rem] overflow-hidden rounded-3xl text-white shadow-[0_8px_24px_rgba(6,11,36,0.18)] transition-[filter] hover:brightness-110', NIGHT_FILL)}>
-              {FREE_BANNER_IMAGES[b.key] && <img src={FREE_BANNER_IMAGES[b.key]} alt="" loading="lazy" decoding="async" className="absolute inset-y-0 right-0 h-full w-[62%] object-cover" style={BANNER_FADE} />}
+              <BannerArt src={FREE_BANNER_IMAGES[b.key]} />
               <span className="relative mt-auto block w-[58%] p-4 pr-1">
                 <span className="inline-block rounded-full bg-[#e8c47c] px-2.5 py-0.5 text-xs font-bold text-[#060b24]">{t(`productCards.free.items.${b.key}.tag`)}</span>
                 <strong className="mt-1.5 block text-[17px] font-bold leading-snug">{t(`productCards.free.items.${b.key}.name`)}</strong>
@@ -210,7 +212,7 @@ export function GuideBanners({ className }: { className?: string }) {
       {GUIDE_BANNERS.map((b) => (
         <li key={b.key}>
           <Link to={b.to} data-banner={b.key} className={cx('relative flex min-h-[7.5rem] overflow-hidden rounded-3xl text-white shadow-[0_8px_24px_rgba(6,11,36,0.18)] transition-[filter] hover:brightness-110', NIGHT_FILL)}>
-            {GUIDE_BANNER_IMAGES[b.key] && <img src={GUIDE_BANNER_IMAGES[b.key]} alt="" loading="lazy" decoding="async" className="absolute inset-y-0 right-0 h-full w-[62%] object-cover" style={BANNER_FADE} />}
+            <BannerArt src={GUIDE_BANNER_IMAGES[b.key]} />
             <span className="relative mt-auto block w-[62%] p-4 pr-1">
               <strong className="block text-[17px] font-bold leading-snug">{t(`menu.items.${b.key}.name`)}</strong>
               <span className="mt-0.5 block text-[13px] leading-snug text-white/80 break-keep">{t(`menu.items.${b.key}.desc`)}</span>

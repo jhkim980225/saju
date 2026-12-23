@@ -11,7 +11,7 @@ import { DAILY_TICKET_CREDITS, DAILY_TICKET_FREE_CAP, relationText } from '@saju
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
 import { BottomSheet } from '@/components/BottomSheet';
-import { Badge, Button, Card, IconButton, PageHeader, cx } from '@/components/ui';
+import { Badge, Button, Card, IconButton, PageHeader } from '@/components/ui';
 import { PendingReportNotice } from '@/components/PendingReportNotice';
 import { qk, useProfiles, useWallet } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
@@ -36,6 +36,8 @@ export function MyPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.profiles }),
   });
   const member = isMember(user);
+  // 질문권은 계정에 쌓이는 것이라 회원에게만 보여 준다(토스는 토스 계정으로 자동 로그인) — 로그인 전에는 로그인·가입 안내만 둔다
+  const memberWallet = !IS_TOSS && member ? wallet.data : undefined;
 
   const activity: { to: string; label: string; icon: LucideIcon }[] = [
     { to: '/my/reports', label: '내 리포트 보관함', icon: BookOpen },
@@ -93,21 +95,20 @@ export function MyPage() {
               </div>
             </div>
           )}
-          {/* 질문권은 계정에 쌓이는 것이라 회원에게만 보여 준다(토스는 토스 계정으로 자동 로그인) — 로그인 전에는 로그인·가입 안내만 둔다 */}
-          {!IS_TOSS && member && wallet.data && (
+          {memberWallet && (
             <Link to="/my/payments" className="mt-4 flex items-center justify-between rounded-xl bg-subtle px-4 py-3 text-sm lg:mt-5 lg:py-4 lg:text-[15px]">
               <span>AI 상담 질문권</span>
-              <span className="tabular font-semibold lg:text-lg">{wallet.data.credits}회</span>
+              <span className="tabular font-semibold lg:text-lg">{memberWallet.credits}회</span>
             </Link>
           )}
           {/* 매일 저녁 질문권 안내 — 매일 20:00 KST 에 무상 질문권 1회, 무상 잔액 2회까지(docs/features/ask.md) */}
-          {!IS_TOSS && member && wallet.data && (
+          {memberWallet && (
             <Link to="/ask" className="mt-2 block text-xs leading-relaxed text-ink-3 hover:text-ink-2">
               {t('ask.dailyTicket.member', { credits: DAILY_TICKET_CREDITS, cap: DAILY_TICKET_FREE_CAP })}
             </Link>
           )}
           {/* 출석 보상 안내 — 오늘의 운세를 7일 연속으로 열면 무상 질문권 1회(docs/features/attendance.md) */}
-          {!IS_TOSS && member && wallet.data && (
+          {memberWallet && (
             <Link to="/today" className="mt-2 block text-xs leading-relaxed text-ink-3 hover:text-ink-2">
               {t('attendance.myHint')}
             </Link>
@@ -169,7 +170,7 @@ export function MyPage() {
         <nav aria-label="내 활동" className="lg:col-span-5 lg:row-start-2">
           <Card className="divide-y divide-line p-0">
             {activity.map(({ to, label, icon: Icon }) => (
-              <Link key={to} to={to} className={cx('flex items-center gap-3 px-5 py-4 text-[15px] hover:bg-subtle lg:px-6')}>
+              <Link key={to} to={to} className="flex items-center gap-3 px-5 py-4 text-[15px] hover:bg-subtle lg:px-6">
                 <Icon className="size-5 text-ink-3" aria-hidden />
                 <span className="flex-1">{label}</span>
                 <ChevronRight className="size-5 text-ink-3" aria-hidden />

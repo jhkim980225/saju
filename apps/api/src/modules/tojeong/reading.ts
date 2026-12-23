@@ -6,7 +6,7 @@
  * 총평 원고의 '…괘예요'는 총평 첫머리에서 '괘'가 설명 없이 나오지 않도록 plainOverview 로 '모습·뜻'으로 바꿔 보여 준다.
  * 괘 번호·한문 원문·계산 근거는 화면에서 '옛 글귀'·'괘를 뽑은 방법(접힘)'으로 따로 두고, 거기서 '괘'의 뜻을 설명한다.
  */
-import { computeTojeong, type TojeongResult } from '@saju/core';
+import { computeTojeong, ymdKey, type TojeongResult } from '@saju/core';
 import type { TojeongDto, TojeongMonthFlow } from '@saju/shared';
 import { gwaeOf } from './content/index.js';
 
@@ -34,7 +34,6 @@ export function plainOverview(text: string): string {
 }
 
 const md = (d: { month: number; day: number }) => `${d.month}.${d.day}`;
-const iso = (d: { year: number; month: number; day: number }) => `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
 
 export function buildTojeong(r: TojeongResult, profileId: string | null): TojeongDto {
   const g = gwaeOf(r.code);
@@ -60,7 +59,7 @@ export function buildTojeong(r: TojeongResult, profileId: string | null): Tojeon
       age: r.age,
       upper: { ganzhi: r.taese.ganzhi.hanja, value: r.taese.value, sum: r.taese.sum },
       middle: { ganzhi: r.wolgeon.ganzhi.hanja, value: r.wolgeon.value, monthDays: r.wolgeon.monthDays, sum: r.wolgeon.sum },
-      lower: { ganzhi: r.iljin.ganzhi.hanja, value: r.iljin.value, birthDay: r.iljin.birthDay, solarDate: iso(r.iljin.solarDate), sum: r.iljin.sum },
+      lower: { ganzhi: r.iljin.ganzhi.hanja, value: r.iljin.value, birthDay: r.iljin.birthDay, solarDate: ymdKey(r.iljin.solarDate), sum: r.iljin.sum },
       notes: [...r.notes],
     },
     shareText: `${r.targetYear} 토정비결 ${r.code}괘 「${g.title}」 — ${g.summary}`,

@@ -30,11 +30,10 @@ import {
 } from '@saju/shared';
 import type { Db } from '../../db/client.js';
 import { attendance, compatInvites, opsCounters, orders, pushTokens, users } from '../../db/schema.js';
-import { ATTENDANCE_RETENTION_MS, kstDate, kstDayStart } from '../ops/service.js';
+import { DAY_MS as DAY, kstDate, kstDayStart, kstDaySql as day } from '../../lib/kst.js';
+import { groupDailyCounters } from '../ops/counters.js';
+import { ATTENDANCE_RETENTION_MS } from '../ops/retention.js';
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
-const KST_OFFSET = 9 * HOUR;
 /**
  * 게스트로 시작해 회원이 된 계정으로 보는 간격 — 바로 가입한 계정의 created_at·registered_at 차이(1~2초)보다 넉넉히 크고,
  * 게스트가 가입 화면을 거쳐 회원이 되는 데 걸리는 시간보다 작다
@@ -46,8 +45,6 @@ const PUSH_KEYS = ['users', 'sent', 'failed', 'removed', 'skipped'] as const;
 export function createAdminMarketingService(db: Db, flags: { push: () => boolean }, now: () => number = () => Date.now()) {
   const n = sql<number>`count(*)`.mapWith(Number);
   const sumIf = (cond: SQL) => sql<number>`coalesce(sum(case when ${cond} then 1 else 0 end), 0)`.mapWith(Number);
-  /** epoch ms 열의 KST 날짜 */
-  const day = (col: AnySQLiteColumn | SQL.Aliased<number | null>) => sql<string>`strftime('%Y-%m-%d', (${col} + ${sql.raw(String(KST_OFFSET))}) / 1000, 'unixepoch')`;
   const between = (col: AnySQLiteColumn, from: number, to: number) => sql`${col} >= ${from} and ${col} < ${to}`;
 
   return {
@@ -135,25 +132,20 @@ export function createAdminMarketingService(db: Db, flags: { push: () => boolean
       ]);
 
       const byDate = (rows: { d: string; n: number }[]) => new Map(rows.map((r) => [r.d, r.n]));
-      const [g, s, f, c, k] = [guests, signups, firstPayers, created, connected].map(byDate) as Map<string, number>[];
+      const count = { guests: byDate(guests), signups: byDate(signups), firstPayers: byDate(firstPayers), created: byDate(created), connected: byDate(connected) };
       const daily: AdminMarketingDailyDto[] = dailyDates.map((date) => ({
         date,
-        newGuests: g!.get(date) ?? 0,
-        signups: s!.get(date) ?? 0,
-        firstPayers: f!.get(date) ?? 0,
-        invitesCreated: c!.get(date) ?? 0,
-        invitesConnected: k!.get(date) ?? 0,
+        newGuests: count.guests.get(date) ?? 0,
+        signups: count.signups.get(date) ?? 0,
+        firstPayers: count.firstPayers.get(date) ?? 0,
+        invitesCreated: count.created.get(date) ?? 0,
+        invitesConnected: count.connected.get(date) ?? 0,
       }));
 
-      const push = new Map<string, Map<string, number>>();
-      for (const r of counters) {
-        const date = r.key.slice(2, 12);
-        if (!push.has(date)) push.set(date, new Map());
-        push.get(date)!.set(r.key.slice(`d:${date}:push.`.length), r.value);
-      }
+      const push = groupDailyCounters(counters);
       const pushDays: AdminMarketingPushDayDto[] = pushDates.map((date) => {
         const p = push.get(date);
-        const v = (key: (typeof PUSH_KEYS)[number]) => (p ? (p.get(key) ?? 0) : null);
+        const v = (key: (typeof PUSH_KEYS)[number]) => (p ? (p.get(`push.${key}`) ?? 0) : null);
         return { date, recorded: Boolean(p), users: v('users'), sent: v('sent'), failed: v('failed'), removed: v('removed'), skipped: v('skipped') };
       });
 

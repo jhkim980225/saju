@@ -2,7 +2,7 @@
 
 - 인증: `Authorization: Bearer <accessToken>` (쿠키 미사용 — 웹·앱 공용)
 - 오류 형식: `{ "error": { "code": "VALIDATION_ERROR|UNAUTHORIZED|FORBIDDEN|NOT_FOUND|CONFLICT|PAYMENT_REQUIRED|INSUFFICIENT_CREDITS|NOT_CONFIGURED|PAYMENT_FAILED|RATE_LIMITED|INTERNAL_ERROR", "message": "사용자에게 보여줄 한국어 문장", "details": … } }`
-- 요청 스키마·응답 타입: `packages/shared/src/index.ts` (zod / TS 타입)
+- 요청 스키마·응답 타입: `packages/shared/src/` 의 도메인별 파일(zod / TS 타입). `index.ts` 는 다시 내보내기만 합니다
 - 인증 열: `-` 불필요, `opt` 선택(있으면 개인화), `✓` 필수, `admin` 관리자
 - 관리자 계정(`role=admin`)은 운영 점검을 위해 모든 유료 콘텐츠(사주 풀이·리포트·타로 깊은 풀이·택일 상세)를 권한 없이 열고, AI 상담·꿈풀이에서 질문권을 쓰지 않는다(`commerce.isPremium`·`isAdmin`, 2026-12-13). 아래 표의 '권한' 은 이 경우를 따로 적지 않는다
 

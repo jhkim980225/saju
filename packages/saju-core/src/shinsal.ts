@@ -4,7 +4,8 @@
  */
 import { ganzhiIndex, mod } from './constants.js';
 import type { PillarPosition, PositionedPillar } from './relations.js';
-import { branchWonjin, threeCombineGroupOf } from './relations.js';
+import { branchWonjin } from './relations.js';
+import { CHEONEUL, MUNCHANG, YANGIN, dohwaOf, hwagaeOf, woldeokStem, yeokmaOf } from './lookup.js';
 
 export type ShinsalName =
   | '천을귀인' | '문창귀인' | '천덕귀인' | '월덕귀인' | '학당귀인'
@@ -25,14 +26,8 @@ export const SHINSAL_KIND: Record<ShinsalName, Shinsal['kind']> = {
   양인살: 'bad', 괴강살: 'neutral', 백호살: 'bad', 귀문관살: 'bad', 원진살: 'bad', 현침살: 'neutral', 공망: 'bad',
 };
 
-/** 천을귀인 — 일간 기준 */
-const CHEONEUL: number[][] = [[1, 7], [0, 8], [11, 9], [11, 9], [1, 7], [0, 8], [1, 7], [2, 6], [5, 3], [5, 3]];
-/** 문창귀인 — 일간 기준 */
-const MUNCHANG = [5, 6, 8, 9, 8, 9, 11, 0, 2, 3];
 /** 학당귀인 — 일간의 장생지 */
 const HAKDANG = [11, 6, 2, 9, 2, 9, 5, 0, 8, 3];
-/** 양인 — 양간만 (甲卯 丙午 戊午 庚酉 壬子) */
-const YANGIN: Record<number, number> = { 0: 3, 2: 6, 4: 6, 6: 9, 8: 0 };
 /** 홍염 — 일간 기준 */
 const HONGYEOM = [6, 6, 2, 7, 4, 4, 10, 9, 0, 8];
 /**
@@ -44,11 +39,6 @@ const HONGYEOM = [6, 6, 2, 7, 4, 4, 10, 9, 0, 8];
 export const CHEONDEOK: readonly [('s' | 'b'), number][] = [
   ['b', 5], ['s', 6], ['s', 3], ['b', 8], ['s', 8], ['s', 7], ['b', 11], ['s', 0], ['s', 9], ['b', 2], ['s', 2], ['s', 1],
 ];
-/** 월덕귀인 — 월지 삼합 기준 천간: 寅午戌→丙, 申子辰→壬, 亥卯未→甲, 巳酉丑→庚 */
-function woldeokStem(monthBranch: number): number {
-  const g = threeCombineGroupOf(monthBranch);
-  return { 6: 2, 0: 8, 3: 0, 9: 6 }[g[1]]!;
-}
 const GOEGANG = new Set([ganzhiIndex(6, 4), ganzhiIndex(6, 10), ganzhiIndex(8, 4), ganzhiIndex(8, 10), ganzhiIndex(4, 10)]);
 const BAEKHO = new Set([
   ganzhiIndex(0, 4), ganzhiIndex(1, 7), ganzhiIndex(2, 10), ganzhiIndex(3, 1), ganzhiIndex(4, 4), ganzhiIndex(8, 10), ganzhiIndex(9, 1),
@@ -95,17 +85,12 @@ export function findShinsal(pillars: PositionedPillar[]): Shinsal[] {
     // 도화·역마·화개 — 년지/일지 삼합 기준
     for (const [basisLabel, base] of [['년지', year.branch], ['일지', day.branch]] as const) {
       if (p.position === (basisLabel === '년지' ? 'year' : 'day')) continue;
-      const g = threeCombineGroupOf(base);
-      const wang = g[1];
-      const dohwa = mod(wang + 9, 12); // 子→酉, 午→卯, 卯→子, 酉→午
-      const yeokma = mod(g[0] + 6, 12); // 申→寅, 寅→申, 亥→巳, 巳→亥
-      const hwagae = g[2]; // 辰, 戌, 未, 丑
-      if (b === dohwa) add('도화살', p.position, basisLabel);
-      if (b === yeokma) add('역마살', p.position, basisLabel);
-      if (b === hwagae) add('화개살', p.position, basisLabel);
+      if (b === dohwaOf(base)) add('도화살', p.position, basisLabel);
+      if (b === yeokmaOf(base)) add('역마살', p.position, basisLabel);
+      if (b === hwagaeOf(base)) add('화개살', p.position, basisLabel);
     }
 
-    // 천덕·월덕 — 월지 기준
+    // 천덕·월덕 — 월지 기준(월덕은 월지 삼합의 양간)
     const cd = CHEONDEOK[mod(month.branch, 12)]!;
     if ((cd[0] === 's' && mod(p.stem, 10) === cd[1]) || (cd[0] === 'b' && b === cd[1])) add('천덕귀인', p.position, '월지');
     if (mod(p.stem, 10) === woldeokStem(month.branch)) add('월덕귀인', p.position, '월지');

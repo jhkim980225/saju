@@ -3,7 +3,8 @@
  * 요청 스키마와 응답 DTO. 문서: docs/features/support.md
  */
 import { z } from 'zod';
-import type { AdminOrderRowDto, OrderStatus } from './index.js';
+import type { AdminOrderRowDto } from './admin.js';
+import type { OrderStatus } from './commerce.js';
 
 /** 문의 유형 — 오류 문의, 의견 보내기, 환불 요청. 이용 후기는 받지 않는다(후기 정책이 따로 없다) */
 export const INQUIRY_TYPES = ['error', 'feedback', 'refund'] as const;

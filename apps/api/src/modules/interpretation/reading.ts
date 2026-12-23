@@ -36,7 +36,6 @@ import {
   dayPillarOf,
   evaluateFortune,
   hashSeed,
-  luckPillar,
   mod,
   seun,
   wolun,
@@ -66,7 +65,8 @@ import {
 } from './content/index.js';
 import { ELEMENT_PLAIN, SHINSAL_ORDER, SHINSAL_PLAIN, STEM_PLAIN, STRENGTH_PLAIN, displayName, nameSubject, personalize } from './content/plain.js';
 import { CHILD_HINT, GROUP_PLAIN, HIGHLIGHT_PLAIN, HIGHLIGHT_TERM as HIGHLIGHT_TERM_REPORT, PAST_HINT, TEN_GOD_PLAIN as TEN_GOD_REPORT } from './content/reportPlain.js';
-import { daeunContinues, daeunEval, isLowGrade, natalShinsal, tgLabel, topTenGods, yearHeadline } from './verdicts.js';
+import { EL_NAME as EL_KO, EL_TERM, groupCount, groupOfElement } from './topicReportKit.js';
+import { daeunContinues, daeunEval, daeunLuck, isLowGrade, natalShinsal, tgLabel, topTenGods, yearHeadline } from './verdicts.js';
 import { LUCK_CONTENT } from './content/luck.js';
 import { CLOSING_FOCUS, CLOSING_GRADE, ENERGY_HEADLINE, ENERGY_LABEL, GROUP_RELATION, HELPERS, MEALS, MINDSET, ONE_MINUTE, SPOTS } from './content/dailyExtras.js';
 
@@ -77,10 +77,8 @@ export { targetFortuneYear };
 export const DISCLAIMER =
   '이 풀이는 명리학 이론을 바탕으로 한 참고용 해석입니다. 점수와 등급 같은 지표는 달달사주 기준으로 계산한 것이며, 중요한 결정은 풀이에만 의존하지 말고 충분히 검토한 뒤 내려 주세요.';
 
-export const EL_NAME: Record<Element, string> = { wood: '목(木)', fire: '화(火)', earth: '토(土)', metal: '금(金)', water: '수(水)' };
-export const EL_SHORT: Record<Element, string> = { wood: '나무', fire: '불', earth: '흙', metal: '쇠', water: '물' };
-/** 본문용 오행 이름 — 정식 이름(한자 없이) */
-const EL_KO: Record<Element, string> = { wood: '목', fire: '화', earth: '토', metal: '금', water: '수' };
+/** 근거(basis)용 오행 이름 — '목(木)'. 본문에는 한자 없는 정식 이름(EL_KO, '목')을 쓴다. 두 표 모두 topicReportKit.ts 에 있다 */
+export const EL_NAME = EL_TERM;
 
 /** 시드 기반 결정적 선택 */
 export function pick<T>(arr: readonly T[], seed: string): T {
@@ -94,6 +92,8 @@ export const josa = (word: string, withBatchim: string, without: string) => {
   if (ch < 0xac00 || ch > 0xd7a3) return word + withBatchim;
   return word + ((ch - 0xac00) % 28 > 0 ? withBatchim : without);
 };
+/** 조사만 — '배움' → '이', '여유' → '가' */
+export const particle = (word: string, withBatchim: string, without: string) => josa(word, withBatchim, without).slice(word.length);
 
 export function dayMasterContent(chart: SajuChart) {
   return DAY_MASTERS[chart.dayMaster.index]!;
@@ -102,11 +102,7 @@ export function dayPillarContent(chart: SajuChart) {
   return DAY_PILLARS[chart.pillars.day.ganzhi.index]!;
 }
 
-export function groupCount(chart: SajuChart): Record<TenGodGroup, number> {
-  const r: Record<TenGodGroup, number> = { 비겁: 0, 식상: 0, 재성: 0, 관성: 0, 인성: 0 };
-  for (const [tg, n] of Object.entries(chart.tenGodCount) as [TenGod, number][]) r[TEN_GOD_GROUP[tg]] += n;
-  return r;
-}
+export { groupCount };
 
 export function dominantTenGod(chart: SajuChart): TenGod {
   return (Object.entries(chart.tenGodCount) as [TenGod, number][]).sort((a, b) => b[1] - a[1])[0]![0];
@@ -212,10 +208,9 @@ function defineSections(sections: ReadingSection[], defined: Set<string> = new S
 const dmText = (chart: SajuChart, text: string, name: string | null) => personalize(text, dayMasterContent(chart).name.slice(0, 2), name);
 /** 문장이 마침표로 끝나게 */
 const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
-const ELEMENT_KEYS: Element[] = ['wood', 'fire', 'earth', 'metal', 'water'];
 /** 여덟(또는 여섯) 글자 개수 기준 — 화면의 오행 도넛과 같은 기준 */
-const manyElements = (chart: SajuChart) => ELEMENT_KEYS.filter((e) => chart.elements.count[e] >= 3).sort((a, b) => chart.elements.count[b] - chart.elements.count[a]);
-const noneElements = (chart: SajuChart) => ELEMENT_KEYS.filter((e) => chart.elements.count[e] === 0);
+const manyElements = (chart: SajuChart) => ELEMENTS.filter((e) => chart.elements.count[e] >= 3).sort((a, b) => chart.elements.count[b] - chart.elements.count[a]);
+const noneElements = (chart: SajuChart) => ELEMENTS.filter((e) => chart.elements.count[e] === 0);
 const koNames = (els: Element[]) => els.map((e) => EL_KO[e]).join('·');
 /** 글자 수 — 시간을 모르면 여섯 */
 const charCount = (chart: SajuChart) => (chart.hourKnown ? '여덟' : '여섯');
@@ -236,8 +231,6 @@ const YONGSIN_ROLE: Record<TenGodGroup, string> = {
   관성: '일간을 극하는 오행으로 강한 힘을 제어하는',
   인성: '일간을 생하는 오행으로 힘을 보태는',
 };
-const GROUP_BY_REL: TenGodGroup[] = ['비겁', '식상', '재성', '관성', '인성'];
-const groupOfElement = (chart: SajuChart, el: Element) => GROUP_BY_REL[mod(ELEMENTS.indexOf(el) - ELEMENTS.indexOf(chart.dayMaster.element), 5)]!;
 
 function overviewSection(chart: SajuChart, name: string | null): ReadingSection {
   const dm = dayMasterContent(chart);
@@ -279,7 +272,7 @@ function elementsSection(chart: SajuChart): ReadingSection {
   const many = manyElements(chart);
   const none = noneElements(chart);
   const n = charCount(chart);
-  const dist = ELEMENT_KEYS.map((k) => `${EL_KO[k]} ${e.count[k]}개`).join(', ');
+  const dist = ELEMENTS.map((k) => `${EL_KO[k]} ${e.count[k]}개`).join(', ');
   // 개념 → 개수 → 많은 것·없는 것 → 집계 기준. 없는 오행을 '채워야 할 기운'으로 단정하지 않는다(용신은 강약으로 정한다)
   const paragraphs = [
     `사주의 각 글자는 오행(五行), 곧 목(나무)·화(불)·토(흙)·금(쇠)·수(물)의 다섯 가지 기운 가운데 하나에 속합니다. ${n} 글자를 오행별로 세면 ${dist}입니다.`,
@@ -305,15 +298,25 @@ function elementsSection(chart: SajuChart): ReadingSection {
     title: '오행 분포',
     summary,
     paragraphs,
-    basis: `오행 개수(천간·지지 ${n} 글자 기준, 달달사주 집계) ${ELEMENT_KEYS.map((k) => `${EL_NAME[k].slice(0, 1)}${e.count[k]}`).join(' ')} · 지장간·월령을 반영한 비중은 사주분석서에서 다뤄요`,
+    basis: `오행 개수(천간·지지 ${n} 글자 기준, 달달사주 집계) ${ELEMENTS.map((k) => `${EL_NAME[k].slice(0, 1)}${e.count[k]}`).join(' ')} · 지장간·월령을 반영한 비중은 사주분석서에서 다뤄요`,
   };
+}
+
+/** 용신 오행의 색·방향·숫자 — 키워드 칩(용신 섹션·사주분석서 마지막 장) */
+export function luckyKeywords(el: Element): string[] {
+  const info = ELEMENT_INFO[el];
+  return [`행운의 색 ${LUCKY_COLOR_PLAIN[el]}`, `행운의 방향 ${info.direction}`, `행운의 숫자 ${info.numbers.join('·')}`];
+}
+/** 용신 오행의 색·방향·숫자 — '한눈에 보기'의 행운 포인트 한 줄 */
+export function luckyPoint(el: Element): string {
+  const info = ELEMENT_INFO[el];
+  return `색 ${LUCKY_COLOR_PLAIN[el]} · 방향 ${info.direction} · 숫자 ${info.numbers.join('·')}`;
 }
 
 function yongsinSection(chart: SajuChart, name: string | null): ReadingSection {
   const y = chart.yongsin;
   const s = chart.strength;
   const c = YONGSIN_CONTENT[y.yongsin];
-  const info = ELEMENT_INFO[y.yongsin];
   const el = ELEMENT_PLAIN[y.yongsin];
   const k = EL_KO[y.yongsin];
   const n = charCount(chart);
@@ -325,8 +328,8 @@ function yongsinSection(chart: SajuChart, name: string | null): ReadingSection {
   return {
     key: 'yongsin',
     title: '용신: 균형을 위해 필요한 기운',
-    summary: `${el.need}${josa(el.need, '이', '가').slice(el.need.length)} 가장 도움이 돼요`,
-    keywords: [`행운의 색 ${LUCKY_COLOR_PLAIN[y.yongsin]}`, `행운의 방향 ${info.direction}`, `행운의 숫자 ${info.numbers.join('·')}`],
+    summary: `${el.need}${particle(el.need, '이', '가')} 가장 도움이 돼요`,
+    keywords: luckyKeywords(y.yongsin),
     paragraphs: [
       `용신(用神)은 사주의 균형과 흐름에 가장 도움이 된다고 보는 오행을 말합니다. 단순히 사주에 없거나 부족한 오행을 뜻하지는 않아요. ${nameSubject(name, '의')}용신은 ${k}(${el.name}) 기운으로 봐요.`,
       `${reason} 신강·신약 점수는 일간을 돕는 기운의 비중을 0~100점으로 환산한 서비스 자체 지표예요.`,
@@ -339,22 +342,18 @@ function yongsinSection(chart: SajuChart, name: string | null): ReadingSection {
   };
 }
 
-/** 조사만 — '배움' → '이', '여유' → '가' */
-const pt = (word: string, withBatchim: string, without: string) => josa(word, withBatchim, without).slice(word.length);
-const GROUP_ORDER: TenGodGroup[] = ['비겁', '식상', '재성', '관성', '인성'];
-
 function tenGodSection(chart: SajuChart, name: string | null): ReadingSection {
   const g = groupCount(chart);
   // 가장 많은 십성 — 사주분석서와 같은 목록(verdicts.ts topTenGods, 같은 수면 모두)
   const tops = topTenGods(chart);
   const top = tops[0] ?? dominantTenGod(chart);
   const tp = TEN_GOD_REPORT[top];
-  const absentGroups = GROUP_ORDER.filter((k) => g[k] === 0);
+  const absentGroups = TEN_GOD_GROUPS.filter((k) => g[k] === 0);
   const topsText = tops.map(tgLabel).join('와 ');
   const paragraphs = [
     tops.length > 1
-      ? `${nameSubject(name, '은')}십성 가운데 ${topsText}${pt(tops.at(-1)!, '이', '가')} 각각 ${chart.tenGodCount[top]}개로 가장 많아요. ${tops.map((t) => `${josa(t, '은', '는')} ${TEN_GOD_PLAIN[t].relation} 것으로, ${TEN_GOD_REPORT[t].phrase}${pt(TEN_GOD_REPORT[t].phrase, '과', '와')} 이어져요.`).join(' ')}`
-      : `${nameSubject(name, '은')}십성 가운데 ${tgLabel(top)}${pt(top, '이', '가')} 가장 많아, ${tp.phrase}${pt(tp.phrase, '이', '가')} 두드러져요. ${josa(top, '은', '는')} ${TEN_GOD_PLAIN[top].relation} 것을 말해요.`,
+      ? `${nameSubject(name, '은')}십성 가운데 ${topsText}${particle(tops.at(-1)!, '이', '가')} 각각 ${chart.tenGodCount[top]}개로 가장 많아요. ${tops.map((t) => `${josa(t, '은', '는')} ${TEN_GOD_PLAIN[t].relation} 것으로, ${TEN_GOD_REPORT[t].phrase}${particle(TEN_GOD_REPORT[t].phrase, '과', '와')} 이어져요.`).join(' ')}`
+      : `${nameSubject(name, '은')}십성 가운데 ${tgLabel(top)}${particle(top, '이', '가')} 가장 많아, ${tp.phrase}${particle(tp.phrase, '이', '가')} 두드러져요. ${josa(top, '은', '는')} ${TEN_GOD_PLAIN[top].relation} 것을 말해요.`,
     tp.meaning,
     tp.strong,
   ];
@@ -362,10 +361,10 @@ function tenGodSection(chart: SajuChart, name: string | null): ReadingSection {
   return {
     key: 'tenGods',
     title: '나를 움직이는 힘',
-    summary: `${tops.length > 1 ? tops.join('·') : tgLabel(top)}${pt(tops.at(-1) ?? top, '이', '가')} 가장 많은 사주예요`,
+    summary: `${tops.length > 1 ? tops.join('·') : tgLabel(top)}${particle(tops.at(-1) ?? top, '이', '가')} 가장 많은 사주예요`,
     keywords: (tops.length ? tops : [top]).map((t) => TEN_GOD_PLAIN_LABEL[t]!),
     paragraphs,
-    basis: `가장 많은 십성 ${(tops.length ? tops : [top]).join('·')} · ${GROUP_ORDER.map((k) => `${k} ${g[k]}`).join(' · ')} (일간을 뺀 천간과 지지의 십성 개수, 지지는 지장간 본기 기준)`,
+    basis: `가장 많은 십성 ${(tops.length ? tops : [top]).join('·')} · ${TEN_GOD_GROUPS.map((k) => `${k} ${g[k]}`).join(' · ')} (일간을 뺀 천간과 지지의 십성 개수, 지지는 지장간 본기 기준)`,
   };
 }
 
@@ -498,7 +497,7 @@ function healthSection(chart: SajuChart, name: string | null): ReadingSection {
     title: '건강',
     summary: none.length ? `${EL_KO[chart.dayMaster.element]} 기운과 ${koNames(none)} 기운에 연결된 부분을 함께 챙기면 좋아요` : `${EL_KO[chart.dayMaster.element]} 기운과 연결된 부분부터 챙기면 좋아요`,
     paragraphs: p,
-    basis: `오행 개수 ${ELEMENT_KEYS.map((k) => `${EL_NAME[k].slice(0, 1)}${chart.elements.count[k]}`).join(' ')}${many.length ? ` · 많은 오행 ${many.map((e) => EL_NAME[e]).join('·')}` : ''}${none.length ? ` · 없는 오행 ${none.map((e) => EL_NAME[e]).join('·')}` : ''}`,
+    basis: `오행 개수 ${ELEMENTS.map((k) => `${EL_NAME[k].slice(0, 1)}${chart.elements.count[k]}`).join(' ')}${many.length ? ` · 많은 오행 ${many.map((e) => EL_NAME[e]).join('·')}` : ''}${none.length ? ` · 없는 오행 ${none.map((e) => EL_NAME[e]).join('·')}` : ''}`,
   };
 }
 
@@ -526,7 +525,7 @@ function daeunSection(chart: SajuChart, now = new Date(), name: string | null = 
     }
     const prev = periods[i - 1];
     if (told.has(group) && prev && TEN_GOD_GROUP[prev.stemTenGod] === group) paragraphs.push(`${head} ${daeunContinues(prev, evs[i - 1]!, p, ev, cont++)}`);
-    else if (told.has(group)) paragraphs.push(`${head} 앞에서 본 ${group} 무리의 흐름이 다시 들어오는 시기예요. ${isLowGrade(ev.grade) ? LUCK_CONTENT.daeun[p.stemTenGod].low.general : LUCK_CONTENT.daeun[p.stemTenGod].general}`);
+    else if (told.has(group)) paragraphs.push(`${head} 앞에서 본 ${group} 무리의 흐름이 다시 들어오는 시기예요. ${daeunLuck(p.stemTenGod, ev.grade).general}`);
     else paragraphs.push(`${head} ${isLowGrade(ev.grade) ? LUCK_CONTENT.daeun[p.stemTenGod].low.general : FORTUNE_TEMPLATES.daeunTheme[group]}`);
     told.add(group);
   });
@@ -558,7 +557,6 @@ export function yearBriefSection(chart: SajuChart, year: number, name: string | 
   const ev = evaluateFortune(chart, yp, `year-${year}`);
   const stg = ev.pillar.stemTenGod;
   const tg = TEN_GOD_CONTENT[stg];
-  const tp = TEN_GOD_REPORT[stg];
   const hl = plainHighlights(ev.highlights, 3, seen);
   return {
     key: `year${year}`,
@@ -596,7 +594,6 @@ export function buildBasicReading(chart: SajuChart, opts: { access: ReadingAcces
   const PRODUCT = 'report_saju_lifetime';
   const MINI = 'report_saju_mini';
   const sp = STEM_PLAIN[chart.dayMaster.index]!;
-  const lucky = ELEMENT_INFO[chart.yongsin.yongsin];
   const [overview, ...shown] = [
     overviewSection(chart, name),
     personalitySection(chart, name),
@@ -620,7 +617,7 @@ export function buildBasicReading(chart: SajuChart, opts: { access: ReadingAcces
       { label: '잘하는 것', text: sp.strength },
       { label: '조심할 것', text: sp.caution },
       { label: '필요한 것', text: ELEMENT_PLAIN[chart.yongsin.yongsin].need },
-      { label: '행운 포인트', text: `색 ${LUCKY_COLOR_PLAIN[chart.yongsin.yongsin]} · 방향 ${lucky.direction} · 숫자 ${lucky.numbers.join('·')}` },
+      { label: '행운 포인트', text: luckyPoint(chart.yongsin.yongsin) },
     ],
     idealMatch: idealMatchOf(chart),
     sections: [overview!, ...defineSections(shown)],
@@ -760,9 +757,9 @@ function dailyExtras(chart: SajuChart, ev: FortuneEvaluation, seed: string): Pic
   });
   const stemGroup = TEN_GOD_GROUP[ev.pillar.stemTenGod];
   const headline = (TEN_GOD_GROUP[ev.pillar.branchTenGod] === stemGroup ? ENERGY_HEADLINE.double : ENERGY_HEADLINE.single)(ENERGY_LABEL[stemGroup]);
-  const low = ev.grade === 'caution' || ev.grade === 'bad';
+  const low = isLowGrade(ev.grade);
   const el = ev.lucky.element;
-  const luckyGroup = TEN_GOD_GROUPS.find((g) => elementOfGroup(dayStem, g) === el)!;
+  const luckyGroup = groupOfElement(chart, el);
   const lunch = pick(MEALS[el].lunch, `${seed}|lunch`);
   const dinner = pick(MEALS[el].dinner, `${seed}|dinner`);
   const helper = pick(HELPERS[luckyGroup], `${seed}|helper`);
@@ -810,7 +807,7 @@ interface DailyAlignment {
  * 4. 조심할 일은 좋다고 하지 않은 분야 중 최저점, 좋다고 한 분야는 그보다 높게 맞춘다.
  */
 function alignDaily(ev: FortuneEvaluation, shown: FortuneHighlight[]): DailyAlignment {
-  const lowDay = ev.grade === 'caution' || ev.grade === 'bad';
+  const lowDay = isLowGrade(ev.grade);
   const lead = DAILY_LEAD_DOMAINS[ev.pillar.stemTenGod];
   // 첫 문단: 낮은 날은 lineLow, 천간이 기신이면 '큰일은 한 번 더 살피고' — 그 기운의 분야를 조심 쪽으로 말한다
   const leadWarn = lowDay || ev.fit.stem === 'gisin';
@@ -839,7 +836,7 @@ function alignDaily(ev: FortuneEvaluation, shown: FortuneHighlight[]): DailyAlig
 
 /** 등급별 한 줄·본문 후보 가운데 맞춘 분야 점수·잘 풀리는 일·조심할 일과 어긋나는 문장을 뺀다(예: 돈이 잘 풀리는 일인 날의 '돈을 쓰기 전에 한 번 더 생각해 보세요') */
 function alignedPool(pool: readonly string[], grade: FortuneGrade, a: DailyAlignment, watchSaid: boolean): readonly string[] {
-  const tone = grade === 'great' || grade === 'good' ? 1 : grade === 'caution' || grade === 'bad' ? -1 : 0;
+  const tone = grade === 'great' || grade === 'good' ? 1 : isLowGrade(grade) ? -1 : 0;
   if (!tone) return pool;
   const clash = (text: string) =>
     DAILY_CATS.some((k) => {
@@ -861,7 +858,7 @@ export function buildDailyFortune(chart: SajuChart, date: { year: number; month:
   const advice = pick(tg.dailyAdvice, `${seed}|advice`);
   // 운이 낮은 날에는 그 기운의 조심할 모습을 말한다('기회가 많아져요'라고 해 놓고 '조심할 날'이 되지 않게)
   const tgPlain = TEN_GOD_PLAIN[raw.pillar.stemTenGod];
-  const lead = luckLead(raw, { when: '오늘은', unit: '날', source: '오늘 일진', general: raw.grade === 'caution' || raw.grade === 'bad' ? tgPlain.lineLow : tgPlain.line, name });
+  const lead = luckLead(raw, { when: '오늘은', unit: '날', source: '오늘 일진', general: isLowGrade(raw.grade) ? tgPlain.lineLow : tgPlain.line, name });
   const shown = restHighlightKeys(raw, lead.folded, 2);
   // 본문이 말한 분야와 분야 점수·잘 풀리는 일·조심할 일을 맞춘다(총운·등급은 그대로)
   const a = alignDaily(raw, shown);
@@ -880,7 +877,7 @@ export function buildDailyFortune(chart: SajuChart, date: { year: number; month:
   })();
   // 가장 낮은 분야도 높음 구간이면 그 분야의 주의 문장을 쓰지 않는다 — 본문에 조심하라는 말이 없으면 '크게 조심할 일은 없어요'
   const watchSaid = !!a.watch && a.scores[a.watch] < 70;
-  const watchText = watchSaid ? CATEGORY_PLAIN[a.watch!].watch : !a.anyWarning && ev.grade !== 'caution' && ev.grade !== 'bad' ? '크게 조심할 일은 없어요' : DAILY_WATCH_NONE;
+  const watchText = watchSaid ? CATEGORY_PLAIN[a.watch!].watch : !a.anyWarning && !isLowGrade(ev.grade) ? '크게 조심할 일은 없어요' : DAILY_WATCH_NONE;
   const el = ev.lucky.element;
   return {
     date: dateStr,
@@ -957,7 +954,7 @@ export function buildYearlyFortune(chart: SajuChart, year: number, unlocked: boo
   const PRODUCT = `report_newyear_${year}`;
   const seed = `${year}-${chart.birthUtc}`;
   // 운이 낮은 해에는 그 기운의 조심할 모습을 말한다(좋은 말 뒤에 '잘 맞지 않는다'가 붙어 앞뒤가 엇갈리지 않게)
-  const lead = luckLead(ev, { when: `${year}년은`, unit: '해', source: `${year}년 ${ev.pillar.ganzhi.hangul}년`, general: ev.grade === 'caution' || ev.grade === 'bad' ? plain.lineLow : tg.inLuck.general, name });
+  const lead = luckLead(ev, { when: `${year}년은`, unit: '해', source: `${year}년 ${ev.pillar.ganzhi.hangul}년`, general: isLowGrade(ev.grade) ? plain.lineLow : tg.inLuck.general, name });
   const total: ReadingSection = {
     key: 'total',
     title: `${year}년 총운`,
@@ -1210,16 +1207,6 @@ function dedupeSentences(sections: ReadingSection[]): ReadingSection[] {
       )
       .filter(Boolean),
   }));
-}
-
-/** '병오' 처럼 그해 간지의 한글 */
-export const yearPillarHangul = (year: number) => {
-  const { stem, branch } = yearPillarOf(year);
-  return luckPillar(stem, branch, 0).ganzhi.hangul;
-};
-
-export function gradeLabel(g: FortuneGrade) {
-  return GRADE_LABEL[g];
 }
 
 /** 세운 목록(대운 화면 보조) — 쉬운 이름(yearName·theme·gradeLabel)을 함께 준다. tenGod·grade 는 전문가 보기용 */

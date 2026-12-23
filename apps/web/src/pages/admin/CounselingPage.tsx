@@ -3,15 +3,14 @@
  * 서버 GET /admin/counseling 이 관리자인지 다시 확인하고 개수만 돌려준다(대화 내용·이메일·이름 없음).
  * 말투와 정의는 페르소나 화면(/admin/personas)에서 본다.
  */
-import { ADMIN_STATS_DAYS, COUNSELOR_PERSONAS, type AdminCounselingDto, type AdminCounselingKindsDto, type AdminStatsDays, type ChatSource } from '@saju/shared';
+import { COUNSELOR_PERSONAS, type AdminCounselingDto, type AdminCounselingKindsDto, type AdminStatsDays, type ChatSource } from '@saju/shared';
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, Card, ErrorState, Segmented, Spinner } from '@/components/ui';
+import { Card, ErrorState, Spinner } from '@/components/ui';
 import { qk } from '@/hooks/queries';
 import { api } from '@/lib/api';
-import { AdminTitle, Stat, Table, num } from './ui';
+import { AdminTitle, AsOfRefresh, DaysPicker, Stat, Table, num, pct } from './ui';
 
 /** 들어온 경로 이름 — 서버의 CHAT_SOURCES 와 none(경로 모름) */
 const SOURCE_LABEL: Record<ChatSource | 'none', string> = {
@@ -21,8 +20,6 @@ const SOURCE_LABEL: Record<ChatSource | 'none', string> = {
   none: '경로 모름(주소로 바로 들어옴·기록 전)',
 };
 
-const hhmm = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '-');
 /** 종류를 아는 답 수 */
 const known = (k: AdminCounselingKindsDto) => k.ai + k.rule + k.filtered + k.crisis;
 
@@ -99,20 +96,13 @@ export function AdminCounselingPage() {
     <>
       <AdminTitle
         right={
-          <div className="flex items-center gap-2 text-xs text-ink-3">
-            {q.data && <Badge>{hhmm(q.data.generatedAt)} 기준</Badge>}
-            <Button size="sm" variant="ghost" onClick={() => void q.refetch()} loading={q.isFetching} aria-label="새로 고침">
-              <RefreshCw className="size-4" />
-            </Button>
-          </div>
+          <AsOfRefresh generatedAt={q.data?.generatedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />
         }
       >
         상담
       </AdminTitle>
       <p className="-mt-3 mb-4 text-sm text-ink-3">상담사 넷(진·재·몽·도)의 이용 현황이에요. 대화 내용은 보이지 않고 개수만 세요.</p>
-      <div className="mb-4 w-56">
-        <Segmented name="admin-counseling-days" value={String(days) as `${AdminStatsDays}`} onChange={(v) => setDays(Number(v) as AdminStatsDays)} options={ADMIN_STATS_DAYS.map((n) => ({ value: String(n) as `${AdminStatsDays}`, label: `${n}일` }))} />
-      </div>
+      <DaysPicker name="admin-counseling-days" days={days} onChange={setDays} />
       {q.isLoading && <Spinner />}
       {q.isError && <ErrorState title="상담 집계를 불러오지 못했어요" body={q.error.message} onRetry={() => void q.refetch()} />}
       {q.data && <Counseling data={q.data} />}

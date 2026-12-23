@@ -13,13 +13,13 @@
  * 분량 목표(공백 제외): 사주분석서 약 1만 7천 자 · 신년운세 약 7천 자 · 궁합 약 5천 자.
  */
 import {
+  ELEMENTS,
   ELEMENT_INFO,
   GRADE_LABEL,
   STEMS,
   TEN_GOD_GROUP,
   evaluateFortune,
   generatedBy,
-  hashSeed,
   mainHiddenStem,
   wolun,
   yearPillarOf,
@@ -46,7 +46,7 @@ import {
   type ElementLevel,
 } from './content/index.js';
 import { LUCK_CONTENT } from './content/luck.js';
-import { ELEMENT_PLAIN, SHINSAL_ORDER, STEM_PLAIN, displayName, nameSubject, personalize } from './content/plain.js';
+import { ELEMENT_PLAIN, STEM_PLAIN, displayName, nameSubject, personalize } from './content/plain.js';
 import {
   CHILD_HINT,
   DAEUN_TIP,
@@ -74,33 +74,29 @@ import {
   groupCount,
   josa,
   luckOpening,
+  luckyKeywords,
+  luckyPoint,
+  particle,
   pick,
   plainHighlights,
   targetFortuneYear,
   yearBriefSection,
 } from './reading.js';
 import { LUCKY_COLOR_PLAIN } from './content/plainFortune.js';
-import { kstYear as sharedKstYear } from '@saju/shared/fortune-year';
-import { daeunEval, dominantGroup, groupShare, heesinCaveat, isLowGrade, natalShinsal, strengthCaveat, tgLabel, topTenGods, yearHeadline } from './verdicts.js';
+import { kstYear } from '@saju/shared/fortune-year';
+// 본문용 오행 이름('목')은 topicReportKit 의 EL_NAME — 이 파일의 EL_NAME(reading.ts, '목(木)')과 겹치지 않게 EL_HANGUL 로 받는다
+import { EL_NAME as EL_HANGUL, GROUPS, groupOfElement, stemName } from './topicReportKit.js';
+import { daeunEval, daeunLuck, dominantGroup, groupShare, heesinCaveat, isLowGrade, natalShinsal, strengthCaveat, tgLabel, topTenGods, yearHeadline } from './verdicts.js';
 
-export const ELEMENTS: Element[] = ['wood', 'fire', 'earth', 'metal', 'water'];
-export const GROUPS: TenGodGroup[] = ['비겁', '식상', '재성', '관성', '인성'];
 const POSITIONS = ['year', 'month', 'day', 'hour'] as const;
 
-// 문장 조립 도우미 — 주제별 리포트(loveReport.ts · careerWealthReport.ts)도 함께 쓴다
-/** 조사만 — '정관' → '과', '편재' → '와' */
-export const particle = (word: string, withBatchim: string, without: string) => josa(word, withBatchim, without).slice(word.length);
-/** 오행 이름('목(木)')은 앞 글자로 조사를 고른다 */
-export const elp = (el: Element, withBatchim: string, without: string) => particle(EL_NAME[el].slice(0, 1), withBatchim, without);
-export const ieyo = (word: string) => particle(word, '이에요', '예요');
+// 문장 조립 도우미 — 조사만 붙이는 particle 은 reading.ts 의 것을 쓴다('정관' → '과', '편재' → '와')
+const ieyo = (word: string) => particle(word, '이에요', '예요');
 /** 목록 + 마지막 낱말에 맞춘 조사 */
-export const list = (items: string[], withBatchim: string, without: string) => items.join(', ') + particle(items[items.length - 1] ?? '', withBatchim, without);
-/** KST 기준 연도 — 웹과 같은 정의(packages/shared/src/fortuneYear.ts) */
-export const kstYear = (now: Date) => sharedKstYear(now);
-export const pct = (n: number) => Math.round(n);
+const list = (items: string[], withBatchim: string, without: string) => items.join(', ') + particle(items[items.length - 1] ?? '', withBatchim, without);
+const pct = (n: number) => Math.round(n);
 
 /** 오행의 정식 이름 — '목' */
-const EL_HANGUL: Record<Element, string> = { wood: '목', fire: '화', earth: '토', metal: '금', water: '수' };
 const el = (e: Element) => EL_HANGUL[e];
 /** '목 기운' */
 const elWord = (e: Element) => `${el(e)} 기운`;
@@ -198,10 +194,10 @@ const monthDay = (iso: string) => {
 /** 여덟(여섯) 글자 개수 — '목 3개, 화 0개, …' */
 const countList = (chart: SajuChart) => ELEMENTS.map((e) => `${el(e)} ${chart.elements.count[e]}개`).join(', ');
 const letterCount = (chart: SajuChart) => (chart.pillars.hour ? '여덟' : '여섯');
-/** 일간 이름 — '갑목' */
-const stemName = (chart: SajuChart) => `${chart.dayMaster.hangul}${el(chart.dayMaster.element)}`;
-/** 용신이 일간에게 어떤 무리(십성)인지 */
-const groupOf = (chart: SajuChart, e: Element) => GROUPS[(ELEMENTS.indexOf(e) - ELEMENTS.indexOf(chart.dayMaster.element) + 5) % 5]!;
+/** 월운 순서(寅월 = 0) → 달 이름. 寅월 ≈ 양력 2월 … 丑월 = 다음 해 1월 */
+const monthLabel = (year: number, i: number) => (i === 11 ? `${year + 1}년 1월` : `${i + 2}월`);
+/** 등급이 '좋음' 이상인가 */
+const isGoodGrade = (grade: string) => grade === 'great' || grade === 'good';
 
 // ---------------------------------------------------------------------------
 // 사주분석서 — 타고난 모습
@@ -299,6 +295,7 @@ function strengthSection(chart: SajuChart, name: string | null): ReadingSection 
   ] as const;
   const have = all.filter(([ok]) => ok).map(([, n]) => n);
   const lack = all.filter(([ok]) => !ok).map(([, n]) => n);
+  const caveat = strengthCaveat(chart);
   const subject = name ? `${name}님의 사주는 ` : '';
   const status =
     have.length === 3
@@ -317,7 +314,7 @@ function strengthSection(chart: SajuChart, name: string | null): ReadingSection 
       `강약은 정도의 문제라 보편적인 점수 기준은 없습니다. 달달사주는 일간을 돕는 기운의 비중을 0~100점으로 환산해 단계를 나누는데(서비스 자체 지표), 이 기준으로 ${pct(s.score)}점이라 '${s.level}'에 해당해요. 50점 부근이 균형(중화)에 가까운 상태입니다.`,
       st.description,
       st.advice,
-      ...(strengthCaveat(chart) ? [strengthCaveat(chart)!] : []),
+      ...(caveat ? [caveat] : []),
     ],
     basis: `일간의 힘 ${s.level} · 득령 ${s.deukryeong ? 'O' : 'X'} · 득지 ${s.deukji ? 'O' : 'X'} · 득세 ${s.deukse ? 'O' : 'X'} · 비겁·인성 가중 비중 ${pct(s.score)}점(극신약 25 미만 · 신약 42 미만 · 중화 58 이하 · 신강 75 이하 · 극신강 그 이상)`,
   };
@@ -328,7 +325,7 @@ function yongsinReason(chart: SajuChart, name: string | null): string {
   const y = chart.yongsin;
   const subj = nameSubject(name, '은');
   if (y.method === '중화') return `${subj}일간의 강약이 균형에 가까워, 달달사주 기준에 따라 비율이 가장 낮은 ${elWord(y.yongsin)}을 용신으로 정했어요.`;
-  const g = groupOf(chart, y.yongsin);
+  const g = groupOfElement(chart, y.yongsin);
   const WHY: Partial<Record<TenGodGroup, string>> =
     chart.strength.score > 58
       ? { 재성: '일간이 강하고 인성이 많아, 인성을 제어하는 재성', 관성: '일간이 강하고 비겁이 많아, 비겁을 다스리는 관성', 식상: '일간이 강해, 넘치는 기운을 밖으로 풀어 주는 식상' }
@@ -344,6 +341,7 @@ function yongsinReason(chart: SajuChart, name: string | null): string {
 function yongsinDetailSection(base: ReadingSection, chart: SajuChart, name: string | null, once: Once): ReadingSection {
   const y = chart.yongsin;
   const need = ELEMENT_PLAIN[y.yongsin];
+  const caveat = heesinCaveat(chart);
   once.first('term:희신');
   once.first('term:기신');
   return {
@@ -351,7 +349,7 @@ function yongsinDetailSection(base: ReadingSection, chart: SajuChart, name: stri
     paragraphs: [
       `${once.term('용신')}은 일간의 강약을 조절하는 억부, 계절의 춥고 더움을 조절하는 조후, 사주의 구조를 보는 격국 등 여러 방법으로 정하며, 학파와 해석자에 따라 결과가 달라질 수 있습니다. 달달사주는 억부법을 중심으로 한 간이 계산으로 조후와 격국은 반영하지 않으며, 강약이 균형에 가까우면 가장 약한 오행을 용신으로 정해요. ${yongsinReason(chart, name)}`,
       `생활 속에서는 ${q(need.need, '이', '가')} 이 기운과 연결됩니다. ${need.needMore}`,
-      `${elWord(y.heesin)}은 용신을 생하여 돕는 희신, ${elWord(y.gisin)}은 용신을 극하는 기신에 해당합니다.${heesinCaveat(chart) ? ` ${heesinCaveat(chart)}` : ''} 운에서 용신이나 희신이 들어오는 해와 달은 비교적 순조롭게 흐르는 시기로 봅니다. 기신이 강하게 들어오는 시기라고 해서 반드시 나쁜 결과를 뜻하지는 않지만, 일정과 체력에 여유를 두는 것이 좋습니다.`,
+      `${elWord(y.heesin)}은 용신을 생하여 돕는 희신, ${elWord(y.gisin)}은 용신을 극하는 기신에 해당합니다.${caveat ? ` ${caveat}` : ''} 운에서 용신이나 희신이 들어오는 해와 달은 비교적 순조롭게 흐르는 시기로 봅니다. 기신이 강하게 들어오는 시기라고 해서 반드시 나쁜 결과를 뜻하지는 않지만, 일정과 체력에 여유를 두는 것이 좋습니다.`,
       // '일상에서는 이런 것부터 해 보세요.'(목록 머리말)는 맨 뒤에 둔다
       base.paragraphs.at(-1)!,
     ],
@@ -396,7 +394,7 @@ function tenGodDetailSection(chart: SajuChart): ReadingSection {
     title: '십성으로 본 성향',
     summary: tops.length > 1 ? `${dots(tops, '이', '가')} 가장 많은 사주예요` : `${top}(${tp.gloss})${particle(top, '이', '가')} 가장 두드러져요`,
     paragraphs,
-    basis: `십성(지지는 본기 기준) ${present.map(([tg, n]) => `${tg} ${n}`).join(' · ')} · ${GROUPS.map((k) => `${k} ${g[k]}`).join(' · ')} · 세력(자리별 가중치, 달달사주 기준) ${GROUPS.map((k) => `${k} ${groupShare(chart)[k]}%`).join(' · ')}`,
+    basis: `십성(지지는 본기 기준) ${present.map(([tg, n]) => `${tg} ${n}`).join(' · ')} · ${GROUPS.map((k) => `${k} ${g[k]}`).join(' · ')} · 세력(자리별 가중치, 달달사주 기준) ${GROUPS.map((k) => `${k} ${shares[k]}%`).join(' · ')}`,
   };
 }
 
@@ -545,8 +543,7 @@ function daeunSections(chart: SajuChart, now: Date, once: Once, name: string | n
     const child = p.endAge < 20;
     // 등급이 '조심'·'쉬어 갈 때'면 같은 십성이라도 주의 쪽 문구를 쓴다(제목의 등급과 본문이 엇갈리지 않게)
     const low = isLowGrade(ev.grade);
-    const pick = (tg: TenGod) => (low ? LUCK_CONTENT.daeun[tg].low : LUCK_CONTENT.daeun[tg]);
-    const c = pick(st);
+    const c = daeunLuck(st, ev.grade);
     const fitTag = (f: ElementFit) => (f === 'neutral' ? '' : ` · ${FIT_TERM[f]}`);
     const keywords = st === bt ? [`천간·지지 ${st}${fitTag(ev.fit.stem)}`] : [`천간 ${st}${fitTag(ev.fit.stem)}`, `지지 ${bt}${fitTag(ev.fit.branch)}`];
     if (past) {
@@ -565,7 +562,7 @@ function daeunSections(chart: SajuChart, now: Date, once: Once, name: string | n
       // 지지 십성의 대운 풀이 — 같은 문장이 두 번 나오지 않게
       if (!child && bt !== st && once.first(`daeun:${bt}:${low}`)) {
         generalAt.set(bt, range(p));
-        paragraphs.push(`지지의 ${bt}${ro(bt)} 보면, ${pick(bt).general}`);
+        paragraphs.push(`지지의 ${bt}${ro(bt)} 보면, ${daeunLuck(bt, ev.grade).general}`);
       }
       const fs = once.fit(ev.fit.stem, 'stem');
       const fb = once.fit(ev.fit.branch, 'branch');
@@ -600,7 +597,7 @@ function daeunSections(chart: SajuChart, now: Date, once: Once, name: string | n
 
 /** 등급이 '좋음' 이상인 달(달력 순). 없으면 점수가 가장 높은 두 달 */
 function goodMonths(evals: { grade: string; scores: { total: number } }[]): number[] {
-  const good = evals.map((e, i) => ({ e, i })).filter(({ e }) => e.grade === 'great' || e.grade === 'good');
+  const good = evals.map((e, i) => ({ e, i })).filter(({ e }) => isGoodGrade(e.grade));
   const pickFrom = good.length ? good : evals.map((e, i) => ({ e, i })).sort((a, b) => b.e.scores.total - a.e.scores.total).slice(0, 2);
   return pickFrom.map(({ i }) => i).sort((a, b) => a - b);
 }
@@ -610,21 +607,22 @@ export function monthSections(chart: SajuChart, year: number, once: Once = repor
   const seen = new Map<string, number>();
   const months = wolun(chart.dayMaster.index, year);
   const evals = months.map((m) => evaluateFortune(chart, m, `${seed}-m${m.order}`));
-  // 寅월 ≈ 양력 2월 … 丑월 = 다음 해 1월
-  const label = (i: number) => (i === 11 ? `${year + 1}년 1월` : `${i + 2}월`);
+  const label = (i: number) => monthLabel(year, i);
   const ranked = evals.map((ev, i) => ({ i, s: ev.scores.total })).sort((a, b) => b.s - a.s);
   // '흐름이 좋은 달'은 달마다 붙인 등급과 맞게 — '좋음' 이상인 달만(없으면 상대적으로 나은 두 달)
   const best = goodMonths(evals);
+  /** 고른 달이 실제로 '좋음' 이상인가 — 아니면 '상대적으로 나은 달'이라고 말한다 */
+  const anyGood = best.some((i) => isGoodGrade(evals[i]!.grade));
   const careful = ranked.slice(-2).map((r) => r.i).sort((a, b) => a - b);
   const intro: ReadingSection = {
     key: 'months',
     title: `${year}년 열두 달의 흐름`,
-    summary: `${best.some((i) => evals[i]!.grade === 'great' || evals[i]!.grade === 'good') ? '흐름이 좋은 달은' : '상대적으로 흐름이 나은 달은'} ${best.map(label).join('·')}이에요`,
-    keywords: [...best.map((i) => `${label(i)} ${evals[i]!.scores.total}점`)],
+    summary: `${anyGood ? '흐름이 좋은 달은' : '상대적으로 흐름이 나은 달은'} ${best.map(label).join('·')}이에요`,
+    keywords: best.map((i) => `${label(i)} ${evals[i]!.scores.total}점`),
     paragraphs: [
       `${once.term('월운')}은 달력의 1일이 아니라 절기가 바뀌는 절입일을 기준으로 나눕니다. 그래서 2월은 ${monthDay(months[0]!.startsAt)} 무렵(${months[0]!.termName}), 3월은 ${monthDay(months[1]!.startsAt)} 무렵(${months[1]!.termName})부터 시작해요. 점수는 그달의 간지가 사주와 맺는 관계(용신에 해당하는지, 원국과 합·충을 이루는지, 12운성 등)를 반영한 달달사주 자체 지표로, 100점 만점입니다.`,
       months.map((_, i) => `${label(i)} ${evals[i]!.scores.total}점`).join(' · '),
-      `새로운 일을 시작하거나 중요한 약속을 잡기에는 ${best.map(label).join(', ')}이 ${best.some((i) => evals[i]!.grade === 'great' || evals[i]!.grade === 'good') ? '' : '상대적으로 '}유리하고, ${careful.map(label).join(', ')}에는 일정과 컨디션에 여유를 두는 것이 좋아요.`,
+      `새로운 일을 시작하거나 중요한 약속을 잡기에는 ${best.map(label).join(', ')}이 ${anyGood ? '' : '상대적으로 '}유리하고, ${careful.map(label).join(', ')}에는 일정과 컨디션에 여유를 두는 것이 좋아요.`,
     ],
     basis: `월운(절기 기준) ${months.map((m, i) => `${label(i)} ${m.ganzhi.hangul}(${m.ganzhi.hanja})`).join(' · ')}`,
   };
@@ -699,7 +697,7 @@ export function buildSajuAnalysis(chart: SajuChart, now = new Date(), profileNam
     key: 'closing',
     title: '나에게 맞는 생활 방식',
     summary: '일간의 강약에 맞춘 생활 방법을 정리했어요',
-    keywords: [`행운의 색 ${LUCKY_COLOR_PLAIN[y.yongsin]}`, `행운의 방향 ${info.direction}`, `행운의 숫자 ${info.numbers.join('·')}`],
+    keywords: luckyKeywords(y.yongsin),
     paragraphs: [
       `${nameSubject(name, '은')}${REPORT_MISC.closingByStrength[chart.strength.level]}`,
       `생활에서 기억해 두면 좋은 점이 있어요. ${dm.advice}`,
@@ -772,14 +770,13 @@ export function buildYearlyReport(chart: SajuChart, year: number, profileName: s
   const y = chart.yongsin;
   const months = wolun(chart.dayMaster.index, year);
   const mev = months.map((m) => evaluateFortune(chart, m, `${seed}-m${m.order}`));
-  const mLabel = (i: number) => (i === 11 ? `${year + 1}년 1월` : `${i + 2}월`);
+  const mLabel = (i: number) => monthLabel(year, i);
   const rankBy = (k: 'total' | 'wealth' | 'love' | 'career' | 'health') => mev.map((e, i) => ({ i, s: e.scores[k] })).sort((a, b) => b.s - a.s);
   const best = goodMonths(mev);
   const low = rankBy('total').slice(-2).map((r) => r.i).sort((a, b) => a - b);
-  const info = ELEMENT_INFO[y.yongsin];
   const AREA_NAME = { wealth: '재물', love: '애정', career: '일', health: '건강' } as const;
   /** 대운 문구 — 사주분석서와 같은 평가(verdicts.ts)로 등급이 낮으면 주의 쪽 문구 */
-  const daeunText = (d: DaeunPeriod) => (isLowGrade(daeunEval(chart, d).grade) ? LUCK_CONTENT.daeun[d.stemTenGod].low : LUCK_CONTENT.daeun[d.stemTenGod]);
+  const daeunText = (d: DaeunPeriod) => daeunLuck(d.stemTenGod, daeunEval(chart, d).grade);
 
   // 총운 — 세운의 천간·지지 십성, 용신·희신·기신의 뜻(처음 한 번), 운의 오행이 무엇에 해당하는지
   // '천간 정은 상관(…)에, 지지 미는 정재(…)에 해당하는 해예요' — 세운의 글자가 일간에게 어떤 십성인지
@@ -822,7 +819,7 @@ export function buildYearlyReport(chart: SajuChart, year: number, profileName: s
         { label: '흐름이 좋은 달', text: best.map(mLabel).join(', ') },
         { label: '속도를 조절할 달', text: low.map(mLabel).join(', ') },
         { label: '나에게 필요한 것', text: ELEMENT_PLAIN[y.yongsin].need },
-        { label: '행운 포인트', text: `색 ${LUCKY_COLOR_PLAIN[y.yongsin]} · 방향 ${info.direction} · 숫자 ${info.numbers.join('·')}` },
+        { label: '행운 포인트', text: luckyPoint(y.yongsin) },
       ],
       paragraphs: [
         `${year}년은 ${gz}년으로, ${opening}`,
@@ -871,6 +868,8 @@ function factorKey(key: string): CompatFactorKey {
 }
 
 const CATEGORY_LABEL = { personality: '성격 궁합', romance: '연애·끌림', stability: '생활·안정', complement: '오행 보완' } as const;
+type CompatCategoryKey = keyof typeof CATEGORY_LABEL;
+const CATEGORY_KEYS = Object.keys(CATEGORY_LABEL) as CompatCategoryKey[];
 
 export function buildCompatibilityReport(a: SajuChart, b: SajuChart, r: CompatibilityResult, names: { a: string; b: string }, now = new Date()): ReadingSection[] {
   const A = personLabel(names.a);
@@ -900,11 +899,8 @@ export function buildCompatibilityReport(a: SajuChart, b: SajuChart, r: Compatib
   const posRest = pos.filter((f) => !shown(f));
   const negRest = [...neg, ...neutral].filter((f) => !shown(f));
   /** 가장 큰 십성 무리 — 다른 보고서와 같은 기준(자리별 가중 세력, verdicts.ts) */
-  const topGroups = (c: SajuChart) => [dominantGroup(c)];
-  const gas = topGroups(a);
-  const gbs = topGroups(b);
-  const ga = gas[0]!;
-  const gb = gbs[0]!;
+  const ga = dominantGroup(a);
+  const gb = dominantGroup(b);
   const daeunNow = (c: SajuChart) => c.daeun.periods.find((p) => thisYear >= p.startYear && thisYear <= p.endYear);
   const da = daeunNow(a);
   const db = daeunNow(b);
@@ -914,7 +910,7 @@ export function buildCompatibilityReport(a: SajuChart, b: SajuChart, r: Compatib
   const target = targetFortuneYear(now);
   const monthScores = (c: SajuChart) => {
     const seed = `${target}-${c.birthUtc}`;
-    return wolun(c.dayMaster.index, target).map((m, i) => ({ label: i === 11 ? `${target + 1}년 1월` : `${i + 2}월`, score: evaluateFortune(c, m, `${seed}-m${m.order}`).scores.total }));
+    return wolun(c.dayMaster.index, target).map((m, i) => ({ label: monthLabel(target, i), score: evaluateFortune(c, m, `${seed}-m${m.order}`).scores.total }));
   };
   const monthsA = monthScores(a);
   const monthsB = monthScores(b);
@@ -1020,16 +1016,16 @@ export function buildCompatibilityReport(a: SajuChart, b: SajuChart, r: Compatib
   const weakOf = (dm: typeof dmA) => dm.weaknesses[0]!.split(' — ')[0]!.trim().replace(/[.]$/, '');
   const yongA = a.yongsin.yongsin;
   const yongB = b.yongsin.yongsin;
-  const lowCat = (Object.keys(CATEGORY_LABEL) as (keyof typeof CATEGORY_LABEL)[]).reduce((m, k) => (r.categories[k] < r.categories[m] ? k : m), 'personality' as keyof typeof CATEGORY_LABEL);
+  const lowCat = CATEGORY_KEYS.reduce<CompatCategoryKey>((m, k) => (r.categories[k] < r.categories[m] ? k : m), 'personality');
   const basisFactors = r.factors.map(factorTerm).join(' · ');
   const stemA = stemName(a);
   const stemB = stemName(b);
-  const groupLine = (gs: TenGodGroup[]) => gs.map((g) => `${g}(${GROUP_PLAIN[g].def})`).join('과 ');
+  const groupLine = (g: TenGodGroup) => `${g}(${GROUP_PLAIN[g].def})`;
   /** 대운 한 줄 — 대운의 뜻은 처음 한 번만 */
   const daeunLine = (label: string, d: DaeunPeriod, same: boolean) =>
     same
       ? `${who(label, '도')} 지금 ${range(d)}(${d.startYear}~${d.endYear}년) ${d.ganzhi.hangul} ${terms.term('대운')}으로, 대운의 천간이 같은 ${d.stemTenGod}${ieyo(d.stemTenGod)}. 두 사람이 비슷한 성격의 시기를 함께 지나는 셈이에요.`
-      : `${who(label, '은/는')} 지금 ${range(d)}(${d.startYear}~${d.endYear}년) ${d.ganzhi.hangul} ${terms.term('대운')}을 지나고 있으며, 대운의 천간은 ${terms.tg(d.stemTenGod)}${ieyo(d.stemTenGod)}. ${(isLowGrade(daeunEval(label === A ? a : b, d).grade) ? LUCK_CONTENT.daeun[d.stemTenGod].low : LUCK_CONTENT.daeun[d.stemTenGod]).love}`;
+      : `${who(label, '은/는')} 지금 ${range(d)}(${d.startYear}~${d.endYear}년) ${d.ganzhi.hangul} ${terms.term('대운')}을 지나고 있으며, 대운의 천간은 ${terms.tg(d.stemTenGod)}${ieyo(d.stemTenGod)}. ${daeunLuck(d.stemTenGod, daeunEval(label === A ? a : b, d).grade).love}`;
 
   return [
     {
@@ -1048,7 +1044,7 @@ export function buildCompatibilityReport(a: SajuChart, b: SajuChart, r: Compatib
         `${who(A, '과/와')} ${who(B, '의')} 궁합 점수는 100점 만점에 ${r.score}점, ${q(COMPAT_GRADE_LABEL[r.grade], '이에요', '예요')}. 일간(태어난 날의 천간)의 관계, 일지(태어난 날의 지지로, 배우자 자리)의 합·충, 띠, 오행의 보완 관계 등을 종합해 계산한 달달사주 자체 지표입니다.`,
         `잘 맞는 요인 ${pos.length}가지, 조율이 필요한 요인 ${neg.length}가지가 보여요. 점수보다 각 요인의 내용을 함께 읽어 보는 것이 관계를 이해하는 데 더 도움이 됩니다.`,
       ],
-      basis: `${A} 일간 ${dmA.name}·일지 ${a.pillars.day.branch.hanja} · ${B} 일간 ${dmB.name}·일지 ${b.pillars.day.branch.hanja} · 영역 점수 ${(Object.keys(CATEGORY_LABEL) as (keyof typeof CATEGORY_LABEL)[]).map((k) => `${CATEGORY_LABEL[k]} ${r.categories[k]}`).join(' · ')}`,
+      basis: `${A} 일간 ${dmA.name}·일지 ${a.pillars.day.branch.hanja} · ${B} 일간 ${dmB.name}·일지 ${b.pillars.day.branch.hanja} · 영역 점수 ${CATEGORY_KEYS.map((k) => `${CATEGORY_LABEL[k]} ${r.categories[k]}`).join(' · ')}`,
     },
     {
       key: 'persons',
@@ -1128,8 +1124,8 @@ export function buildCompatibilityReport(a: SajuChart, b: SajuChart, r: Compatib
     {
       key: 'categories',
       title: '영역별 궁합',
-      summary: (Object.keys(CATEGORY_LABEL) as (keyof typeof CATEGORY_LABEL)[]).map((k) => `${CATEGORY_LABEL[k]} ${r.categories[k]}`).join(' · '),
-      paragraphs: (Object.keys(CATEGORY_LABEL) as (keyof typeof CATEGORY_LABEL)[]).map((k) => `${CATEGORY_LABEL[k]} ${r.categories[k]}점: ${REPORT_MISC.compatCategory[k][band(r.categories[k])]}`),
+      summary: CATEGORY_KEYS.map((k) => `${CATEGORY_LABEL[k]} ${r.categories[k]}`).join(' · '),
+      paragraphs: CATEGORY_KEYS.map((k) => `${CATEGORY_LABEL[k]} ${r.categories[k]}점: ${REPORT_MISC.compatCategory[k][band(r.categories[k])]}`),
       basis: basisFactors,
     },
     {
@@ -1137,15 +1133,15 @@ export function buildCompatibilityReport(a: SajuChart, b: SajuChart, r: Compatib
       title: '대화와 표현 방식',
       summary: ga === gb ? `두 사람 모두 ${ga}${particle(ga, '이', '가')} 가장 큰 무리라 표현 방식이 닮았어요` : '서로 다른 방식으로 마음을 전해요',
       paragraphs: [
-        `일간을 기준으로 다른 글자와의 관계를 나눈 십성으로 보면, ${who(A, '의')} 사주에서 세력(달달사주 기준)이 가장 큰 무리는 ${groupLine(gas)}${ieyo(ga)}. ${REPORT_MISC.compatCommunication[ga]}`,
+        `일간을 기준으로 다른 글자와의 관계를 나눈 십성으로 보면, ${who(A, '의')} 사주에서 세력(달달사주 기준)이 가장 큰 무리는 ${groupLine(ga)}${ieyo(ga)}. ${REPORT_MISC.compatCommunication[ga]}`,
         ga === gb
           ? `${who(B, '도')} ${ga}${particle(ga, '이', '가')} 가장 큰 무리라, 마음을 전하는 방식이 닮은 편이에요.`
-          : `${who(B, '의')} 사주에서 가장 큰 무리는 ${groupLine(gbs)}${ieyo(gb)}. ${REPORT_MISC.compatCommunication[gb]}`,
+          : `${who(B, '의')} 사주에서 가장 큰 무리는 ${groupLine(gb)}${ieyo(gb)}. ${REPORT_MISC.compatCommunication[gb]}`,
         ga === gb
           ? '같은 방식으로 마음을 표현하니 오해는 적지만, 두 사람이 같은 지점에서 지치기도 해요. 가끔은 상대가 잘 쓰지 않는 방식으로 먼저 다가가 보세요.'
           : '표현 방식이 다르면 서로에게 없는 표현을 배울 수 있어요. 상대의 방식이 마음에 들지 않을 때는 고치라고 하기보다 왜 그렇게 하는지 먼저 물어보세요.',
       ],
-      basis: `가장 큰 십성 무리(가중 세력) ${A} ${gas.join('·')} · ${B} ${gbs.join('·')}`,
+      basis: `가장 큰 십성 무리(가중 세력) ${A} ${ga} · ${B} ${gb}`,
     },
     {
       key: 'conflict',

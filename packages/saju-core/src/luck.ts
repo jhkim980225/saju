@@ -1,7 +1,7 @@
 /**
  * 운(運) — 대운(大運), 세운(歲運), 월운(月運), 일진(日辰).
  */
-import { BRANCHES, STEMS, ganzhiFromIndex, ganzhiIndex, mod } from './constants.js';
+import { STEMS, ganzhiFromIndex, ganzhiHangul, ganzhiHanja, ganzhiIndex, mod } from './constants.js';
 import type { TenGod, TwelveStage } from './basics.js';
 import { tenGodOf, tenGodOfBranch, twelveStageOf } from './basics.js';
 import { dayGanzhiIndex, monthBoundaries } from './calendar.js';
@@ -39,7 +39,7 @@ export interface DaeunInfo {
 export function luckPillar(stem: number, branch: number, dayStem: number): LuckPillar {
   const idx = ganzhiIndex(stem, branch);
   return {
-    ganzhi: { index: idx, hanja: STEMS[mod(stem, 10)]!.hanja + BRANCHES[mod(branch, 12)]!.hanja, hangul: STEMS[mod(stem, 10)]!.hangul + BRANCHES[mod(branch, 12)]!.hangul },
+    ganzhi: { index: idx, hanja: ganzhiHanja(stem, branch), hangul: ganzhiHangul(stem, branch) },
     stem: mod(stem, 10),
     branch: mod(branch, 12),
     stemTenGod: tenGodOf(dayStem, stem),

@@ -3,7 +3,7 @@
  * 그림 준비 상태는 웹 번들이 직접 계산하므로 여기에는 상품·결제창 연결과 마감이 있는 일만 있다.
  * 그로블 결제창 링크 주소는 응답에 넣지 않고 연결 여부만 준다. 문서: docs/features/payments.md 「관리자 API」
  */
-import type { ProductType } from './index.js';
+import type { ProductType } from './commerce.js';
 
 /** 상품 한 줄의 상태 — 정상(결제창 연결됨) / 결제창 없음(주문 때 501) */
 export const ADMIN_CONTENT_PRODUCT_STATUSES = ['ok', 'no_checkout'] as const;

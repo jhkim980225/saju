@@ -1,6 +1,6 @@
 import type { PillarDetail, SajuChart } from '@saju/core';
 import type { ReadingDto } from '@saju/shared';
-import { ELEMENT_META, ELEMENT_ORDER, POSITION_LABEL, dotDate } from './format';
+import { ELEMENT_META, ELEMENT_ORDER, POSITION_LABEL, dotDate, pad2 } from './format';
 
 /**
  * '사주 요약' — 결과 화면의 계산값과 항목별 한 줄 요약을 한 장으로 모은다.
@@ -53,15 +53,13 @@ const TOPIC_LABEL: [key: string | RegExp, label: string][] = [
 
 const elName = (e: keyof typeof ELEMENT_META) => `${ELEMENT_META[e].name}(${ELEMENT_META[e].hanja})`;
 const genderKo = (g: string) => (g === 'female' ? '여성' : '남성');
-const pad = (n: number) => String(n).padStart(2, '0');
-
 export function buildSajuSummary(reading: ReadingDto, name: string, now = new Date()): SajuSummary {
   const c: SajuChart = reading.chart;
   const input = c.input;
   const birth = `${input.calendar === 'lunar' ? `음력${input.isLeapMonth ? '(윤달)' : ''}` : '양력'} ${dotDate(input.year, input.month, input.day)}`;
-  const time = c.hourKnown ? `${pad(input.hour!)}:${pad(input.minute ?? 0)}` : '태어난 시간 모름';
+  const time = c.hourKnown ? `${pad2(input.hour!)}:${pad2(input.minute ?? 0)}` : '태어난 시간 모름';
   const solar = input.calendar === 'lunar' ? ` (양력 ${dotDate(c.solarDate.year, c.solarDate.month, c.solarDate.day)})` : '';
-  const corrected = c.hourKnown && c.correctedTime && c.correctionMinutes !== 0 ? ` · 계산에 쓴 시각 ${pad(c.correctedTime.hour)}:${pad(c.correctedTime.minute)}` : '';
+  const corrected = c.hourKnown && c.correctedTime && c.correctionMinutes !== 0 ? ` · 계산에 쓴 시각 ${pad2(c.correctedTime.hour)}:${pad2(c.correctedTime.minute)}` : '';
 
   const profile: SummaryRow[] = [
     { label: '생년월일시', text: `${birth}${solar} ${time}${corrected}` },

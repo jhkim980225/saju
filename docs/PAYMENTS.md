@@ -16,7 +16,7 @@
 | Apple JWS 서명 검증 (x5c → Apple Root CA - G3) | `apps/api/src/modules/commerce/providers/appleJws.ts` |
 | 스토어 서버 알림 (App Store Server Notifications V2 / Google RTDN) | `apps/api/src/modules/commerce/providers/storeNotifications.ts` |
 | 목업 (개발용) | `apps/api/src/modules/commerce/providers/mock.ts` |
-| 주문·승인·지급·환불 | `apps/api/src/modules/commerce/service.ts`, `routes.ts` |
+| 주문·승인·지급·환불 | `apps/api/src/modules/commerce/service.ts`, `routes.ts`. 지급·회수는 `core.ts`, 질문권 원장은 `credits.ts`, 권한은 `entitlements.ts`, 결제사 웹훅은 `webhooks.ts`·`webhookEvents.ts`, 앱 인앱결제는 `storeIap.ts`, 공용 규칙은 `rules.ts` |
 | 어댑터 테스트 | `apps/api/test/payments.providers.test.ts` |
 | 스토어 알림·Apple 체인 검증 테스트 | `apps/api/test/store-notifications.test.ts` (가짜 인증서 체인: `test/helpers/appleChain.ts`) |
 
@@ -592,7 +592,7 @@ curl -X POST http://localhost:4000/api/v1/admin/orders/ORD-20261012-ABCDEF123456
 - 질문권 환불은 **유상 미사용분만** 계산합니다. 무상분(`source=free`)은 환불 대상이 아닙니다.
 - 사용자의 환불 요청: 결제 내역의 '환불 요청' 버튼이 `POST /api/v1/orders/:id/refund-request` 를 부릅니다. 바로 환불하지 않고 주문 `metadata` 에 요청 시각·사유를 적은 뒤 운영 알림을 보냅니다(그로블 주문은 "그로블 판매자 화면에서 환불", 그 밖은 "관리자 환불 API"로 안내). 요청할 수 있는 경우는 이용약관 제5조 기준으로 둘입니다: 구매 7일(`REFUND_UNOPENED_DAYS`) 안이고 열어 보지 않았으며 함께 받은 유상 질문권도 쓰지 않은 주문(질문권 팩은 기간 없이 쓰지 않았으면 됨), 같은 대상·같은 상품을 먼저 결제한 주문이 있는 나중 주문. 인앱결제 주문은 400 입니다.
 - 무상 질문권 지급: `POST /api/v1/admin/users/:id/credits { amount(1~1000), memo }` (관리자 인증 같음).
-- 관리자(role=admin) 계정은 결제 없이 모든 유료 콘텐츠가 열리고(`commerce/service.ts` 의 `isPremium`), AI 상담·꿈풀이에서 질문권을 쓰지 않습니다(`isAdmin`). 운영 점검용이므로 결제 시험은 일반 계정으로 합니다.
+- 관리자(role=admin) 계정은 결제 없이 모든 유료 콘텐츠가 열리고(`commerce/entitlements.ts` 의 `isPremium`), AI 상담·꿈풀이에서 질문권을 쓰지 않습니다(`isAdmin`). 운영 점검용이므로 결제 시험은 일반 계정으로 합니다.
 - CS 환불은 관리자 API로 진행하는 것이 원칙입니다. 결제사 관리자 화면에서 직접 취소해도 웹훅으로 지급분이 회수되지만, **웹훅이 등록돼 있어야 합니다**.
 - 인앱결제는 고객이 Apple(reportaproblem.apple.com)·Google Play 에 직접 환불을 요청합니다. 스토어 서버 알림이 등록돼 있어야 회수됩니다(3.3, 3.4).
 
@@ -613,7 +613,7 @@ curl -X POST http://localhost:4000/api/v1/admin/orders/ORD-20261012-ABCDEF123456
   - Google Voided Purchases API 정기 대조: Pub/Sub 보관 기간을 넘는 장애 대비용 선택 사항(5.1).
   - 내장 Apple Root CA - G3 는 2039-04-30 만료입니다. Apple 이 루트를 바꾸면 `appleJws.ts`의 인증서와 지문을 함께 교체합니다.
   - Google 구독 검증(`purchases.subscriptionsv2`): 구독은 2차 출시입니다. 구독 알림(Apple `DID_RENEW` 등, Google `subscriptionNotification`)도 지금은 기록만 합니다.
-  - (해결됨) 웹훅 `paid` 복구 시 금액 대조: 모든 결제사의 복구 경로가 결제사가 확인한 금액·상품(결제창)을 주문과 대조하고, 다르면 지급하지 않고 결제를 취소합니다(`WEBHOOK_AMOUNT_MISMATCH`·`WEBHOOK_PRODUCT_MISMATCH`, `commerce/service.ts` 의 handleWebhook).
+  - (해결됨) 웹훅 `paid` 복구 시 금액 대조: 모든 결제사의 복구 경로가 결제사가 확인한 금액·상품(결제창)을 주문과 대조하고, 다르면 지급하지 않고 결제를 취소합니다(`WEBHOOK_AMOUNT_MISMATCH`·`WEBHOOK_PRODUCT_MISMATCH`, `commerce/webhooks.ts` 의 handleWebhook).
 
 
 ---

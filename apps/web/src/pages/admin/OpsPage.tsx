@@ -3,19 +3,17 @@
  * 서버 GET /admin/ops 가 관리자인지 다시 확인한다. 결제자 정보는 응답에 없다.
  * 화면 배치·문구는 관리자 설계 아티팩트의 운영 상태 보드(Ops)와 맞춘다 — 같은 크론에서 이어 도는 작업(하루 요약·집계 정리, 결제 확인 지연·묶음 알림 정리)은 한 줄로 묶는다
  */
-import { ADMIN_STATS_DAYS, type AdminCronJobDto, type AdminOpsDailyDto, type AdminOpsDto, type AdminStatsDays, type AdminWebhookEventDto, type CronJobName } from '@saju/shared';
+import { type AdminCronJobDto, type AdminOpsDailyDto, type AdminOpsDto, type AdminStatsDays, type AdminWebhookEventDto, type CronJobName } from '@saju/shared';
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, Card, ErrorState, Segmented, Spinner, cx } from '@/components/ui';
+import { Card, ErrorState, Spinner, cx } from '@/components/ui';
 import { qk } from '@/hooks/queries';
 import { api } from '@/lib/api';
 import { won } from '@/lib/format';
-import { AdminTitle, Stat, Table, num, when } from './ui';
+import { AdminTitle, AsOfRefresh, DaysPicker, Stat, Table, num, when } from './ui';
 
 const md = (date: string) => date.slice(5);
-const hhmm = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 const duration = (ms: number | null) => (ms === null ? '-' : ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}초`);
 const sumOf = (rows: AdminOpsDailyDto[], value: (r: AdminOpsDailyDto) => number) => rows.reduce((s, r) => s + value(r), 0);
 
@@ -202,20 +200,13 @@ export function AdminOpsPage() {
     <>
       <AdminTitle
         right={
-          <div className="flex items-center gap-2 text-xs text-ink-3">
-            {ops.data && <Badge>{hhmm(ops.data.generatedAt)} 기준</Badge>}
-            <Button size="sm" variant="ghost" onClick={() => void ops.refetch()} loading={ops.isFetching} aria-label="새로 고침">
-              <RefreshCw className="size-4" />
-            </Button>
-          </div>
+          <AsOfRefresh generatedAt={ops.data?.generatedAt} fetching={ops.isFetching} onRefresh={() => void ops.refetch()} />
         }
       >
         운영 상태
       </AdminTitle>
       <p className="-mt-3 mb-4 text-sm text-ink-3">예약 실행, 결제 웹훅, 서버 오류, AI 호출을 한곳에서 봐요. 운영 알림(텔레그램 등)으로 받던 내용을 화면에서도 확인해요.</p>
-      <div className="mb-4 w-56">
-        <Segmented name="admin-ops-days" value={String(days) as `${AdminStatsDays}`} onChange={(v) => setDays(Number(v) as AdminStatsDays)} options={ADMIN_STATS_DAYS.map((n) => ({ value: String(n) as `${AdminStatsDays}`, label: `${n}일` }))} />
-      </div>
+      <DaysPicker name="admin-ops-days" days={days} onChange={setDays} />
       {ops.isLoading && <Spinner />}
       {ops.isError && <ErrorState title="운영 상태를 불러오지 못했어요" body={ops.error.message} onRetry={() => void ops.refetch()} />}
       {ops.data && <Ops data={ops.data} />}

@@ -2,7 +2,8 @@
  * 관리자 운영 상태(GET /admin/ops)와 대시보드 '확인할 일'(GET /admin/todo) — 응답 DTO.
  * 문서: docs/features/ops.md 「운영 상태」
  */
-import type { AdminContentDeadlineDto, AdminStatsDays } from './index.js';
+import type { AdminStatsDays } from './admin.js';
+import type { AdminContentDeadlineDto } from './adminContent.js';
 
 /**
  * 기록하는 예약 작업 이름 — apps/api/src/worker.ts 의 run(name, …) 과 같은 글이어야 한다.

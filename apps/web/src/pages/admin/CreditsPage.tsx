@@ -4,7 +4,6 @@
  * 화면 배치·문구는 관리자 설계 아티팩트의 질문권 보드(Credits)와 맞춘다.
  */
 import {
-  ADMIN_STATS_DAYS,
   DAILY_TICKET_FREE_CAP,
   type AdminCreditBalanceBucket,
   type AdminCreditCategory,
@@ -14,12 +13,11 @@ import {
   type AdminStatsDays,
 } from '@saju/shared';
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
-import { Badge, Button, Card, ErrorState, Segmented, Spinner, cx } from '@/components/ui';
+import { Card, ErrorState, Spinner, cx } from '@/components/ui';
 import { qk } from '@/hooks/queries';
 import { api } from '@/lib/api';
-import { AdminTitle, Stat, Table, num } from './ui';
+import { AdminTitle, AsOfRefresh, CardHead, DaysPicker, Stat, Table, num, pct } from './ui';
 
 /** 출처별 이름·구분·원장 표시 — 서버의 출처 구분(modules/adminCredits/service.ts)과 같은 순서 */
 const CATEGORY: Record<AdminCreditCategory, { label: string; kind: string; mark: string; hideWhenEmpty?: boolean }> = {
@@ -51,11 +49,9 @@ const TICKET_STATUS: Record<AdminDailyTicketStatus, { label: string; tone: strin
   before_start: { label: '제도 시작 전', tone: 'bg-subtle text-ink-3' },
 };
 
-const hhmm = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 const hms = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 /** 증감 — 늘면 +, 줄면 − */
 const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : '0');
-const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '-');
 const people = (n: number | null) => (n === null ? '-' : `${num(n)}명`);
 
 /** 결과 — 실행 결과를 남기기 전 날(원장으로 추정)은 '기록 전'을 붙인다 */
@@ -67,19 +63,6 @@ function TicketResult({ d }: { d: AdminDailyTicketDayDto }) {
       <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', s.tone)}>{s.label}</span>
       {estimated && <span className="text-xs text-ink-3">기록 전</span>}
     </span>
-  );
-}
-
-/** 카드 머리 — 제목, 오른쪽 짧은 표시, 설명 */
-function Head({ title, right, desc }: { title: string; right?: string; desc: string }) {
-  return (
-    <>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {right && <p className="text-xs text-ink-3">{right}</p>}
-      </div>
-      <p className="mt-1 text-xs text-ink-3">{desc}</p>
-    </>
   );
 }
 
@@ -106,7 +89,7 @@ function Credits({ data }: { data: AdminCreditsDto }) {
       </section>
 
       <Card className="p-4">
-        <Head title="출처별 원장" desc="어디서 들어오고 어디로 나갔는지 봐요. 유상분은 환불할 수 있는 몫이라 따로 세요." />
+        <CardHead title="출처별 원장" desc="어디서 들어오고 어디로 나갔는지 봐요. 유상분은 환불할 수 있는 몫이라 따로 세요." />
         <Table
           head={['출처', '구분', '건수', '질문권', '원장 표시']}
           align={['l', 'l', 'r', 'r', 'l']}
@@ -128,7 +111,7 @@ function Credits({ data }: { data: AdminCreditsDto }) {
       </Card>
 
       <Card className="p-4">
-        <Head
+        <CardHead
           title="저녁 8시 지급 기록"
           right={`건너뜀 = 무상 잔액이 상한 ${DAILY_TICKET_FREE_CAP}회 이상인 회원`}
           desc="예약 실행(매일 20:00 KST)마다 한 줄이에요. 실행이 빠진 날이 있으면 바로 보여요. '기록 전'이 붙은 날은 실행 결과를 남기기 전이라 지급 수만 원장으로 셌어요."
@@ -141,7 +124,7 @@ function Credits({ data }: { data: AdminCreditsDto }) {
       </Card>
 
       <Card className="p-4">
-        <Head title="잔액 분포" desc={`회원(가입, 탈퇴 제외) ${num(data.balances.members)}명의 질문권 잔액(유상+무상)별 인원이에요. 잔액 0 인 회원이 많으면 결제 시트 노출을 점검해요.`} />
+        <CardHead title="잔액 분포" desc={`회원(가입, 탈퇴 제외) ${num(data.balances.members)}명의 질문권 잔액(유상+무상)별 인원이에요. 잔액 0 인 회원이 많으면 결제 시트 노출을 점검해요.`} />
         <Table
           head={['잔액', '회원 수', '그중 유상 잔액이 있는 회원', '비율']}
           rows={data.balances.buckets.map((b) => [BUCKET_LABEL[b.bucket], `${num(b.members)}명`, `${num(b.withPaid)}명`, pct(b.members, data.balances.members)])}
@@ -162,20 +145,13 @@ export function AdminCreditsPage() {
     <>
       <AdminTitle
         right={
-          <div className="flex items-center gap-2 text-xs text-ink-3">
-            {credits.data && <Badge>{hhmm(credits.data.generatedAt)} 기준</Badge>}
-            <Button size="sm" variant="ghost" onClick={() => void credits.refetch()} loading={credits.isFetching} aria-label="새로 고침">
-              <RefreshCw className="size-4" />
-            </Button>
-          </div>
+          <AsOfRefresh generatedAt={credits.data?.generatedAt} fetching={credits.isFetching} onRefresh={() => void credits.refetch()} />
         }
       >
         질문권
       </AdminTitle>
       <p className="-mt-3 mb-4 text-sm text-ink-3">질문권 원장(credit_ledger)을 출처별로 묶어 봐요. 유상분과 무상분을 나눠 보고, 저녁 8시 지급이 제대로 돌았는지 확인해요.</p>
-      <div className="mb-4 w-56">
-        <Segmented name="admin-credits-days" value={String(days) as `${AdminStatsDays}`} onChange={(v) => setDays(Number(v) as AdminStatsDays)} options={ADMIN_STATS_DAYS.map((n) => ({ value: String(n) as `${AdminStatsDays}`, label: `${n}일` }))} />
-      </div>
+      <DaysPicker name="admin-credits-days" days={days} onChange={setDays} />
       {credits.isLoading && <Spinner />}
       {credits.isError && <ErrorState title="질문권 집계를 불러오지 못했어요" body={credits.error.message} onRetry={() => void credits.refetch()} />}
       {credits.data && <Credits data={credits.data} />}

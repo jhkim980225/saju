@@ -14,7 +14,7 @@
  */
 import { createHash } from 'node:crypto';
 import { and, desc, eq, inArray, isNull, like, lt, lte, notLike, or, sql } from 'drizzle-orm';
-import { calculateSaju, type BirthInput, type SajuChart } from '@saju/core';
+import { calculateSaju, ymdKey, type BirthInput, type SajuChart } from '@saju/core';
 import {
   ERROR_CODES,
   TAROT_SPREADS,
@@ -32,7 +32,7 @@ import type { AppConfig } from '../../config/env.js';
 import { safeErrorText } from '../../lib/log.js';
 import { atomic } from '../../db/atomic.js';
 import { isUniqueViolation, type Db } from '../../db/client.js';
-import { entitlements, tarotReadings, type TarotReading, type TarotSajuSnapshot } from '../../db/schema.js';
+import { entitlements, tarotReadings, type Profile, type TarotReading, type TarotSajuSnapshot } from '../../db/schema.js';
 import { AppError, badRequest, conflict, notFound } from '../../lib/errors.js';
 import { newId } from '../../lib/ids.js';
 import type { AiService } from '../ai/service.js';
@@ -45,11 +45,7 @@ import { TAROT_DISCLAIMER, buildTarotReading, cardDto, type TarotPerson } from '
 /** 사주를 함께 보는 사람 — 계산한 원국과 그 근거(이름·출생 정보) */
 type Person = { chart: SajuChart; name: string; id: string; birth: BirthInput };
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const todayKey = () => {
-  const d = todayInSeoul();
-  return `${d.year}-${pad(d.month)}-${pad(d.day)}`;
-};
+const todayKey = () => ymdKey(todayInSeoul());
 const normalize = (s: string | null | undefined) => (s ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/[\s?!.~…]+$/u, '').trim();
 /** 다시 뽑기 방지 키 — 띄어쓰기·끝 문장부호·대소문자 차이는 같은 질문으로 본다. extra: 양자택일 선택지·궁합 상대 */
 export function questionKey(spread: TarotSpread, topic: TarotTopic | null, question: string | null | undefined, extra?: string | null): string {
@@ -79,6 +75,9 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
 
   const unlocked = async (userId: string, r: TarotReading) => isFreeSpread(r.spread) || (await commerce.isPremium(userId)) || (await commerce.hasEntitlement(userId, tarotKey(r.id)));
 
+  /** 프로필 → 사주를 함께 보는 사람(원국 계산 포함) */
+  const personOf = (p: Profile): Person => ({ chart: profiles.chartOf(p), name: p.name, id: p.id, birth: profileToBirth(p) });
+
   /**
    * 사주 결합용 원국.
    * - 뽑을 때(fallbackToPrimary=true): 지정 프로필, 지정하지 않았으면 대표 프로필. 지정 프로필이 내 것이 아니거나 지워졌으면 null
@@ -87,7 +86,7 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
   const chartFor = async (userId: string, profileId: string | null, fallbackToPrimary: boolean): Promise<Person | null> => {
     try {
       const p = profileId ? await profiles.getOwned(userId, profileId) : fallbackToPrimary ? await profiles.primary(userId) : undefined;
-      return p ? { chart: profiles.chartOf(p), name: p.name, id: p.id, birth: profileToBirth(p) } : null;
+      return p ? personOf(p) : null;
     } catch {
       return null;
     }
@@ -97,8 +96,7 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
   const partnerFor = async (userId: string, profileId: string | null | undefined): Promise<Person | null> => {
     if (!profileId) return null;
     try {
-      const p = await profiles.getOwned(userId, profileId);
-      return { chart: profiles.chartOf(p), name: p.name, id: p.id, birth: profileToBirth(p) };
+      return personOf(await profiles.getOwned(userId, profileId));
     } catch {
       return null;
     }

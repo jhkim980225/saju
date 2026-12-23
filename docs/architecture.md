@@ -58,19 +58,23 @@
 
 ```
 packages/saju-core/src   계산 엔진. calendar(시간대·태양시·절기·음양력) → chart(원국) → basics·relations·shinsal·elements·luck
-                         fortune(점수만, 문장은 만들지 않음) · compatibility · tojeong · zodiac · astro · taekil
-packages/shared/src      zod 요청 스키마 + 응답 DTO (dream/ 은 꿈해몽 사전 데이터)
+                         fortune(점수만, 문장은 만들지 않음) · compatibility · tojeong · zodiac · astro · taekil(통서·날짜 유틸은 taekil-almanac)
+                         lookup 은 신살·운 평가·택일이 함께 쓰는 조견표다(내부 모듈, index.ts 에서 내보내지 않음)
+packages/shared/src      zod 요청 스키마 + 응답 DTO. 도메인별 파일에 정의하고 index.ts 가 다시 내보낸다 (dream/ 은 꿈해몽 사전 데이터)
 apps/api/src
   worker.ts              Worker 진입점: fetch · scheduled(Cron) · queue(리포트 다듬기)
   app.ts / services.ts   Hono 앱 조립, 서비스 조립(DI)
   config/env.ts          env 검증과 기능 플래그(features.*)
   db/                    schema · client(D1) · atomic(원자적 쓰기) · local(테스트용 libSQL·Miniflare) · seed(상품)
-  lib/                   alert(운영 알림·백그라운드 작업) · requestClaim(요청 멱등성) · tokens · password · http · errors
+  lib/                   alert(운영 알림·백그라운드 작업) · requestClaim(요청 멱등성) · kst(KST 날짜 계산) · tokens · password · http · errors
   modules/<도메인>/       routes.ts(HTTP) + service.ts(규칙). interpretation/ 은 해석 생성기와 콘텐츠 문안
+                         큰 모듈은 역할별 파일로 나눈다(commerce 는 모듈 밖에서 service.ts 가 내보내는 이름만 쓴다)
+                         commerce(rules · core · credits · entitlements · webhookEvents · webhooks · storeIap) · ops(labels · counters · retention · stats · dailySummary)
+                         ai(prompts 지시문 · polish 리포트 다듬기 묶음 처리) · reports(polish 다듬기 작업)
   jobs/                  dailyPush.ts(08:00 KST 오늘의 운세 푸시) · dailyTicket.ts(20:00 KST 매일 저녁 질문권)
 apps/api/drizzle         마이그레이션 SQL(0000~0020)
 apps/api/wrangler.jsonc  Worker 설정: 정적 파일 · D1 · Queue · Cron · 요청 수 제한 · vars
-apps/web/src             pages · components · hooks · lib(api·session·payments·analytics·share·platform·legal) · native · toss · i18n/ko.json
+apps/web/src             pages(큰 화면의 조각은 pages/<화면>/, 관리자 공용 조각은 pages/admin/ui.tsx) · components · hooks · lib(api·session·payments·analytics·share·platform·legal) · native · toss · i18n/ko.json
 apps/web/scripts         prerender.mts(SEO 사전 렌더링) · convert-tarot.mjs(타로 카드 변환) · 토스 빌드 점검·캡처 스크립트
 apps/web/android, ios    Capacitor 네이티브 프로젝트
 e2e/                     Playwright 시나리오

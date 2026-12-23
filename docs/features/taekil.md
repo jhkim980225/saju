@@ -20,11 +20,11 @@
 
 | 구분 | 경로 |
 |---|---|
-| 엔진 | `packages/saju-core/src/taekil.ts`(`selectTaekilDays`, `taekilDateRange`, `TAEKIL_MAX_RANGE_DAYS`, `OFFICER_NET`) |
+| 엔진 | `packages/saju-core/src/taekil.ts`(`selectTaekilDays`, `OFFICER_NET`), `packages/saju-core/src/taekil-almanac.ts`(통서·날짜 유틸: `taekilDateRange`, `TAEKIL_MAX_RANGE_DAYS`) |
 | 라우트·서비스 | `apps/api/src/modules/taekil/routes.ts`, `apps/api/src/modules/taekil/service.ts`(`taekilByKey`, `birthPrint`, `TAEKIL_DAILY_CREATE_LIMIT`, `TAEKIL_LIST_RECENT`, `AI_POLISH_MAX_ATTEMPTS`) |
 | 문장 | `apps/api/src/modules/taekil/content.ts`(`dayDtos`, `buildSections`, `lockedSections`, `AI_SECTION_KEYS`, `TAEKIL_DISCLAIMER`) |
-| AI | `apps/api/src/modules/ai/service.ts`(`enhanceSections` 의 `interactive`, `AI_INTERACTIVE_TIMEOUT_MS`, `REPORT_SYSTEM`) |
-| 공용 정의 | `packages/shared/src/index.ts`(`TAEKIL_LIMITS`, `TAEKIL_GRADE_NAME`, `TAEKIL_PRODUCT_ID`, `taekilCreateSchema`) |
+| AI | `apps/api/src/modules/ai/service.ts`(`enhanceSections` 의 `interactive`, `AI_INTERACTIVE_TIMEOUT_MS`), `apps/api/src/modules/ai/prompts.ts`(`REPORT_SYSTEM`) |
+| 공용 정의 | `packages/shared/src/taekil.ts`(`TAEKIL_LIMITS`, `TAEKIL_GRADE_NAME`, `TAEKIL_PRODUCT_ID`, `taekilCreateSchema`) |
 | 상품 | `apps/api/src/modules/commerce/catalog.ts`(`report_taekil`) |
 | 화면 | `apps/web/src/pages/TaekilPage.tsx`, `apps/web/src/pages/TaekilResultPage.tsx`, `apps/web/src/components/TaekilCalendar.tsx`, `apps/web/src/components/TaekilEntryCard.tsx`, `apps/web/src/lib/taekil.ts`, `apps/web/src/pages/ReportsPage.tsx`(보관함) |
 | 테스트 | `packages/saju-core/test/taekil.test.ts`, `apps/api/test/taekil.test.ts`, `apps/api/test/plain-taekil-tarot.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/web/src/lib/__tests__/taekil.test.ts`, `e2e/taekil.spec.ts` |

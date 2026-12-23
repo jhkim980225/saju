@@ -11,10 +11,11 @@ import type { AppConfig } from '../../config/env.js';
 import type { Db } from '../../db/client.js';
 import { creditLedger, users, webhookEvents } from '../../db/schema.js';
 import { badRequest } from '../../lib/errors.js';
-import type { CommerceService } from '../commerce/service.js';
+import { startOfSeoulDay, type CommerceService } from '../commerce/service.js';
 
 export const ADMOB_KEYS_URL = 'https://www.gstatic.com/admob/reward/verifier-keys.json';
-const REWARD_MEMO = '광고 보상';
+/** 원장 memo — 하루 한도를 이 memo 로 센다. 토스 광고 보상(toss.ts)도 같은 한도를 함께 쓴다 */
+export const REWARD_MEMO = '광고 보상';
 const KEY_CACHE_MS = 24 * 3_600_000;
 /** 알 수 없는 key_id 로 인한 공개키 재조회 최소 간격 (외부 요청 증폭 방지) */
 const KEY_REFETCH_MIN_MS = 10 * 60_000;
@@ -47,10 +48,7 @@ export function createRewardsService(config: AppConfig, db: Db, commerce: Commer
   const allowedUnits = config.ADMOB_REWARDED_AD_UNITS.split(',').map((u) => u.trim()).filter(Boolean);
 
   /** KST 오늘 0시(epoch ms) */
-  const startOfTodayKst = () => {
-    const kst = now() + 9 * 3_600_000;
-    return Math.floor(kst / 86_400_000) * 86_400_000 - 9 * 3_600_000;
-  };
+  const startOfTodayKst = () => startOfSeoulDay(now());
 
   return {
     /** 오늘(KST) 0시 — 광고 보상 하루 한도를 세는 기준 */

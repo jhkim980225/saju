@@ -1,4 +1,4 @@
-import { COMPAT_INVITE_LABEL_MAX, type ReadingSection } from '@saju/shared';
+import { COMPAT_INVITE_LABEL_MAX } from '@saju/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { HeartHandshake } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
@@ -6,12 +6,13 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { Page } from '@/components/AppShell';
 import { ReadingSectionCard } from '@/components/ReadingSection';
 import { toast } from '@/components/Toast';
-import { Button, Card, ErrorState, Field, PageHeader, ScoreBar, Spinner, TextInput, cx } from '@/components/ui';
+import { Button, Card, ErrorState, Field, PageHeader, Spinner, TextInput, cx } from '@/components/ui';
 import { useProfiles } from '@/hooks/queries';
 import { ApiError, api, friendlyMessage } from '@/lib/api';
 import { COMPAT_INVITES_QUERY_KEY, currentInviteToken, forgetInviteToken, inviteDate, inviteResultPath, isInviteToken, pickInviteProfile, rememberInviteToken } from '@/lib/compatInvite';
 import { t } from '@/lib/copy';
 import { ensureSession, isMember, useSession } from '@/lib/session';
+import { CategoryScores } from './compat/CategoryScores';
 
 /**
  * /invite/:token — 받은 초대 링크로 들어온 첫 화면. 토큰을 이 기기 저장소로 옮기고 /invite 로 바꾼다
@@ -200,8 +201,6 @@ export function InvitePage() {
   );
 }
 
-const CAT_LABEL = { personality: '성격', romance: '끌림·애정', stability: '안정·생활', complement: '상호 보완' } as const;
-
 /**
  * /compatibility/invites/:id — 초대로 본 궁합(초대한 사람·받은 사람 모두). 점수·등급·한 줄 평·무료 섹션만 있고,
  * 상대의 생년월일·원국은 응답에도 없다. 유료 궁합 리포트는 이 화면에서 열지 않는다(상대의 사주가 내 계정에 없다)
@@ -266,18 +265,11 @@ export function CompatInviteResultPage() {
                 </div>
                 <div className="lg:border-l lg:border-line lg:pl-10">
                   <p className="mt-6 text-left text-sm text-ink-3 lg:mt-0">{t('compatInvite.categoriesNote')}</p>
-                  <ul className="mt-3 space-y-3 text-left lg:mt-4 lg:space-y-4">
-                    {(Object.keys(CAT_LABEL) as (keyof typeof CAT_LABEL)[]).map((k) => (
-                      <li key={k}>
-                        <p className="mb-1 text-sm font-semibold">{CAT_LABEL[k]}</p>
-                        <ScoreBar score={r.result.categories[k]} label={CAT_LABEL[k]} />
-                      </li>
-                    ))}
-                  </ul>
+                  <CategoryScores categories={r.result.categories} />
                 </div>
               </Card>
               <div className="mt-2 lg:mt-0">
-                {r.sections.map((s: ReadingSection) => (
+                {r.sections.map((s) => (
                   <ReadingSectionCard key={s.key} section={s} card />
                 ))}
               </div>

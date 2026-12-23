@@ -102,7 +102,7 @@ iOS 는 ATT 를 묻지 않고, 허용 상태가 아니면 비개인화 광고(`n
 | 공유 | `apps/web/src/lib/share.ts`, `apps/web/src/components/ShareSheet.tsx` |
 | 결과 이미지 카드 | `apps/web/src/lib/shareCard.ts`(카드 글·줄바꿈), `apps/web/src/lib/shareCardCanvas.ts`(그리기), `apps/web/src/lib/shareImage.ts`(파일 공유·내려받기·`publicUrl`) |
 | 서버 광고 스위치 | `apps/api/src/modules/config/routes.ts`(`ads`), `apps/api/src/config/env.ts`(`ADS_ENABLED`, `ADS_PROVIDER`) |
-| 광고 보상 | `apps/api/src/modules/rewards/routes.ts`, `apps/api/src/modules/rewards/service.ts`(`handleAdmobSsv`, `todayCount`), `apps/api/src/modules/commerce/service.ts`(`grantDailyCapped`) |
+| 광고 보상 | `apps/api/src/modules/rewards/routes.ts`, `apps/api/src/modules/rewards/service.ts`(`handleAdmobSsv`, `todayCount`), `apps/api/src/modules/commerce/credits.ts`(`grantDailyCapped`) |
 | 관리자 마케팅 화면 | `apps/api/src/modules/adminMarketing/`(`GET /admin/marketing`), 계약 `packages/shared/src/adminMarketing.ts`, 화면 `apps/web/src/pages/admin/MarketingPage.tsx`, 테스트 `apps/api/test/admin-marketing.test.ts`·`apps/web/src/pages/admin/__tests__/MarketingPage.test.tsx` |
 | 테스트 | `apps/web/src/lib/__tests__/marketing.test.ts`, `apps/web/src/lib/__tests__/shareCard.test.tsx`(카드 글·줄바꿈·공유 시트 흐름), `apps/web/src/native/__tests__/native.test.ts`('보상형 광고'), `apps/api/test/rewards.test.ts`, `apps/api/test/idempotency.test.ts`('질문권 한도가 있는 무상 지급') |
 

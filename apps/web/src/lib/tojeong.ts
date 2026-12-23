@@ -6,6 +6,7 @@ import { tojeongDefaultYear, type TojeongBirthDto, type TojeongDto, type Tojeong
 import { request } from './api';
 import { MAX_YEAR, MIN_YEAR } from './birth';
 import { t } from './copy';
+import { pad2 } from './format';
 
 export interface TojeongFormState {
   calendar: 'solar' | 'lunar';
@@ -37,7 +38,7 @@ export function validateTojeongForm(f: TojeongFormState, now = new Date()): { er
 }
 
 export function formFromBirth(b: TojeongBirthDto): TojeongFormState {
-  return { calendar: b.calendar, isLeapMonth: Boolean(b.isLeapMonth), date: `${b.year}${String(b.month).padStart(2, '0')}${String(b.day).padStart(2, '0')}` };
+  return { calendar: b.calendar, isLeapMonth: Boolean(b.isLeapMonth), date: `${b.year}${pad2(b.month)}${pad2(b.day)}` };
 }
 
 /** 저장된 출생 정보(BirthInputDto 등)에서 토정비결에 필요한 부분만 */

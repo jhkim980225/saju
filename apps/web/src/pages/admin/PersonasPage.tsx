@@ -5,7 +5,7 @@
  */
 import { COUNSELOR_PERSONAS, type AdminPersonaDto, type AdminPersonaEvalDetailDto, type AdminPersonaEvalRowDto, type AdminPersonasDto, type ChatCounselor, type PersonaEvalSummary } from '@saju/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Play, RefreshCw } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { BottomSheet } from '@/components/BottomSheet';
 import { CounselorAvatar } from '@/components/Counselor';
@@ -14,7 +14,7 @@ import { Badge, Button, Card, ErrorState, Spinner, Toggle, cx } from '@/componen
 import { qk } from '@/hooks/queries';
 import { api } from '@/lib/api';
 import { hasBatchim } from '@/lib/askChat';
-import { AdminTitle, num, when } from './ui';
+import { AdminTitle, RefreshButton, num, when } from './ui';
 
 const REGISTER_LABEL: Record<AdminPersonaDto['persona']['speech']['register'], string> = {
   hasipsio: '~습니다체(합쇼체)',
@@ -367,9 +367,7 @@ export function AdminPersonasPage() {
     <>
       <AdminTitle
         right={
-          <Button size="sm" variant="ghost" onClick={() => void q.refetch()} loading={q.isFetching} aria-label="새로 고침">
-            <RefreshCw className="size-4" />
-          </Button>
+          <RefreshButton fetching={q.isFetching} onRefresh={() => void q.refetch()} />
         }
       >
         페르소나

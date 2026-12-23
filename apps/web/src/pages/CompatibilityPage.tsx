@@ -13,7 +13,7 @@ import { ShareSheet } from '@/components/ShareSheet';
 import { OpenReportCard, ReportCtaCard } from '@/components/OpenReportCard';
 import { CompatInviteEntry, CompatInviteList } from '@/components/CompatInvitePanel';
 import { toast } from '@/components/Toast';
-import { Button, Card, CountUp, EmptyState, ErrorState, PageHeader, ScoreBar, Spinner, cx } from '@/components/ui';
+import { Button, Card, CountUp, EmptyState, ErrorState, PageHeader, Spinner, cx } from '@/components/ui';
 import { qk, useProducts, useProfiles } from '@/hooks/queries';
 import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { usePurchase } from '@/hooks/usePurchase';
@@ -23,8 +23,7 @@ import { t } from '@/lib/copy';
 import { compatCardOf } from '@/lib/shareCard';
 import { targetFortuneYear, won } from '@/lib/format';
 import { useDesktop } from '@/lib/useDesktop';
-
-const CAT_LABEL = { personality: '성격', romance: '끌림·애정', stability: '안정·생활', complement: '상호 보완' } as const;
+import { CategoryScores } from './compat/CategoryScores';
 
 export function CompatibilityPage() {
   const navigate = useNavigate();
@@ -89,19 +88,21 @@ export function CompatibilityPage() {
     }
   };
 
-  const setPerson = (slot: 'a' | 'b', id: string) => {
+  /** 주소의 쿼리 값 하나를 바꾼다 — 첫 번째 사람이 주소에 없으면(대표 사주로 정해진 경우) 함께 적는다 */
+  const updateParam = (key: 'a' | 'b' | 'lens', value: string) => {
     const next = new URLSearchParams(params);
     if (a && !next.get('a')) next.set('a', a);
-    next.set(slot, id);
+    next.set(key, value);
     setParams(next, { replace: true });
+  };
+  const setPerson = (slot: 'a' | 'b', id: string) => {
+    updateParam(slot, id);
     setPicking(null);
   };
-  const setLens = (lens: CompatLens) => {
-    const next = new URLSearchParams(params);
-    if (a && !next.get('a')) next.set('a', a);
-    next.set('lens', lens);
-    setParams(next, { replace: true });
-  };
+  const setLens = (lens: CompatLens) => updateParam('lens', lens);
+  /** 잠금 카드가 여는 상품 — '궁합 핵심'은 관계별 미니 궁합, 나머지는 궁합 리포트 */
+  const isMiniLock = (s: ReadingSection) => s.unlockProductId === 'report_compat_mini';
+  const priceOf = (p?: ProductDto) => (p?.purchasable ? won(p.price) : undefined);
   const nameOf = (id?: string) => list.find((p) => p.id === id)?.name;
   const r = result.data;
   // 궁합 초대 링크 — 상대의 생년월일을 몰라도 링크로 함께 본다. PC 는 오른쪽 4칸, 모바일은 결과 아래에 한 번만 그린다
@@ -207,14 +208,7 @@ export function CompatibilityPage() {
                   </div>
                   <div className="lg:border-l lg:border-line lg:pl-10">
                     <p className="mt-6 text-left text-sm text-ink-3 lg:mt-0">항목별 점수예요. 막대가 길수록 잘 맞아요.</p>
-                    <ul className="mt-3 space-y-3 text-left lg:mt-4 lg:space-y-4">
-                      {(Object.keys(CAT_LABEL) as (keyof typeof CAT_LABEL)[]).map((k) => (
-                        <li key={k}>
-                          <p className="mb-1 text-sm font-semibold">{CAT_LABEL[k]}</p>
-                          <ScoreBar score={r.result.categories[k]} label={CAT_LABEL[k]} />
-                        </li>
-                      ))}
-                    </ul>
+                    <CategoryScores categories={r.result.categories} />
                   </div>
                 </Card>
                 <div className="mt-2 lg:mt-0">
@@ -222,9 +216,9 @@ export function CompatibilityPage() {
                     <ReadingSectionCard
                       key={s.key}
                       section={s}
-                      onUnlock={() => (s.unlockProductId === 'report_compat_mini' ? setPaywallIds(['report_compat_mini', ...FULL_IDS]) : void onUnlock())}
-                      price={s.unlockProductId === 'report_compat_mini' ? (miniProduct?.purchasable ? won(miniProduct.price) : undefined) : compatProduct?.purchasable ? won(compatProduct.price) : undefined}
-                      productName={s.unlockProductId === 'report_compat_mini' ? miniProduct?.name : undefined}
+                      onUnlock={() => (isMiniLock(s) ? setPaywallIds(['report_compat_mini', ...FULL_IDS]) : void onUnlock())}
+                      price={priceOf(isMiniLock(s) ? miniProduct : compatProduct)}
+                      productName={isMiniLock(s) ? miniProduct?.name : undefined}
                       // 상품마다 첫 잠금 카드만 크게 그린다(궁합 핵심 한 장, 상세 궁합 한 장)
                       compactLock={r.sections.findIndex((x: ReadingSection) => x.locked && x.unlockProductId === s.unlockProductId) < i}
                       card

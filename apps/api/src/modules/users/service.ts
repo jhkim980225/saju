@@ -52,6 +52,13 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
 
   const emailTakenError = () => conflict('이미 가입된 이메일이에요.');
 
+  /** 아직 회원으로 바뀌지 않았고 지워지지 않은 게스트 — ID 가 없거나 게스트가 아니면 undefined */
+  const liveGuest = async (id: string | undefined): Promise<User | undefined> => {
+    if (!id) return undefined;
+    const [guest] = await db.select().from(users).where(eq(users.id, id));
+    return guest && guest.provider === 'guest' && !guest.deletedAt ? guest : undefined;
+  };
+
   /**
    * 게스트 행을 회원으로 바꾼다 — 아직 게스트일 때만(실행 시점 확인). 바꿨으면 true.
    * 가입 버튼을 두 번 누르는 등 같은 게스트의 전환 요청이 겹쳐도 전환과 가입 보너스는 한 번이다
@@ -179,14 +186,12 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
             await claim(u);
             const t = Date.now();
             const profile = { email, passwordHash: input.passwordHash, provider: 'email', marketingConsent: input.marketingConsent ?? false, emailVerifiedAt: t, registeredAt: t, updatedAt: t };
-            if (input.guestUserId) {
-              const [guest] = await db.select().from(users).where(eq(users.id, input.guestUserId));
-              if (guest && guest.provider === 'guest' && !guest.deletedAt) {
-                // 게스트 전환은 한 번만 — 실행 시점에도 아직 게스트여야 한다
-                u.expect(sql`exists (select 1 from ${users} where ${users.id} = ${guest.id} and ${users.provider} = 'guest' and ${users.deletedAt} is null)`);
-                u.write(db.update(users).set({ ...profile, nickname: input.nickname ?? guest.nickname }).where(eq(users.id, guest.id)));
-                return { id: guest.id, converted: true };
-              }
+            const guest = await liveGuest(input.guestUserId);
+            if (guest) {
+              // 게스트 전환은 한 번만 — 실행 시점에도 아직 게스트여야 한다
+              u.expect(sql`exists (select 1 from ${users} where ${users.id} = ${guest.id} and ${users.provider} = 'guest' and ${users.deletedAt} is null)`);
+              u.write(db.update(users).set({ ...profile, nickname: input.nickname ?? guest.nickname }).where(eq(users.id, guest.id)));
+              return { id: guest.id, converted: true };
             }
             const id = newId();
             u.write(db.insert(users).values({ id, ...profile, nickname: input.nickname ?? email.split('@')[0]!.slice(0, 20) }));
@@ -202,18 +207,16 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
         }
       }
       try {
-        if (input.guestUserId) {
-          const [guest] = await db.select().from(users).where(eq(users.id, input.guestUserId));
-          if (guest && guest.provider === 'guest' && !guest.deletedAt) {
-            if (await convertGuest(guest.id, { email, passwordHash: input.passwordHash, provider: 'email', nickname: input.nickname ?? guest.nickname, marketingConsent: input.marketingConsent ?? false })) {
-              await grantSignupBonus(guest.id);
-              ops?.signup({ provider: 'email', converted: true });
-              return get(guest.id);
-            }
-            // 다른 요청이 먼저 전환했다 — 같은 이메일이면 같은 가입이 두 번 들어온 것(두 번 누름)이라 409 로 알린다
-            const [after] = await db.select({ email: users.email }).from(users).where(eq(users.id, guest.id));
-            if (after?.email === email) throw emailTakenError();
+        const guest = await liveGuest(input.guestUserId);
+        if (guest) {
+          if (await convertGuest(guest.id, { email, passwordHash: input.passwordHash, provider: 'email', nickname: input.nickname ?? guest.nickname, marketingConsent: input.marketingConsent ?? false })) {
+            await grantSignupBonus(guest.id);
+            ops?.signup({ provider: 'email', converted: true });
+            return get(guest.id);
           }
+          // 다른 요청이 먼저 전환했다 — 같은 이메일이면 같은 가입이 두 번 들어온 것(두 번 누름)이라 409 로 알린다
+          const [after] = await db.select({ email: users.email }).from(users).where(eq(users.id, guest.id));
+          if (after?.email === email) throw emailTakenError();
         }
         const id = newId();
         await db.insert(users).values({ id, email, passwordHash: input.passwordHash, nickname: input.nickname ?? email.split('@')[0]!.slice(0, 20), provider: 'email', marketingConsent: input.marketingConsent ?? false, registeredAt: Date.now() });
@@ -240,22 +243,20 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
       await assertEmailFree(email, input.provider);
       const emailTaken = email ? (await db.select({ id: users.id }).from(users).where(eq(users.email, email))).length > 0 : false;
       const nickname = (input.nickname ?? email?.split('@')[0] ?? '사용자').slice(0, 20);
-      if (input.guestUserId) {
-        const [guest] = await db.select().from(users).where(eq(users.id, input.guestUserId));
-        if (guest && guest.provider === 'guest' && !guest.deletedAt) {
-          try {
-            if (await convertGuest(guest.id, { provider: input.provider, providerUserId: input.providerUserId, providerRefreshToken: input.refreshToken ?? null, email: emailTaken ? null : email, nickname })) {
-              await grantSignupBonus(guest.id);
-              ops?.signup({ provider: input.provider, converted: true });
-              return { user: await get(guest.id), created: true };
-            }
-          } catch (e) {
-            if (!isUniqueViolation(e)) throw e;
+      const guest = await liveGuest(input.guestUserId);
+      if (guest) {
+        try {
+          if (await convertGuest(guest.id, { provider: input.provider, providerUserId: input.providerUserId, providerRefreshToken: input.refreshToken ?? null, email: emailTaken ? null : email, nickname })) {
+            await grantSignupBonus(guest.id);
+            ops?.signup({ provider: input.provider, converted: true });
+            return { user: await get(guest.id), created: true };
           }
-          // 같은 소셜 계정의 로그인이 겹쳐 다른 요청이 먼저 전환(또는 생성)했다 — 그 계정으로 로그인한다
-          const again = await findSocial(input.provider, input.providerUserId);
-          if (again) return { user: again, created: false };
+        } catch (e) {
+          if (!isUniqueViolation(e)) throw e;
         }
+        // 같은 소셜 계정의 로그인이 겹쳐 다른 요청이 먼저 전환(또는 생성)했다 — 그 계정으로 로그인한다
+        const again = await findSocial(input.provider, input.providerUserId);
+        if (again) return { user: again, created: false };
       }
       const id = newId();
       try {
@@ -289,9 +290,8 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
       if (me.provider === 'guest' || me.provider === 'toss') throw badRequest('로그인한 회원만 로그인 방법을 연결할 수 있어요.');
       const label = methodLabel(input.provider);
       const owner = await findSocial(input.provider, input.providerUserId);
-      if (owner && owner.id !== userId) {
-        throw conflict(`이 ${label} 계정은 다른 달달사주 계정에서 쓰고 있어요. 그 계정으로 로그인해 확인해 주세요.`, { reason: 'IDENTITY_IN_USE', provider: input.provider });
-      }
+      const inUse = () => conflict(`이 ${label} 계정은 다른 달달사주 계정에서 쓰고 있어요. 그 계정으로 로그인해 확인해 주세요.`, { reason: 'IDENTITY_IN_USE', provider: input.provider });
+      if (owner && owner.id !== userId) throw inUse();
       if (!owner) {
         if (me.provider === input.provider) throw conflict(`이미 다른 ${label} 계정으로 가입했어요.`);
         const [mine] = await db.select({ id: userIdentities.id }).from(userIdentities).where(and(eq(userIdentities.userId, userId), eq(userIdentities.provider, input.provider)));
@@ -302,7 +302,7 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
           if (!isUniqueViolation(e)) throw e;
           // 같은 연결이 겹쳐 들어왔거나 그사이 다른 회원이 그 소셜 계정으로 가입했다 — 다시 확인한다
           const again = await findSocial(input.provider, input.providerUserId);
-          if (again?.id !== userId) throw conflict(`이 ${label} 계정은 다른 달달사주 계정에서 쓰고 있어요. 그 계정으로 로그인해 확인해 주세요.`, { reason: 'IDENTITY_IN_USE', provider: input.provider });
+          if (again?.id !== userId) throw inUse();
         }
       }
       return this.loginMethods(userId);
@@ -336,8 +336,8 @@ export function createUserService(config: AppConfig, db: Db, ops?: Pick<OpsServi
       if (!guestUserId || guestUserId === userId) return 0;
       // 같은 게스트로 로그인이 겹쳐도(두 번 누름·두 탭) 옮기기는 한 번 — 게스트가 실행 시점에도 그대로(삭제 전, 질문권 그대로)여야 한다
       return atomic(db, async (u) => {
-        const [guest] = await db.select().from(users).where(eq(users.id, guestUserId));
-        if (!guest || guest.provider !== 'guest' || guest.deletedAt) return 0;
+        const guest = await liveGuest(guestUserId);
+        if (!guest) return 0;
         u.expect(
           sql`exists (select 1 from ${users} where ${users.id} = ${guestUserId} and ${users.provider} = 'guest' and ${users.deletedAt} is null and ${users.credits} = ${guest.credits} and ${users.paidCredits} = ${guest.paidCredits})`,
         );

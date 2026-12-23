@@ -14,6 +14,9 @@ import type { AppConfig } from '../../config/env.js';
 import { ERROR_CODES } from '@saju/shared';
 import { AppError } from '../../lib/errors.js';
 
+/** 메일 HTML 본문에 넣을 글의 특수 문자 바꾸기 — 메일 본문을 만드는 곳(비밀번호 재설정·가입 인증번호)이 같이 쓴다 */
+export const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 /** 메일 설정 항목 — EMAIL 은 wrangler.jsonc 의 send_email 바인딩 이름 */
 export const MAIL_ENV_KEYS = ['MAIL_FROM', 'EMAIL', 'RESEND_API_KEY'];
 

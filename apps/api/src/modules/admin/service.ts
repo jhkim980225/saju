@@ -17,7 +17,7 @@ import {
 import type { Db } from '../../db/client.js';
 import { chatMessages, creditLedger, entitlements, orders, profiles, reports, tarotReadings, userIdentities, users } from '../../db/schema.js';
 import { notFound } from '../../lib/errors.js';
-import { paymentLabel, providerLabel } from '../ops/service.js';
+import { paymentLabel, providerLabel } from '../ops/labels.js';
 
 /** 부분 일치 검색어(관리자 전용이라 %·_ 는 와일드카드 그대로 둔다) */
 const likeText = (q: string) => `%${q}%`;

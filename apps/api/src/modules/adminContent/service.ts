@@ -5,14 +5,9 @@
  */
 import { ADMIN_DEADLINE_SOON_DAYS, type AdminContentDeadlineDto, type AdminContentDto, type AdminContentProductDto } from '@saju/shared';
 import type { AppConfig } from '../../config/env.js';
+import { DAY_MS, kstDate } from '../../lib/kst.js';
 import { CATALOG, type CatalogItem } from '../commerce/catalog.js';
 import { parseGrobleProductLinks } from '../commerce/providers/groble.js';
-
-const DAY_MS = 86_400_000;
-const KST_OFFSET_MS = 9 * 3_600_000;
-
-/** 시각 → KST 날짜(YYYY-MM-DD) */
-export const kstDate = (t: number) => new Date(t + KST_OFFSET_MS).toISOString().slice(0, 10);
 
 /** 오늘(KST 날짜)부터 기한(YYYY-MM-DD)까지 남은 날 수 — 기한 날이면 0, 지났으면 음수 */
 export const daysBetween = (today: string, due: string) => Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY_MS);

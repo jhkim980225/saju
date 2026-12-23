@@ -40,7 +40,7 @@ OS 권한 팝업 앞에 무엇을·언제·얼마나 자주 보내는지 알리�
 | 앱 | `apps/web/src/native/push.ts`(`initPush`, `syncPushToken`, `requestPushToken`, `setPushEnabled`, `pushOptedOut`, `PUSH_TOKEN_KEY`, `PUSH_OFF_KEY`), `apps/web/src/native/bootstrap.ts`(브리지 `setPush`, `pushOptedOut`), `apps/web/src/lib/platform.ts`(`NativeBridge`) |
 | 화면 | `apps/web/src/pages/SettingsPage.tsx`(`togglePush`), `apps/web/src/hooks/useLogout.ts`(로그아웃 때 토큰 해제, 설정 화면과 마이페이지 패널이 같이 쓴다) |
 | API 클라이언트 | `apps/web/src/lib/api.ts`(`registerPush`, `unregisterPush`) |
-| 요청 스키마 | `packages/shared/src/index.ts`(`pushRegisterSchema`) |
+| 요청 스키마 | `packages/shared/src/config.ts`(`pushRegisterSchema`) |
 | 테스트 | `apps/api/test/oauth-push.test.ts`('FCM 푸시 발송', '키 미설정'), `apps/web/src/native/__tests__/native.test.ts`('알림 토글') |
 
 ## API / 데이터 모델

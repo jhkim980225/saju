@@ -27,10 +27,10 @@
 | 구분 | 경로 |
 |---|---|
 | API | `apps/api/src/modules/attendance/service.ts`(`check`, `ATTENDANCE_MEMO`, `ATTENDANCE_REF`, `ATTENDANCE_MONTHLY_CAP`, `shiftDate`, `cycleDayOf`), `apps/api/src/modules/attendance/routes.ts` |
-| 지급 | `apps/api/src/modules/commerce/service.ts`(`writeFreeCredits` — 다른 서비스의 atomic 묶음에 무상 지급을 넣는다) |
-| 병합·탈퇴·정리 | `apps/api/src/modules/users/service.ts`(`mergeGuestInto`, `deleteAccount`), `apps/api/src/modules/ops/service.ts`(`cleanup`, `ATTENDANCE_RETENTION_MS`, `kstDate`) |
+| 지급 | `apps/api/src/modules/commerce/credits.ts`(`writeFreeCredits` — 다른 서비스의 atomic 묶음에 무상 지급을 넣는다) |
+| 병합·탈퇴·정리 | `apps/api/src/modules/users/service.ts`(`mergeGuestInto`, `deleteAccount`), `apps/api/src/modules/ops/service.ts`(`cleanup`), `apps/api/src/modules/ops/retention.ts`(`cleanupOldRecords`, `ATTENDANCE_RETENTION_MS`), `apps/api/src/lib/kst.ts`(`kstDate`) |
 | 스키마 | `apps/api/src/db/schema.ts`(`attendance`), `apps/api/drizzle/0009_attendance.sql` |
-| 계약 | `packages/shared/src/index.ts`(`AttendanceDto`, `ATTENDANCE_CYCLE_DAYS`, `ATTENDANCE_REWARD_CREDITS`) |
+| 계약 | `packages/shared/src/attendance.ts`(`AttendanceDto`, `ATTENDANCE_CYCLE_DAYS`, `ATTENDANCE_REWARD_CREDITS`) |
 | 웹 | `apps/web/src/components/AttendanceCard.tsx`(`useAttendance`, `AttendanceCard`), `apps/web/src/pages/TodayPage.tsx`, `apps/web/src/pages/MyPage.tsx`, `apps/web/src/lib/api.ts`(`attendanceCheck`), `apps/web/src/i18n/ko.json`(`attendance.*`) |
 | 테스트 | `apps/api/test/attendance.test.ts`, `apps/web/src/components/__tests__/AttendanceCard.test.tsx`, `e2e/attendance.spec.ts` |
 
@@ -66,7 +66,7 @@
 
 ## 비즈니스 규칙 & 엣지케이스
 
-- **하루**: KST 0시 기준(`ops/service.ts` 의 `kstDate`). KST 23:59:59 와 다음 날 00:00:00 은 다른 날이고, UTC 자정(KST 09:00)은 같은 날이다.
+- **하루**: KST 0시 기준(`apps/api/src/lib/kst.ts` 의 `kstDate`). KST 23:59:59 와 다음 날 00:00:00 은 다른 날이고, UTC 자정(KST 09:00)은 같은 날이다.
 - **연속 일수**: 어제(KST) 행이 있으면 어제 `streak + 1`, 없으면 1. 하루라도 빠지면 1부터 다시 센다.
 - **주기**: `streak` 이 7의 배수인 날(7·14·21…일째)에 지급하고, 다음 날은 새 주기의 1일째다(`cycleDay = (streak - 1) % 7 + 1`). 연속 일수는 계속 늘어난다("14일째 출석 중").
 - **같은 날 한 번**: `atomic()` 이 "오늘 행이 아직 없음"과 "어제 행의 연속 일수가 그대로"를 묶음 실행 시점에 다시 확인한다. 동시에 여러 요청이 와도 출석 1행·지급 1회이고, 늦은 요청은 다시 읽어 같은 출석을 돌려준다.

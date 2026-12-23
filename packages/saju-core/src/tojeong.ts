@@ -150,16 +150,12 @@ export function tojeongMonthRanges(year: number): TojeongMonthRange[] {
 
 function buildMonthRanges(year: number): TojeongMonthRange[] {
   const startOf = (y: number, m: number, leap = false) => tryLunarToSolar({ year: y, month: m, day: 1, isLeapMonth: leap });
-  const dayBefore = (d: Ymd): Ymd => {
-    const t = new Date(Date.UTC(d.year, d.month - 1, d.day) - 86_400_000);
-    return { year: t.getUTCFullYear(), month: t.getUTCMonth() + 1, day: t.getUTCDate() };
-  };
   return Array.from({ length: 12 }, (_, i) => {
     const month = i + 1;
     const start = startOf(year, month);
     const next = month === 12 ? startOf(year + 1, 1) : startOf(year, month + 1);
     if (!start || !next) throw new SajuInputError(`${year}년 음력 ${month}월 기간을 계산할 수 없어요.`);
-    return { month, start, end: dayBefore(next), includesLeapMonth: Boolean(startOf(year, month, true)) };
+    return { month, start, end: addDays(next, -1), includesLeapMonth: Boolean(startOf(year, month, true)) };
   });
 }
 

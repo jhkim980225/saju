@@ -14,20 +14,26 @@ import { BasisNote, Badge, Button, Card, cx } from './ui';
 /** 무거운 카드 — 블록 위에 안내 상자 (공포 조장 금지의 화면 버전) */
 const HEAVY: Record<string, string> = { 'major-13': 'death', 'major-15': 'devil', 'major-16': 'tower', 'swords-10': 'tenOfSwords' };
 
-
 const dateLabel = (iso: string) => {
   const [, m, d] = iso.split('-').map(Number);
   return `${m}월 ${d}일`;
 };
 
+/** 풀이 문단 묶음 — 문단마다 <p> 하나 */
+function Prose({ paragraphs, className }: { paragraphs: string[]; className?: string }) {
+  return (
+    <div className={cx('prose-reading', className)}>
+      {paragraphs.map((p, i) => (
+        <p key={i}>{p}</p>
+      ))}
+    </div>
+  );
+}
+
 function Paragraphs({ section, onUnlock }: { section: ReadingSection; onUnlock?: () => void }) {
   return (
     <>
-      <div className={cx('prose-reading', section.locked && 'fade-out-bottom max-h-32 overflow-hidden')}>
-        {section.paragraphs.map((p, i) => (
-          <p key={i}>{p}</p>
-        ))}
-      </div>
+      <Prose paragraphs={section.paragraphs} className={section.locked ? 'fade-out-bottom max-h-32 overflow-hidden' : undefined} />
       {section.locked &&
         // 자리마다 붙는 표시라 짧고 차분하게 (큰 안내는 위쪽 결제 카드 한 번). 결제할 수 있는 화면이면 눌러서 결제 창을 연다
         (onUnlock ? (
@@ -96,6 +102,9 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
   const yesno = reading.spread === 'yesno';
   const single = reading.cards.length === 1;
   const lean = reading.lean ?? reading.cards[0]?.yesNo ?? 'maybe';
+  const leanSection = sec('lean');
+  const today = sec('today');
+  const overview = sec('overview');
   const story = sec('story');
   const actions = sec('actions');
   const saju = sec('saju');
@@ -205,13 +214,7 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
               {/* 예·아니오 — 기울기 막대 + 경향 문장 (전부 무료) */}
               <section className="mt-6 border-t border-line pt-1">
                 <TarotYesNoScale lean={lean} />
-                {sec('lean') && (
-                  <div className="prose-reading mt-3">
-                    {sec('lean')!.paragraphs.map((p, i) => (
-                      <p key={i}>{p}</p>
-                    ))}
-                  </div>
-                )}
+                {leanSection && <Prose paragraphs={leanSection.paragraphs} className="mt-3" />}
                 <p className="mt-3 text-sm leading-relaxed text-ink-3">
                   {reading.profileName ? t('tarot.result.yesno.note', { name: reading.profileName }) : t('tarot.result.yesno.noteNoName')}
                 </p>
@@ -219,29 +222,19 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
               <CardBlock id="card-0" card={reading.cards[0]!} section={sec('card')} onUnlock={onUnlock} />
             </>
           ) : daily ? (
-            <>
-              {sec('today') && (
-                <section className="mt-6 border-t border-line pt-6">
-                  <h2 className="text-sm font-semibold text-ink-3">{t('tarot.result.synthesisTitleOne')}</h2>
-                  <div className="prose-reading mt-2">
-                    {sec('today')!.paragraphs.map((p, i) => (
-                      <p key={i}>{p}</p>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </>
+            today && (
+              <section className="mt-6 border-t border-line pt-6">
+                <h2 className="text-sm font-semibold text-ink-3">{t('tarot.result.synthesisTitleOne')}</h2>
+                <Prose paragraphs={today.paragraphs} className="mt-2" />
+              </section>
+            )
           ) : (
             <>
-              {sec('overview') && (
+              {overview && (
                 <section className="mt-6 border-t border-line pt-6">
                   <p className="text-sm font-semibold text-ink-3">{t('tarot.result.synthesisLabel')}</p>
                   <h2 className="mt-1 font-serif text-[22px] font-semibold">{t('tarot.result.synthesisTitle')}</h2>
-                  <div className="prose-reading mt-3">
-                    {sec('overview')!.paragraphs.map((p, i) => (
-                      <p key={i}>{p}</p>
-                    ))}
-                  </div>
+                  <Prose paragraphs={overview.paragraphs} className="mt-3" />
                 </section>
               )}
 

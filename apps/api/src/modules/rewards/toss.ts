@@ -20,12 +20,11 @@ import { users, webhookEvents } from '../../db/schema.js';
 import { AppError, badRequest, conflict, forbidden, notConfigured } from '../../lib/errors.js';
 import type { CommerceService } from '../commerce/service.js';
 import type { TossClient } from '../toss/client.js';
-import type { RewardsService } from './service.js';
+import { REWARD_MEMO, type RewardsService } from './service.js';
 
 const ISSUER = 'saju-toss-reward';
 const TOKEN_TTL_SEC = 10 * 60;
 export const TOSS_REWARD_MIN_WATCH_MS = 3_000;
-const REWARD_MEMO = '광고 보상';
 const PROVIDER = 'toss_ad';
 
 export interface TossRewardsDeps {

@@ -4,11 +4,10 @@
  * 상담사는 말투 유형으로 나뉘고 모두 모든 분야를 받으므로, 분야로 상담사를 고르지 않는다(2026-12-16).
  */
 import { CHAT_CONTEXT_OPTIONS, CHAT_COUNSELORS, COUNSELOR_PERSONAS, type ChatContextDto, type ChatCounselor, type ChatSource, type DailyFortuneDto } from '@saju/shared';
+import { pad2 } from './format';
 import { STORAGE_KEYS, storage } from './storage';
 
 const WEEKDAY_FULL = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
-const pad = (n: number) => String(n).padStart(2, '0');
-
 /** ISO 시각을 KST 로 옮긴 값 */
 function kst(iso: string) {
   const d = new Date(Date.parse(iso) + 9 * 3_600_000);
@@ -18,7 +17,7 @@ function kst(iso: string) {
 /** 날짜 구분선을 나눌 열쇠(KST 'YYYY-MM-DD') */
 export function kstDateKey(iso: string): string {
   const k = kst(iso);
-  return `${k.year}-${pad(k.month)}-${pad(k.day)}`;
+  return `${k.year}-${pad2(k.month)}-${pad2(k.day)}`;
 }
 
 /** 상담사 목록의 마지막 메시지 시각 — 오늘이면 '오후 3:35', 아니면 '12월 13일' */
@@ -38,7 +37,7 @@ export function dateDividerLabel(dateKey: string): string {
 /** 말풍선 아래 시각 — '오전 3:35' */
 export function timeLabel(iso: string): string {
   const { hour, minute } = kst(iso);
-  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${pad(minute)}`;
+  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${pad2(minute)}`;
 }
 
 export type ChatContextField = keyof typeof CHAT_CONTEXT_OPTIONS;

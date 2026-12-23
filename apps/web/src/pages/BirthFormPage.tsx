@@ -1,22 +1,24 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, ChevronDown, Loader2 } from 'lucide-react';
-import { Suspense, lazy, useEffect, useId, useMemo, useState } from 'react';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { BirthInput } from '@saju/core';
 import { PROFILE_RELATIONS, RELATION_LABEL, RELATION_LABEL_MAX, SELECTABLE_RELATIONS, relationText, type ProfileRelation } from '@saju/shared/profile';
 import { Page } from '@/components/AppShell';
-import { BottomSheet } from '@/components/BottomSheet';
 import { BirthDateButton } from '@/components/BirthDatePicker';
-import { BasicsLink } from '@/components/MoreMenu';
 import { Button, Chip, Field, IconButton, PageHeader, Segmented, TextInput, cx } from '@/components/ui';
 import { PendingSaveNotice } from '@/components/PendingReportNotice';
 import { ApiError, api } from '@/lib/api';
 import { track } from '@/lib/analytics';
-import { EMPTY_FORM, HOUR_RANGES, REQUIRED_FIELDS, cityById, formatDateDigits, formatTimeDigits, previewInput, profileToForm, requiredProgress, validateBirthForm, type BirthDraft, type BirthFormState, type FormErrors } from '@/lib/birth';
+import { EMPTY_FORM, REQUIRED_FIELDS, cityById, formatDateDigits, formatTimeDigits, previewInput, profileToForm, requiredProgress, validateBirthForm, type BirthDraft, type BirthFormState, type FormErrors } from '@/lib/birth';
 import { t } from '@/lib/copy';
 import { targetFortuneYear } from '@/lib/format';
 import { ensureSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
+import { useGoBack } from '@/hooks/useGoBack';
+import { BannerForm } from './birth/BannerForm';
+import { FormGuide } from './birth/FormGuide';
+import { ConfirmSheet, HourRangeSheet } from './birth/Sheets';
 
 type Mode = 'anonymous' | 'create' | 'edit';
 type BirthDto = NonNullable<ReturnType<typeof validateBirthForm>['dto']>;
@@ -71,6 +73,7 @@ export function BirthForm({
   submitText?: string;
 }) {
   const navigate = useNavigate();
+  const goBack = useGoBack('/today');
   const qc = useQueryClient();
   const [relation, setRelation] = useState<ProfileRelation | null>(initialRelation);
   /** '직접 입력'으로 적은 관계 이름 */
@@ -87,7 +90,6 @@ export function BirthForm({
   /** 저장 전 확인 창에 보여 줄 입력값 */
   const [confirming, setConfirming] = useState<BirthDto | null>(null);
   const [advanced, setAdvanced] = useState(false);
-  const bannerId = useId();
 
   // 미리보기 코드는 화면을 열 때 미리 받아 둔다 — 날짜를 넣은 뒤에 받으면 표가 늦게 끼어들며 아래 버튼이 밀린다
   useEffect(() => {
@@ -108,6 +110,10 @@ export function BirthForm({
   const pickDate = (digits: string) => {
     set('date', digits);
     setErrors((p) => ({ ...p, date: undefined }));
+  };
+  const pickGender = (v: 'female' | 'male') => {
+    set('gender', v);
+    setErrors((p) => ({ ...p, gender: undefined }));
   };
   const progress = requiredProgress(form);
   const city = cityById(form.cityId);
@@ -211,10 +217,7 @@ export function BirthForm({
         <Segmented
           name={t('form.gender.label')}
           value={form.gender}
-          onChange={(v) => {
-            set('gender', v);
-            setErrors((p) => ({ ...p, gender: undefined }));
-          }}
+          onChange={pickGender}
           options={[
             { value: 'female', label: t('form.gender.female') },
             { value: 'male', label: t('form.gender.male') },
@@ -355,158 +358,43 @@ export function BirthForm({
 
   const sheets = (
     <>
-      <BottomSheet
-        open={confirming !== null}
-        onClose={() => setConfirming(null)}
-        title="입력하신 내용이 맞나요?"
-        footer={
-          <div className="flex gap-2">
-            <Button variant="secondary" block onClick={() => setConfirming(null)}>
-              수정하기
-            </Button>
-            <Button block loading={busy} onClick={() => confirming && void save(confirming)}>
-              맞아요
-            </Button>
-          </div>
-        }
-      >
+      <ConfirmSheet rows={confirming && confirmRows(confirming)} busy={busy} onClose={() => setConfirming(null)} onConfirm={() => confirming && void save(confirming)}>
         {confirming && (
-          <div className="space-y-5">
-            <dl className="space-y-2.5 text-[15px]">
-              {confirmRows(confirming).map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4">
-                  <dt className="text-ink-3">{k}</dt>
-                  <dd className="text-right font-semibold text-ink">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <Suspense fallback={null}>
-              <ManseryeokPreview input={toEngineInput(confirming)} />
-            </Suspense>
-            <p className="text-sm leading-relaxed text-ink-2">풀이와 운세가 모두 이 정보로 계산돼요. 생년월일과 태어난 시간을 한 번 더 확인해 주세요. 저장한 뒤에도 마이의 저장한 사주에서 고칠 수 있어요.</p>
-          </div>
+          <Suspense fallback={null}>
+            <ManseryeokPreview input={toEngineInput(confirming)} />
+          </Suspense>
         )}
-      </BottomSheet>
-      <BottomSheet open={hourSheet} onClose={() => setHourSheet(false)} title={t('form.birthTime.rangeSheetTitle')}>
-        <p className="text-sm text-ink-2">{t('form.birthTime.rangeSheetHelper')}</p>
-        <ul className="mt-3 divide-y divide-line">
-          {HOUR_RANGES.map((h) => (
-            <li key={h.key}>
-              <button
-                type="button"
-                className="w-full py-3.5 text-left text-[15px]"
-                onClick={() => {
-                  setForm((f) => ({ ...f, time: h.time, timeUnknown: false }));
-                  setErrors((p) => ({ ...p, time: undefined }));
-                  setHourSheet(false);
-                }}
-              >
-                {t(`form.birthTime.branches.${h.key}`)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </BottomSheet>
+      </ConfirmSheet>
+      <HourRangeSheet
+        open={hourSheet}
+        onClose={() => setHourSheet(false)}
+        onPick={(time) => {
+          setForm((f) => ({ ...f, time, timeUnknown: false }));
+          setErrors((p) => ({ ...p, time: undefined }));
+          setHourSheet(false);
+        }}
+      />
     </>
   );
 
   if (variant === 'banner') {
-    // 늘 남색 배너 위 — 감싸는 쪽이 data-theme="dark" 를 붙여 토큰이 밤하늘 값으로 바뀐다
-    const input = (invalid: boolean) =>
-      cx('mt-1.5 h-13 w-full rounded-xl border bg-subtle px-4 text-base text-ink outline-none placeholder:text-ink-3 focus:border-focus', invalid ? 'border-danger' : 'border-line-strong');
-    const err = (m?: string) =>
-      m ? (
-        <p role="alert" className="mt-1.5 text-[13px] text-danger">
-          {m}
-        </p>
-      ) : null;
     return (
-      <form onSubmit={submit} noValidate className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-[1_1_180px]">
-          <label htmlFor={`${bannerId}-date`} className="block text-[13px] font-medium text-ink-2">
-            {t('form.calendar.label')} ({t('form.calendar.solar')})
-          </label>
-          <div className="relative">
-            <input
-              id={`${bannerId}-date`}
-              inputMode="numeric"
-              autoComplete="bday"
-              placeholder={t('form.birthDate.placeholder')}
-              value={formatDateDigits(form.date)}
-              onChange={(e) => set('date', e.target.value.replace(/\D/g, '').slice(0, 8))}
-              onBlur={() => onBlurValidate('date')}
-              aria-invalid={Boolean(errors.date) || undefined}
-              className={cx(input(Boolean(errors.date)), 'pr-14')}
-            />
-            <BirthDateButton className="absolute bottom-1 right-1" value={form.date} calendar="solar" onPick={pickDate} />
-          </div>
-          {err(errors.date)}
-        </div>
-        <div className="min-w-0 flex-[1_1_140px]">
-          <label htmlFor={`${bannerId}-time`} className="block text-[13px] font-medium text-ink-2">
-            {t('form.birthTime.label')}
-          </label>
-          <input
-            id={`${bannerId}-time`}
-            inputMode="numeric"
-            placeholder={form.timeUnknown ? t('form.birthTime.unknown') : t('form.birthTime.placeholder')}
-            disabled={form.timeUnknown}
-            value={form.timeUnknown ? '' : form.time}
-            onChange={(e) => set('time', formatTimeDigits(e.target.value))}
-            onBlur={() => onBlurValidate('time')}
-            aria-invalid={Boolean(errors.time) || undefined}
-            className={cx(input(Boolean(errors.time)), 'disabled:opacity-60')}
-          />
-          {err(errors.time)}
-        </div>
-        <div className="min-w-0 flex-[0_0_168px]">
-          <p className="block text-[13px] font-medium text-ink-2" aria-hidden>
-            {t('form.gender.label')}
-          </p>
-          <div className="mt-1.5">
-            <Segmented
-              name={t('form.gender.label')}
-              value={form.gender}
-              onChange={(v) => {
-                set('gender', v);
-                setErrors((p) => ({ ...p, gender: undefined }));
-              }}
-              options={[
-                { value: 'female', label: t('form.gender.female') },
-                { value: 'male', label: t('form.gender.male') },
-              ]}
-            />
-          </div>
-          {err(errors.gender)}
-        </div>
-        <label className="flex w-full items-center gap-2 text-sm text-ink-2">
-          <input
-            type="checkbox"
-            className="size-4 accent-[var(--action)]"
-            checked={form.timeUnknown}
-            onChange={(e) => {
-              const v = e.target.checked;
-              setForm((f) => ({ ...f, timeUnknown: v }));
-              setErrors((p) => ({ ...p, time: undefined }));
-            }}
-          />
-          {t('form.birthTime.unknown')}
-        </label>
-        {serverError && (
-          <p role="alert" className="w-full rounded-xl bg-subtle p-3 text-sm text-danger">
-            {serverError}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="mt-1 inline-flex h-[60px] w-full items-center justify-center gap-2.5 rounded-full bg-action px-7 text-lg font-bold text-on-action shadow-lg transition-[opacity,transform] duration-150 active:scale-[0.99] disabled:opacity-70"
-        >
-          {busy && <Loader2 className="size-5 animate-spin" aria-hidden />}
-          {submitLabel}
-          <ArrowRight className="size-5" strokeWidth={2.4} aria-hidden />
-        </button>
-      </form>
+      <BannerForm
+        form={form}
+        errors={errors}
+        serverError={serverError}
+        busy={busy}
+        submitLabel={submitLabel}
+        onSubmit={submit}
+        set={set}
+        pickDate={pickDate}
+        pickGender={pickGender}
+        setTimeUnknown={(v) => {
+          setForm((f) => ({ ...f, timeUnknown: v }));
+          setErrors((p) => ({ ...p, time: undefined }));
+        }}
+        onBlurValidate={onBlurValidate}
+      />
     );
   }
 
@@ -523,7 +411,7 @@ export function BirthForm({
     <div className="min-h-page pb-32 lg:pb-16">
       <PageHeader
         left={
-          <IconButton label={t('common.back')} onClick={() => ((((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0 ? navigate(-1) : navigate('/today', { replace: true })))}>
+          <IconButton label={t('common.back')} onClick={goBack}>
             <ArrowLeft className="size-6" />
           </IconButton>
         }
@@ -551,28 +439,5 @@ export function BirthForm({
       </Page>
       {sheets}
     </div>
-  );
-}
-
-/** PC 입력 화면 오른쪽 — 입력 전에 자주 묻는 것(시간 모름·음력·정확도·개인정보)과 사주 기초 바로가기 */
-function FormGuide() {
-  const faq = ['timeUnknown', 'lunar', 'accuracy', 'privacy'] as const;
-  return (
-    <aside className="hidden lg:col-span-5 lg:block lg:space-y-4">
-      <section className="rounded-3xl border border-line bg-surface p-7" aria-labelledby="form-guide-title">
-        <h2 id="form-guide-title" className="text-lg font-bold">
-          {t('landing.faqTitle')}
-        </h2>
-        <dl className="mt-4 space-y-4">
-          {faq.map((k) => (
-            <div key={k}>
-              <dt className="text-[15px] font-semibold">{t(`landing.faq.${k}.q`)}</dt>
-              <dd className="mt-1 text-sm leading-relaxed text-ink-2">{t(`landing.faq.${k}.a`)}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-      <BasicsLink />
-    </aside>
   );
 }

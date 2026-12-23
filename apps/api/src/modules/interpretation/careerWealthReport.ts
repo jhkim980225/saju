@@ -41,10 +41,9 @@ import {
   type YearSignalKey,
 } from './content/careerWealthReport.js';
 import { displayName, nameSubject } from './content/plain.js';
-import { targetFortuneYear } from './reading.js';
-import { EL_NAME, EL_TERM, GROUPS, goodYears, gradeWord, groupCount, listPp, monthsText, pp, prt, ro, scoreBand, stemTerm, termTracker, yearsText } from './topicReportKit.js';
+import { dayMasterContent, targetFortuneYear } from './reading.js';
+import { EL_NAME, EL_TERM, GROUPS, bestTwoMonths, goodYears, gradeWord, groupCount, listPp, monthsText, pp, prt, ro, scoreBand, stemTerm, termTracker, yearsText } from './topicReportKit.js';
 import { careerYearMode, daeunContinues, daeunEval, daeunVerdict, groupShare, heesinCaveat, rankTenGodGroups, type CareerYearMode } from './verdicts.js';
-import { dayMasterContent } from './reading.js';
 import { STAGE_SHORT } from './content/reportPlain.js';
 
 /** 근거에 쓰는 신호 이름 */
@@ -139,15 +138,11 @@ function structureOf(g: Record<TenGodGroup, number>, weak: boolean): MoneyStruct
 
 /** 한 해 안에서 돈·일의 흐름이 좋은 두 달(절기 기준 월운) — 양력 달로 돌려준다. 성별을 쓰지 않는다 */
 function bestMonths(chart: SajuChart, year: number, key: 'wealth' | 'career' | 'both' = 'both'): { year: number; month: number }[] {
-  return wolun(chart.dayMaster.index, year)
-    .map((m, i) => {
-      const ev = evaluateFortune(chart, m, `cw-${year}-m${m.order}`);
-      return { i, s: key === 'both' ? ev.scores.wealth + ev.scores.career : ev.scores[key] };
-    })
-    .sort((a, b) => b.s - a.s || a.i - b.i)
-    .slice(0, 2)
-    .sort((a, b) => a.i - b.i)
-    .map(({ i }) => (i === 11 ? { year: year + 1, month: 1 } : { year, month: i + 2 }));
+  const scores = wolun(chart.dayMaster.index, year).map((m) => {
+    const ev = evaluateFortune(chart, m, `cw-${year}-m${m.order}`);
+    return key === 'both' ? ev.scores.wealth + ev.scores.career : ev.scores[key];
+  });
+  return bestTwoMonths(year, scores);
 }
 
 /** 이유 여럿을 한 문장으로 — '○○년에는 …고, …요.' */

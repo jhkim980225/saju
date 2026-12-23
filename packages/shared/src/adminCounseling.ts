@@ -5,7 +5,9 @@
  * 말투 점검 기록에는 고정된 예시 질문과 예시 사주로 받은 답만 담는다(실제 사용자 정보 없음).
  */
 import { z } from 'zod';
-import { ADMIN_STATS_DAYS, type AdminStatsDays, type ChatCounselor, type ChatSource, type CounselorPersona } from './index.js';
+import { ADMIN_STATS_DAYS, type AdminStatsDays } from './admin.js';
+import type { ChatSource } from './chat.js';
+import type { ChatCounselor, CounselorPersona } from './counselors.js';
 
 // ---------------------------------------------------------------------------
 // 상담 기록의 종류
@@ -29,7 +31,6 @@ export const adminCounselingQuery = z.object({
   days: z.coerce
     .number()
     .int()
-    // index.ts 가 이 파일을 다시 내보내므로(순환 import) ADMIN_STATS_DAYS 는 검사할 때만 읽는다
     .refine((d): d is AdminStatsDays => (ADMIN_STATS_DAYS as readonly number[]).includes(d), '기간은 7·14·30일 중에서 골라 주세요.')
     .default(7),
 });

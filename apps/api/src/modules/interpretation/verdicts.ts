@@ -12,16 +12,8 @@ import { TEN_GOD_GROUP, evaluateFortune, yearPillarOf, type DaeunPeriod, type Sh
 import { GRADE_PLAIN_LABEL, TEN_GOD_PLAIN_LABEL } from '@saju/shared';
 import { SHINSAL_ORDER } from './content/plain.js';
 import { TEN_GOD_PLAIN } from './content/tenGods.js';
-import { prt, ro } from './topicReportKit.js';
-
-const ORDER: TenGodGroup[] = ['비겁', '식상', '재성', '관성', '인성'];
-
-/** 십성 무리별 글자 수(일간 제외, 지지는 본기 기준) */
-export function tenGodGroupCount(chart: SajuChart): Record<TenGodGroup, number> {
-  const r: Record<TenGodGroup, number> = { 비겁: 0, 식상: 0, 재성: 0, 관성: 0, 인성: 0 };
-  for (const [tg, n] of Object.entries(chart.tenGodCount) as [TenGod, number][]) r[TEN_GOD_GROUP[tg]] += n;
-  return r;
-}
+import { LUCK_CONTENT } from './content/luck.js';
+import { EL_NAME, GROUPS, groupCount, prt, ro } from './topicReportKit.js';
 
 /**
  * 십성 무리의 순위 — 자리별 가중 세력(strength.groupScore, 달달사주 기준: 월지·일지에 무게를 더 둔다) 순.
@@ -29,16 +21,16 @@ export function tenGodGroupCount(chart: SajuChart): Record<TenGodGroup, number> 
  */
 export function rankTenGodGroups(chart: SajuChart): TenGodGroup[] {
   const gs = chart.strength.groupScore;
-  const n = tenGodGroupCount(chart);
-  return [...ORDER].sort((a, b) => gs[b] - gs[a] || n[b] - n[a] || ORDER.indexOf(a) - ORDER.indexOf(b));
+  const n = groupCount(chart);
+  return [...GROUPS].sort((a, b) => gs[b] - gs[a] || n[b] - n[a] || GROUPS.indexOf(a) - GROUPS.indexOf(b));
 }
 /** 가장 큰 십성 무리 */
 export const dominantGroup = (chart: SajuChart): TenGodGroup => rankTenGodGroups(chart)[0]!;
 /** 무리별 세력 비율(%) — 근거 표기용 */
 export function groupShare(chart: SajuChart): Record<TenGodGroup, number> {
   const gs = chart.strength.groupScore;
-  const total = ORDER.reduce((s, k) => s + gs[k], 0) || 1;
-  return Object.fromEntries(ORDER.map((k) => [k, Math.round((gs[k] / total) * 100)])) as Record<TenGodGroup, number>;
+  const total = GROUPS.reduce((s, k) => s + gs[k], 0) || 1;
+  return Object.fromEntries(GROUPS.map((k) => [k, Math.round((gs[k] / total) * 100)])) as Record<TenGodGroup, number>;
 }
 
 /** 십성 + 화면 라벨 — '편인(탐구·직관)' */
@@ -48,10 +40,15 @@ export const tgLabel = (tg: TenGod) => `${tg}(${TEN_GOD_PLAIN_LABEL[tg]})`;
 export const daeunEval = (chart: SajuChart, p: DaeunPeriod): FortuneEvaluation => evaluateFortune(chart, p);
 /** 등급이 '조심'·'쉬어 갈 때'인가 — 본문을 주의 쪽 문구로 고르는 기준 */
 export const isLowGrade = (g: FortuneGrade) => g === 'caution' || g === 'bad';
+/** 대운 십성 문구 — 등급이 '조심'·'쉬어 갈 때'면 같은 십성의 주의 쪽 문구(제목의 등급과 본문이 엇갈리지 않게) */
+export const daeunLuck = (tg: TenGod, grade: FortuneGrade) => (isLowGrade(grade) ? LUCK_CONTENT.daeun[tg].low : LUCK_CONTENT.daeun[tg]);
 const RANK: Record<FortuneGrade, number> = { bad: 0, caution: 1, normal: 2, good: 3, great: 4 };
 
 /** 등급 이름 + '(으)로' — "'보통'으로", "'쉬어 갈 때'로" */
 const gradeRo = (g: FortuneGrade) => `'${GRADE_PLAIN_LABEL[g]}'${ro(GRADE_PLAIN_LABEL[g]).slice(GRADE_PLAIN_LABEL[g].length)}`;
+
+/** 등급의 방향 — 좋음 이상 / 보통 / 조심 이하 */
+const gradeKind = (g: FortuneGrade): 'up' | 'even' | 'low' => (g === 'great' || g === 'good' ? 'up' : g === 'normal' ? 'even' : 'low');
 
 /** 대운 한 줄 판정 — 등급(달달사주 기준)에 맞춘 말 */
 const VERDICT_TAIL: Record<'up' | 'even' | 'low', [string, string, string]> = {
@@ -61,9 +58,7 @@ const VERDICT_TAIL: Record<'up' | 'even' | 'low', [string, string, string]> = {
 };
 /** 대운 한 줄 판정 — 등급(달달사주 기준)에 맞춘 말. n 은 한 장에서 몇 번째 판정인지(같은 문장이 되풀이되지 않게) */
 export function daeunVerdict(ev: FortuneEvaluation, n = 0): string {
-  const g = ev.grade;
-  const kind = g === 'great' || g === 'good' ? 'up' : g === 'normal' ? 'even' : 'low';
-  return `달달사주 기준 등급은 ${gradeRo(g)}, ${VERDICT_TAIL[kind][n % 3]}.`;
+  return `달달사주 기준 등급은 ${gradeRo(ev.grade)}, ${VERDICT_TAIL[gradeKind(ev.grade)][n % 3]}.`;
 }
 
 /**
@@ -75,10 +70,10 @@ export function daeunContinues(prev: DaeunPeriod, prevEv: FortuneEvaluation, cur
   const head = `대운의 천간이 ${tgLabel(cur.stemTenGod)}${ro(cur.stemTenGod).slice(cur.stemTenGod.length)}, 앞 대운의 ${prev.stemTenGod}${prt(prev.stemTenGod, '과', '와')} 같은 ${group} 무리라 비슷한 성격의 흐름이 이어져요.`;
   const d = RANK[curEv.grade] - RANK[prevEv.grade];
   const g = curEv.grade;
-  const kind = g === 'great' || g === 'good' ? 'up' : g === 'normal' ? 'even' : 'low';
-  if (d < 0) return `${head} 다만 달달사주 기준 등급은 ${gradeRo(g)} 낮아져, ${VERDICT_TAIL[kind][n % 3]}.`;
-  if (d > 0) return `${head} 달달사주 기준 등급은 ${gradeRo(g)} 올라, ${VERDICT_TAIL[kind][n % 3]}.`;
-  return `${head} 달달사주 기준 등급도 ${gradeRo(g)} 같아, ${VERDICT_TAIL[kind][n % 3]}.`;
+  const tail = VERDICT_TAIL[gradeKind(g)][n % 3];
+  if (d < 0) return `${head} 다만 달달사주 기준 등급은 ${gradeRo(g)} 낮아져, ${tail}.`;
+  if (d > 0) return `${head} 달달사주 기준 등급은 ${gradeRo(g)} 올라, ${tail}.`;
+  return `${head} 달달사주 기준 등급도 ${gradeRo(g)} 같아, ${tail}.`;
 }
 
 /**
@@ -118,7 +113,7 @@ export function careerYearMode(wealth: number, career: number): CareerYearMode {
 export function heesinCaveat(chart: SajuChart): string | null {
   const y = chart.yongsin;
   if (y.heesin !== chart.elements.dominant) return null;
-  const name = { wood: '목', fire: '화', earth: '토', metal: '금', water: '수' }[y.heesin];
+  const name = EL_NAME[y.heesin];
   return `다만 ${name}${prt(name, '은', '는')} 이미 사주에서 가장 강한 오행이라, 희신이라도 일부러 더 보탤 필요는 크지 않아요.`;
 }
 
@@ -126,6 +121,6 @@ export function heesinCaveat(chart: SajuChart): string | null {
 export function strengthCaveat(chart: SajuChart): string | null {
   const r = chart.relations.find((x) => x.type === '삼합' || x.type === '방합');
   if (!r) return null;
-  const name = r.element ? { wood: '목', fire: '화', earth: '토', metal: '금', water: '수' }[r.element] : null;
+  const name = r.element ? EL_NAME[r.element] : null;
   return `원국에 ${r.type}${name ? `(${name} 기운)` : ''}이 있어요. 달달사주의 강약 점수는 합으로 묶인 지지의 기운이 ${name ? `${name} 기운` : '그 오행'} 쪽으로 기우는 작용을 반영해 계산했어요(묶인 지지의 본래 기운과 합의 기운을 반씩 셈).`;
 }

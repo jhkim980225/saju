@@ -1,19 +1,17 @@
 /**
  * 운영 통계(/admin) — 관리자 화면의 대시보드. 서버 GET /admin/stats 가 관리자인지 다시 확인한다.
  */
-import { ADMIN_STATS_DAYS, type AdminContentDeadlineDto, type AdminDailyStatDto, type AdminStatsDays, type AdminStatsDto } from '@saju/shared';
+import { type AdminContentDeadlineDto, type AdminDailyStatDto, type AdminStatsDays, type AdminStatsDto } from '@saju/shared';
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { Badge, Button, Card, ErrorState, Segmented, Spinner, cx } from '@/components/ui';
+import { Card, ErrorState, Spinner, cx } from '@/components/ui';
 import { qk } from '@/hooks/queries';
 import { api } from '@/lib/api';
 import { won } from '@/lib/format';
-import { AdminTitle, Stat, StatusBadge, Table, num, when } from './ui';
+import { AdminTitle, AsOfRefresh, DaysPicker, Stat, StatusBadge, Table, num, when } from './ui';
 
 const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
-const hhmm = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 const sumOf = (rows: AdminDailyStatDto[], k: keyof Omit<AdminDailyStatDto, 'date'>) => rows.reduce((s, r) => s + r[k], 0);
 
 /** 지표 하나의 날짜별 막대 — 막대에 마우스를 올리거나 키보드로 고르면 그날 값을 보여 준다 */
@@ -227,19 +225,12 @@ export function AdminDashboardPage() {
     <>
       <AdminTitle
         right={
-          <div className="flex items-center gap-2 text-xs text-ink-3">
-            {stats.data && <Badge>{hhmm(stats.data.generatedAt)} 기준</Badge>}
-            <Button size="sm" variant="ghost" onClick={() => void stats.refetch()} loading={stats.isFetching} aria-label="새로 고침">
-              <RefreshCw className="size-4" />
-            </Button>
-          </div>
+          <AsOfRefresh generatedAt={stats.data?.generatedAt} fetching={stats.isFetching} onRefresh={() => void stats.refetch()} />
         }
       >
         대시보드
       </AdminTitle>
-      <div className="mb-4 w-56">
-        <Segmented name="admin-days" value={String(days) as `${AdminStatsDays}`} onChange={(v) => setDays(Number(v) as AdminStatsDays)} options={ADMIN_STATS_DAYS.map((n) => ({ value: String(n) as `${AdminStatsDays}`, label: `${n}일` }))} />
-      </div>
+      <DaysPicker name="admin-days" days={days} onChange={setDays} />
       <TodoBar />
       {stats.isLoading && <Spinner />}
       {stats.isError && <ErrorState title="통계를 불러오지 못했어요" body={stats.error.message} onRetry={() => void stats.refetch()} />}

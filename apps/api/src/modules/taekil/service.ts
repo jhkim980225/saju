@@ -60,6 +60,34 @@ export const taekilByKey = (db: Db, userId: string, key: string) =>
     .orderBy(desc(reports.createdAt), desc(reports.id))
     .limit(1);
 
+/**
+ * 살펴볼 날짜 — 후보 날짜를 직접 골랐으면(dates) 중복을 빼고 정렬, 아니면 기간(from~to)을 하루씩 편다.
+ * 오늘(KST)부터 TAEKIL_LIMITS.maxDaysAhead 일 안의 날짜만 받는다
+ */
+function candidateDates(dto: TaekilCreateDto): { mode: 'range' | 'dates'; dates: string[] } {
+  let dates: string[];
+  let mode: 'range' | 'dates';
+  try {
+    if (dto.dates) {
+      mode = 'dates';
+      dates = [...new Set(dto.dates)].sort();
+      if (dates.length < TAEKIL_LIMITS.minCandidates) throw badRequest(`서로 다른 후보 날짜를 ${TAEKIL_LIMITS.minCandidates}개 이상 골라 주세요.`);
+      dates.forEach((d) => parseYmd(d));
+    } else {
+      mode = 'range';
+      dates = taekilDateRange(dto.from!, dto.to!).map(ymdKey);
+    }
+  } catch (e) {
+    if (e instanceof TaekilInputError) throw badRequest(e.message);
+    throw e;
+  }
+  const t = todayInSeoul();
+  const last = new Date(Date.UTC(t.year, t.month - 1, t.day + TAEKIL_LIMITS.maxDaysAhead)).toISOString().slice(0, 10);
+  if (dates[0]! < ymdKey(t)) throw badRequest('지난 날짜는 고를 수 없어요. 오늘 이후 날짜로 골라 주세요.');
+  if (dates[dates.length - 1]! > last) throw badRequest('택일은 앞으로 2년 안의 날짜만 볼 수 있어요.');
+  return { mode, dates };
+}
+
 /** reports.content 에 저장하는 모양 */
 interface StoredTaekil {
   v: 1;
@@ -127,7 +155,7 @@ export function createTaekilService(db: Db, profiles: ProfileService, commerce: 
           if (fresh) {
             await db
               .update(reports)
-              .set({ content: { ...(fresh.content as StoredTaekil), ai: { sections: res.sections, model: res.model } }, generator: 'ai', model: res.model, polishLeaseUntil: null })
+              .set({ content: { ...stored(fresh), ai: { sections: res.sections, model: res.model } }, generator: 'ai', model: res.model, polishLeaseUntil: null })
               .where(eq(reports.id, r.id));
           }
           return res.sections;
@@ -214,7 +242,7 @@ export function createTaekilService(db: Db, profiles: ProfileService, commerce: 
     async create(userId: string, dto: TaekilCreateDto): Promise<TaekilResultDto> {
       const profile = await profiles.getOwned(userId, dto.profileId);
       const chart = profiles.chartOf(profile);
-      const purpose = dto.purpose as TaekilPurpose;
+      const purpose: TaekilPurpose = dto.purpose;
       let partner: { id: string; name: string; chart: SajuChart; print: string } | null = null;
       if (purpose === 'wedding' && dto.partnerProfileId) {
         if (dto.partnerProfileId === profile.id) throw badRequest('서로 다른 두 사람을 골라 주세요.');
@@ -223,27 +251,7 @@ export function createTaekilService(db: Db, profiles: ProfileService, commerce: 
       }
 
       // 날짜 — 오늘(KST)부터, 너무 먼 날은 받지 않는다
-      const t = todayInSeoul();
-      const today = ymdKey(t);
-      const last = new Date(Date.UTC(t.year, t.month - 1, t.day + TAEKIL_LIMITS.maxDaysAhead)).toISOString().slice(0, 10);
-      let dates: string[];
-      let mode: 'range' | 'dates';
-      try {
-        if (dto.dates) {
-          mode = 'dates';
-          dates = [...new Set(dto.dates)].sort();
-          if (dates.length < TAEKIL_LIMITS.minCandidates) throw badRequest(`서로 다른 후보 날짜를 ${TAEKIL_LIMITS.minCandidates}개 이상 골라 주세요.`);
-          dates.forEach((d) => parseYmd(d));
-        } else {
-          mode = 'range';
-          dates = taekilDateRange(dto.from!, dto.to!).map(ymdKey);
-        }
-      } catch (e) {
-        if (e instanceof TaekilInputError) throw badRequest(e.message);
-        throw e;
-      }
-      if (dates[0]! < today) throw badRequest('지난 날짜는 고를 수 없어요. 오늘 이후 날짜로 골라 주세요.');
-      if (dates[dates.length - 1]! > last) throw badRequest('택일은 앞으로 2년 안의 날짜만 볼 수 있어요.');
+      const { mode, dates } = candidateDates(dto);
 
       // 같은 입력이면 저장본으로 안내(이미 산 결과를 다시 사지 않게). 출생 정보 지문을 넣어 고친 출생 정보에는 새로 계산한다
       const key = [purpose, `${profile.id}~${birthPrint(profile)}`, partner ? `${partner.id}~${partner.print}` : '', mode, dates.join(',')].join('|');

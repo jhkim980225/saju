@@ -62,12 +62,12 @@ export function createDailyTicketService(db: Db, deps: DailyTicketDeps = {}) {
   const now = deps.now ?? Date.now;
   const chunkSize = deps.chunkSize ?? DAILY_TICKET_CHUNK;
 
-  /** 그날(KST) 지급 대상인 회원 — 회원·탈퇴 전·무상 잔액이 상한 미만·그날 지급 원장 없음 */
-  const eligible = (date: string) =>
-    sql`${users.provider} <> 'guest' and ${users.deletedAt} is null and ${users.credits} - ${users.paidCredits} < ${DAILY_TICKET_FREE_CAP} and not exists (select 1 from ${creditLedger} where ${creditLedger.userId} = ${users.id} and ${creditLedger.refType} = ${DAILY_TICKET_REF} and ${creditLedger.refId} = ${date})`;
-
   /** 그날(KST) 지급 원장이 이미 있는 회원 */
   const receivedOn = (date: string) => sql`exists (select 1 from ${creditLedger} where ${creditLedger.userId} = ${users.id} and ${creditLedger.refType} = ${DAILY_TICKET_REF} and ${creditLedger.refId} = ${date})`;
+
+  /** 그날(KST) 지급 대상인 회원 — 회원·탈퇴 전·무상 잔액이 상한 미만·그날 지급 원장 없음 */
+  const eligible = (date: string) =>
+    sql`${users.provider} <> 'guest' and ${users.deletedAt} is null and ${users.credits} - ${users.paidCredits} < ${DAILY_TICKET_FREE_CAP} and not ${receivedOn(date)}`;
 
   /** 실행을 시작할 때의 대상 회원·이미 받은 회원·상한이라 건너뛸 회원 수 — 세는 데 실패해도 지급은 이어 간다 */
   const census = async (date: string): Promise<Pick<DailyTicketResult, 'members' | 'skipped' | 'already'>> => {

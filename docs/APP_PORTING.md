@@ -122,7 +122,7 @@ apps/web
 
 - Android: `WebView.createPrintDocumentAdapter` + `PrintManager` → 인쇄 화면에서 프린터를 **'PDF로 저장'** 으로 고르면 파일로 남습니다(기본 파일명 = 보고서 제목).
 - iOS: `WKWebView.viewPrintFormatter` + `UIPrintInteractionController` → 인쇄 옵션 위쪽 **공유 버튼 → '파일에 저장'**(또는 메일·메시지로 바로 보내기).
-- 두 플랫폼 모두 인쇄 화면이 닫힐 때 promise 가 끝나므로, 그동안 밝은 테마로 바꿔 두었다가 되돌립니다(`pages/ReportsPage.tsx` `printAsPdf`). `@media print`(A4·여백·흰 바탕, 헤더·탭바 숨김)는 웹 인쇄와 공유합니다.
+- 두 플랫폼 모두 인쇄 화면이 닫힐 때 promise 가 끝나므로, 그동안 밝은 테마로 바꿔 두었다가 되돌립니다(`pages/reports/printAsPdf.ts` `printAsPdf`). `@media print`(A4·여백·흰 바탕, 헤더·탭바 숨김)는 웹 인쇄와 공유합니다.
 - 인쇄 화면을 거치지 않고 곧장 공유 시트로 PDF 파일을 넘기려면(한 단계 줄임) 네이티브로 PDF 를 쓰는 별도 코드(Android `PrintDocumentAdapter` → 파일, iOS `UIPrintPageRenderer` → PDF 컨텍스트)와 `@capacitor/filesystem` 이 필요해 이번에는 하지 않았습니다.
 
 **푸시: `@capacitor-firebase/messaging`** — `@capacitor/push-notifications` 는 iOS 에서 APNs 토큰을 돌려주지만 서버는 FCM HTTP v1 로 보내므로 FCM 토큰이 필요합니다(AUTH_PUSH §6-2). 이 패키지의 JS 진입점은 웹 구현용 `firebase/messaging` 을 동적 import 하므로 그대로 import 하면 Vite 가 `firebase` 패키지를 요구합니다. 앱에서는 네이티브 구현만 쓰므로 `push.ts` 에서 `registerPlugin('FirebaseMessaging')` 으로 프록시를 직접 만들고 타입만 패키지에서 가져옵니다.

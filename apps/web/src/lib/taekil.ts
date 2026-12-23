@@ -3,13 +3,13 @@
  * 서버(@saju/shared TAEKIL_LIMITS)와 같은 한도를 쓴다.
  */
 import { TAEKIL_GRADE_NAME, TAEKIL_LIMITS, type TaekilGradeId } from '@saju/shared';
+import { pad2 } from './format';
 
 const DAY = 86_400_000;
-const pad = (n: number) => String(n).padStart(2, '0');
 const toUtc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 const fromUtc = (ms: number) => {
   const d = new Date(ms);
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 };
 
 export const addDaysIso = (iso: string, n: number) => fromUtc(toUtc(iso) + n * DAY);
@@ -44,14 +44,14 @@ export const shiftMonth = (m: MonthRef, n: number): MonthRef => {
   const i = m.year * 12 + (m.month - 1) + n;
   return { year: Math.floor(i / 12), month: (i % 12) + 1 };
 };
-export const monthKey = (m: MonthRef) => `${m.year}-${pad(m.month)}`;
+export const monthKey = (m: MonthRef) => `${m.year}-${pad2(m.month)}`;
 
 /** 일요일부터 시작하는 달력 칸 — 주(7칸) 배열, 빈 칸은 null */
 export function monthGrid(m: MonthRef): (string | null)[][] {
-  const first = `${m.year}-${pad(m.month)}-01`;
+  const first = `${m.year}-${pad2(m.month)}-01`;
   const days = new Date(Date.UTC(m.year, m.month, 0)).getUTCDate();
   const cells: (string | null)[] = Array.from({ length: weekdayIndex(first) }, () => null);
-  for (let d = 1; d <= days; d++) cells.push(`${m.year}-${pad(m.month)}-${pad(d)}`);
+  for (let d = 1; d <= days; d++) cells.push(`${m.year}-${pad2(m.month)}-${pad2(d)}`);
   while (cells.length % 7) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
 }

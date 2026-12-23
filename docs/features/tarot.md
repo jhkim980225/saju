@@ -33,8 +33,8 @@
 | 덱·토큰 | `apps/api/src/modules/tarot/deck.ts`(`issueDeckToken`, `readDeckToken`, `dailyCard`, `REVERSED_RATE`) |
 | 리딩 문장 | `apps/api/src/modules/tarot/reading.ts`(`buildTarotReading`, `SUIT_ELEMENT`, `MAJOR_ELEMENT`, `ELEMENT_NOTE`), `apps/api/src/modules/tarot/yesno.ts` |
 | 카드 문안 78장 | `apps/api/src/modules/tarot/content/`(`major.ts`, `wands.ts`, `cups.ts`, `swords.ts`, `pentacles.ts`) |
-| AI | `apps/api/src/modules/ai/service.ts`(`TAROT_SYSTEM`, `tarotStory`, `AI_INTERACTIVE_TIMEOUT_MS`), `apps/api/src/modules/ai/plainOutput.ts`(문체 검사) |
-| 펼침·주제 정의 | `packages/shared/src/index.ts`(`TAROT_SPREADS`, `TAROT_TOPICS`, `TAROT_YESNO_DAILY_FREE`, `tarotShuffleSchema`) |
+| AI | `apps/api/src/modules/ai/prompts.ts`(`TAROT_SYSTEM`), `apps/api/src/modules/ai/service.ts`(`tarotStory`, `AI_INTERACTIVE_TIMEOUT_MS`), `apps/api/src/modules/ai/plainOutput.ts`(문체 검사) |
+| 펼침·주제 정의 | `packages/shared/src/tarot.ts`(`TAROT_SPREADS`, `TAROT_TOPICS`, `TAROT_YESNO_DAILY_FREE`, `tarotShuffleSchema`) |
 | 상품 | `apps/api/src/modules/commerce/catalog.ts` |
 | 화면 | `apps/web/src/pages/TarotHomePage.tsx`, `apps/web/src/pages/TarotAskPage.tsx`, `apps/web/src/pages/TarotDrawPage.tsx`, `apps/web/src/pages/TarotResultPage.tsx`, `apps/web/src/pages/TarotHistoryPage.tsx` |
 | 화면 부품 | `apps/web/src/components/TarotCard.tsx`, `apps/web/src/components/TarotReadingView.tsx`, `apps/web/src/components/Counselor.tsx`(상담사 서), `apps/web/src/components/TarotSpread.tsx`, `apps/web/src/components/AskSegment.tsx`, `apps/web/src/lib/tarot.ts` |

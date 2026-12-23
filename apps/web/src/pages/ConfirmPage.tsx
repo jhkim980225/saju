@@ -94,6 +94,8 @@ export function ConfirmPage() {
   const place = form.cityId && form.cityId !== 'seoul' ? cityById(form.cityId).name : null;
   const gender = dto.gender === 'female' ? t('form.gender.female') : t('form.gender.male');
   const c = q.data;
+  // 입력값이 잘못됐다는 응답(400)이면 서버의 안내 문구를 보여 주고 입력 화면으로 돌려보낸다
+  const inputError = q.error instanceof ApiError && q.error.status === 400 ? q.error : null;
 
   return (
     <div className="min-h-page pb-32 lg:pb-16">
@@ -113,9 +115,9 @@ export function ConfirmPage() {
             {q.isLoading && <Spinner />}
             {q.error && (
               <ErrorState
-                title={q.error instanceof ApiError && q.error.status === 400 ? q.error.message : t('error.server.title')}
-                body={q.error instanceof ApiError && q.error.status === 400 ? undefined : t('error.server.body')}
-                onRetry={() => (q.error instanceof ApiError && q.error.status === 400 ? navigate('/input') : q.refetch())}
+                title={inputError ? inputError.message : t('error.server.title')}
+                body={inputError ? undefined : t('error.server.body')}
+                onRetry={() => (inputError ? navigate('/input') : q.refetch())}
               />
             )}
             {c && (

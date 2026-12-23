@@ -22,7 +22,7 @@ const REASON_LABEL: Record<string, string> = { purchase: '구매', consume: '사
 const canRequestRefund = (o: OrderDto) => !IS_TOSS && o.refundReasons.length > 0;
 
 /** 환불 요청 창 — 사유를 고르면 운영자에게 알림이 가고, 실제 환불은 운영자가 결제사에서 한다 */
-function RefundRequestSheet({ order, supportEmail, onClose }: { order: OrderDto | null; supportEmail: string | null; onClose: () => void }) {
+function RefundRequestSheet({ order, onClose }: { order: OrderDto | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [reason, setReason] = useState<RefundReason | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -202,7 +202,7 @@ export function PaymentsPage() {
           </p>
         )}
       </Page>
-      <RefundRequestSheet order={refunding} supportEmail={supportEmail} onClose={() => setRefunding(null)} />
+      <RefundRequestSheet order={refunding} onClose={() => setRefunding(null)} />
     </div>
   );
 }

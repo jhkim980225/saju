@@ -2,7 +2,7 @@
  * 사주 원국(原局) 계산 — 입력(양력/음력 생년월일시) → 사주팔자 + 분석 결과.
  */
 import type { Element, YinYang } from './constants.js';
-import { BRANCHES, HIDDEN_STEMS, MONTH_JIE, NAPEUM, STEMS, ganzhiFromIndex, ganzhiIndex, mod } from './constants.js';
+import { BRANCHES, HIDDEN_STEMS, MONTH_JIE, NAPEUM, STEMS, ganzhiFromIndex, ganzhiHangul, ganzhiHanja, ganzhiIndex, mod } from './constants.js';
 import type { LocalDateTime, LunarDate, SolarTermInstant, TimeCorrection } from './calendar.js';
 import {
   CalendarRangeError,
@@ -185,7 +185,7 @@ export function pillarDetail(position: PillarPosition, stem: number, branch: num
   const idx = ganzhiIndex(stem, branch);
   return {
     position,
-    ganzhi: { index: idx, hanja: STEMS[mod(stem, 10)]!.hanja + BRANCHES[mod(branch, 12)]!.hanja, hangul: STEMS[mod(stem, 10)]!.hangul + BRANCHES[mod(branch, 12)]!.hangul },
+    ganzhi: { index: idx, hanja: ganzhiHanja(stem, branch), hangul: ganzhiHangul(stem, branch) },
     stem: stemDetail(stem, dayStem, position === 'day'),
     branch: branchDetail(branch, dayStem),
     napeum: NAPEUM[Math.floor(idx / 2)]!,
@@ -313,7 +313,7 @@ export function calculateSaju(input: BirthInput): SajuChart {
     hour: raw.hour ? pillarDetail('hour', raw.hour.stem, raw.hour.branch, ds) : null,
   };
 
-  const tenGodCount = { 비견: 0, 겁재: 0, 식신: 0, 상관: 0, 편재: 0, 정재: 0, 편관: 0, 정관: 0, 편인: 0, 정인: 0 } as Record<TenGod, number>;
+  const tenGodCount: Record<TenGod, number> = { 비견: 0, 겁재: 0, 식신: 0, 상관: 0, 편재: 0, 정재: 0, 편관: 0, 정관: 0, 편인: 0, 정인: 0 };
   for (const p of [pillars.year, pillars.month, pillars.day, pillars.hour]) {
     if (!p) continue;
     if (p.stem.tenGod !== '일간') tenGodCount[p.stem.tenGod] += 1;

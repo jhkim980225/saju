@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { SOCIAL_PROVIDERS, tossAuthSchema, changePasswordSchema, forgotPasswordSchema, guestSchema, loginSchema, oauthCallbackSchema, refreshSchema, resetPasswordSchema, sendEmailCodeSchema, signupSchema, updateMeSchema, verifyEmailCodeSchema } from '@saju/shared';
+import { SOCIAL_PROVIDERS, tossAuthSchema, changePasswordSchema, forgotPasswordSchema, guestSchema, loginSchema, oauthCallbackSchema, refreshSchema, resetPasswordSchema, sendEmailCodeSchema, signupSchema, updateMeSchema, verifyEmailCodeSchema, type SocialProvider } from '@saju/shared';
 import { unauthorized } from '../../lib/errors.js';
 import { noContent, readJson, requireUser, type AppEnv, type RouteKit } from '../../lib/http.js';
 import { hashPassword, verifyPassword } from '../../lib/password.js';
@@ -143,12 +143,15 @@ export function authRoutes({ ctx, authenticate, optionalAuth, authLimit: strict,
     return c.json({ url: oauth.getAuthorizeUrl(provider, q.redirectUri, q.state) });
   });
 
+  /** 소셜 동의를 마친 code(또는 네이티브 id_token)를 제공자 프로필로 바꾼다 — 로그인 콜백과 계정 연결이 같이 쓴다 */
+  const exchangeSocial = (provider: SocialProvider, body: z.output<typeof oauthCallbackSchema>) =>
+    oauth.exchangeCode(provider, { code: body.code, redirectUri: body.redirectUri ?? `${ctx.config.PUBLIC_WEB_URL}/auth/callback/${provider}`, state: body.state, idToken: body.idToken, name: body.name });
+
   // 소셜 콜백은 외부 토큰 교환을 부르는 로그인 경로라 다른 인증 경로와 같은 요청 수 제한(authLimit)을 건다
   app.post('/oauth/:provider/callback', strict, optionalAuth, async (c) => {
     const { provider } = parse(providerParam, c.req.param());
     const body = parse(oauthCallbackSchema, await readJson(c));
-    const redirectUri = body.redirectUri ?? `${ctx.config.PUBLIC_WEB_URL}/auth/callback/${provider}`;
-    const profile = await oauth.exchangeCode(provider, { code: body.code, redirectUri, state: body.state, idToken: body.idToken, name: body.name });
+    const profile = await exchangeSocial(provider, body);
     const guestUserId = c.get('user')?.id;
     const { user, created } = await users.upsertSocialUser({ provider, ...profile, guestUserId });
     if (!created) await users.mergeGuestInto(guestUserId, user.id);
@@ -164,8 +167,7 @@ export function authRoutes({ ctx, authenticate, optionalAuth, authLimit: strict,
   app.post('/oauth/:provider/link', strict, authenticate, async (c) => {
     const { provider } = parse(providerParam, c.req.param());
     const body = parse(oauthCallbackSchema, await readJson(c));
-    const redirectUri = body.redirectUri ?? `${ctx.config.PUBLIC_WEB_URL}/auth/callback/${provider}`;
-    const profile = await oauth.exchangeCode(provider, { code: body.code, redirectUri, state: body.state, idToken: body.idToken, name: body.name });
+    const profile = await exchangeSocial(provider, body);
     return c.json(await users.linkIdentity(requireUser(c).id, { provider, providerUserId: profile.providerUserId, refreshToken: profile.refreshToken }));
   });
 

@@ -37,7 +37,7 @@
 |---|---|
 | API | `apps/api/src/modules/support/service.ts`(`create`, `listMine`, `getMine`, `adminList`, `adminDetail`, `adminUpdate`, `previewOf`, `buildInquiryAnsweredMail`), `apps/api/src/modules/support/routes.ts`, 조립 `apps/api/src/services.ts`, 요청 수 제한 `apps/api/src/lib/http.ts`(`supportLimit`)·`apps/api/src/app.ts` |
 | 관련 주문 한 줄 | `apps/api/src/modules/admin/service.ts`(`orderById`) |
-| 알림·정리 | `apps/api/src/modules/ops/service.ts`(`inquiry`, `cleanup`, `INQUIRY_RETENTION_MS`) |
+| 알림·정리 | `apps/api/src/modules/ops/service.ts`(`inquiry`, `cleanup`), `apps/api/src/modules/ops/retention.ts`(`cleanupOldRecords`, `INQUIRY_RETENTION_MS`) |
 | 병합·탈퇴 | `apps/api/src/modules/users/service.ts`(`mergeGuestInto`, `deleteAccount`) |
 | 스키마 | `apps/api/src/db/schema.ts`(`inquiries`), `apps/api/drizzle/0013_inquiries.sql` |
 | 계약 | `packages/shared/src/support.ts`(`INQUIRY_TYPES`, `INQUIRY_STATUSES`, `inquiryCreateSchema`, `adminInquiryListQuery`, `adminInquiryUpdateSchema`, DTO) |

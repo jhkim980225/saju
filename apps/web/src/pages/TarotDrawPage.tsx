@@ -118,10 +118,11 @@ export function TarotDrawPage() {
     }
   };
 
+  const flipOne = (i: number) => setFlipped((f) => f.map((v, j) => (j === i ? true : v)));
   const flipAll = () => {
     if (!reading) return;
     const gap = reducedMotion() ? 0 : 320;
-    reading.cards.forEach((_, i) => window.setTimeout(() => setFlipped((f) => f.map((v, j) => (j === i ? true : v))), i * gap));
+    reading.cards.forEach((_, i) => window.setTimeout(() => flipOne(i), i * gap));
   };
   const allFlipped = flipped.length > 0 && flipped.every(Boolean);
   const toResult = () => {
@@ -299,7 +300,7 @@ export function TarotDrawPage() {
                         <button
                           type="button"
                           className="block w-full"
-                          onClick={() => setFlipped((f) => f.map((v, j) => (j === i ? true : v)))}
+                          onClick={() => flipOne(i)}
                           aria-label={flipped[i] ? `${p.label}: ${card.nameKo} ${orientationLabel(card.orientation)}` : `${p.label} 카드 펼치기`}
                         >
                           <FlipCard card={card} flipped={Boolean(flipped[i])} />

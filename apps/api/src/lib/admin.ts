@@ -1,4 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
+import { ADMIN_STATS_DAYS, type AdminStatsDays } from '@saju/shared';
 import { forbidden } from './errors.js';
 import type { Ctx, RouteKit } from './http.js';
 
@@ -15,3 +17,12 @@ export function adminGuard(ctx: RouteKit['ctx']) {
     if (!byToken && c.get('user')?.role !== 'admin') throw forbidden('관리자만 사용할 수 있어요.');
   };
 }
+
+/** 관리자 통계·운영 상태의 기간 쿼리 — 7·14·30일(ADMIN_STATS_DAYS) 가운데 하나, 없으면 7일 */
+export const adminStatsDaysQuery = z.object({
+  days: z.coerce
+    .number()
+    .int()
+    .refine((d): d is AdminStatsDays => (ADMIN_STATS_DAYS as readonly number[]).includes(d), '기간은 7·14·30일 중에서 골라 주세요.')
+    .default(7),
+});

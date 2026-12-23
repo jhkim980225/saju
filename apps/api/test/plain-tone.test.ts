@@ -46,7 +46,10 @@ const AREAS: Record<string, string[]> = {
   // 상담(물어보기) — 규칙 기반 답의 상담사별 앞뒤 문장과 상담사 정의(말투 예시·말버릇이 AI 지시문에 들어간다)
   '상담 규칙 기반 답·상담사 정의': ['apps/api/src/modules/chat/service.ts', 'packages/shared/src/counselors.ts'],
   // 화면 문구 — 버튼·안내·빈 화면·사주 기초 용어 설명. 테스트 파일(__tests__)은 뺀다
-  '웹 화면 문구': ['apps/web/src/i18n/ko.json', 'apps/web/src/pages', 'apps/web/src/components', 'apps/web/src/lib', 'packages/shared/src/index.ts', 'packages/shared/src/support.ts'],
+  '웹 화면 문구': ['apps/web/src/i18n/ko.json', 'apps/web/src/pages', 'apps/web/src/components', 'apps/web/src/lib', 
+    // shared 의 계약 파일 — index.ts 를 도메인별로 나눈 파일을 모두 넣는다(새 파일을 만들면 여기에도 더한다)
+    'packages/shared/src/index.ts', 'packages/shared/src/common.ts', 'packages/shared/src/birth.ts', 'packages/shared/src/profileSchemas.ts', 'packages/shared/src/auth.ts', 'packages/shared/src/saju.ts', 'packages/shared/src/fortune.ts', 'packages/shared/src/compatibility.ts', 'packages/shared/src/reports.ts', 'packages/shared/src/chat.ts', 'packages/shared/src/commerce.ts', 'packages/shared/src/attendance.ts', 'packages/shared/src/tarot.ts', 'packages/shared/src/config.ts', 'packages/shared/src/tojeongSchemas.ts', 'packages/shared/src/taekil.ts', 'packages/shared/src/admin.ts', 'packages/shared/src/support.ts',
+  ],
   '토정비결 1~4': ['apps/api/src/modules/tojeong/content/gwae1.ts', 'apps/api/src/modules/tojeong/content/gwae2.ts', 'apps/api/src/modules/tojeong/content/gwae3.ts', 'apps/api/src/modules/tojeong/content/gwae4.ts'],
   '토정비결 5~8': [
     'apps/api/src/modules/tojeong/content/gwae5.ts',

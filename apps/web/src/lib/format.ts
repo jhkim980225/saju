@@ -2,6 +2,9 @@ import type { Element } from '@saju/core';
 
 export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 
+/** 두 자리 숫자('03', '12') — 날짜·시각 문자열을 만들 때 쓴다 */
+export const pad2 = (n: number) => String(n).padStart(2, '0');
+
 /** 신년운세·"올해 운세"의 대상 연도 (KST 기준 10월부터는 다음 해) — 서버와 같은 정의(packages/shared/src/fortuneYear.ts) */
 export { targetFortuneYear } from '@saju/shared/fortune-year';
 
@@ -22,11 +25,11 @@ export function todayKst(): { year: number; month: number; day: number; weekday:
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth() + 1;
   const day = now.getUTCDate();
-  return { year, month, day, weekday: WEEKDAYS[now.getUTCDay()]!, iso: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` };
+  return { year, month, day, weekday: WEEKDAYS[now.getUTCDay()]!, iso: `${year}-${pad2(month)}-${pad2(day)}` };
 }
 
 export function isoDate(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
 export function weekdayOf(iso: string) {

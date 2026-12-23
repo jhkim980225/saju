@@ -32,15 +32,12 @@ import {
 } from '@saju/shared';
 import type { Db } from '../../db/client.js';
 import { creditLedger, cronRuns, users } from '../../db/schema.js';
+import { HOUR_MS as HOUR, kstDate, kstDayStart, kstRecentDays } from '../../lib/kst.js';
 import { DAILY_TICKET_JOB } from '../adminOps/service.js';
 import { ATTENDANCE_REF } from '../attendance/service.js';
 import { AI_REFUND_REF } from '../commerce/service.js';
 import { DAILY_TICKET_REF } from '../dailyTicket/service.js';
-import { kstDate } from '../ops/service.js';
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
-const KST_OFFSET = 9 * HOUR;
 /** 매일 저녁 질문권 예약 실행 시각(KST 20시) — src/worker.ts 의 크론(11:00 UTC)과 같다 */
 const DAILY_TICKET_HOUR_KST = 20;
 /** 20:00 KST 실행이 이만큼 늦어도 '대기'로 본다(예약 실행은 몇 초~몇 분 늦을 수 있다) */
@@ -57,9 +54,6 @@ const GUEST_MERGE_MEMOS = ['로그인한 회원 계정으로 이동', '게스트
 /** 지급 합계에 넣는 출처 — 환급(ai_refund)·병합 이동·기타는 빼고 */
 const GRANT_CATEGORIES: AdminCreditCategory[] = ['purchase', 'daily_ticket', 'attendance', 'rewarded_ad', 'admin_grant', 'signup_bonus'];
 const USE_CATEGORIES: AdminCreditCategory[] = ['consume_chat', 'consume_dream'];
-
-/** KST 날짜(YYYY-MM-DD)의 0시(epoch ms) */
-const kstDayStart = (date: string) => Date.parse(`${date}T00:00:00Z`) - KST_OFFSET;
 
 export function createAdminCreditsService(db: Db, deps: { now?: () => number } = {}) {
   const now = deps.now ?? Date.now;
@@ -87,10 +81,7 @@ export function createAdminCreditsService(db: Db, deps: { now?: () => number } =
   return {
     async summary(days: AdminStatsDays): Promise<AdminCreditsDto> {
       const t = now();
-      const today = kstDate(t);
-      const end = kstDayStart(today) + DAY;
-      const start = end - days * DAY;
-      const dates = Array.from({ length: days }, (_, i) => kstDate(start + i * DAY));
+      const { today, start, end, dates } = kstRecentDays(t, days);
       const from = dates[0]!;
       const live = isNull(users.deletedAt);
       const free = sql`${users.credits} - ${users.paidCredits}`;

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReportDto, ReportType, SampleReportDto } from '@saju/shared';
-import { ArrowLeft, ChevronRight, FileText, Loader2, Printer } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Printer } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
@@ -17,10 +17,13 @@ import { SessionGateError, useSessionGate } from '@/hooks/useSessionGate';
 import { api } from '@/lib/api';
 import { honorOf, t } from '@/lib/copy';
 import { formatDateKo } from '@/lib/format';
-import { IS_TOSS, isNativeApp, nativePlatform } from '@/lib/platform';
+import { IS_TOSS, nativePlatform } from '@/lib/platform';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
-import { printCurrentPage } from '@/native';
 import { useGoBack } from '@/hooks/useGoBack';
+import { ReportAsideNav } from './reports/ReportAsideNav';
+import { PolishingNotice, SampleBuyCard, SampleNotice } from './reports/ReportNotices';
+import { groupByTab } from './reports/lifetimeTabs';
+import { APP_PDF_HINT, printAsPdf } from './reports/printAsPdf';
 
 const TYPE_LABEL: Record<ReportType, string> = { lifetime: '사주분석서', yearly: '신년운세', compatibility: '궁합', love: '연애·결혼운', career_wealth: '재물·직업운' };
 
@@ -127,43 +130,6 @@ export function ReportsPage() {
   );
 }
 
-/**
- * PDF로 저장 — 웹은 브라우저 인쇄 → 'PDF로 저장', 앱은 시스템 인쇄 화면(native/print.ts).
- * 다크 테마여도 종이에는 밝은 테마로 찍는다.
- */
-async function printAsPdf(name: string) {
-  const root = document.documentElement;
-  const prev = root.dataset.theme;
-  root.dataset.theme = 'light';
-  const restore = () => {
-    if (prev) root.dataset.theme = prev;
-    else delete root.dataset.theme;
-  };
-  if (isNativeApp()) {
-    // 인쇄 화면이 닫힐 때까지 웹뷰가 인쇄 원본이므로 그 뒤에 테마를 되돌린다
-    try {
-      await printCurrentPage(name);
-    } catch {
-      toast('PDF 저장 화면을 열지 못했어요. 잠시 후 다시 시도해 주세요.');
-    } finally {
-      restore();
-    }
-    return;
-  }
-  const afterPrint = () => {
-    restore();
-    window.removeEventListener('afterprint', afterPrint);
-  };
-  window.addEventListener('afterprint', afterPrint);
-  window.print();
-}
-
-/** 앱의 인쇄 화면에서 PDF 파일로 남기는 방법 */
-const APP_PDF_HINT = {
-  android: "인쇄 화면에서 프린터를 'PDF로 저장'으로 고르면 파일로 남아요.",
-  ios: "인쇄 화면 위쪽 공유 버튼에서 '파일에 저장'을 고르면 PDF로 남아요.",
-} as const;
-
 /** 다듬기 진행 확인 주기 */
 const POLL_MS = 2000;
 /** 이만큼 내려 읽고 있으면 본문을 바로 바꾸지 않고 '바꿔 보기'를 띄운다 */
@@ -179,138 +145,6 @@ function sectionInView(): { key: string; top: number } | null {
     found = { key: el.id.slice('sec-'.length), top };
   }
   return found;
-}
-
-function PolishingNotice({ progress }: { progress: ReportDto['progress'] }) {
-  const known = progress !== null && progress.total > 0;
-  return (
-    <div className="mt-4 rounded-2xl border border-line bg-surface p-4 print:hidden">
-      <p className="flex items-center gap-2 text-sm font-semibold">
-        <Loader2 className="size-4 animate-spin text-ink-3" aria-hidden />
-        AI가 문장을 다듬고 있어요
-        {known && (
-          <span className="tabular ml-auto text-ink-3">
-            {progress.done}/{progress.total}
-          </span>
-        )}
-      </p>
-      <div
-        role="progressbar"
-        aria-label="AI 문장 다듬기 진행"
-        aria-valuemin={0}
-        aria-valuemax={known ? progress.total : undefined}
-        aria-valuenow={known ? progress.done : undefined}
-        className="mt-2 h-1.5 overflow-hidden rounded-full bg-subtle"
-      >
-        <div className="h-full rounded-full bg-action transition-[width] duration-500" style={{ width: known ? `${Math.round((progress.done / progress.total) * 100)}%` : '0%' }} />
-      </div>
-      <p className="mt-2 text-[13px] leading-relaxed text-ink-2">기본 풀이부터 읽어 보세요. 문장 정리가 끝나면 바꿔 드려요.</p>
-    </div>
-  );
-}
-
-/**
- * 사주분석서는 섹션이 40개 가까이 되어 한 줄로 읽기에는 너무 길다. 주제별 탭으로 나눠 한 번에 한 묶음만 보여 준다.
- * 섹션 key 로 탭을 고르고, 규칙에 없는 섹션은 바로 앞 섹션의 탭을 따른다. 인쇄(PDF)할 때는 모든 탭을 순서대로 찍는다.
- */
-const LIFETIME_TABS: { id: string; label: string; match: (key: string) => boolean }[] = [
-  { id: 'nature', label: '타고난 사주', match: (k) => ['personality', 'chart', 'elements', 'strength', 'yongsin', 'tenGods', 'shinsal', 'relations', 'stages'].includes(k) },
-  { id: 'areas', label: '분야별 운', match: (k) => ['wealth', 'love', 'career', 'health', 'closing'].includes(k) },
-  { id: 'daeun', label: '대운', match: (k) => k === 'daeun' || k.startsWith('daeun-') },
-  { id: 'years', label: '연도별 운세', match: (k) => /^year\d{4}$/.test(k) || k === 'months' || k.startsWith('month-') },
-];
-
-function groupByTab(sections: ReportDto['sections']) {
-  const groups = new Map(LIFETIME_TABS.map((tab) => [tab.id, [] as ReportDto['sections']]));
-  let current = LIFETIME_TABS[0]!.id;
-  for (const s of sections) {
-    current = LIFETIME_TABS.find((tab) => tab.match(s.key))?.id ?? current;
-    groups.get(current)!.push(s);
-  }
-  return LIFETIME_TABS.map((tab) => ({ ...tab, sections: groups.get(tab.id)! })).filter((tab) => tab.sections.length > 0);
-}
-
-type LifetimeTab = ReturnType<typeof groupByTab>[number];
-
-/**
- * PC 전용 오른쪽 목차. 탭이 없는 리포트는 섹션 목록(목차), 사주분석서는 주제(탭) 목록과 지금 주제의 섹션 목록이다.
- * 인쇄(PDF)에는 본문 안의 목차가 나오므로 여기서는 숨긴다.
- */
-function ReportAsideNav({ sections, lead, tabs, activeTab, onSelectTab }: { sections: ReportDto['sections']; lead: ReportDto['sections'][number] | null; tabs: LifetimeTab[] | null; activeTab?: string; onSelectTab: (id: string) => void }) {
-  const link = (s: ReportDto['sections'][number]) => (
-    <a href={`#sec-${s.key}`} className="block rounded-lg px-3 py-1.5 text-[15px] leading-snug text-ink-2 hover:bg-subtle hover:text-ink">
-      {s.title}
-    </a>
-  );
-  const box = 'rounded-3xl border border-line bg-surface p-5';
-  return (
-    <aside className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto print:hidden">
-      {tabs ? (
-        // 사주분석서: 탭 막대(사주분석서 주제)와 같은 일을 한다 — 눌러 주제를 바꾸고, 지금 주제의 섹션으로 건너뛴다
-        <div className={box}>
-          <h2 className="px-3 text-[17px] font-bold">목차</h2>
-          <ol className="mt-3 space-y-1">
-            {lead && <li>{link(lead)}</li>}
-            {tabs.map((tab) => (
-              <li key={tab.id}>
-                <button
-                  type="button"
-                  aria-current={tab.id === activeTab ? 'true' : undefined}
-                  onClick={() => onSelectTab(tab.id)}
-                  className={cx('flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[15px] font-semibold', tab.id === activeTab ? 'bg-subtle text-ink' : 'text-ink-2 hover:bg-subtle hover:text-ink')}
-                >
-                  {tab.label}
-                  <span className="tabular text-xs font-normal text-ink-3">{tab.sections.length}</span>
-                </button>
-                {tab.id === activeTab && (
-                  <ol className="mb-2 ml-3 mt-1 border-l border-line pl-1">
-                    {tab.sections.map((s) => (
-                      <li key={s.key}>{link(s)}</li>
-                    ))}
-                  </ol>
-                )}
-              </li>
-            ))}
-          </ol>
-        </div>
-      ) : (
-        <nav aria-label="목차" className={box}>
-          <h2 className="px-3 text-[17px] font-bold">목차</h2>
-          <ol className="mt-3 space-y-0.5">
-            {sections.map((s) => (
-              <li key={s.key}>{link(s)}</li>
-            ))}
-          </ol>
-        </nav>
-      )}
-    </aside>
-  );
-}
-
-/** 견본 머리말 — 누구의 사주인지, 실제로 받게 되는 문서와 무엇이 같은지 */
-function SampleNotice({ subject }: { subject: string }) {
-  return (
-    <div className="mt-3 rounded-2xl border border-gold/40 bg-surface p-4">
-      <p className="flex items-center gap-2 text-sm font-semibold text-gold">
-        <FileText className="size-4" aria-hidden />
-        {t('sampleReport.badge')}
-      </p>
-      <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{t('sampleReport.notice', { subject })}</p>
-    </div>
-  );
-}
-
-/** 견본 맨 아래 — 내 사주로 받아 보러 상점의 평생 사주분석서로 */
-function SampleBuyCard() {
-  return (
-    <Card className="mt-8 border-line-strong">
-      <p className="font-serif text-lg font-semibold">{t('sampleReport.ctaTitle')}</p>
-      <p className="mt-1 text-sm leading-relaxed text-ink-2">{t('sampleReport.ctaBody')}</p>
-      <Link to="/store?product=report_saju_lifetime" className="mt-4 inline-flex h-12 w-full items-center justify-center rounded-full bg-action font-semibold text-on-action">
-        {t('sampleReport.ctaButton')}
-      </Link>
-    </Card>
-  );
 }
 
 /** 화면 위에 붙는 막대 높이 — PageHeader(56px). PC 도 모바일 틀이라 화면 폭과 상관없이 같다 */

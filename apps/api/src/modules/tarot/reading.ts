@@ -18,7 +18,7 @@
  * 총평의 슈트 이야기는 전통 원소(완드 불·컵 물·소드 공기·펜타클 흙)로 말한다 — 오행 연결은 사주 섹션에서만.
  */
 import { calculateCompatibility, controls, generates, type Element, type SajuChart } from '@saju/core';
-import { TAROT_SPREADS, TAROT_TOPICS, type ReadingSection, type TarotCardDto, type TarotPlacedCardDto, type TarotSpread, type TarotTopic, type TarotYesNoLean } from '@saju/shared';
+import { TAROT_SPREADS, type ReadingSection, type TarotCardDto, type TarotPlacedCardDto, type TarotSpread, type TarotTopic, type TarotYesNoLean } from '@saju/shared';
 import { josa, lock, pick } from '../interpretation/reading.js';
 import { DECK, type TarotCardContent, type TarotOrientation, type TarotOrientationContent, type TarotSuit } from './content/index.js';
 import type { DrawnCard } from './deck.js';
@@ -144,6 +144,8 @@ function relationTo(dayMaster: Element, el: Element): Relation {
   if (controls(dayMaster) === el) return 'manage';
   return 'test';
 }
+/** 일간에 힘이 되는 관계 — 같은 오행이거나 일간을 생하는 오행 */
+const helps = (r: Relation) => r === 'same' || r === 'support';
 
 /** 부를 말 — 이름이 있으면 '서윤님', 없으면 '나' */
 interface Who {
@@ -254,12 +256,12 @@ const atPosition = (p: TarotPlacedCardDto) => `'${p.position.label}' 자리의 $
 /** 결론 한 줄 — 몇 장이 일간에 힘이 되는지 */
 function sajuSummary(rels: Relation[], w: Who): string {
   const n = rels.length;
-  const help = rels.filter((r) => r === 'same' || r === 'support').length;
+  const help = rels.filter(helps).length;
   const act = rels.filter((r) => r === 'express' || r === 'manage').length;
   const to = `${w.of.slice(0, -1)}에게`;
   if (n === 1) {
     const r = rels[0]!;
-    if (r === 'same' || r === 'support') return `${to} 힘이 되는 카드예요`;
+    if (helps(r)) return `${to} 힘이 되는 카드예요`;
     if (r === 'test') return '부담이 될 수 있지만 고칠 점을 짚어 주는 카드예요';
     return '직접 움직일 때 뜻이 잘 드러나는 카드예요';
   }
@@ -385,11 +387,7 @@ function compatSajuLines(me: TarotPerson, partner: TarotPerson, placed: TarotPla
   // 두 일간의 관계 — 궁합 계산과 같은 근거 문장은 basis 에
   const stem = calculateCompatibility(a, b).factors.find((f) => f.key.startsWith('stem_'));
   const basis = `${me.name} 일간 ${dmTerm(a)}·용신 ${hanja(a.yongsin.yongsin)} · ${partner.name} 일간 ${dmTerm(b)}·용신 ${hanja(b.yongsin.yongsin)} · 카드 원소 ${cardEls(placed)}${stem ? ` · ${stem.label}` : ''} — ${ELEMENT_NOTE}`;
-  const help = placed.filter((p) => {
-    const x = relationTo(a.dayMaster.element, p.element);
-    const y2 = relationTo(b.dayMaster.element, p.element);
-    return (x === 'same' || x === 'support') && (y2 === 'same' || y2 === 'support');
-  }).length;
+  const help = placed.filter((p) => helps(relationTo(a.dayMaster.element, p.element)) && helps(relationTo(b.dayMaster.element, p.element))).length;
   const summary = help > 0 ? `${placed.length}장 가운데 ${help}장이 두 사람 모두에게 힘이 되는 카드예요` : '두 사람이 서로 다른 쪽에서 힘을 얻는 카드들이에요';
   return { summary, paragraphs, basis };
 }
@@ -603,5 +601,3 @@ export function buildTarotReading(input: {
 
   return { cards: placed, headline, sections, basis: saju?.basis ?? null, lean: null };
 }
-
-export const topicLabel = (t: TarotTopic | null) => (t ? TAROT_TOPICS[t].label : null);

@@ -15,6 +15,26 @@ export const LOGIN_WINDOW_MS = 15 * 60_000;
 
 const keyOf = (email: string) => createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
 
+/**
+ * 키의 횟수를 1 올리고 올린 뒤의 횟수를 돌려준다 — 창(windowMs)이 지났으면 1부터 다시 센다.
+ * 세는 것과 창 판정을 한 문장으로 해서 동시 요청에도 빠지지 않는다. 로그인 실패와 재설정 메일 한도가 같이 쓴다
+ */
+async function countInWindow(db: Db, key: string, windowMs: number, t: number): Promise<number | undefined> {
+  const windowFrom = t - windowMs;
+  const [row] = await db
+    .insert(loginFailures)
+    .values({ emailHash: key, count: 1, windowStart: t })
+    .onConflictDoUpdate({
+      target: loginFailures.emailHash,
+      set: {
+        count: sql`case when ${loginFailures.windowStart} < ${windowFrom} then 1 else ${loginFailures.count} + 1 end`,
+        windowStart: sql`case when ${loginFailures.windowStart} < ${windowFrom} then ${t} else ${loginFailures.windowStart} end`,
+      },
+    })
+    .returning({ count: loginFailures.count });
+  return row?.count;
+}
+
 export function createLoginThrottle(db: Db, now: () => number = Date.now, onLocked?: () => void) {
   return {
     /** 막힌 이메일이면 429 — 비밀번호를 확인하기 전에 부른다 */
@@ -27,21 +47,8 @@ export function createLoginThrottle(db: Db, now: () => number = Date.now, onLock
     },
     /** 틀렸을 때 — 창이 지났으면 1부터 다시 센다(한 문장으로 올려서 동시 요청에도 빠지지 않는다) */
     async recordFailure(email: string) {
-      const t = now();
-      const windowFrom = t - LOGIN_WINDOW_MS;
-      const [row] = await db
-        .insert(loginFailures)
-        .values({ emailHash: keyOf(email), count: 1, windowStart: t })
-        .onConflictDoUpdate({
-          target: loginFailures.emailHash,
-          set: {
-            count: sql`case when ${loginFailures.windowStart} < ${windowFrom} then 1 else ${loginFailures.count} + 1 end`,
-            windowStart: sql`case when ${loginFailures.windowStart} < ${windowFrom} then ${t} else ${loginFailures.windowStart} end`,
-          },
-        })
-        .returning({ count: loginFailures.count });
       // 이번 실패로 잠겼다(하루 요약의 '로그인 잠금' 횟수)
-      if (row?.count === LOGIN_MAX_FAILURES) onLocked?.();
+      if ((await countInWindow(db, keyOf(email), LOGIN_WINDOW_MS, now())) === LOGIN_MAX_FAILURES) onLocked?.();
     },
     /** 맞혔을 때 — 기록을 지운다 */
     async clear(email: string) {
@@ -65,20 +72,7 @@ export function createResetMailThrottle(db: Db, now: () => number = Date.now) {
   return {
     /** 이번 메일을 보내도 되면 true — 세는 것과 확인을 한 문장으로 해서 동시 요청에도 한도를 넘지 않는다 */
     async take(email: string): Promise<boolean> {
-      const t = now();
-      const windowFrom = t - RESET_MAIL_WINDOW_MS;
-      const [row] = await db
-        .insert(loginFailures)
-        .values({ emailHash: key(email), count: 1, windowStart: t })
-        .onConflictDoUpdate({
-          target: loginFailures.emailHash,
-          set: {
-            count: sql`case when ${loginFailures.windowStart} < ${windowFrom} then 1 else ${loginFailures.count} + 1 end`,
-            windowStart: sql`case when ${loginFailures.windowStart} < ${windowFrom} then ${t} else ${loginFailures.windowStart} end`,
-          },
-        })
-        .returning({ count: loginFailures.count });
-      return (row?.count ?? 1) <= RESET_MAIL_MAX;
+      return ((await countInWindow(db, key(email), RESET_MAIL_WINDOW_MS, now())) ?? 1) <= RESET_MAIL_MAX;
     },
   };
 }

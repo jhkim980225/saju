@@ -53,8 +53,8 @@ const labelFor = (relation: string, label: string | null | undefined): string | 
 
 export function createProfileService(db: Db) {
   const toDto = (p: Profile, chart?: SajuChart): ProfileDto => {
-    const c = chart ?? calculateSaju(profileToBirth(p));
     const birth = profileToBirth(p);
+    const c = chart ?? calculateSaju(birth);
     return {
       id: p.id,
       name: p.name,

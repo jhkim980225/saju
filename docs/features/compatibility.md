@@ -25,13 +25,13 @@
 
 | 구분 | 경로 |
 |---|---|
-| 화면 | `apps/web/src/pages/CompatibilityPage.tsx`, `apps/web/src/components/Counselor.tsx`(상담사 연) |
+| 화면 | `apps/web/src/pages/CompatibilityPage.tsx`, `apps/web/src/pages/compat/CategoryScores.tsx`(분야별 점수 목록), `apps/web/src/components/Counselor.tsx`(상담사 연) |
 | 컴포넌트 | `apps/web/src/components/ReadingSection.tsx`(`ReadingSectionCard`), `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/OpenReportCard.tsx`, `apps/web/src/components/ShareSheet.tsx` |
 | API | `apps/api/src/modules/compatibility/routes.ts` |
 | 문장 | `apps/api/src/modules/interpretation/reading.ts`(`buildCompatibilitySections`, `compatLensSection`, `CompatOptions`, `COMPAT_GRADE_LABEL`), `apps/api/src/modules/interpretation/content/compatLens.ts`(관계 유형별 궁합 핵심 글) |
-| 권한 | `apps/api/src/modules/reports/service.ts`(`compatUnlocked`, `compatMiniUnlocked`, `create` 의 `compatibility` 분기), `apps/api/src/modules/commerce/service.ts`(`compatKey`, `compatMiniKey`, `requiresPair`, `ownsAllGrants`, `redeemTicket`, `entitlementKeys`), `apps/api/src/modules/commerce/catalog.ts`(`report_compat`, `report_compat_mini`) |
+| 권한 | `apps/api/src/modules/reports/service.ts`(`compatUnlocked`, `compatMiniUnlocked`, `create` 의 `compatibility` 분기), `apps/api/src/modules/commerce/rules.ts`(`compatKey`, `compatMiniKey`, `requiresPair`, `entitlementKeys`), `apps/api/src/modules/commerce/entitlements.ts`(`ownsAllGrants`, `redeemTicket`), `apps/api/src/modules/commerce/catalog.ts`(`report_compat`, `report_compat_mini`) |
 | 계산 엔진 | `packages/saju-core/src/compatibility.ts`(`calculateCompatibility`) |
-| 계약 | `packages/shared/src/index.ts`(`compatibilityRequestSchema`, `CompatibilityDto`), `packages/shared/src/profile.ts`(`COMPAT_LENSES`, `COMPAT_LENS_LABEL`, `compatLensOf`) |
+| 계약 | `packages/shared/src/compatibility.ts`(`compatibilityRequestSchema`, `CompatibilityDto`), `packages/shared/src/profile.ts`(`COMPAT_LENSES`, `COMPAT_LENS_LABEL`, `compatLensOf`) |
 | 테스트 | `apps/api/test/compat-mini.test.ts`(관계 유형 정하기, 미니 궁합 구매·잠금 규칙, 7개), `apps/api/test/plain-daily-yearly.test.ts`(관계 유형별 섹션 순서와 잠금 상품), `apps/api/test/plain-tone.test.ts`(`compatLens.ts` 문체 검사), `apps/web/src/pages/__tests__/StorePage.test.tsx`(상점에서 미니 궁합을 고르면 궁합 화면으로 보냄), `apps/api/test/api.test.ts`('비회원 궁합', '신년 패키지 → 신년운세 + 궁합 1회권 사용'), `apps/api/test/report-polish.test.ts`('신년 패키지 · 궁합 1회권'), `apps/api/test/profile-report-fixes.test.ts`('궁합 리포트: 두 사람 순서'), `e2e/compatibility.spec.ts` |
 
 ## API / 데이터 모델

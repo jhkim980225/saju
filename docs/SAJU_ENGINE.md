@@ -171,7 +171,7 @@ calculateSaju({
 - 화면 고지: "재미와 참고용", "간이 천문 계산이라 달은 1시간, 행성은 며칠 안팎 차이" — 응답의 `basisNote`·`disclaimer`.
 - 검증: `npm test -w @saju/core` (`test/zodiac.test.ts` — 손으로 확인한 일진·월건·세운, 지지 관계 표, 천문 계산), `npm test -w @saju/api` (`test/zodiac.test.ts` — API·결정성·금지 표현·생일 날짜표 대 천문 계산).
 
-## 8. 택일(擇日) — `src/taekil.ts`
+## 8. 택일(擇日) — `src/taekil.ts`, `src/taekil-almanac.ts`
 
 목적에 맞춰 좋은 날을 고른다. 하루 점수 = 기준 50 + **통서(通書) 요소**(누구에게나 같은 그날의 성질) + **본명(本命) 요소**(그날 일진과 내 사주). 같은 입력은 항상 같은 결과이고, 엔진은 점수·등급·요인 코드(라벨·근거 글자·가감)만 내고 문장은 API(`apps/api/src/modules/taekil/content.ts`)가 만든다.
 

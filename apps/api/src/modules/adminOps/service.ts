@@ -7,21 +7,22 @@
  *  - 날짜별 서버 오류·AI 호출·AI 예상 비용: 하루 집계(ops_counters)를 관리자 통계와 같은 함수(aiCostOf)로 계산한다
  * 응답에 이메일·이름·생년월일·질문 내용을 넣지 않는다.
  */
-import { and, count, desc, eq, gte, inArray, like, lt, min, notInArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, like, min, notInArray, sql } from 'drizzle-orm';
 import { type AdminCronJobDto, type AdminOpsDailyDto, type AdminOpsDto, type AdminStatsDays, type AdminTodoDto, type AdminWebhookEventDto, type CronJobName } from '@saju/shared';
 import type { Db } from '../../db/client.js';
-import { cronRuns, entitlements, inquiries, loginFailures, opsCounters, orders, webhookEvents } from '../../db/schema.js';
+import { cronRuns, entitlements, inquiries, loginFailures, orders, webhookEvents } from '../../db/schema.js';
 import { newId } from '../../lib/ids.js';
+import { DAY_MS as DAY, HOUR_MS as HOUR, kstDate, kstRecentDays } from '../../lib/kst.js';
 import { safeErrorText } from '../../lib/log.js';
 import { REQUEST_CLAIM_PROVIDER } from '../../lib/requestClaim.js';
 import { LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS } from '../auth/loginThrottle.js';
 import { listDeadlines } from '../adminContent/service.js';
 import { DUPLICATE_EVENT_TYPE, DUPLICATE_PAYMENT_TYPE } from '../commerce/service.js';
-import { PAYMENT_DELAY_MS, USD_KRW, aiCostOf, kstDate, kstDayStart, paymentLabel } from '../ops/service.js';
+import { USD_KRW, dayCounters, readDailyCounters } from '../ops/counters.js';
+import { paymentLabel } from '../ops/labels.js';
+import { PAYMENT_DELAY_MS } from '../ops/service.js';
 
 const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
 
 /**
  * 기록하는 예약 작업 — 크론 글은 wrangler.jsonc triggers.crons 와 worker.ts(DAILY_CRON, EVENING_TICKET_CRON)의 분기와 같아야 한다.
@@ -222,10 +223,7 @@ export function createAdminOpsService(db: Db, flags: { push: () => boolean; toss
     /** 운영 상태(GET /admin/ops) — 오늘을 포함한 최근 days 일(KST) */
     async overview(days: AdminStatsDays): Promise<AdminOpsDto> {
       const t = now();
-      const today = kstDate(t);
-      const end = kstDayStart(today) + DAY;
-      const start = end - days * DAY;
-      const dates = Array.from({ length: days }, (_, i) => kstDate(start + i * DAY));
+      const { today, start, dates } = kstRecentDays(t, days);
       const awaitingAt = sql<number>`json_extract(${orders.metadata}, '$.awaitingAt')`;
 
       const [jobs, webhooks, [pending], [locked], counters] = await Promise.all([
@@ -239,22 +237,11 @@ export function createAdminOpsService(db: Db, flags: { push: () => boolean; toss
           .select({ n: count() })
           .from(loginFailures)
           .where(and(gte(loginFailures.count, LOGIN_MAX_FAILURES), gte(loginFailures.windowStart, t - LOGIN_WINDOW_MS))),
-        db
-          .select({ key: opsCounters.key, value: opsCounters.value })
-          .from(opsCounters)
-          .where(and(gte(opsCounters.key, `d:${dates[0]}:`), lt(opsCounters.key, `d:${today};`))),
+        readDailyCounters(db, dates[0]!, today),
       ]);
 
-      const cnt = new Map<string, Map<string, number>>();
-      for (const r of counters) {
-        const date = r.key.slice(2, 12);
-        if (!cnt.has(date)) cnt.set(date, new Map());
-        cnt.get(date)!.set(r.key.slice(13), r.value);
-      }
       const daily: AdminOpsDailyDto[] = dates.map((date) => {
-        const c = cnt.get(date) ?? new Map<string, number>();
-        const get = (k: string) => c.get(k) ?? 0;
-        const ai = aiCostOf(c.keys(), get);
+        const { get, ai } = dayCounters(counters, date);
         return {
           date,
           serverErrors: get('server.error'),

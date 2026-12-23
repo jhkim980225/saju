@@ -23,7 +23,7 @@ import { Button, Card, Chip, ErrorState, Spinner, cx } from '@/components/ui';
 import { qk } from '@/hooks/queries';
 import { ApiError, api } from '@/lib/api';
 import { won } from '@/lib/format';
-import { AdminTitle, IdText, Pager, SearchBox, StatusBadge, Table, when } from './ui';
+import { AdminTitle, IdText, Pager, SearchBox, StatusBadge, Table, num, when } from './ui';
 
 const TYPE_FILTER_LABEL: Record<AdminInquiryTypeFilter, string> = { all: '전체 유형', ...INQUIRY_TYPE_LABEL };
 const STATUS_FILTER_LABEL: Record<AdminInquiryStatusFilter, string> = { all: '전체 상태', ...INQUIRY_STATUS_LABEL };
@@ -56,7 +56,7 @@ export function AdminInquiriesPage() {
 
   return (
     <>
-      <AdminTitle right={list.data ? <span className="text-sm text-ink-3">답변 대기 {list.data.openCount.toLocaleString('ko-KR')}건</span> : undefined}>문의</AdminTitle>
+      <AdminTitle right={list.data ? <span className="text-sm text-ink-3">답변 대기 {num(list.data.openCount)}건</span> : undefined}>문의</AdminTitle>
       <Card className="p-4 a-lg:p-5">
         <div className="flex flex-col gap-3 a-xl:flex-row a-xl:items-center a-xl:justify-between">
           <div className="flex flex-col gap-2">
@@ -158,7 +158,7 @@ function AnswerForm({ inquiry }: { inquiry: AdminInquiryDetailDto }) {
           className="mt-2 w-full resize-y rounded-xl border border-line-strong bg-surface px-4 py-3 text-[15px] leading-relaxed outline-none focus:border-focus"
         />
         <p className="tabular mt-1 text-right text-xs text-ink-3">
-          {answer.length.toLocaleString('ko-KR')} / {INQUIRY_ANSWER_MAX.toLocaleString('ko-KR')}자
+          {num(answer.length)} / {num(INQUIRY_ANSWER_MAX)}자
           {inquiry.contactEmail ? ' · 답변이 바뀌면 연락받을 이메일로 안내 메일을 보내요(메일이 켜져 있을 때, 답변 내용은 넣지 않음)' : ''}
         </p>
       </div>
