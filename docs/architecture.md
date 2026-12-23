@@ -172,7 +172,7 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 | Cloudflare Email Service(또는 Resend) | 비밀번호 재설정 메일, 가입 이메일 인증번호(켜지면 이메일 가입에 인증 필수) | 켜짐(2026-12-13, 발신 도메인 daldalsaju.com, 이메일 가입은 인증번호 필수) | `MAIL_FROM` + send_email 바인딩 `EMAIL`(또는 `RESEND_API_KEY`) |
 | FCM | 오늘의 운세 푸시(앱 전용) | 꺼짐(키 없음) | FCM 키 3종 + `DAILY_PUSH_ENABLED=true`(설정됨) |
 | AdSense·애드핏·AdMob | 웹 광고, 앱 보상형 광고 | 꺼짐 | 서버 `ADS_ENABLED` + 웹 빌드 `VITE_*` 키 |
-| GA4·Cloudflare Web Analytics·메타·카카오 픽셀 | 분석, 쿠키 없는 방문 통계 | 꺼짐(2026-12-23 이 PC 의 `apps/web/.env` 에 키 없음). GA4 와 Cloudflare Web Analytics 는 2026-12-19 에 켜기로 했고 코드는 준비됨, 키 발급이 남음 | `VITE_GA4_MEASUREMENT_ID`·`VITE_CF_BEACON_TOKEN`·`VITE_META_PIXEL_ID`·`VITE_KAKAO_PIXEL_ID` |
+| GA4·Cloudflare Web Analytics·메타·카카오 픽셀 | 분석, 쿠키 없는 방문 통계 | GA4 만 켜짐(2026-12-23 측정 ID 를 넣어 배포). Cloudflare Web Analytics 는 토큰 발급이 남았고, 두 픽셀은 키가 없어 꺼짐 | `VITE_GA4_MEASUREMENT_ID`·`VITE_CF_BEACON_TOKEN`·`VITE_META_PIXEL_ID`·`VITE_KAKAO_PIXEL_ID` |
 | 카카오톡 공유 | 공유 | 켜짐(2026-12-09) | 웹 빌드 `VITE_KAKAO_JS_KEY` |
 | Discord 웹훅 | 운영 알림·어제 요약 | 켜짐 | `OPS_ALERT_WEBHOOK_URL` |
 | 토스 | 미니앱 로그인·결제·광고 | 보류 | Worker 의 `TOSS_MTLS` 바인딩(`wrangler.jsonc` 에 없음) |

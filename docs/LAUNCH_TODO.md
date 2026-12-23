@@ -32,7 +32,7 @@
 | 메일 발송(Cloudflare Email Service) | 2026-12-13 켬(발신 도메인 `daldalsaju.com`, `MAIL_FROM`) | 받은편지함 도착·스팸함 여부 확인 |
 | 고객센터 이메일 | 2026-12-11 설정(`SUPPORT_EMAIL` 운영 비밀 값, `VITE_BIZ_EMAIL`) | 없음 |
 | 사업자 정보 | 2026-12-11 입력(상호·대표자·사업자등록번호·주소·전화, `apps/web/.env`). 2026-12-13 부터 사업자 정보 줄 옆에 '호스팅 서비스 제공자 Cloudflare, Inc.'도 보인다 | 통신판매업 신고번호는 2027년 거래 50회를 넘으면 신고 뒤 추가 |
-| 분석(GA4 등) | 없음(2026-12-19 GA4·Cloudflare Web Analytics 를 켜기로 함, 코드는 준비됨. 2026-12-23 이 PC 의 `apps/web/.env` 에 두 키가 없음) | GA4 측정 ID, Cloudflare Web Analytics 토큰 발급 → `apps/web/.env` 의 `VITE_GA4_MEASUREMENT_ID`·`VITE_CF_BEACON_TOKEN` 에 넣고 배포 |
+| 분석(GA4 등) | GA4 는 켜짐(2026-12-23 측정 ID 를 넣어 배포). Cloudflare Web Analytics 는 토큰이 없어 꺼짐 | GA4 에서 `purchase`·`sign_up`·`begin_checkout` 을 주요 이벤트로 표시하고 데이터 보관 기간 정하기. Cloudflare Web Analytics 토큰 발급 → `apps/web/.env` 의 `VITE_CF_BEACON_TOKEN` 에 넣고 배포 |
 | 앱(iOS·Android) | 보류 | 개발자 계정, 스토어 등록, 인앱 상품, AdMob |
 
 ## 2. 법·사업
