@@ -57,8 +57,8 @@ describe('상품', () => {
     const products = (await api('GET', '/products')).body as any[];
     const love = products.find((p) => p.id === 'report_love');
     const cw = products.find((p) => p.id === 'report_career_wealth');
-    expect(love).toMatchObject({ type: 'one_time', price: 4900, listPrice: null, credits: 0, grants: ['report:love'], comingSoon: false, purchasable: true, requiresProfile: true, requiresPartner: false, iosProductId: 'com.daldalsaju.report.love', androidProductId: 'report_love' });
-    expect(cw).toMatchObject({ type: 'one_time', price: 4900, listPrice: null, credits: 0, grants: ['report:career_wealth'], comingSoon: false, purchasable: true, requiresProfile: true, requiresPartner: false, iosProductId: 'com.daldalsaju.report.careerwealth', androidProductId: 'report_career_wealth' });
+    expect(love).toMatchObject({ type: 'one_time', price: 4900, credits: 0, grants: ['report:love'], comingSoon: false, purchasable: true, requiresProfile: true, requiresPartner: false, iosProductId: 'com.daldalsaju.report.love', androidProductId: 'report_love' });
+    expect(cw).toMatchObject({ type: 'one_time', price: 4900, credits: 0, grants: ['report:career_wealth'], comingSoon: false, purchasable: true, requiresProfile: true, requiresPartner: false, iosProductId: 'com.daldalsaju.report.careerwealth', androidProductId: 'report_career_wealth' });
     expect(love.description).toMatch(/10년/);
     expect(cw.description).toMatch(/10년/);
   });

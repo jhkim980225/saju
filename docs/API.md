@@ -126,7 +126,7 @@
 ## 커머스
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
-| GET | `/products` | opt | 상품 카탈로그(판매가·계정당 구매 가능 여부. 가격은 고정이라 `listPrice`·`saleEndsAt` 은 모든 상품에서 `null`) |
+| GET | `/products` | opt | 상품 카탈로그(판매가·계정당 구매 가능 여부. 가격은 고정이고 정가·할인 마감 칸은 없다) |
 | POST | `/orders` | ✓(회원) | `{ productId, profileId?, partnerProfileId?, readingId?, resumeOrderId? }` → 결제창 파라미터(`CheckoutDto`). 409 `details.reason`: `PAYMENT_IN_PROGRESS`(같은 상품·대상의 결제를 30분 안에 시작함, `orderId` 를 `resumeOrderId` 로 보내면 같은 주문의 결제창), `ALREADY_OWNED`(이미 가진 리포트·풀이), `ALREADY_PAID`(이어서 결제하려던 주문이 결제 확인됨), `PENDING_TARGET`(사주 없이 먼저 결제한 같은 상품이 있음). 결제창 링크형 결제사(그로블)만 진행 중 확인을 한다. 사주에 묶이는 리포트는 `profileId` 가 필요하지만, 저장한 사주가 하나도 없는 회원은 `profileId` 없이 주문할 수 있다(사주 없이 먼저 결제하기, 2026-12-15): 리포트 권한을 맡아 두었다가 사주를 처음 저장하면(`POST /profiles`) 그 사주로 연다 |
 | POST | `/orders/pending-targets/assign { profileId }` | ✓ | 사주 없이 먼저 결제한 주문(`needsProfile`)의 대상을 이 사주로 정한다 → `{ assigned }`(정한 주문 수). 사주가 둘 이상이라 자동으로 정해지지 않은 경우에 쓴다. 내 사주가 아니면 400, 그 사주로 같은 리포트를 이미 가졌으면 409 `ALREADY_OWNED` |
 | POST | `/orders/:id/refund-request { reason }` | ✓ | 고객 환불 요청. `reason` 은 `not_opened`(구매 7일 안·열지 않음·함께 받은 유상 질문권 안 씀, 질문권 팩은 기간 없음) 또는 `duplicate`(같은 대상으로 같은 상품을 먼저 결제한 주문이 있음). 주문 `metadata` 에 `refundRequestedAt`·`refundReason` 을 남기고 운영 알림을 한 번 보낸다(다시 요청하면 알림 없이 같은 응답). 실제 환불은 하지 않는다. 남의 주문 404, 결제 완료가 아니거나 조건에 맞지 않는 사유 409, 인앱결제 400 |

@@ -38,5 +38,5 @@
 
 남은 일:
 - 78장 원본을 모아 변환하고 교체 커밋을 만든다. 교체 커밋에서 TAROT_ART.md 의 '앞면 78장' 절과 이력, `TarotCard.tsx` 머리 주석, `ko.json` 의 `tarot.result.imageryNote`·`tarot.about.art`(지금은 "1909년 … 원판" 문구), [features/tarot.md](../features/tarot.md) 를 함께 고친다. 교체가 끝나면 [2026-10-waite-smith-tarot-art.md](./2026-10-waite-smith-tarot-art.md) 의 상태도 '대체됨'으로 바꾼다.
-- 생성 그림이라는 표기를 어디에 둘지 정한다. TAROT_ART.md 에는 표기 제안이 있지만, 2026-12-15 에 상품 그림의 AI 안내는 빼기로 했다([2026-12-remove-ai-image-notice.md](./2026-12-remove-ai-image-notice.md)). 인공지능 기본법의 표시 의무 적용 범위와 함께 교체 전에 확인한다. TODO: 확인 필요.
+- 생성 그림이라는 표기는 두지 않는다(2026-12-23 운영자 결정). 2026-12-15 에 상품 그림의 AI 안내를 뺀 결정([2026-12-remove-ai-image-notice.md](./2026-12-remove-ai-image-notice.md))과 같은 방향이고, [TAROT_ART.md](../TAROT_ART.md) 의 옛 표기 제안은 지웠다.
 - AI 타로 이야기 지시문(`apps/api/src/modules/ai/service.ts` 의 `TAROT_SYSTEM`)은 "1909년 웨이트-스미스 덱의 전통적인 카드" 해석을 기준으로 한다. 장면 구성을 원판대로 유지하므로 지시문은 바꾸지 않는 것으로 본다.

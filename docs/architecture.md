@@ -68,7 +68,7 @@ apps/api/src
   lib/                   alert(운영 알림·백그라운드 작업) · requestClaim(요청 멱등성) · tokens · password · http · errors
   modules/<도메인>/       routes.ts(HTTP) + service.ts(규칙). interpretation/ 은 해석 생성기와 콘텐츠 문안
   jobs/                  dailyPush.ts(08:00 KST 오늘의 운세 푸시) · dailyTicket.ts(20:00 KST 매일 저녁 질문권)
-apps/api/drizzle         마이그레이션 SQL(0000~0019)
+apps/api/drizzle         마이그레이션 SQL(0000~0020)
 apps/api/wrangler.jsonc  Worker 설정: 정적 파일 · D1 · Queue · Cron · 요청 수 제한 · vars
 apps/web/src             pages · components · hooks · lib(api·session·payments·analytics·share·platform·legal) · native · toss · i18n/ko.json
 apps/web/scripts         prerender.mts(SEO 사전 렌더링) · convert-tarot.mjs(타로 카드 변환) · 토스 빌드 점검·캡처 스크립트

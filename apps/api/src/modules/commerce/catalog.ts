@@ -18,13 +18,10 @@ export interface CatalogItem {
   description: string;
   type: 'one_time' | 'credit_pack' | 'subscription';
   price: number;
-  listPrice?: number;
   credits?: number;
   grants?: string[];
   periodDays?: number;
   perUserLimit?: number;
-  /** ISO 시각 — 지나면 listPrice 로 판매 */
-  saleEndsAt?: string;
   badge?: string;
   comingSoon?: boolean;
   iosProductId?: string;

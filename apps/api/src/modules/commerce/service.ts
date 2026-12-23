@@ -83,12 +83,10 @@ export async function seedCatalog(db: Db) {
       description: c.description,
       type: c.type,
       price: c.price,
-      listPrice: c.listPrice ?? null,
       credits: c.credits ?? 0,
       grants: c.grants ?? [],
       periodDays: c.periodDays ?? null,
       perUserLimit: c.perUserLimit ?? null,
-      saleEndsAt: c.saleEndsAt ? Date.parse(c.saleEndsAt) : null,
       badge: c.badge ?? null,
       comingSoon: c.comingSoon ?? false,
       iosProductId: c.iosProductId ?? null,
@@ -107,9 +105,8 @@ export const requiresPartner = (p: Pick<Product, 'grants'>) => p.grants.includes
 /** 타로 상세 리딩처럼 특정 리딩 하나를 여는 상품 */
 export const requiresReading = (p: Pick<Product, 'grants'>) => p.grants.includes('tarot:reading') || p.grants.includes('taekil:reading');
 
-/** 현재 판매가 — 할인 기간이 끝나면 정가 */
-export function currentPrice(p: Product, now = Date.now()): number {
-  if (p.saleEndsAt && now > p.saleEndsAt && p.listPrice) return p.listPrice;
+/** 현재 판매가. 가격은 고정이라 날짜와 상관없이 상품 가격 그대로다(now 는 호출부 호환용으로만 받는다) */
+export function currentPrice(p: Product, _now = Date.now()): number {
   return p.price;
 }
 
@@ -145,7 +142,6 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       description: p.description,
       type: p.type as ProductDto['type'],
       price,
-      listPrice: p.listPrice && p.listPrice > price ? p.listPrice : null,
       credits: p.credits,
       grants: p.grants,
       requiresProfile: requiresProfile(p),
@@ -154,7 +150,6 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       periodDays: p.periodDays,
       perUserLimit: p.perUserLimit,
       purchasable,
-      saleEndsAt: p.saleEndsAt && p.saleEndsAt > Date.now() ? new Date(p.saleEndsAt).toISOString() : null,
       badge: p.badge,
       comingSoon: p.comingSoon,
       iosProductId: p.iosProductId,

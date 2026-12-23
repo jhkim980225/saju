@@ -56,6 +56,6 @@ research/03(2026-10-12)은 첫 결제 쿠폰, 질문권 30회 단가 할인, 신
 - 신년 패키지가 따로 사는 것보다 얼마나 싼지를 할인율로 적지 않는다.
 
 남은 일:
-- `CatalogItem` 의 `listPrice`·`saleEndsAt` 칸과 `currentPrice` 의 기한 처리는 코드에 남아 있다. 쓰는 상품은 없고 `catalog.test.ts` 가 확인한다.
+- `CatalogItem` 의 `listPrice`·`saleEndsAt` 칸과 `currentPrice` 의 기한 처리는 한동안 코드에 남아 있었다. 2026-12-23 에 운영자 결정으로 타입(`CatalogItem`·`ProductDto`)과 응답, `products` 테이블의 `list_price`·`sale_ends_at` 열(마이그레이션 `0020`)을 모두 지웠다. `currentPrice` 는 상품 가격을 그대로 돌려준다.
 - 상품이나 가격을 바꾸면 그로블 결제창(`GROBLE_PRODUCT_LINKS`)도 같이 맞춘다. 그로블에서 쿠폰·할인을 켜면 웹훅 금액이 주문과 달라 주문이 `WEBHOOK_AMOUNT_MISMATCH` 로 실패한다([features/payments.md](../features/payments.md)).
 - `catalog.ts` 머리 주석은 아직 "마케팅팀 권장안(research/03) 기준"이라고 적지만, 지금 가격과 구성은 그 권장안과 다르다(신년운세 5,900원, 구독·질문권 100회 없음).

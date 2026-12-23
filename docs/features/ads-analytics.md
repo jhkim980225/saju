@@ -20,7 +20,7 @@
 | Cloudflare Web Analytics | 2026-12-19 코드 추가. 토큰(`VITE_CF_BEACON_TOKEN`)을 넣으면 켜짐(2026-12-23 기준 작업 트리의 `apps/web/.env` 에는 없다. 운영 빌드에 넣었는지는 확인 필요). 쿠키 없이 방문 수·페이지·유입 경로만 센다([ADS_ANALYTICS.md §2.3.1](../ADS_ANALYTICS.md)) |
 | 링크 복사·시스템 공유 | 운영 중 |
 | 결과 이미지 저장·공유(사주·궁합) | 웹 운영 중. 앱은 웹뷰가 파일 공유를 지원할 때만(Android 는 숨김) |
-| 카카오톡 공유 | 켜짐(2026-12-09, 카카오 앱 '달달사주' ID 1685745 의 JavaScript 키, SDK 도메인 daldalsaju.com·www·localhost:5173). 키는 gitignore 된 `apps/web/.env` 에 있다 |
+| 카카오톡 공유 | 켜짐(2026-12-09, 카카오 앱 '달달사주'의 JavaScript 키, SDK 도메인 daldalsaju.com·www·localhost:5173). 키는 gitignore 된 `apps/web/.env` 에 있다 |
 
 ## 사용자 흐름
 

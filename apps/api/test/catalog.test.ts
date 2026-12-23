@@ -23,8 +23,8 @@ describe('seedProducts', () => {
 
   it('가격은 고정 — 어떤 상품에도 정가 취소선·할인 배지·기한 있는 가격이 없다', () => {
     for (const p of CATALOG) {
-      expect(p.listPrice, p.id).toBeUndefined();
-      expect(p.saleEndsAt, p.id).toBeUndefined();
+      expect(p, p.id).not.toHaveProperty('listPrice');
+      expect(p, p.id).not.toHaveProperty('saleEndsAt');
       expect(p.badge ?? '', p.id).not.toMatch(/할인|특가|얼리버드|%/);
     }
   });
@@ -32,16 +32,12 @@ describe('seedProducts', () => {
   it('2027 신년운세는 기한 없이 5,900원 — 정가·할인 마감·얼리버드 표시가 없고 해가 바뀌어도 값이 같다', async () => {
     const item = CATALOG.find((c) => c.id === 'report_newyear_2027')!;
     expect(item).toMatchObject({ price: 5900 });
-    expect(item.listPrice).toBeUndefined();
-    expect(item.saleEndsAt).toBeUndefined();
     expect(item.badge).toBeUndefined();
-    // 기한이 지나면 값이 오르는 상품이 없다(그로블 결제창 가격을 날짜에 맞춰 바꿀 일이 없게)
-    expect(CATALOG.filter((c) => c.saleEndsAt)).toEqual([]);
     const { db } = createDb(':memory:');
     await runMigrations(db);
     await seedProducts(db);
     const [row] = await db.select().from(products).where(eq(products.id, 'report_newyear_2027'));
-    expect(row).toMatchObject({ price: 5900, listPrice: null, saleEndsAt: null, badge: null });
+    expect(row).toMatchObject({ price: 5900, badge: null });
     expect(currentPrice(row!, Date.parse('2027-01-01T00:00:00+09:00'))).toBe(5900);
   });
 });

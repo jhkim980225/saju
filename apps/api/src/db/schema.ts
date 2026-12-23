@@ -139,7 +139,6 @@ export const products = sqliteTable('products', {
   /** one_time | credit_pack | subscription */
   type: text('type').notNull(),
   price: integer('price').notNull(),
-  listPrice: integer('list_price'),
   /** 지급 질문권 수 */
   credits: integer('credits').notNull().default(0),
   /** 지급 권한 템플릿 목록. 예: ["report:lifetime", "report:yearly:2027", "ticket:compatibility"] */
@@ -148,8 +147,6 @@ export const products = sqliteTable('products', {
   periodDays: integer('period_days'),
   /** 계정당 구매 가능 횟수 (null = 무제한) */
   perUserLimit: integer('per_user_limit'),
-  /** 할인 종료 시각(epoch ms) — 지나면 listPrice 로 판매 */
-  saleEndsAt: integer('sale_ends_at'),
   /** 2차 출시 예정 상품 */
   comingSoon: integer('coming_soon', { mode: 'boolean' }).notNull().default(false),
   badge: text('badge'),

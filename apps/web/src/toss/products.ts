@@ -43,9 +43,8 @@ export function mergeTossProducts(base: ProductDto[], links: TossSkuMap, sdkPric
     .map((p) => ({ ...p, description: tossDescription(p.description) }))
     .map((p) => {
       const link = links[p.id];
-      if (!iapReady || !link) return { ...p, purchasable: false, comingSoon: true, listPrice: null, saleEndsAt: null, badge: null };
-      // 정가 대비 할인 표시는 콘솔 가격과 어긋날 수 있어 토스에서는 보여 주지 않는다
-      return { ...p, price: sdkPrices[link.sku] ?? link.amount, listPrice: null, saleEndsAt: null };
+      if (!iapReady || !link) return { ...p, purchasable: false, comingSoon: true, badge: null };
+      return { ...p, price: sdkPrices[link.sku] ?? link.amount };
     });
 }
 

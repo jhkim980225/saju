@@ -602,10 +602,8 @@ export interface ProductDto {
   name: string;
   description: string;
   type: ProductType;
-  /** 현재 판매가(원) — 할인 기간이 끝나면 정가 */
+  /** 판매가(원). 가격은 고정이다 */
   price: number;
-  /** 정가(할인 표시용) */
-  listPrice: number | null;
   /** 지급 질문권(AI 상담) 수 */
   credits: number;
   /** 지급 권한 템플릿 (report:lifetime, report:yearly:2027, ticket:compatibility …) */
@@ -620,7 +618,6 @@ export interface ProductDto {
   perUserLimit: number | null;
   /** 이 사용자가 더 구매할 수 있는가 */
   purchasable: boolean;
-  saleEndsAt: string | null;
   badge: string | null;
   comingSoon: boolean;
   iosProductId: string | null;

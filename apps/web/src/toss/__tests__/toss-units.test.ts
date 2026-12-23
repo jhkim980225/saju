@@ -74,7 +74,6 @@ const product = (over: Partial<ProductDto>): ProductDto => ({
   description: '타고난 성향을 담았어요. PDF로 저장할 수 있고, AI 상담 질문권 3회가 함께 들어 있어요.',
   type: 'one_time',
   price: 9900,
-  listPrice: 19800,
   credits: 3,
   grants: ['report:lifetime'],
   requiresProfile: true,
@@ -83,7 +82,6 @@ const product = (over: Partial<ProductDto>): ProductDto => ({
   periodDays: null,
   perUserLimit: null,
   purchasable: true,
-  saleEndsAt: '2026-12-31T00:00:00.000Z',
   badge: '50%',
   comingSoon: false,
   iosProductId: null,
@@ -101,7 +99,7 @@ describe('토스 상점 상품', () => {
 
   it('SKU 가 연결되지 않은 상품은 준비 중으로 보이고 살 수 없다', () => {
     const [p] = mergeTossProducts([product({})], {}, {}, true);
-    expect(p).toMatchObject({ purchasable: false, comingSoon: true, listPrice: null, badge: null });
+    expect(p).toMatchObject({ purchasable: false, comingSoon: true, badge: null });
   });
 
   it('인앱 결제를 쓸 수 없는 환경이면 SKU 가 있어도 준비 중이다', () => {
@@ -112,7 +110,7 @@ describe('토스 상점 상품', () => {
   it('연결된 상품은 콘솔 가격(SDK)을 쓰고, 없으면 서버가 아는 토스 판매가를 쓴다', () => {
     const links = { report_saju_lifetime: { sku: 'sku1', amount: 9900 }, report_compat: { sku: 'sku2', amount: 5940 } };
     const out = mergeTossProducts([product({}), product({ id: 'report_compat', price: 5900 })], links, { sku1: 9900 }, true);
-    expect(out[0]).toMatchObject({ price: 9900, purchasable: true, comingSoon: false, listPrice: null, saleEndsAt: null });
+    expect(out[0]).toMatchObject({ price: 9900, purchasable: true, comingSoon: false });
     expect(out[1]).toMatchObject({ price: 5940 });
   });
 
