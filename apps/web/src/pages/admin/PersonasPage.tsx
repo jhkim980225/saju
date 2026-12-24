@@ -12,7 +12,7 @@ import { CounselorAvatar } from '@/components/Counselor';
 import { toast } from '@/components/Toast';
 import { Badge, Button, Card, ErrorState, Spinner, Toggle, cx } from '@/components/ui';
 import { qk } from '@/hooks/queries';
-import { api } from '@/lib/api';
+import { api, friendlyMessage } from '@/lib/api';
 import { hasBatchim } from '@/lib/askChat';
 import { AdminTitle, RefreshButton, num, when } from './ui';
 
@@ -82,7 +82,8 @@ function PersonaDetail({ p, data, onOpenEval }: { p: AdminPersonaDto; data: Admi
       toast(r.visible ? `${eul(persona.name)} 목록에 보여요.` : `${eul(persona.name)} 목록에서 숨겼어요. 새 질문을 받지 않고, 지난 대화는 그대로 볼 수 있어요.`);
       await qc.invalidateQueries({ queryKey: qk.adminPersonas });
     },
-    onError: (e) => toast(e.message),
+    // 서버가 준 한국어 안내만 그대로 보여 주고, 그 밖의 예외 문구(영어·기술 내용)는 기본 안내로 바꾼다
+    onError: (e) => toast(friendlyMessage(e)),
   });
   const run = useMutation({
     mutationFn: () => api.adminRunPersonaEval(p.counselor),
@@ -91,7 +92,7 @@ function PersonaDetail({ p, data, onOpenEval }: { p: AdminPersonaDto; data: Admi
       onOpenEval(r);
     },
     onError: async (e) => {
-      toast(e.message);
+      toast(friendlyMessage(e));
       await qc.invalidateQueries({ queryKey: qk.adminPersonas });
     },
   });

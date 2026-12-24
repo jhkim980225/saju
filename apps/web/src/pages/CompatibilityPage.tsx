@@ -1,7 +1,7 @@
 import { Share2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { COMPAT_LENSES, COMPAT_LENS_LABEL, type CompatLens, type ProductDto, type ReadingSection } from '@saju/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { HeaderActions } from '@/components/HeaderActions';
@@ -20,6 +20,7 @@ import { usePurchase } from '@/hooks/usePurchase';
 import { api, ApiError, friendlyMessage } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { t } from '@/lib/copy';
+import { isBuyable } from '@/lib/products';
 import { compatCardOf } from '@/lib/shareCard';
 import { targetFortuneYear, won } from '@/lib/format';
 import { useDesktop } from '@/lib/useDesktop';
@@ -38,7 +39,9 @@ export function CompatibilityPage() {
   /** 결제 시트에 올릴 상품 — 누른 잠금 카드의 상품을 맨 앞에 둔다(null 이면 닫힘) */
   const [paywall, setPaywallIds] = useState<string[] | null>(null);
   const bundleId = `bundle_newyear_${targetFortuneYear()}`;
-  const FULL_IDS = ['report_compat', bundleId];
+  const FULL_IDS = useMemo(() => ['report_compat', bundleId], [bundleId]);
+  /** 궁합 핵심 잠금 카드가 여는 결제 시트 — 관계별 미니 궁합을 맨 앞에 둔다 */
+  const MINI_IDS = useMemo(() => ['report_compat_mini', ...FULL_IDS], [FULL_IDS]);
   const setPaywall = (open: boolean) => setPaywallIds(open ? FULL_IDS : null);
   // 관계 유형 — 주소에 고른 값이 있으면 그것으로, 없으면 서버가 상대 사주의 관계에서 정한다
   const lensParam = COMPAT_LENSES.find((l) => l === params.get('lens'));
@@ -50,6 +53,8 @@ export function CompatibilityPage() {
   const { data: products } = useProducts();
   const compatProduct = products?.find((p) => p.id === 'report_compat');
   const miniProduct = products?.find((p) => p.id === 'report_compat_mini');
+  /** 관계별 미니 궁합을 지금 살 수 있는가 — 웹에서 결제창이 연결되지 않았으면 권하지 않고 사주 궁합 리포트로 안내한다 */
+  const miniBuyable = Boolean(miniProduct && isBuyable(miniProduct));
   const desktop = useDesktop();
 
   const result = useQuery({ queryKey: ['compat', a, b, lensParam ?? null], queryFn: () => api.compatibility({ profileIdA: a, profileIdB: b, ...(lensParam ? { lens: lensParam } : {}) }), placeholderData: (prev) => prev, enabled: Boolean(a && b && a !== b) });
@@ -61,7 +66,7 @@ export function CompatibilityPage() {
     mutationFn: () => api.createReport({ type: 'compatibility', profileId: a!, partnerProfileId: b! }),
     onSuccess: () => {
       setTicketAsk(null);
-      toast('궁합 1회권을 사용했어요');
+      toast(t('compatibility.ticket.used'));
       void qc.invalidateQueries({ queryKey: qk.wallet });
       void result.refetch();
     },
@@ -72,17 +77,17 @@ export function CompatibilityPage() {
     },
   });
 
-  /** 잠금 누름 — 1회권이 있으면 어느 조합에 쓸지 확인을 받고, 없으면 결제 시트를 연다 */
-  const onUnlock = async () => {
+  /** 잠금 누름 — 1회권이 있으면 어느 조합에 쓸지 확인을 받고, 없으면 결제 시트를 연다(ids: 시트에 올릴 상품, 맨 앞이 기본 선택) */
+  const onUnlock = async (ids: string[] = FULL_IDS) => {
     if (checking) return;
     setChecking(true);
     try {
       const wallet = await qc.fetchQuery({ queryKey: qk.wallet, queryFn: api.wallet, staleTime: 0 });
       const tickets = wallet.entitlements.filter((e) => e.key.startsWith('ticket:compatibility:')).length;
       if (tickets > 0) setTicketAsk(tickets);
-      else setPaywall(true);
+      else setPaywallIds(ids);
     } catch {
-      setPaywall(true);
+      setPaywallIds(ids);
     } finally {
       setChecking(false);
     }
@@ -102,9 +107,24 @@ export function CompatibilityPage() {
   const setLens = (lens: CompatLens) => updateParam('lens', lens);
   /** 잠금 카드가 여는 상품 — '궁합 핵심'은 관계별 미니 궁합, 나머지는 궁합 리포트 */
   const isMiniLock = (s: ReadingSection) => s.unlockProductId === 'report_compat_mini';
-  const priceOf = (p?: ProductDto) => (p?.purchasable ? won(p.price) : undefined);
+  const priceOf = (p?: ProductDto) => (p && isBuyable(p) ? won(p.price) : undefined);
   const nameOf = (id?: string) => list.find((p) => p.id === id)?.name;
   const r = result.data;
+  const lens = lensParam ?? r?.lens;
+  /**
+   * 미니 궁합 시트의 소제목 — 섹션 제목이 관계 유형마다 다르므로 서버가 내려 준 궁합 핵심 섹션의 목차(앞 네 줄이 섹션 제목)를 그대로 쓴다.
+   * 목차가 없거나 다섯 줄 미만인 옛 응답, 관계 유형을 막 바꿔 아직 앞 유형의 응답이 보이는 동안에는 고정 문구로 대신한다.
+   * 미니 궁합이 시트에 오르는 것은 궁합 핵심이 잠겨 있을 때뿐이라(MINI_IDS) 그때는 늘 잠금 카드의 목차가 있다
+   */
+  const lensToc = r && r.lens === lens ? r.sections.find((s) => s.key === 'lens')?.toc : undefined;
+  const miniSubtitle = lensToc && lensToc.length >= 5 ? lensToc.slice(0, 4).join(' · ') : t(lens === 'fan' ? 'compatibility.mini.sheetSubtitleFan' : 'compatibility.mini.sheetSubtitle');
+  /** 잠금 카드가 실제로 권하는 상품 — 미니 궁합을 살 수 없으면 궁합 핵심 카드도 사주 궁합 리포트를 권한다 */
+  const offerOf = (s: ReadingSection) => (isMiniLock(s) && miniBuyable ? 'report_compat_mini' : 'report_compat');
+  /** 결제 시트의 제목·소제목·혜택 — 고른 상품에 맞춘다 */
+  const describePaywall = (p?: ProductDto) =>
+    p?.id === 'report_compat_mini'
+      ? { title: t('compatibility.mini.sheetTitle'), subtitle: miniSubtitle, benefits: [t('compatibility.mini.benefitHere'), t('compatibility.mini.benefitLens'), t('compatibility.mini.benefitScope')] }
+      : { subtitle: t('compatibility.sheetSubtitleFull') };
   // 궁합 초대 링크 — 상대의 생년월일을 몰라도 링크로 함께 본다. PC 는 오른쪽 4칸, 모바일은 결과 아래에 한 번만 그린다
   const invitePanel = list.length > 0 && (
     <div className="space-y-4 lg:space-y-5">
@@ -184,8 +204,8 @@ export function CompatibilityPage() {
           <div className="lg:col-span-8 lg:col-start-1 lg:row-start-1">
             {list.length > 0 && !b && (
               <div className="mt-10 rounded-2xl border border-dashed border-line-strong p-6 text-center lg:mt-0 lg:rounded-3xl lg:bg-surface lg:p-12">
-                <p className="font-serif text-lg lg:text-[22px] lg:font-semibold">두 사람이 얼마나 잘 맞는지 볼까요?</p>
-                <p className="mt-2 text-sm text-ink-2 lg:mx-auto lg:mt-3 lg:max-w-md lg:text-[15px] lg:leading-relaxed">상대를 선택하면 두 사람의 사주를 비교해 궁합 점수와 잘 맞는 점을 보여 드려요. 목록에 없는 상대는 고르는 화면에서 새로 추가할 수 있어요.</p>
+                <p className="font-serif text-lg lg:text-[22px] lg:font-semibold">{t('compatibility.emptyPickTitle')}</p>
+                <p className="mt-2 text-sm text-ink-2 lg:mx-auto lg:mt-3 lg:max-w-md lg:text-[15px] lg:leading-relaxed">{t('compatibility.emptyPickBody')}</p>
                 <Button className="mt-4 lg:mt-6 lg:h-14 lg:px-10 lg:text-[17px]" onClick={() => setPicking('b')}>
                   {t('compatibility.pickPerson')}
                 </Button>
@@ -204,32 +224,43 @@ export function CompatibilityPage() {
                     <p className="tabular mt-3 font-serif text-6xl font-semibold"><CountUp value={r.result.score} /></p>
                     <p className="mt-1 text-sm font-semibold text-gold">{r.gradeLabel}</p>
                     <p className="mt-4 font-serif text-lg leading-snug lg:text-xl">{r.headline}</p>
-                    <p className="mt-2 text-xs text-ink-3">두 사람의 태어난 날 글자(일간·일지)와 띠의 관계, 오행의 보완 정도를 달달사주 기준으로 환산한 점수예요(100점 만점, 서비스 자체 지표).</p>
+                    <p className="mt-2 text-xs text-ink-3">{t('compatInvite.scoreNote')}</p>
                   </div>
                   <div className="lg:border-l lg:border-line lg:pl-10">
-                    <p className="mt-6 text-left text-sm text-ink-3 lg:mt-0">항목별 점수예요. 막대가 길수록 잘 맞아요.</p>
+                    <p className="mt-6 text-left text-sm text-ink-3 lg:mt-0">{t('compatInvite.categoriesNote')}</p>
                     <CategoryScores categories={r.result.categories} />
                   </div>
                 </Card>
                 <div className="mt-2 lg:mt-0">
-                  {r.sections.map((s: ReadingSection, i: number) => (
+                  {r.sections.map((s: ReadingSection, i: number) => {
+                    // 궁합 핵심 잠금 카드 — 미니 궁합을 살 수 있으면 미니 궁합을, 없으면 궁합 핵심까지 함께 여는 사주 궁합 리포트를 권한다
+                    const mini = isMiniLock(s);
+                    const sellMini = mini && miniBuyable;
+                    return (
                     <ReadingSectionCard
                       key={s.key}
                       section={s}
-                      onUnlock={() => (isMiniLock(s) ? setPaywallIds(['report_compat_mini', ...FULL_IDS]) : void onUnlock())}
-                      price={priceOf(isMiniLock(s) ? miniProduct : compatProduct)}
-                      productName={isMiniLock(s) ? miniProduct?.name : undefined}
-                      // 상품마다 첫 잠금 카드만 크게 그린다(궁합 핵심 한 장, 상세 궁합 한 장)
-                      compactLock={r.sections.findIndex((x: ReadingSection) => x.locked && x.unlockProductId === s.unlockProductId) < i}
+                      // 1회권 확인은 어느 잠금 카드에서나 먼저 한다(궁합 1회권은 궁합 핵심도 함께 연다)
+                      onUnlock={() => void onUnlock(sellMini ? MINI_IDS : FULL_IDS)}
+                      price={priceOf(sellMini ? miniProduct : compatProduct)}
+                      productName={sellMini ? miniProduct?.name : mini ? compatProduct?.name : undefined}
+                      lockBody={mini ? (sellMini ? t('compatibility.mini.lockBody', { lens: COMPAT_LENS_LABEL[lens ?? r.lens] }) : t('compatibility.mini.lockBodyFull')) : undefined}
+                      factLabel={t('paywall.factLabelCompat')}
+                      // 권하는 상품마다 첫 잠금 카드만 크게 그린다. 미니 궁합을 살 수 있으면 궁합 핵심 한 장과 상세 궁합 한 장이고,
+                      // 살 수 없으면 모든 잠금 카드가 사주 궁합 리포트를 권하므로 읽는 순서의 첫 장(궁합 핵심)만 크게 그린다
+                      compactLock={r.sections.findIndex((x: ReadingSection) => x.locked && offerOf(x) === offerOf(s)) < i}
+                      // 살 수 없는 상태에서 한 줄로 줄어든 카드에도 서버 목차는 이어서 보여 준다(살 수 있는 상태의 화면은 그대로 둔다)
+                      compactToc={!miniBuyable}
                       card
                     />
-                  ))}
+                    );
+                  })}
                 </div>
                 {a && b && !r.sections.some((s: ReadingSection) => s.locked) && (
                   <OpenReportCard
                     dto={{ type: 'compatibility', profileId: a, partnerProfileId: b }}
-                    title="궁합 리포트 전체"
-                    body="두 사람의 타고난 성향과 오행의 균형, 끌림과 주의할 점, 대화·갈등 방식, 서로를 대하는 방법, 올해·내년의 흐름까지 담은 리포트예요."
+                    title={t('compatibility.reportTitle')}
+                    body={t('compatibility.reportBody')}
                     className="mt-6 lg:mt-5"
                   />
                 )}
@@ -265,7 +296,7 @@ export function CompatibilityPage() {
                 <button type="button" className="flex w-full items-center justify-between py-3.5 text-left" onClick={() => setPerson(picking!, p.id)}>
                   {p.name}
                   <span className="text-sm text-ink-3">
-                    {p.zodiac}띠 · {p.birth.year}년생
+                    {t('compatibility.personMeta', { zodiac: p.zodiac, year: p.birth.year })}
                   </span>
                 </button>
               </li>
@@ -278,11 +309,11 @@ export function CompatibilityPage() {
       <BottomSheet
         open={ticketAsk !== null}
         onClose={() => setTicketAsk(null)}
-        title="궁합 1회권을 쓸까요?"
+        title={t('compatibility.ticket.title')}
         footer={
           <div className="space-y-2">
             <Button block size="lg" loading={unlock.isPending} onClick={() => unlock.mutate()}>
-              1회권 1장 쓰기
+              {t('compatibility.ticket.use')}
             </Button>
             <Button block variant="secondary" onClick={() => setTicketAsk(null)}>
               {t('common.cancel')}
@@ -291,11 +322,11 @@ export function CompatibilityPage() {
         }
       >
         <p className="text-[15px] leading-relaxed text-ink-2">
-          궁합 1회권 {ticketAsk ?? 0}장을 가지고 있어요. {nameOf(a)} × {nameOf(b)} 궁합에 1장을 쓰면 이 두 사람의 상세 풀이와 궁합 리포트가 열려요. 한 번 쓴 1회권은 다른 두 사람에게 옮길 수 없어요.
+          {t('compatibility.ticket.body', { count: ticketAsk ?? 0, a: nameOf(a) ?? '', b: nameOf(b) ?? '' })}
         </p>
       </BottomSheet>
       {/* 신년 패키지는 대상 연도의 것을 넣는다 — 그해 상품이 없으면 결제 시트가 목록에서 뺀다 */}
-      <PaywallSheet open={paywall !== null} onClose={() => setPaywall(false)} productIds={paywall ?? FULL_IDS} subtitle="잘 맞는 점 · 부딪히는 점 · 함께 지내는 법" onPurchase={onPurchase} />
+      <PaywallSheet open={paywall !== null} onClose={() => setPaywall(false)} productIds={paywall ?? FULL_IDS} describe={describePaywall} onPurchase={onPurchase} />
     </div>
   );
 }

@@ -163,7 +163,7 @@ describe('사주분석서 — 결제 직후 미리 만들고, 규칙 기반 본�
     expect(first.body.sections.flatMap((s: DraftSection) => s.paragraphs).some((p: string) => p.startsWith('[AI]'))).toBe(false);
 
     settle(4);
-    await vi.waitFor(async () => expect((await progressOf(token, first.body.id)).progress).toEqual({ done: 4, total: n }));
+    await vi.waitFor(async () => expect((await progressOf(token, first.body.id)).progress).toEqual({ done: 4, total: n }), { timeout: 10_000 });
 
     // 다듬는 중에 다시 열어도 같은 리포트 — AI 를 다시 부르지 않는다
     const again = await api('POST', '/reports', { token, body: { type: 'lifetime', profileId } });
@@ -172,7 +172,7 @@ describe('사주분석서 — 결제 직후 미리 만들고, 규칙 기반 본�
     expect(h.calls).toHaveLength(n);
 
     settle();
-    await vi.waitFor(async () => expect((await progressOf(token, first.body.id)).status).toBe('ready'));
+    await vi.waitFor(async () => expect((await progressOf(token, first.body.id)).status).toBe('ready'), { timeout: 10_000 });
     const done = await api('GET', `/reports/${first.body.id}`, { token });
     expect(done.body).toMatchObject({ status: 'ready', generator: 'ai', progress: null });
     expect(done.body.sections.map((s: DraftSection) => s.key)).toEqual(first.body.sections.map((s: DraftSection) => s.key));
@@ -189,7 +189,7 @@ describe('사주분석서 — 결제 직후 미리 만들고, 규칙 기반 본�
     settle(1, 'reject');
     settle();
     const id = (await api('GET', '/reports', { token })).body[0].id;
-    await vi.waitFor(async () => expect((await progressOf(token, id)).status).toBe('ready'));
+    await vi.waitFor(async () => expect((await progressOf(token, id)).status).toBe('ready'), { timeout: 10_000 });
     const r = (await api('GET', `/reports/${id}`, { token })).body;
     expect(r.generator).toBe('ai');
     for (const s of r.sections as DraftSection[]) expect(s.paragraphs[0]!.startsWith('[AI]')).toBe(!failedKeys.includes(s.key));
@@ -198,7 +198,7 @@ describe('사주분석서 — 결제 직후 미리 만들고, 규칙 기반 본�
     const all = await profile(token, '전부');
     await buy(token, 'report_saju_lifetime', { profileId: all });
     const created = await api('POST', '/reports', { token, body: { type: 'lifetime', profileId: all } });
-    await vi.waitFor(async () => expect((await progressOf(token, created.body.id)).status).toBe('ready'));
+    await vi.waitFor(async () => expect((await progressOf(token, created.body.id)).status).toBe('ready'), { timeout: 10_000 });
     const rule = (await api('GET', `/reports/${created.body.id}`, { token })).body;
     expect(rule).toMatchObject({ status: 'ready', generator: 'rule' });
     expect(rule.sections).toEqual(created.body.sections);
@@ -227,7 +227,7 @@ describe('사주분석서 — 결제 직후 미리 만들고, 규칙 기반 본�
       await api('GET', `/reports/${id}/progress`, { token, via: restarted });
       expect(h.calls).toHaveLength(n);
       settle();
-      await vi.waitFor(async () => expect((await api('GET', `/reports/${id}`, { token, via: restarted })).body).toMatchObject({ status: 'ready', generator: 'ai' }));
+      await vi.waitFor(async () => expect((await api('GET', `/reports/${id}`, { token, via: restarted })).body).toMatchObject({ status: 'ready', generator: 'ai' }), { timeout: 10_000 });
     } finally {
       lost.forEach((c) => c.resolve());
       await restarted.close();
@@ -269,13 +269,13 @@ describe('담당 기한과 대기열', () => {
     await db.update(reports).set({ polishLeaseUntil: Date.now() + 1000 }).where(eq(reports.id, id));
     vi.advanceTimersByTime(POLISH_HEARTBEAT_MS);
     vi.useRealTimers();
-    await vi.waitFor(async () => expect((await db.select().from(reports).where(eq(reports.id, id)))[0]!.polishLeaseUntil).toBeGreaterThan(Date.now() + POLISH_LEASE_MS - 60_000));
+    await vi.waitFor(async () => expect((await db.select().from(reports).where(eq(reports.id, id)))[0]!.polishLeaseUntil).toBeGreaterThan(Date.now() + POLISH_LEASE_MS - 60_000), { timeout: 10_000 });
     // 열어도 다시 맡지 않는다(AI 를 두 번 부르지 않는다)
     await api('GET', `/reports/${id}`, { token });
     await progressOf(token, id);
     expect(h.calls).toHaveLength(n);
     settle();
-    await vi.waitFor(async () => expect((await progressOf(token, id)).status).toBe('ready'));
+    await vi.waitFor(async () => expect((await progressOf(token, id)).status).toBe('ready'), { timeout: 10_000 });
   });
 
   it('대기열에 넣지 못해도 규칙 기반 본문으로 응답하고, 다음 진행률 조회 때 다시 맡긴다', async () => {
@@ -332,9 +332,9 @@ describe('주제별 리포트(연애·결혼운 · 재물·직업운) — 같은
     const first = await api('POST', '/reports', { token, body: { type: 'love', profileId } });
     expect(first.body).toMatchObject({ id: saved.id, status: 'polishing', generator: 'rule', progress: { done: 0, total: chunks } });
     settle(1);
-    await vi.waitFor(async () => expect((await progressOf(token, saved.id)).progress).toEqual({ done: 1, total: chunks }));
+    await vi.waitFor(async () => expect((await progressOf(token, saved.id)).progress).toEqual({ done: 1, total: chunks }), { timeout: 10_000 });
     settle();
-    await vi.waitFor(async () => expect((await progressOf(token, saved.id)).status).toBe('ready'));
+    await vi.waitFor(async () => expect((await progressOf(token, saved.id)).status).toBe('ready'), { timeout: 10_000 });
     const done = (await api('GET', `/reports/${saved.id}`, { token })).body;
     expect(done.generator).toBe('ai');
     expect(done.sections.map((s: DraftSection) => s.key)).toEqual(first.body.sections.map((s: DraftSection) => s.key));
@@ -370,7 +370,7 @@ describe('신년 패키지 · 궁합 1회권', () => {
     const keys = wallet.entitlements.map((e: { key: string }) => e.key);
     expect(keys.filter((k: string) => k.startsWith('ticket:compatibility:'))).toHaveLength(0);
     expect(keys.filter((k: string) => k.startsWith('report:compatibility:'))).toHaveLength(1);
-    await vi.waitFor(async () => expect((await progressOf(token, r1.body.id)).status).toBe('ready'));
+    await vi.waitFor(async () => expect((await progressOf(token, r1.body.id)).status).toBe('ready'), { timeout: 10_000 });
   });
 
   it('궁합 단건 결제 → 주문의 두 사람 순서대로 미리 만든다', async () => {

@@ -2,7 +2,7 @@
  * 타로 — 셔플(덱 토큰) → 자리 고르기 → 리딩 저장 → 열람(권한에 따라 잠금) / 오늘의 카드 / 기록.
  *
  * - 같은 날 같은 질문(펼침·주제·질문 정규화)은 다시 뽑지 않고 기존 리딩으로 안내한다(결과 고정).
- *   양자택일은 선택지 A·B, 궁합 타로는 상대까지 같아야 같은 질문이다.
+ *   양자택일은 선택지 A·B, 궁합 타로는 상대, 켈틱 크로스는 고민 분야(focus)까지 같아야 같은 질문이다.
  * - 상세 리딩 권한: tarot:reading:<readingId> (구매) 또는 플러스 구독. 상품이 없는 펼침(오늘의 카드·예·아니오)은 전부 무료.
  * - 예·아니오는 무료 대신 하루 TAROT_YESNO_DAILY_FREE 회 — 넘으면 429 (details.readingId = 오늘 본 리딩).
  *   횟수 확인은 저장과 한 묶음(atomic guard)이라 서로 다른 질문을 동시에 보내도 하루 횟수를 넘지 않는다.
@@ -11,6 +11,9 @@
  * - 사주 섹션은 리딩에 저장한 프로필(profileId)로만 만든다. 그 프로필이 지워졌거나 프로필 없이 뽑았으면 사주 섹션이 없다(그때의 대표 프로필로 바꾸지 않는다).
  * - AI 종합 문단은 유료 열람 시 1회만 만들고 저장한다. 실패하면 규칙 기반 문단을 보여 주고, 다시 열 때 재시도하되
  *   리딩당 AI_STORY_MAX_ATTEMPTS 번까지, 직전 시도 뒤 AI_STORY_RETRY_MS 가 지나야 한다(실패가 이어져도 비용이 계속 나지 않게).
+ *   AI 가 쓴 글은 문체 검사(ai/plainOutput.ts) 뒤에 타로 규칙 검사(cleanTarotStory — 뽑지 않은 카드, 바뀐 방향, 재회 펼침의 연락 권유 등)를 한 번 더 거치고,
+ *   걸린 문장이 많으면 실패로 본다. 지금 상태는 응답의 aiStory 로 알린다(ready·retry·failed·off·none). 실패해도 결제·질문권은 건드리지 않는다.
+ * - 조립 엔진이 만든 AI 자료(built.aiMaterial)는 AI 입력에만 쓰고 응답에 싣지 않는다. 잠긴 리딩에서는 빈 값이라 AI 도 부르지 않는다.
  */
 import { createHash } from 'node:crypto';
 import { and, desc, eq, inArray, isNull, like, lt, lte, notLike, or, sql } from 'drizzle-orm';
@@ -19,8 +22,11 @@ import {
   ERROR_CODES,
   TAROT_SPREADS,
   TAROT_TOPICS,
+  TAROT_FOCUS_KEYS,
   TAROT_YESNO_DAILY_FREE,
+  type TarotAiStoryState,
   type TarotDrawDto,
+  type TarotFocus,
   type TarotHistoryItemDto,
   type TarotReadingDto,
   type TarotShuffleDto,
@@ -39,6 +45,9 @@ import type { AiService } from '../ai/service.js';
 import type { CommerceService } from '../commerce/service.js';
 import { profileToBirth, type ProfileService } from '../profiles/service.js';
 import { todayInSeoul } from '../saju/routes.js';
+import { CONTACT_ADVICE } from './compose.js';
+import { DECK } from './content/index.js';
+import type { PositionRole } from './content/frameTypes.js';
 import { DECK_SIZE, dailyCard, deckTokenFingerprint, drawAt, issueDeckToken, readDeckToken, type DrawnCard } from './deck.js';
 import { TAROT_DISCLAIMER, buildTarotReading, cardDto, type TarotPerson } from './reading.js';
 
@@ -68,6 +77,84 @@ const notDeleted = notLike(tarotReadings.questionKey, `${DELETED_PREFIX}%`);
 const DELETED_TODAY_MESSAGE = '오늘 같은 질문으로 뽑은 기록을 지웠어요. 같은 질문은 내일 다시 볼 수 있어요.';
 /** D1 은 문장 하나에 바인딩 값을 100개까지 받는다 — IN 목록을 나눠 묻는다 */
 const IN_CHUNK = 90;
+/** 저장된 고민 분야 — 켈틱 크로스에서만 쓰고, 열이 비었거나(옛 리딩) 모르는 값이면 null(전체 흐름으로 읽는다) */
+const focusOf = (r: Pick<TarotReading, 'spread' | 'focus'>): TarotFocus | null =>
+  r.spread === 'celtic' && (TAROT_FOCUS_KEYS as readonly string[]).includes(r.focus ?? '') ? (r.focus as TarotFocus) : null;
+
+// ── AI 이야기의 타로 규칙 검사 ─────────────────────────────
+
+/** AI 에게 넘기는 자리 성격 — 조립 엔진의 PositionRole 을 뜻이 드러나는 말로 바꾼다(지시문에 이름표 설명을 따로 두지 않게) */
+const ROLE_LABEL: Record<PositionRole, string> = {
+  now: '지금의 상태',
+  block: '넘어야 할 과제',
+  origin: '지나온 일이나 바탕',
+  wish: '바라는 것',
+  ahead: '앞으로의 흐름',
+  self: '나의 태도',
+  others: '상대 쪽 흐름',
+  around: '주변 환경',
+  act: '해 볼 행동',
+};
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const MAJOR_NAMES = DECK.filter((c) => c.arcana === 'major').map((c) => c.nameKo).sort((a, b) => b.length - a.length);
+/** 일상어와 겹치지 않는 메이저 카드 이름 — '카드'가 붙지 않아도 카드를 가리킨 것으로 본다 */
+const MAJOR_DISTINCT = new Set(['운명의 수레바퀴', '매달린 사람', '여사제', '여황제', '은둔자', '마법사', '교황']);
+/** 메이저 카드를 가리킨 말 — '힘'·'달'·'연인'처럼 일상어와 같은 이름은 '○○ 카드', '○○(역방향)' 꼴일 때만 센다 */
+const MAJOR_MENTION = new RegExp(`(?<![가-힣])(${MAJOR_NAMES.map(escapeRe).join('|')})(\\s?카드|\\s?\\((?:정|역)방향\\))?`, 'g');
+/** 마이너 카드를 가리킨 말 — '컵 2장'처럼 장 수를 센 말은 빼고, '컵의 퀸'·'컵2'처럼 띄어쓰기가 달라도 잡는다 */
+const MINOR_MENTION = /(완드|컵|소드|펜타클)(?:의)?\s?(에이스|10|[2-9]|페이지|나이트|퀸|킹)(?!\d|\s?(?:장|개|번|가지|쌍|명))/g;
+const ORIENTATION_KO = { upright: '정방향', reversed: '역방향' } as const;
+/** 입력 자료의 칸 이름이 글에 그대로 나온 문장 */
+const FIELD_LEAK = /\b(?:core|links|role|focus|question|basis|keywords|orientation|profileName|noContactAdvice)\b/;
+/** 정해진 결과처럼 말하거나 다른 사람의 마음을 확정한 문장 — 대표 표현만 본다(나머지는 지시문이 맡는다) */
+const FIXED_OUTCOME =
+  /연락이 (?:와요|옵니다|올 거예요)|돌아(?:와요|옵니다|올 거예요)|다시 (?:만나게|사귀게|이어지게) (?:돼요|됩니다|될 거예요)|헤어지게 (?:돼요|됩니다|될 거예요)|(?:그 사람|상대)(?:은|는|도)[^.]{0,24}(?:좋아하고 있어요|좋아하고 있습니다|사랑하고 있어요|사랑하고 있습니다|마음이 없어요|마음이 없습니다|마음이 떠났어요|마음이 떠났습니다)/;
+/** 연락·만남을 말했어도 권하지 않는 쪽으로 쓴 문장('연락을 서두르지 않는 편이 좋아요', '카드로 알 수 없어요')은 남긴다 */
+const CONTACT_RESTRAINT = /않|말고|마세요|미루|멈추|기보다|보다는|알 수 없|아니라|아닙니다|아니에요/;
+const STORY_SENTENCE_SPLIT = /(?<=[.!?])\s+/;
+/** 빼도 되는 문장 비율의 상한 — 넘으면 이야기 전체를 쓰지 않는다(ai/plainOutput.ts 의 문체 검사와 같은 기준) */
+const STORY_MAX_DROP_RATIO = 1 / 3;
+
+/** 문장 하나가 타로 규칙을 어겼는가 — drawn 은 이 리딩에서 뽑은 카드 */
+function breaksTarotRule(sentence: string, spread: TarotSpread, drawn: { name: string; orientation: 'upright' | 'reversed' }[]): boolean {
+  if (FIELD_LEAK.test(sentence) || FIXED_OUTCOME.test(sentence)) return true;
+  // 재회 5장 — 헤어진 상대에게 연락하거나 다시 만나기를 권하지 않는다(조립 엔진과 같은 낱말 기준)
+  // 자해·자살 암시에 붙이는 상담전화 안내(TAROT_SYSTEM 의 109)는 '전화'·'연락'이 들어 있어도 남긴다
+  if (spread === 'reunion5' && CONTACT_ADVICE.test(sentence) && !CONTACT_RESTRAINT.test(sentence) && !sentence.includes('109')) return true;
+  const names = new Set(drawn.map((d) => d.name));
+  // 뽑지 않은 카드
+  for (const m of sentence.matchAll(MAJOR_MENTION)) if ((m[2] || MAJOR_DISTINCT.has(m[1]!)) && !names.has(m[1]!)) return true;
+  for (const m of sentence.matchAll(MINOR_MENTION)) if (!names.has(`${m[1]} ${m[2]}`)) return true;
+  // 뽑은 카드의 방향을 바꿔 말함 — '황제(역방향)', '역방향의 황제' 꼴만 본다
+  for (const d of drawn) {
+    const n = escapeRe(d.name).replace(' ', '\\s?');
+    const said = sentence.match(new RegExp(`(?<![가-힣])${n}\\s?\\(?\\s?(정방향|역방향)|(정방향|역방향)(?:의|으로 나온|으로 놓인)?\\s${n}(?=[은는이가을를와과도의]?(?:[^가-힣\\d]|$))`));
+    if (said && (said[1] ?? said[2]) !== ORIENTATION_KO[d.orientation]) return true;
+  }
+  return false;
+}
+
+/**
+ * AI 가 쓴 '카드끼리 이어지는 이야기'의 타로 규칙 검사 — 규칙 기반 풀이에 없는 카드 사실과 서비스가 하지 않는 말을 문장 단위로 뺀다.
+ * - 뽑지 않은 카드를 말한 문장, 뽑은 카드의 정·역방향을 바꿔 말한 문장
+ * - 정해진 결과처럼 말하거나 다른 사람의 마음을 확정한 문장, 입력 자료의 칸 이름이 그대로 나온 문장
+ * - 재회 5장에서 연락·만남·재결합을 권한 문장
+ * 뺀 문장이 3분의 1 을 넘거나 남는 문장이 없으면 null(호출부가 실패로 보고 규칙 기반 이야기를 쓴다).
+ * 카드를 다른 자리에 놓인 것처럼 말한 경우는 낱말로 가릴 수 없어 지시문(TAROT_SYSTEM)에만 맡긴다.
+ */
+export function cleanTarotStory(paragraphs: string[], spread: TarotSpread, drawn: { name: string; orientation: 'upright' | 'reversed' }[]): string[] | null {
+  let total = 0;
+  let dropped = 0;
+  const out: string[] = [];
+  for (const para of paragraphs) {
+    const sentences = para.split(STORY_SENTENCE_SPLIT).filter((t) => t.trim());
+    const kept = sentences.filter((t) => !breaksTarotRule(t, spread, drawn));
+    total += sentences.length;
+    dropped += sentences.length - kept.length;
+    if (kept.length) out.push(kept.join(' '));
+  }
+  return total > 0 && out.length > 0 && dropped <= total * STORY_MAX_DROP_RATIO ? out : null;
+}
 
 export function createTarotService(config: AppConfig, db: Db, profiles: ProfileService, commerce: CommerceService, ai: AiService) {
   const secret = `${config.JWT_ACCESS_SECRET}|tarot-deck`;
@@ -135,10 +222,14 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
     isDeleted(prev) ? conflict(DELETED_TODAY_MESSAGE, { reason: 'DELETED_TODAY' }) : conflict('오늘 같은 질문으로 이미 카드를 뽑았어요. 앞서 뽑은 결과를 보여 드릴게요.', { readingId: prev.id });
 
   /**
-   * 펼침 방식별 추가 입력 — 양자택일 선택지 A·B(서로 달라야 함), 궁합 타로 상대(내 프로필 중 하나).
-   * extra 는 같은 질문 판정 키에 붙는다.
+   * 펼침 방식별 추가 입력 — 양자택일 선택지 A·B(서로 달라야 함), 궁합 타로 상대(내 프로필 중 하나), 켈틱 크로스 고민 분야(선택).
+   * extra 는 같은 질문 판정 키에 붙는다. 고민 분야는 켈틱 크로스에서만 받고 다른 펼침에서는 무시한다.
+   * 고민 분야를 보내지 않으면(옛 앱 번들 포함) extra 가 null 이라 예전 키와 같다.
    */
-  const extrasOf = async (userId: string, dto: TarotShuffleDto): Promise<{ options: { a: string; b: string } | null; partner: Awaited<ReturnType<typeof partnerFor>>; extra: string | null }> => {
+  const extrasOf = async (
+    userId: string,
+    dto: TarotShuffleDto,
+  ): Promise<{ options: { a: string; b: string } | null; partner: Awaited<ReturnType<typeof partnerFor>>; extra: string | null; focus: TarotFocus | null }> => {
     if (TAROT_TOPICS[dto.topic].spread !== dto.spread) throw badRequest('이 주제에 맞지 않는 펼침 방식이에요.');
     // 예·아니오는 질문이 있어야 기울기를 읽을 수 있다 — 화면뿐 아니라 서버에서도 받지 않는다
     if (dto.spread === 'yesno' && !dto.question?.trim()) throw badRequest('예·아니오로 물어볼 질문을 적어 주세요.');
@@ -147,15 +238,16 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
       const b = dto.optionB?.trim();
       if (!a || !b) throw badRequest('두 선택지를 모두 적어 주세요.');
       if (normalize(a) === normalize(b)) throw badRequest('서로 다른 두 선택지를 적어 주세요.');
-      return { options: { a, b }, partner: null, extra: `${normalize(a)}|${normalize(b)}` };
+      return { options: { a, b }, partner: null, extra: `${normalize(a)}|${normalize(b)}`, focus: null };
     }
     if (dto.spread === 'compat') {
       if (!dto.partnerProfileId) throw badRequest('함께 볼 상대를 골라 주세요.');
       const partner = await partnerFor(userId, dto.partnerProfileId);
       if (!partner) throw badRequest('함께 볼 상대의 사주를 다시 골라 주세요.');
-      return { options: null, partner, extra: partner.id };
+      return { options: null, partner, extra: partner.id, focus: null };
     }
-    return { options: null, partner: null, extra: null };
+    if (dto.spread === 'celtic' && dto.focus) return { options: null, partner: null, extra: dto.focus, focus: dto.focus };
+    return { options: null, partner: null, extra: null, focus: null };
   };
 
   /** 오늘 뽑은 예·아니오(지운 표지 포함) — 하루 횟수 조건 */
@@ -181,6 +273,8 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
    * 부르기 전에 조건부 갱신으로 시도를 맡는다(횟수 +1, 다음 시도 시각을 뒤로) — 여러 인스턴스에서 동시에 열어도 한 곳만 부르고,
    * 실패가 이어져도 AI_STORY_MAX_ATTEMPTS 번·AI_STORY_RETRY_MS 간격을 넘겨 부르지 않는다. 맡지 못하면 null(규칙 기반 문단).
    * 같은 인스턴스의 동시 요청은 inflight 로 한 작업을 함께 기다린다.
+   * 마지막 시도까지 실패하면 다음 시도 시각을 지금으로 둔다 — 더 부르지 않으므로 기다릴 시각이 없고, 응답의 aiStory 가 바로 failed 가 된다.
+   * AI 입력에는 규칙 기반 조립 결과(built.aiMaterial — 고민 분야, 자리 성격, 핵심 조각, 견준 결과)를 함께 넘긴다. 로그에는 질문·이름을 남기지 않는다.
    */
   const ensureAiStory = async (r: TarotReading, built: ReturnType<typeof buildTarotReading>, people: { me: TarotPerson; partner: TarotPerson } | null, profileName: string | null): Promise<string[] | null> => {
     if (r.aiParagraphs?.length) return r.aiParagraphs;
@@ -200,7 +294,7 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
             or(isNull(tarotReadings.aiRetryAt), lte(tarotReadings.aiRetryAt, now)),
           ),
         )
-        .returning({ id: tarotReadings.id });
+        .returning({ id: tarotReadings.id, aiAttempts: tarotReadings.aiAttempts });
       if (!claimed) {
         // 다른 요청이 그사이 만들어 저장했을 수 있다
         const [fresh] = await db.select({ aiParagraphs: tarotReadings.aiParagraphs }).from(tarotReadings).where(eq(tarotReadings.id, r.id));
@@ -208,16 +302,38 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
       }
       let paragraphs: string[] | null = null;
       try {
-        paragraphs = await ai.tarotStory({
-          spreadName: TAROT_SPREADS[r.spread as TarotSpread].name,
+        const spread = r.spread as TarotSpread;
+        const material = built.aiMaterial;
+        const written = await ai.tarotStory({
+          spreadName: TAROT_SPREADS[spread].name,
           topicLabel: r.topic ? TAROT_TOPICS[r.topic as TarotTopic].label : null,
           question: r.question,
-          cards: built.cards.map((c) => ({ position: c.position.label, hint: c.position.hint, name: c.nameKo, orientation: c.orientation, meaning: c.meaning, line: c.line, keywords: c.keywords })),
+          focus: material.focusLabel,
+          // 자리 성격과 핵심 조각은 조립 엔진이 자리 순서대로 만든 것 — 자리 이름이 같을 때만 붙인다
+          cards: built.cards.map((c, i) => {
+            const extra = material.cards[i]?.position === c.position.label ? material.cards[i] : undefined;
+            return {
+              position: c.position.label,
+              hint: c.position.hint,
+              ...(extra ? { role: ROLE_LABEL[extra.role] } : {}),
+              name: c.nameKo,
+              orientation: c.orientation,
+              ...(extra ? { core: extra.core } : {}),
+              meaning: c.meaning,
+              line: c.line,
+              keywords: c.keywords,
+            };
+          }),
+          ...(material.links.length > 0 ? { links: material.links } : {}),
           basis: built.basis,
           profileName,
           ...(r.options ? { options: r.options } : {}),
           ...(people ? { people: { me: people.me.name, partner: people.partner.name } } : {}),
+          ...(spread === 'reunion5' ? { noContactAdvice: true } : {}),
         });
+        // 타로 규칙 검사 — 뽑지 않은 카드·바뀐 방향·단정·재회의 연락 권유가 많으면 쓰지 않는다(이 시도는 실패로 센다)
+        paragraphs = written?.length ? cleanTarotStory(written, spread, built.cards.map((c) => ({ name: c.nameKo, orientation: c.orientation }))) : null;
+        if (written?.length && !paragraphs) console.warn('[tarot] AI 종합 문단이 타로 규칙 검사에서 탈락');
       } catch (error) {
         console.error('[tarot] AI 종합 문단 실패', safeErrorText(error));
       }
@@ -225,12 +341,34 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
         await db.update(tarotReadings).set({ aiParagraphs: paragraphs, model: ai.premiumModel, aiRetryAt: null }).where(eq(tarotReadings.id, r.id));
         return paragraphs;
       }
-      // 실패 — 다음 시도는 지금부터 AI_STORY_RETRY_MS 뒤 (AI 호출이 오래 걸렸어도 간격을 지킨다)
-      await db.update(tarotReadings).set({ aiRetryAt: Date.now() + AI_STORY_RETRY_MS }).where(eq(tarotReadings.id, r.id));
+      // 실패 — 다음 시도는 지금부터 AI_STORY_RETRY_MS 뒤 (AI 호출이 오래 걸렸어도 간격을 지킨다).
+      // 마지막 시도였으면 더 부르지 않으므로 기다릴 시각을 지금으로 둔다(응답의 aiStory 가 바로 failed)
+      const exhausted = claimed.aiAttempts >= AI_STORY_MAX_ATTEMPTS;
+      await db.update(tarotReadings).set({ aiRetryAt: Date.now() + (exhausted ? 0 : AI_STORY_RETRY_MS) }).where(eq(tarotReadings.id, r.id));
       return null;
     })().finally(() => inflight.delete(r.id));
     inflight.set(r.id, job);
     return job;
+  };
+
+  /**
+   * AI 이야기의 상태 — ensureAiStory 뒤에 부른다.
+   * - none: 무료 펼침이거나 잠긴 리딩 (AI 이야기가 저장되어 있어도 잠긴 응답에는 알리지 않는다)
+   * - ready: AI 이야기가 있음(AI 기능을 끈 뒤에도 저장된 이야기가 있으면 ready)
+   * - off: AI 기능이 꺼져 있음
+   * - failed: 횟수를 모두 썼고 맡아 둔 시각도 지남 — 더 만들지 않는다
+   * - retry: 그 밖 — retryAt 뒤에 다시 열면 한 번 더 만든다. 마지막 시도가 다른 요청에서 진행 중일 때도 retry 라, 그 시도가 성공하면 다음 열람에서 ready 가 된다
+   */
+  const aiStoryState = async (r: TarotReading, isUnlocked: boolean, hasStory: boolean): Promise<TarotAiStoryState> => {
+    if (isFreeSpread(r.spread) || !isUnlocked) return { status: 'none', retryAt: null };
+    if (hasStory) return { status: 'ready', retryAt: null };
+    if (!ai.enabled) return { status: 'off', retryAt: null };
+    const now = Date.now();
+    const [fresh] = await db.select({ aiAttempts: tarotReadings.aiAttempts, aiRetryAt: tarotReadings.aiRetryAt }).from(tarotReadings).where(eq(tarotReadings.id, r.id));
+    const attempts = fresh?.aiAttempts ?? r.aiAttempts;
+    const retryAt = fresh?.aiRetryAt ?? 0;
+    if (attempts >= AI_STORY_MAX_ATTEMPTS && retryAt <= now) return { status: 'failed', retryAt: null };
+    return { status: 'retry', retryAt: new Date(Math.max(retryAt, now)).toISOString() };
   };
 
   const view = async (userId: string, r: TarotReading): Promise<TarotReadingDto> => {
@@ -242,13 +380,15 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
     const owner = await personAt(await chartFor(userId, r.profileId, false), r.sajuSnapshot?.owner);
     const partner = spread === 'compat' ? await personAt(await partnerFor(userId, r.partnerProfileId), r.sajuSnapshot?.partner) : null;
     const people = owner && partner ? { me: owner, partner } : null;
-    const input = { id: r.id, spread, topic, drawn: r.cards, chart: owner?.chart ?? null, unlocked: isUnlocked, options: r.options ?? null, people, name: owner?.name ?? null };
+    const focus = focusOf(r);
+    const input = { id: r.id, spread, topic, drawn: r.cards, chart: owner?.chart ?? null, unlocked: isUnlocked, options: r.options ?? null, people, name: owner?.name ?? null, focus, question: r.question };
     let built = buildTarotReading(input);
     let aiParagraphs: string[] | null = null;
     if (isUnlocked) {
       aiParagraphs = await ensureAiStory(r, built, people, owner?.name ?? null);
       if (aiParagraphs) built = buildTarotReading({ ...input, aiParagraphs });
     }
+    const aiStory = await aiStoryState(r, isUnlocked, !!aiParagraphs);
     const def = TAROT_SPREADS[spread];
     return {
       id: r.id,
@@ -271,6 +411,8 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
       lean: built.lean,
       options: r.options ?? null,
       partnerName: partner?.name ?? null,
+      focus,
+      aiStory,
     };
   };
 
@@ -303,7 +445,7 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
     async draw(userId: string, dto: TarotDrawDto): Promise<TarotReadingDto> {
       const spread = dto.spread;
       const topic = dto.topic;
-      const { options, partner, extra } = await extrasOf(userId, dto);
+      const { options, partner, extra, focus } = await extrasOf(userId, dto);
       const need = TAROT_SPREADS[spread].cards;
       if (dto.picks.length !== need) throw badRequest(`카드를 ${need}장 골라 주세요.`);
       if (new Set(dto.picks).size !== dto.picks.length) throw badRequest('같은 카드를 두 번 고를 수 없어요.');
@@ -348,6 +490,7 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
               partnerProfileId: partner?.id ?? null,
               options,
               sajuSnapshot: snapshotOf(owner, partner),
+              focus,
             }),
           );
         });
@@ -447,7 +590,7 @@ export function createTarotService(config: AppConfig, db: Db, profiles: ProfileS
       if (r.dateKey === today && r.spread !== 'daily') {
         await db
           .update(tarotReadings)
-          .set({ questionKey: deletedQuestionKey(r.questionKey), question: null, topic: null, cards: [], options: null, aiParagraphs: null, model: null, profileId: null, partnerProfileId: null, sajuSnapshot: null })
+          .set({ questionKey: deletedQuestionKey(r.questionKey), question: null, topic: null, cards: [], options: null, focus: null, aiParagraphs: null, model: null, profileId: null, partnerProfileId: null, sajuSnapshot: null })
           .where(where);
       } else {
         await db.delete(tarotReadings).where(where);

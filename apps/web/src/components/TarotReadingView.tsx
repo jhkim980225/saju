@@ -1,9 +1,11 @@
-import type { ReadingSection, TarotPlacedCardDto, TarotReadingDto } from '@saju/shared';
+import { TAROT_FOCUS_KEYS, TAROT_LINK_PAIRS, type ReadingSection, type TarotAiStoryState, type TarotPlacedCardDto, type TarotReadingDto } from '@saju/shared';
 import { Check, ChevronRight, Lock } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useDesktop } from '@/lib/useDesktop';
 import { useConfig, useProducts } from '@/hooks/queries';
 import { t } from '@/lib/copy';
+import { retryTimeLabel } from '@/lib/tarot';
 import { won } from '@/lib/format';
 import { AdSlot } from './AdSlot';
 import { CounselorAvatar } from './Counselor';
@@ -30,10 +32,25 @@ function Prose({ paragraphs, className }: { paragraphs: string[]; className?: st
   );
 }
 
+/** 잠긴 섹션의 사실 한 줄 — 서버가 무료로 보이는 값(자리, 카드, 방향)으로 만들어 내려 준 문장. 없으면(옛 응답) undefined */
+const lockFactOf = (section: ReadingSection | undefined) => (section?.locked ? section.lockFact?.trim() || undefined : undefined);
+
 function Paragraphs({ section, onUnlock }: { section: ReadingSection; onUnlock?: () => void }) {
+  const fact = lockFactOf(section);
+  const factId = useId();
   return (
     <>
-      <Prose paragraphs={section.paragraphs} className={section.locked ? 'fade-out-bottom max-h-32 overflow-hidden' : undefined} />
+      {fact ? (
+        // 사주 결과 화면의 잠금 카드(ReadingSectionCard)와 같은 모양의 사실 상자. paragraphs 에도 같은 문장이 오므로 한 번만 그린다
+        <div role="group" aria-labelledby={factId} className="mb-3 min-w-0 rounded-2xl border border-line bg-surface px-4 py-3.5">
+          <p id={factId} className="text-xs font-semibold text-ink-3">
+            {t('tarot.paywall.factLabel')}
+          </p>
+          <p className="mt-1.5 break-words text-[17px] leading-[1.7] text-ink">{fact}</p>
+        </div>
+      ) : (
+        <Prose paragraphs={section.paragraphs} className={section.locked ? 'fade-out-bottom max-h-32 overflow-hidden' : undefined} />
+      )}
       {section.locked &&
         // 자리마다 붙는 표시라 짧고 차분하게 (큰 안내는 위쪽 결제 카드 한 번). 결제할 수 있는 화면이면 눌러서 결제 창을 연다
         (onUnlock ? (
@@ -82,7 +99,8 @@ function CardBlock({ card, section, id, onUnlock }: { card: TarotPlacedCardDto; 
       </details>
       {section && (
         <div className="mt-5">
-          <h4 className="mb-2 text-sm font-semibold text-ink-3">{t('tarot.result.inPositionTitle')}</h4>
+          {/* 잠긴 자리의 사실 상자에는 라벨이 따로 있으므로 '이 자리에서 읽으면' 머리말을 겹쳐 두지 않는다 */}
+          {!lockFactOf(section) && <h4 className="mb-2 text-sm font-semibold text-ink-3">{t('tarot.result.inPositionTitle')}</h4>}
           <Paragraphs section={section} onUnlock={onUnlock} />
         </div>
       )}
@@ -90,8 +108,78 @@ function CardBlock({ card, section, id, onUnlock }: { card: TarotPlacedCardDto; 
   );
 }
 
+/** 다시 만들기를 누른 뒤 서버가 준 시각과 상관없이 버튼을 막아 두는 시간 — 요청을 연달아 보내지 않게 한다 */
+const RETRY_COOLDOWN = 30_000;
+
+/**
+ * AI 이야기를 아직 만들지 못했을 때의 안내 — 이야기 섹션 제목 아래에 그린다.
+ * 다시 만들기는 새 API 없이 리딩을 다시 불러오는 것이고(서버가 열람 때 횟수·간격 안에서 다시 시도), 서버가 준 retryAt 이 지나야 누를 수 있다.
+ */
+function AiStoryNotice({ state, onRetry, retrying }: { state: TarotAiStoryState; onRetry?: () => void; retrying?: boolean }) {
+  const [now, setNow] = useState(() => Date.now());
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const parsed = state.retryAt ? Date.parse(state.retryAt) : NaN;
+  const retryAt = Number.isFinite(parsed) ? parsed : now;
+  const openAt = Math.max(retryAt, cooldownUntil);
+  const waiting = state.status === 'retry' && openAt > now;
+  // 누를 수 있는 시각이 될 때까지 길어도 1분마다 다시 확인한다
+  useEffect(() => {
+    if (!waiting) return;
+    const id = window.setTimeout(() => setNow(Date.now()), Math.min(openAt - now, 60_000) + 50);
+    return () => window.clearTimeout(id);
+  }, [waiting, openAt, now]);
+
+  if (state.status === 'failed') {
+    return (
+      <div role="note" className="mt-3 rounded-2xl bg-subtle p-4">
+        <p className="font-semibold">{t('tarot.result.aiStory.failed.title')}</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-2">{t('tarot.result.aiStory.failed.body')}</p>
+        <Link to="/support/write" className="mt-3 inline-flex h-10 items-center rounded-full bg-action-2 px-4 text-sm font-semibold">
+          {t('tarot.result.aiStory.failed.cta')}
+        </Link>
+      </div>
+    );
+  }
+  if (state.status !== 'retry') return null;
+  return (
+    <div role="note" className="mt-3 rounded-2xl bg-subtle p-4">
+      <p className="font-semibold">{t('tarot.result.aiStory.retry.title')}</p>
+      <p className="mt-1 text-sm leading-relaxed text-ink-2">{t('tarot.result.aiStory.retry.body', { time: retryTimeLabel(retryAt, now) })}</p>
+      {onRetry && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mt-3"
+          disabled={waiting || retrying}
+          onClick={() => {
+            const at = Date.now();
+            setNow(at);
+            setCooldownUntil(at + RETRY_COOLDOWN);
+            onRetry();
+          }}
+        >
+          {retrying ? t('tarot.result.aiStory.retry.loading') : t('tarot.result.aiStory.retry.cta')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** 타로 결과 본문 — 결과 화면·오늘의 카드 공용 */
-export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotReadingDto; onUnlock?: () => void; side?: ReactNode }) {
+export function TarotReadingView({
+  reading,
+  onUnlock,
+  side,
+  onRetryStory,
+  retryingStory,
+}: {
+  reading: TarotReadingDto;
+  onUnlock?: () => void;
+  side?: ReactNode;
+  /** AI 이야기 '다시 만들기' — 리딩을 다시 불러온다 */
+  onRetryStory?: () => void;
+  retryingStory?: boolean;
+}) {
   const desktop = useDesktop();
   const { data: products } = useProducts();
   const { data: config } = useConfig();
@@ -105,11 +193,25 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
   const leanSection = sec('lean');
   const today = sec('today');
   const overview = sec('overview');
+  const links = sec('links');
   const story = sec('story');
   const actions = sec('actions');
   const saju = sec('saju');
   const hasReversed = reading.cards.some((c) => c.orientation === 'reversed');
   const topic = reading.topic;
+  const choice = reading.spread === 'choice';
+  // 켈틱 크로스의 고민 분야 — 값이 없거나(옛 응답) 목록에 없으면 그리지 않는다
+  const focus = reading.spread === 'celtic' ? TAROT_FOCUS_KEYS.find((k) => k === reading.focus) : undefined;
+  // 잠금 카드의 목차 — 실제 응답의 섹션 수로 만든다(자리 풀이는 잠긴 자리 수, 견주기는 펼침별 쌍의 수)
+  const lockedPositions = reading.sections.filter((s) => s.key.startsWith('pos-') && s.locked).length;
+  const linkPairs = links ? TAROT_LINK_PAIRS[reading.spread] ?? 0 : 0;
+  const toc = [
+    ...(lockedPositions > 0 ? [t('tarot.paywall.toc.position', { count: lockedPositions })] : []),
+    ...(linkPairs > 0 ? [t('tarot.paywall.toc.links', { count: linkPairs })] : []),
+    t('tarot.paywall.toc.flow'),
+    t(choice ? 'tarot.paywall.toc.adviceChoice' : 'tarot.paywall.toc.advice'),
+    ...(saju ? [t('tarot.paywall.toc.saju')] : []),
+  ];
 
   // 깊은 풀이 안내 — 모바일은 총평 아래, 데스크톱은 오른쪽 열에 한 번만 그린다
   const lockCard = (
@@ -118,10 +220,10 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
         <Lock className="size-4" aria-hidden />
         {t('tarot.paywall.lockTitle')}
       </p>
-      <p className="mt-2 text-sm text-ink-2">{t('tarot.paywall.lockBody', { count: reading.cards.length })}</p>
+      <p className="mt-2 text-sm text-ink-2">{t(choice ? 'tarot.paywall.lockBodyChoice' : 'tarot.paywall.lockBody', { count: reading.cards.length })}</p>
       <p className="mt-4 text-xs font-semibold text-ink-3">{t('tarot.paywall.tocTitle')}</p>
       <ul className="mt-2 space-y-1.5 text-[15px]">
-        {[t('tarot.paywall.toc.position'), t('tarot.paywall.toc.flow'), t('tarot.paywall.toc.advice'), ...(saju ? [t('tarot.paywall.toc.saju')] : [])].map((x) => (
+        {toc.map((x) => (
           <li key={x} className="flex items-start gap-2">
             <Check className="mt-1 size-4 shrink-0 text-ink-3" aria-hidden />
             {x}
@@ -148,6 +250,7 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
             <div className="pt-4 lg:pt-0">
               <p className="text-sm font-semibold text-ink-3">{t('tarot.result.questionLabel')}</p>
               <p className="mt-1 font-serif text-lg leading-snug">{reading.question ? `“${reading.question}”` : t('tarot.result.noQuestion')}</p>
+              {focus && <p className="mt-1 text-sm text-ink-3">{t('tarot.result.focusLabel', { label: t(`tarot.topics.${focus}.label`) })}</p>}
             </div>
           )}
           {reading.options && (
@@ -201,11 +304,6 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
           <section className="pt-8 lg:pt-0">
             <p className="text-sm font-semibold text-ink-3">{t('tarot.result.headlineLabel')}</p>
             <h1 className="mt-2 font-serif text-[24px] font-semibold leading-snug lg:text-[30px]">{reading.headline}</h1>
-            {reading.generator === 'ai' && (
-              <div className="mt-3">
-                <Badge tone="gold">{t('tarot.result.aiBadge')}</Badge>
-              </div>
-            )}
             {hasReversed && <p className="mt-4 text-sm leading-relaxed text-ink-3">{t('tarot.result.reversedNote')}</p>}
           </section>
 
@@ -246,9 +344,21 @@ export function TarotReadingView({ reading, onUnlock, side }: { reading: TarotRe
                 <CardBlock key={c.id} id={`card-${i}`} card={c} section={sec(`pos-${c.position.key}`)} onUnlock={onUnlock} />
               ))}
 
+              {/* 자리끼리 견주어 읽기 — 섹션이 없는 펼침(양자택일)과 옛 응답에서는 그리지 않는다 */}
+              {links && (
+                <section id="sec-links" className="scroll-mt-28 border-t border-line py-8">
+                  <h2 className="font-serif text-[22px] font-semibold">{links.title}</h2>
+                  <div className="mt-3">
+                    <Paragraphs section={links} onUnlock={onUnlock} />
+                  </div>
+                </section>
+              )}
+
               {story && (
                 <section className="border-t border-line py-8">
                   <h2 className="font-serif text-[22px] font-semibold">{story.title}</h2>
+                  {/* AI 이야기를 아직 만들지 못했거나 더 만들지 않는 경우의 안내. 준비됨·꺼짐·해당 없음·옛 응답에서는 아무것도 그리지 않는다 */}
+                  {!reading.locked && !story.locked && reading.generator !== 'ai' && reading.aiStory && <AiStoryNotice state={reading.aiStory} onRetry={onRetryStory} retrying={retryingStory} />}
                   {/* AI 가 쓴 이야기는 타로 상담사 서의 말로 보여 준다 */}
                   {reading.generator === 'ai' && !story.locked && (
                     <div className="mt-3 flex flex-wrap items-center gap-2">

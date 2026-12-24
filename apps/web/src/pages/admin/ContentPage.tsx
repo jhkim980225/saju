@@ -131,7 +131,7 @@ function ProductsSection({ data }: { data: AdminContentDto }) {
     <Section
       title="상품과 결제창 연결"
       right="가격은 서버 값 그대로, 할인 표시 없음"
-      desc={`서버 상품 목록(catalog.ts)과 그로블 결제창 링크(GROBLE_PRODUCT_LINKS)를 대조해요. 링크가 없는 상품은 상점에서 결제 버튼이 막혀요(주문하면 501 NOT_CONFIGURED). 판매 중인 상품 ${num(products.length)}개 가운데 ${num(payments.linkedCount)}개가 연결돼 있고, 링크 주소는 보여 주지 않아요.`}
+      desc={`서버 상품 목록(catalog.ts)과 그로블 결제창 링크(GROBLE_PRODUCT_LINKS)를 대조해요. 링크가 없는 상품은 웹의 상점과 결제 시트에 보이지 않아요(주문을 직접 보내면 501 NOT_CONFIGURED). 판매 중인 상품 ${num(products.length)}개 가운데 ${num(payments.linkedCount)}개가 연결돼 있고, 링크 주소는 보여 주지 않아요.`}
     >
       <PaymentsNotice p={payments} />
       <Table

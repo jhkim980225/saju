@@ -36,8 +36,15 @@ test('궁합: 상대 추가 → 점수와 잠금 → 번들 결제 → 1회권�
   const score = page.locator('p.tabular.font-serif');
   await expect(score).toHaveText(/^\d{1,3}$/);
   for (const label of ['성격', '끌림·애정', '안정·생활', '상호 보완'])await expect(page.getByLabel(new RegExp(`^${label} \\d+점$`))).toBeVisible();
+  // 잠긴 카드는 네 장이다: 궁합 핵심(미니 궁합)과 상세 궁합 세 섹션. 궁합 핵심의 나머지 세 섹션은 잠긴 화면에 없다
+  await expect(lockedSections(page)).toHaveCount(4);
   const lockedCount = await lockedSections(page).count();
-  expect(lockedCount).toBeGreaterThan(0);
+  await expect(page.getByRole('heading', { name: '연인·부부 궁합 핵심' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '말하고 듣는 방식' })).toHaveCount(0);
+  // 잠긴 카드마다 본문 미리보기 대신 두 사람의 사주에서 계산한 사실 한 줄이 상자로 보인다
+  const facts = page.getByRole('group', { name: '두 사람의 사주에서 확인한 사실' });
+  await expect(facts).toHaveCount(4);
+  await expect(facts.first()).toContainText(/지훈님은 서윤님에게 .+, 서윤님은 지훈님에게 .+에 해당해요\./);
 
   // 관계 유형 — 상대 사주의 관계(연인)에서 '연인·부부'가 골라져 있고, 첫 잠금 카드는 990원 미니 궁합이다
   await expect(page.getByRole('radio', { name: '연인·부부' })).toHaveAttribute('aria-checked', 'true');
@@ -71,6 +78,10 @@ test('궁합: 상대 추가 → 점수와 잠금 → 번들 결제 → 1회권�
   await expect(page.getByText('궁합 1회권을 사용했어요')).toBeVisible();
   await expect(lockedSections(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /전체 풀이 열기/ })).toHaveCount(0);
+  // 궁합 1회권은 궁합 핵심도 함께 연다 — 미니 궁합 잠금 카드와 사실 상자가 사라지고 궁합 핵심 네 섹션이 보인다
+  await expect(page.getByRole('button', { name: /관계별 미니 궁합 열기/ })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: '두 사람의 사주에서 확인한 사실' })).toHaveCount(0);
+  for (const title of ['연인·부부 궁합 핵심', '말하고 듣는 방식', '함께 보내는 일상', '다투었을 때', '서로 끌리는 이유', '함께 조심할 점']) await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
 
   const after = await apiCall<{ entitlements: { key: string }[] }>(api, 'GET', '/wallet', { token: tokens.accessToken });
   const keys = after.entitlements.map((e) => e.key);

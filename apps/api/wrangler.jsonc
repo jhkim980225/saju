@@ -73,6 +73,8 @@
     "PAYMENT_PROVIDER": "groble",
     // 그로블 계정을 다른 서비스와 같이 쓴다 → ref 가 saju-<주문 ID>, 다른 접두어의 결제 알림은 건너뜀
     "GROBLE_REF_PREFIX": "saju",
-    "DAILY_PUSH_ENABLED": "true"
+    "DAILY_PUSH_ENABLED": "true",
+    // 가입하면 바로 주는 무상 질문권 수 — 2026-12-24 에 1회로 켬(docs/decisions/2026-12-paid-value-rebuild.md)
+    "SIGNUP_BONUS_CREDITS": "1"
   }
 }

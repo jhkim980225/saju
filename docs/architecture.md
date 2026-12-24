@@ -13,7 +13,7 @@
 | AI 다듬기 | 규칙 기반 초안을 Anthropic Claude 모델이 문장만 고쳐 쓰는 일. 초안에 없는 사주 사실은 넣지 않게 지시한다 |
 | 권한 키(entitlement) | 결제로 열린 것을 기록한 문자열. 예: `report:lifetime:<프로필 ID>`. 모양은 §4.4 |
 | 질문권 | AI 상담·AI 꿈풀이에 1회씩 쓰는 이용권. 유상(돈 주고 산 것)과 무상(보상·운영 지급)을 나눠 기록한다 |
-| 잠금(locked) | 유료 섹션을 첫 문단 일부만 남기고 가린 상태. 서버가 잘라서 내려보낸다 |
+| 잠금(locked) | 유료 섹션의 본문을 빼고 사실 한 줄과 목차만 남긴 상태. 서버가 허용 목록으로 다시 만들어 내려보낸다(§4.2) |
 
 ## 1. 한눈에 보기
 
@@ -72,7 +72,7 @@ apps/api/src
                          commerce(rules · core · credits · entitlements · webhookEvents · webhooks · storeIap) · ops(labels · counters · retention · stats · dailySummary)
                          ai(prompts 지시문 · polish 리포트 다듬기 묶음 처리) · reports(polish 다듬기 작업)
   jobs/                  dailyPush.ts(08:00 KST 오늘의 운세 푸시) · dailyTicket.ts(20:00 KST 매일 저녁 질문권)
-apps/api/drizzle         마이그레이션 SQL(0000~0020)
+apps/api/drizzle         마이그레이션 SQL(0000~0021)
 apps/api/wrangler.jsonc  Worker 설정: 정적 파일 · D1 · Queue · Cron · 요청 수 제한 · vars
 apps/web/src             pages(큰 화면의 조각은 pages/<화면>/, 관리자 공용 조각은 pages/admin/ui.tsx) · components · hooks · lib(api·session·payments·analytics·share·platform·legal) · native · toss · i18n/ko.json
 apps/web/scripts         prerender.mts(SEO 사전 렌더링) · convert-tarot.mjs(타로 카드 변환) · 토스 빌드 점검·캡처 스크립트
@@ -119,7 +119,7 @@ Worker 의 `scheduled` 와 `queue` 도 같은 백그라운드 범위 안에서 �
 
 ### 4.2 해석 생성
 `SajuChart`(엔진)를 `interpretation/reading.ts` 가 콘텐츠(일간 10·일주 60·오행·십신·12운성·신살·강약·용신·운세 템플릿)와 엮어 `ReadingSection[]` 으로 만든다.
-- 무료·유료 구분은 서버가 한다. 권한이 없으면 섹션을 첫 문단 미리보기와 `locked` 로 잘라 보내므로 클라이언트에서 우회할 수 없다.
+- 무료·유료 구분은 서버가 한다. 권한이 없으면 `interpretation/lock.ts` 의 `lock()` 이 섹션을 허용 목록(`key`, `title`, `summary`, `paragraphs`, `toc`, `lockFact`, `locked`, `unlockProductId`, 신년운세 분야만 `score`)으로 다시 만들어 보내므로 클라이언트에서 우회할 수 없다. 본문을 잘라 쓰는 미리보기는 없고, 무료 원국이나 무료 화면에서 다시 셀 수 있는 사실 한 줄(`lockFact`)만 싣는다. `ReadingSection` 에 새 칸이 생겨도 `lock()` 에 적지 않으면 잠긴 응답에 실리지 않는다(2026-12-24, 사주 풀이·신년운세·궁합·타로 공통).
 - 문장 선택은 날짜·출생시각으로 만든 시드(`hashSeed`)에 따른 결정적 선택이라서, 같은 날 같은 사람은 항상 같은 운세를 받는다.
 - 유료 리포트는 규칙 기반 본문(수 ms)을 바로 저장·응답하고, AI 키가 있으면 Queue 에서 문장을 다듬어 같은 행을 최종본으로 바꾼다. 진행률과 담당 기한(lease)은 DB 에 둔다. 자세한 규칙: [features/reports.md](./features/reports.md).
 
@@ -160,6 +160,7 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 - 스키마를 바꾸면 `npm run db:generate -w @saju/api`(drizzle-kit, dialect sqlite)로 `drizzle/*.sql` 을 만든다. 운영 적용은 `npm run db:migrate:remote -w @saju/api`, 로컬은 `npm run dev` 가 기동 전에 자동 적용한다.
 - 함정: 첫 마이그레이션의 식(expression) 유니크 인덱스 `reports_target_uq` 는 drizzle-kit 이 식을 잘못 감싸서 손으로 고쳤다. 다시 생성할 때 확인한다.
 - 지운 표: `0007_gifts.sql` 은 신년운세 선물하기의 `gifts` 표와 인덱스를 만들었고, 기능을 걷어내면서 `0010_drop_gifts.sql` 에서 표를 지웠다(SQLite 는 표를 지우면 그 인덱스도 함께 지운다). 운영에 이미 적용한 0007 은 고치거나 지우지 않고, 0010 은 배포한 뒤에 적용한다([decisions/2026-12-remove-gift.md](./decisions/2026-12-remove-gift.md)).
+- `0021_friendly_wasp.sql` 은 `tarot_readings.focus`(켈틱 크로스의 고민 분야) 열을 더한다. 배포 전에 운영 D1 에 적용해야 하고, 적용했는지는 확인 필요다([features/tarot.md](./features/tarot.md)).
 - 상품 시드: Worker 인스턴스마다 첫 요청 때 `app_meta` 의 `catalog_hash` 와 카탈로그 해시를 비교해서, 바뀌었을 때만 `products` 를 다시 넣는다(`db/seed.ts`).
 
 ## 6. 외부 연동과 운영 설정 상태 (2026-12-14, 분석 줄은 2026-12-23 에 고침)
@@ -181,7 +182,7 @@ D1 에는 BEGIN…COMMIT 대화형 트랜잭션이 없다. 대신 `db.batch` 는
 | Discord 웹훅 | 운영 알림·어제 요약 | 켜짐 | `OPS_ALERT_WEBHOOK_URL` |
 | 토스 | 미니앱 로그인·결제·광고 | 보류 | Worker 의 `TOSS_MTLS` 바인딩(`wrangler.jsonc` 에 없음) |
 
-그 밖의 설정: 가입 보너스 질문권 `SIGNUP_BONUS_CREDITS` 는 0, 문의 이메일 `SUPPORT_EMAIL` 은 들어 있다(2026-12-11). 운영자가 할 일과 상태는 [LAUNCH_TODO.md](./LAUNCH_TODO.md).
+그 밖의 설정: 가입 보너스 질문권 `SIGNUP_BONUS_CREDITS` 는 2026-12-24 에 1로 켜기로 결정해 `wrangler.jsonc` 의 vars 에 1을 넣었고(코드 기본값은 0, 운영 반영은 배포 뒤 확인 필요, [decisions/2026-12-paid-value-rebuild.md](./decisions/2026-12-paid-value-rebuild.md)), 문의 이메일 `SUPPORT_EMAIL` 은 들어 있다(2026-12-11). 운영자가 할 일과 상태는 [LAUNCH_TODO.md](./LAUNCH_TODO.md).
 
 키가 없을 때의 원칙: 결제는 mock(운영 모드에서는 기동 차단), AI 는 규칙 기반, 나머지는 `NOT_CONFIGURED` 응답이나 화면에서 숨김으로 처리한다. 그래서 키 없이도 전체 흐름을 개발·테스트할 수 있다.
 

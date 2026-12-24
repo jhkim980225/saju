@@ -44,7 +44,7 @@ export const CATALOG: CatalogItem[] = [
   {
     id: 'report_saju_lifetime',
     name: '평생 사주분석서',
-    description: '재물·연애·직업·건강 풀이에 더해 80년 동안 10년마다 바뀌는 큰 흐름(대운), 올해·내년 운세, 열두 달 흐름까지 A4 20쪽 안팎에 담았어요. PDF로 저장할 수 있고, AI 상담 질문권 3회가 함께 들어 있어요.',
+    description: '재물·연애·직업·건강 풀이에 더해 80년 동안 10년마다 바뀌는 큰 흐름(대운), 올해·내년 운세, 열두 달 흐름까지 한 문서에 담았어요. PDF로 저장할 수 있고, AI 상담 질문권 3회가 함께 들어 있어요.',
     type: 'one_time',
     price: 9900,
     credits: 3,
@@ -55,7 +55,7 @@ export const CATALOG: CatalogItem[] = [
   {
     id: 'report_newyear_2027',
     name: '2027 신년운세',
-    description: '2027년 한 해의 큰 흐름과 돈·사랑·일·건강, 열두 달 흐름까지 A4 10쪽에 담았어요.',
+    description: '2027년의 글자가 내 사주의 자리와 맺는 관계, 분기별 흐름, 재물·애정·일·건강·학업의 달별 점수, 열두 달마다 해 볼 일과 미룰 일, 흐름이 좋은 날을 담았어요.',
     type: 'one_time',
     // 기한 없이 5,900원이다(2026-11-26 결정 — 연말 가격 인상 없음). 결제창(그로블) 가격과 같아야 한다
     price: 5900,
@@ -76,7 +76,7 @@ export const CATALOG: CatalogItem[] = [
   {
     id: 'report_compat_mini',
     name: '관계별 미니 궁합',
-    description: '연인·가족·친구·직장 동료·상사·최애 가운데 고른 관계에 맞춰 두 사람의 역할, 잘 맞는 점, 조심할 점, 바로 해 볼 수 있는 일을 알려 드려요. 두 사람 조합마다 따로 살 수 있어요.',
+    description: '연인·가족·친구·직장 동료·상사·최애 가운데 고른 관계에 맞춰, 두 사람이 서로에게 어떤 사람인지, 말하고 듣는 방식, 함께 지낼 때의 속도, 의견이 갈릴 때의 모습과 바로 해 볼 수 있는 일 세 가지를 알려 드려요. 두 사람 조합마다 따로 살 수 있어요.',
     type: 'one_time',
     price: 990,
     grants: ['report:compat_mini'],
@@ -107,7 +107,7 @@ export const CATALOG: CatalogItem[] = [
   {
     id: 'bundle_newyear_2027',
     name: '2027 신년 패키지',
-    description: '사주분석서와 2027 신년운세, 궁합 리포트 한 번, AI 상담 질문권 열 번을 한꺼번에 담았어요.',
+    description: '타고난 구조와 10년 흐름을 다루는 사주분석서, 2027년의 시기 판단을 다루는 신년운세, 궁합 리포트 한 번, AI 상담 질문권 열 번을 한꺼번에 담았어요. 열두 달의 점수와 달마다의 주제 한 줄은 두 문서에 함께 나와요.',
     type: 'one_time',
     price: 16900,
     credits: 10,
@@ -139,7 +139,7 @@ export const CATALOG: CatalogItem[] = [
   {
     id: 'tarot_question_3',
     name: '질문 타로 3장 깊은 풀이',
-    description: '카드 자리마다 질문에 맞춘 풀이와 카드끼리 이어지는 이야기, 내 사주와 함께 본 풀이까지 담았어요. AI 상담 질문권 1회가 함께 들어 있어요.',
+    description: '카드가 놓인 자리의 뜻과 주제에 맞춘 풀이, 자리끼리 견주어 읽기, 카드끼리 이어지는 이야기, 내 사주와 함께 본 풀이까지 담았어요. AI 상담 질문권 1회가 함께 들어 있어요.',
     type: 'one_time',
     price: 990,
     credits: 1,
@@ -150,7 +150,7 @@ export const CATALOG: CatalogItem[] = [
   {
     id: 'tarot_love_5',
     name: '연애 속마음·재회 타로 5장',
-    description: '상대의 마음과 둘 사이의 흐름, 관계를 위해 해 볼 일까지 다섯 장으로 깊게 읽어요. AI 상담 질문권 1회가 함께 들어 있어요.',
+    description: '상대의 마음과 둘 사이의 흐름을 다섯 자리의 뜻에 맞춰 풀고, 자리끼리 견주어 읽기와 지금 해 볼 수 있는 행동까지 담았어요. AI 상담 질문권 1회가 함께 들어 있어요.',
     type: 'one_time',
     price: 2900,
     credits: 1,
@@ -183,7 +183,7 @@ export const CATALOG: CatalogItem[] = [
   {
     id: 'tarot_celtic_10',
     name: '켈틱 크로스 10장 깊은 풀이',
-    description: '한 가지 고민을 카드 열 장으로 깊고 넓게 펼쳐 읽어요. 자리별 풀이와 카드끼리 이어지는 이야기, 내 사주와 함께 본 풀이까지 담았어요. AI 상담 질문권 3회가 함께 들어 있어요.',
+    description: '한 가지 고민을 카드 열 장으로 펼쳐, 고른 고민 분야와 열 자리의 뜻에 맞춰 풀어요. 자리끼리 견주어 읽는 다섯 쌍과 카드끼리 이어지는 이야기, 내 사주와 함께 본 풀이까지 담았어요. AI 상담 질문권 3회가 함께 들어 있어요.',
     type: 'one_time',
     price: 4900,
     credits: 3,

@@ -57,16 +57,16 @@ test('물어보기: 추천 질문 → 규칙 기반 답변, 질문권은 차감�
   await expect(bubbles).toHaveCount(2);
   await expect(bubbles.nth(0).locator('[data-bubble]')).toHaveText('지금 이직해도 괜찮은 시기일까요?');
   await expect(bubbles.nth(1).getByRole('button', { name: '복사' })).toBeVisible();
-  // 직업운은 유료(잠금) 주제 → 잠금 안내 후 무료인 성격 풀이로 답한다
-  await expect(bubbles.nth(1)).toContainText('전체 풀이를 열면 볼 수 있어요');
-  await expect(bubbles.nth(1)).toContainText('오늘 실천할 한 가지를 고른다면, ');
+  // 직업운은 유료(잠금) 주제 → 잠금 안내 후 무료인 성격 풀이로 답한다. 잠금 안내와 끝 문장은 진의 말투(하십시오체)다
+  await expect(bubbles.nth(1)).toContainText('전체 풀이를 열면 볼 수 있습니다');
+  await expect(bubbles.nth(1)).toContainText('정리하면, 오늘 할 일은 한 가지입니다.');
   await expect(bubbles.nth(1)).not.toContainText('당신');
 
   // 직접 입력해서 한 번 더
   await page.getByRole('textbox', { name: '어떤 고민이든 편하게 적어 주세요' }).fill('올해 돈 관리는 어떻게 할까요?');
   await page.getByRole('button', { name: '보내기' }).click();
   await expect(bubbles).toHaveCount(4);
-  await expect(bubbles.nth(3)).toContainText('오늘 실천할 한 가지를 고른다면, ');
+  await expect(bubbles.nth(3)).toContainText('정리하면, 오늘 할 일은 한 가지입니다.');
 
   // 질문권 미차감 — 서버 지갑과 마이 화면 모두 10회
   expect((await walletViaApi(api, tokens.accessToken)).credits).toBe(10);

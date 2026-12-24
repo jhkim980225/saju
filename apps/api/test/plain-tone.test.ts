@@ -12,11 +12,18 @@ import { describe, expect, it } from 'vitest';
 import { toneProblems } from '../src/modules/interpretation/plainGuard.js';
 
 const ROOT = path.resolve(__dirname, '../../..');
+// 아직 만들지 않은 경로도 미리 적어 둔다 — filesOf 가 없는 경로는 빈 목록으로 돌려주므로 파일이 생기는 순간부터 검사된다
 const AREAS: Record<string, string[]> = {
   '오늘·신년·궁합·무료 풀이': [
     'apps/api/src/modules/interpretation/content/fortuneTemplates.ts',
     'apps/api/src/modules/interpretation/content/plainFortune.ts',
     'apps/api/src/modules/interpretation/content/compatLens.ts',
+    'apps/api/src/modules/interpretation/content/compatLensTalk.ts',
+    'apps/api/src/modules/interpretation/content/compatLensPace.ts',
+    'apps/api/src/modules/interpretation/content/compatLensClash.ts',
+    'apps/api/src/modules/interpretation/compatLens.ts',
+    'apps/api/src/modules/interpretation/content/personalityFacts.ts',
+    'apps/api/src/modules/interpretation/content/summaryFacts.ts',
     'apps/api/src/modules/interpretation/content/dailyExtras.ts',
     'apps/api/src/modules/interpretation/content/plain.ts',
     'apps/api/src/modules/interpretation/content/elements.ts',
@@ -27,13 +34,23 @@ const AREAS: Record<string, string[]> = {
     'apps/api/src/modules/interpretation/content/tenGods.ts',
     'apps/api/src/modules/interpretation/content/dayMasters.ts',
     'apps/api/src/modules/interpretation/reading.ts',
+    'apps/api/src/modules/interpretation/lock.ts',
+    // 잠긴 섹션의 사실 한 줄 — 폴더 단위로 본다
+    'apps/api/src/modules/interpretation/lockFacts',
   ],
   '60일주·사주분석서·신년·궁합 리포트': [
     'apps/api/src/modules/interpretation/content/dayPillars.ts',
     'apps/api/src/modules/interpretation/content/luck.ts',
     'apps/api/src/modules/interpretation/content/reportPlain.ts',
     'apps/api/src/modules/interpretation/content/reportMisc.ts',
+    'apps/api/src/modules/interpretation/content/yearlyMonth.ts',
+    'apps/api/src/modules/interpretation/content/yearlyRelations.ts',
+    'apps/api/src/modules/interpretation/content/yearlyMonthUp.ts',
+    'apps/api/src/modules/interpretation/content/yearlyMonthDown.ts',
+    'apps/api/src/modules/interpretation/content/yearlyAreas.ts',
+    'apps/api/src/modules/interpretation/content/yearlyYear.ts',
     'apps/api/src/modules/interpretation/report.ts',
+    'apps/api/src/modules/interpretation/yearlyReport.ts',
   ],
   '연애·결혼운 · 재물·직업운 리포트': [
     'apps/api/src/modules/interpretation/content/loveReport.ts',

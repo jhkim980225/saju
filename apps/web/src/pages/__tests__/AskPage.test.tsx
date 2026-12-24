@@ -159,6 +159,22 @@ describe('물어보기 상담사 목록', () => {
     expect(await within(status).findByRole('button', { name: /질문권 3/ })).toBeInTheDocument();
   });
 
+  it('게스트 — 공개 설정의 가입 보너스가 1 이상이면 가입 즉시 받는 질문권도 함께 안내하고, 0 이면 예전 문구 그대로다', async () => {
+    useSession.setState({ accessToken: 't', user: guestUser as never });
+    m.config.mockResolvedValue({ ai: { enabled: true, creditCost: 1 }, signupBonusCredits: 1 } as PublicConfigDto);
+    renderAt('/ask');
+    const status = await screen.findByRole('group', { name: '상담 이용 현황' });
+    expect(within(status).getByRole('link', { name: '가입하면 바로 질문권 1회를 받고, 매일 저녁 8시에도 1회를 받아요.' })).toHaveAttribute('href', '/signup?next=/ask');
+    expect(within(status).queryByText('가입하면 매일 저녁 8시에 질문권 1회를 받아요.')).toBeNull();
+    cleanup();
+
+    m.config.mockResolvedValue({ ai: { enabled: true, creditCost: 1 }, signupBonusCredits: 0 } as PublicConfigDto);
+    renderAt('/ask');
+    const plain = await screen.findByRole('group', { name: '상담 이용 현황' });
+    expect(within(plain).getByRole('link', { name: '가입하면 매일 저녁 8시에 질문권 1회를 받아요.' })).toBeInTheDocument();
+    expect(within(plain).queryByText(/가입하면 바로/)).toBeNull();
+  });
+
   it('사주가 없으면 목록 위에 입력 안내를 두고, 목록은 그대로 보인다', async () => {
     m.profiles.mockResolvedValue([]);
     renderAt('/ask');

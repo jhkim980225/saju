@@ -86,8 +86,14 @@ export interface DreamAiInput {
 export interface TarotStoryInput {
   spreadName: string;
   topicLabel: string | null;
+  /** 사용자가 적은 질문(공용 스키마가 TAROT_QUESTION_MAX 자로 제한) — 지시가 아니라 고민의 내용으로만 읽게 지시문에 적어 두었다 */
   question: string | null;
-  cards: { position: string; hint: string; name: string; orientation: 'upright' | 'reversed'; meaning: string; line: string; keywords: string[] }[];
+  /** 켈틱 크로스의 고민 분야 이름('연애', '일·진로' …). 고르지 않았거나 다른 펼침이면 null */
+  focus?: string | null;
+  /** role: 자리의 성격('넘어야 할 과제' 등), core: 이 카드·방향을 한마디로 줄인 말 — 둘 다 규칙 기반 조립 결과 */
+  cards: { position: string; hint: string; role?: string; name: string; orientation: 'upright' | 'reversed'; core?: string; meaning: string; line: string; keywords: string[] }[];
+  /** 자리끼리 견준 결과(규칙 기반) — AI 는 이 판정과 반대되는 말을 하지 않는다 */
+  links?: { title: string; kind: string; text: string }[];
   /** 사주 결합 근거 한 줄 (있으면) — 용어로 된 자료라 AI 는 뜻만 쉬운 말로 옮긴다 */
   basis: string | null;
   /** 사주 주인의 이름 — 이야기에서 "서윤님"처럼 부른다 */
@@ -96,6 +102,8 @@ export interface TarotStoryInput {
   options?: { a: string; b: string };
   /** 궁합 타로 — 두 사람 이름 */
   people?: { me: string; partner: string };
+  /** 헤어진 상대와의 일을 보는 펼침(재회 5장) — 연락·만남·재결합을 권하지 않는다 */
+  noContactAdvice?: boolean;
 }
 
 const StorySchema = z.object({ paragraphs: z.array(z.string()) });
@@ -254,9 +262,10 @@ ${JSON.stringify(input)}` }],
         hooks.onUsage?.('tarot', response.model ?? premiumModel, response.usage);
         const paragraphs = response.parsed_output?.paragraphs.map((p) => p.trim()).filter(Boolean) ?? [];
         if (response.stop_reason === 'refusal' || paragraphs.length === 0) return null;
-        // 문체 검사 — 비유는 카드 뜻·질문에 있는 말만, 한자는 사용자가 쓴 질문·선택지에 있는 글자만 허용(basis 의 한자는 옮기지 않는다)
+        // 문체 검사 — 비유는 카드 뜻·질문에 있는 말만, 한자는 사용자가 쓴 질문·선택지에 있는 글자만 허용(basis 의 한자는 옮기지 않는다).
+        // 입력에 준 핵심 조각(core)·견준 결과(links)의 표현을 AI 가 다시 써도 탈락하지 않게 근거 글에 넣는다
         const userText = [input.question ?? '', input.options?.a ?? '', input.options?.b ?? ''].join('\n');
-        const material = [userText, ...input.cards.flatMap((c) => [c.name, c.meaning, c.line, ...c.keywords])].join('\n');
+        const material = [userText, ...input.cards.flatMap((c) => [c.name, c.meaning, c.line, c.core ?? '', ...c.keywords]), ...(input.links ?? []).map((l) => l.text)].join('\n');
         return cleanAiParagraphs(paragraphs.slice(0, 4), { tone: material, hanja: userText });
       } catch (error) {
         logError('tarot', error);

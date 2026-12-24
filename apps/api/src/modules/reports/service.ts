@@ -9,6 +9,7 @@
  *   다음 열람 때 처음부터 다시 다듬는다.
  * - 날짜에 따라 달라지는 리포트('올해·내년', '가까운 3년')는 만든 때와 지금의 기준 연도가 다르면, 이름이 들어간 제목이 지금 프로필 이름과
  *   다르면 열 때 같은 행을 새 본문으로 바꾼다(refreshIfStale).
+ * - 2026-12 신년운세 구성 변경 이전 저장본(yearNatal 섹션 없음)은 열 때 한 번 새 구성으로 다시 만든다(refreshIfStale). 권한·주문은 건드리지 않는다.
  */
 import { and, asc, desc, eq, isNull, like, ne, or } from 'drizzle-orm';
 import { calculateCompatibility } from '@saju/core';
@@ -63,6 +64,8 @@ function viewKeys(r: ReportTarget): string[] {
 const dependsOnDate = (type: ReportType) => type !== 'yearly';
 /** 본문의 날짜 기준이 같은가 — '올해'(KST 연도)와 대상 연도(10월부터 다음 해)가 모두 같아야 같은 본문이다 */
 const sameBasis = (a: Date, b: Date) => kstYear(a) === kstYear(b) && targetFortuneYear(a) === targetFortuneYear(b);
+/** 신년운세 본문이 새 구성인가 — 2026-12 에 더한 yearNatal 섹션이 표식이다(AI 다듬기는 섹션 key 를 유지한다) */
+const hasYearNatal = (content: unknown) => Array.isArray(content) && (content as ReadingSection[]).some((s) => s.key === 'yearNatal');
 
 export function createReportService(db: Db, profiles: ProfileService, commerce: CommerceService, ai: AiService, startJob: StartJob) {
   const access = async (userId: string, profileId: string): Promise<ReadingAccess> => {
@@ -72,6 +75,8 @@ export function createReportService(db: Db, profiles: ProfileService, commerce: 
   };
   const yearlyUnlocked = async (userId: string, profileId: string, year: number) =>
     (await commerce.isPremium(userId)) || commerce.hasEntitlement(userId, `report:yearly:${profileId}:${year}`);
+  /** 이 프로필의 평생 사주분석서 권한을 가졌는가 — 신년운세 결제 전 겹침 안내용. 유료 범위 판정이 아니므로 프리미엄 여부는 보지 않는다 */
+  const lifetimeOwned = (userId: string, profileId: string) => commerce.hasEntitlement(userId, `report:lifetime:${profileId}`);
   const compatUnlocked = async (userId: string, a: string, b: string) => (await commerce.isPremium(userId)) || commerce.hasEntitlement(userId, compatKey(a, b));
   /** 관계별 궁합 핵심(미니 궁합) — 미니 궁합을 샀거나 같은 두 사람의 궁합 리포트를 가졌으면 열린다 */
   const compatMiniUnlocked = async (userId: string, a: string, b: string) => (await compatUnlocked(userId, a, b)) || commerce.hasEntitlement(userId, compatMiniKey(a, b));
@@ -148,6 +153,7 @@ export function createReportService(db: Db, profiles: ProfileService, commerce: 
   /**
    * 저장본이 지금과 맞지 않으면 같은 행을 새 본문으로 바꾼다 — 만든 때와 지금의 날짜 기준('올해'·대상 연도)이 다르거나,
    * 프로필 이름이 바뀌어 제목이 달라졌을 때. 다듬는 중인 행과 프로필을 지운 리포트는 그대로 둔다.
+   * 2026-12 신년운세 구성 변경 이전 저장본(yearNatal 섹션 없음)은 열 때 한 번 새 구성으로 다시 만든다(이름 변경 하루 제한과 무관).
    * 두 요청이 함께 열어도 한 번만 바꾼다(만든 시각이 그대로인 행만 바꾸는 조건부 UPDATE)
    */
   const refreshIfStale = async (r: Report): Promise<Report> => {
@@ -158,12 +164,16 @@ export function createReportService(db: Db, profiles: ProfileService, commerce: 
     const now = new Date();
     const plan = planOf(r.type, profile, partner, r.year, now);
     const basisSame = !dependsOnDate(r.type) || sameBasis(new Date(r.createdAt), now);
-    if (plan.title === r.title && basisSame) return r;
+    // 2026-12 신년운세 구성 변경 이전 저장본(yearNatal 섹션 없음)은 열 때 한 번 새 구성으로 다시 만든다.
+    // 새로 만든 본문에 표식이 있을 때만 낡았다고 본다 — 표식이 없는 본문으로 바꾸면 열 때마다 다시 만들게 된다
+    const rebuilt = r.type === 'yearly' && !hasYearNatal(r.content) ? plan.build() : null;
+    const outdatedYearly = rebuilt !== null && hasYearNatal(rebuilt);
+    if (!outdatedYearly && plan.title === r.title && basisSame) return r;
     // 이름만 바뀐 경우는 마지막으로 만든 지 하루가 지나야 다시 만든다 — 이름을 계속 바꿔 AI 다듬기를 끝없이 돌리는 것을 막는다(보안 점검 2026-11-30)
-    if (basisSame && now.getTime() - r.createdAt < RENAME_REBUILD_INTERVAL_MS) return r;
+    if (!outdatedYearly && basisSame && now.getTime() - r.createdAt < RENAME_REBUILD_INTERVAL_MS) return r;
     const [row] = await db
       .update(reports)
-      .set({ title: plan.title, content: plan.build(), generator: ai.enabled ? 'polishing' : 'rule', model: null, polishDone: 0, polishTotal: 0, polishLeaseUntil: null, createdAt: now.getTime() })
+      .set({ title: plan.title, content: outdatedYearly ? rebuilt : plan.build(), generator: ai.enabled ? 'polishing' : 'rule', model: null, polishDone: 0, polishTotal: 0, polishLeaseUntil: null, createdAt: now.getTime() })
       .where(and(eq(reports.id, r.id), eq(reports.createdAt, r.createdAt), ne(reports.generator, 'polishing')))
       .returning();
     if (!row) return (await db.select().from(reports).where(eq(reports.id, r.id)))[0] ?? r;
@@ -284,6 +294,7 @@ export function createReportService(db: Db, profiles: ProfileService, commerce: 
   return {
     access,
     yearlyUnlocked,
+    lifetimeOwned,
     compatUnlocked,
     compatMiniUnlocked,
     topicUnlocked,

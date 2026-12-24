@@ -12,7 +12,7 @@
 
 | 기능 | 운영 상태 (FEATURES.md §0.2 기준, 2026-11-25) |
 |---|---|
-| 웹 그로블 결제 · 상점 · 결제 시트 · 보관함 · 결제 내역 · 관리자 API | 운영 중(그로블 결제창 15개 연결, 2026-12-14 기준. 2026-12-23 에 더한 `report_compat_mini` 의 결제창 연결은 확인 필요) |
+| 웹 그로블 결제 · 상점 · 결제 시트 · 보관함 · 결제 내역 · 관리자 API | 운영 중(그로블 결제창 15개 연결, 2026-12-14 기준. 2026-12-23 에 더한 `report_compat_mini` 의 결제창 연결은 확인 필요. 연결되기 전에는 웹 상점과 결제 시트에 진열되지 않는다, 아래 「API / 데이터 모델」의 `webCheckout`) |
 | App Store · Google Play 인앱결제와 스토어 환불 알림 | 앱 전용(앱 출시 전, 키 없음) |
 | 토스페이먼츠 · 포트원 V2 | 대안 코드만 있음(운영에서 꺼짐) |
 | mock 결제 | 개발 전용. 운영 모드에서 `PAYMENT_PROVIDER=mock` 이면 기동하지 않는다 |
@@ -50,6 +50,7 @@
 - 기본 선택: 목록에서 고를 수 있는 첫 상품(서버 목록 차례, 값싼 단품이 먼저). `/store#credits` 로 오면 첫 질문권 상품을 고른다. 주소에 `?product=<상품 ID>` 가 있으면(평생 사주분석서 견본의 '평생 사주분석서 고르러 가기' 등) 그 상품을 먼저 골라 둔다. 서버 배지를 기본으로 삼지 않는다(판매 근거 없는 '인기'·'가장 인기' 배지는 2026-12-13 에 뺐고, 마지막으로 남았던 '계정당 1회' 배지도 2026-12-23 에 없어져 지금은 배지가 달린 상품이 없다). 배지에는 '계정당 1회'처럼 추천이 아닌 것도 있을 수 있고, 비싼 상품을 미리 골라 두면 모르고 더 큰 금액을 결제할 수 있어서다. 고른 상품을 살 수 없게 되면(구매 완료) 고를 수 있는 첫 상품으로 돌아간다.
 - 버튼: '<고른 상품 이름> 결제하기'. 바로 아래에 결제 전 약관 동의 문구(`TermsConsent`)를 둔다. 사주가 필요한 상품은 버튼을 누르면 사람 고르기 창(누구의 사주로 볼까요?)이 열리고, 질문권은 바로 결제창으로 간다. 저장한 사주가 하나도 없는 회원은 사람 고르기 창 없이 바로 결제한다(아래 「사주 없이 먼저 결제하기」). 고를 수 있는 상품이 없으면 버튼은 '지금 구매할 수 있는 상품이 없어요'로 비활성화된다. 평생 사주분석서(또는 그것이 든 신년 패키지)를 고르면 버튼과 약관 문구 아래에 견본 링크(`SampleReportLink`, [reports.md](./reports.md#견본))가 붙는다.
 - 출시 예정(`comingSoon`)·구매 불가(`purchasable=false`) 상품은 목록에 흐리게 보이고 '준비 중'·'구매 완료'로 표시되며 고를 수 없다.
+- 웹 결제창이 연결되지 않은 상품(`webCheckout: false`)은 웹의 상점 목록과 결제 시트 후보에 아예 나오지 않고 기본 선택에서도 빠진다(2026-12-24, `apps/web/src/lib/products.ts` 의 `isListed`·`isBuyable`). 지금 운영에서는 관계별 미니 궁합이 여기에 해당한다(결제창 연결 상태는 확인 필요). 앱(인앱결제)과 토스 빌드는 그로블을 쓰지 않으므로 이 값을 보지 않고 그대로 진열한다.
 - 접근성: `role="radiogroup"`(이름 '상품 선택')과 `role="radio"`. Tab 은 고른 줄 하나에만 들어오고, 화살표(위·아래·왼쪽·오른쪽)·Home·End 로 고를 수 있는 줄 사이를 옮기며 바로 고른다(고를 수 없는 줄은 건너뛰고, 끝에서 처음으로 돈다). 다음 Tab 은 결제 버튼이다.
 - 공통 컴포넌트 `components/ProductPicker.tsx` — 상점 목록과 결제 시트(`PaywallSheet`, 단품·패키지나 질문권 10회·30회처럼 후보가 여럿일 때)가 같은 목록을 쓴다. 결제 시트는 좁아서 그림을 빼고, 버튼은 시트 아래쪽의 '<가격> 결제하기' 그대로다. 결제 시트는 화면이 넘긴 상품 차례에서 살 수 있는 첫 상품을 골라 두고, 화면은 누른 버튼에 적힌 상품을 맨 앞에 넘긴다(사주 결과의 990원 잠금 버튼 → 미니 리포트, 물어보기의 질문권 시트 → 10회, [saju.md](./saju.md)·[ask.md](./ask.md)). 주제별 리포트 카드(`TopicReportCards`)는 주제마다 다른 설명·혜택을 보여 주는 카드이고 카드에서 그 상품 하나만 담은 결제 시트를 열므로 바꾸지 않았다.
 
@@ -89,7 +90,7 @@
 | `report_saju_lifetime` | 9,900 | `report:lifetime:<프로필>` | 3 | |
 | `report_newyear_2027` | 5,900 | `report:yearly:<프로필>:2027` | 0 | 기한 없이 같은 가격(2026-11-26 결정, 연말 인상 없음) |
 | `report_compat` | 5,900 | `report:compatibility:<a>:<b>`(정렬) | 0 | 상대가 없으면 1회권 `ticket:compatibility:<주문>` |
-| `report_compat_mini` | 990 | `report:compat_mini:<a>:<b>`(정렬, `compatMiniKey`) | 0 | 관계별 미니 궁합. 두 사람을 정해야만 산다(`requiresPair`, 1회권으로 맡아 두지 않음). 궁합 화면의 '궁합 핵심' 섹션 하나를 열고 보관함 문서는 없다 |
+| `report_compat_mini` | 990 | `report:compat_mini:<a>:<b>`(정렬, `compatMiniKey`) | 0 | 관계별 미니 궁합. 두 사람을 정해야만 산다(`requiresPair`, 1회권으로 맡아 두지 않음). 궁합 화면의 궁합 핵심 네 섹션(`lens`·`lensTalk`·`lensPace`·`lensClash`)을 열고 보관함 문서는 없다. 웹은 그로블 결제창이 연결돼야 진열한다(아래 `webCheckout`) |
 | `report_love`, `report_career_wealth` | 각 4,900 | `report:<종류>:<프로필>` | 0 | |
 | `bundle_newyear_2027` | 16,900 | 평생 + 2027 신년 + 궁합 1회권 | 10 | |
 | `chat_pack_10`, `chat_pack_30` | 3,900 / 9,900 | 없음 | 10 / 30 | `credit_pack` |
@@ -100,6 +101,21 @@
 
 - 2026-12-23 부터 카탈로그에 구매 한도(`perUserLimit`)가 있는 상품과 배지(`badge`)가 달린 상품이 없다. 한도 장치(주문 생성과 인앱결제 전 확인의 한도 검사, `settleTx` 의 한도 guard, `PER_USER_LIMIT` 사유와 주문 상태)는 코드에 그대로 있다. 테스트 4개 파일(`commerce-rules`·`concurrency`·`security`·`toss-iap`)은 그 파일 안에서만 미니 리포트에 한도 1회를 걸어 이 장치를 검사한다. 아래 규칙에서 '한도'를 말하는 곳은 한도가 있는 상품에만 적용된다.
 - 카탈로그는 Worker 인스턴스의 첫 요청 때 `app_meta.catalog_hash` 가 바뀌었을 때만 `products` 에 다시 넣는다. 카탈로그에서 뺀 상품은 지우지 않고 `active=false` 로 둔다(지난 주문이 참조한다).
+- **웹 결제창 연결 여부(`webCheckout`, 2026-12-24)**: `GET /products` 의 상품마다 `webCheckout` 칸이 실린다. 판정은 `commerce/service.ts` 의 `productDto` 가 하며, 지금 쓰는 결제사가 설정돼 있고(`isConfigured()`) 링크형 결제사이며(`checkoutUrl` 이 있음) 그 상품의 결제창 연결(`productRef`)이 없을 때만 `false` 다. 목업 결제, 결제사 미설정 환경, 링크형이 아닌 결제사에서는 모두 `true` 다. 웹은 `apps/web/src/lib/products.ts` 의 `isListed`(앱·토스 빌드이거나 `webCheckout !== false`)로 진열을 정하고 `isBuyable`(`purchasable` 이고 `comingSoon` 이 아니며 `isListed`)로 살 수 있는지를 정한다. 상점, 상품 고르기 목록(`ProductPicker`), 결제 시트(`PaywallSheet`), 잠금 카드와 리포트 카드(`ReadingView`·`OpenReportCard`), 궁합·신년운세 화면이 같은 판정을 쓴다. 칸이 없는 옛 응답은 연결된 것으로 본다.
+- **관계별 미니 궁합의 운영 상태(2026-12-24)**: 운영 비밀 값 `GROBLE_PRODUCT_LINKS` 에 `report_compat_mini` 의 결제창이 연결되지 않은 것으로 알고 있다(운영 값은 저장소에서 볼 수 없어 확인 필요). 연결 전에는 `webCheckout: false` 라서 웹 상점과 결제 시트에 '관계별 미니 궁합'과 990원이 나오지 않고, 궁합 화면의 궁합 핵심 잠금 카드는 사주 궁합 리포트(5,900원)로 안내한다([compatibility.md](./compatibility.md)). 주문을 직접 보내면 501 이다(아래 「비즈니스 규칙」). 결제창을 연결하면 코드 변경 없이 상점과 결제 시트에 나타난다.
+- **상품 설명 일곱 건 변경(2026-12-24)**: `catalog.ts` 의 설명(`description`)만 바꿨고 이름·가격·상품 ID·지급 권한·질문권 수·스토어 상품 ID 는 그대로다. 근거 없는 분량 숫자는 어느 설명에도 없다. 결정 기록은 [../decisions/2026-12-paid-value-rebuild.md](../decisions/2026-12-paid-value-rebuild.md)다.
+
+  | 상품 ID | 바뀐 내용 |
+  |---|---|
+  | `report_saju_lifetime` | 'A4 20쪽 안팎에 담았어요'를 '한 문서에 담았어요'로 바꿨다 |
+  | `report_newyear_2027` | 'A4 10쪽' 표현을 빼고 실제 구성을 적었다: 2027년의 글자가 사주의 자리와 맺는 관계, 분기별 흐름, 재물·애정·일·건강·학업의 달별 점수, 열두 달마다 해 볼 일과 미룰 일, 흐름이 좋은 날 |
+  | `bundle_newyear_2027` | 사주분석서(타고난 구조와 10년 흐름)와 신년운세(2027년의 시기 판단)가 다루는 범위를 나눠 적고, 열두 달의 점수와 달마다의 주제 한 줄은 두 문서에 함께 나온다는 점을 밝혔다 |
+  | `report_compat_mini` | 궁합 핵심의 네 가지 풀이(서로에게 어떤 사람인지, 말하고 듣는 방식, 함께 지낼 때의 속도, 의견이 갈릴 때의 모습)와 바로 해 볼 수 있는 일 세 가지로 적었다 |
+  | `tarot_question_3` | 자리의 뜻과 주제에 맞춘 풀이, 자리끼리 견주어 읽기를 더해 적었다 |
+  | `tarot_love_5` | 다섯 자리의 뜻에 맞춘 풀이, 자리끼리 견주어 읽기, 지금 해 볼 수 있는 행동으로 적었다 |
+  | `tarot_celtic_10` | 고른 고민 분야와 열 자리의 뜻에 맞춘 풀이, 자리끼리 견주어 읽는 다섯 쌍을 더해 적었다 |
+
+  설명은 배포 뒤 Worker 인스턴스의 첫 요청 때 `db/seed.ts` 의 `ensureCatalog` 가 카탈로그 지문(`app_meta.catalog_hash`)을 비교해 `products` 에 반영한다. 그로블 결제창에 적힌 상품 설명은 운영자가 따로 맞춘다([../LAUNCH_TODO.md](../LAUNCH_TODO.md)).
 - 상품별 화면·무료 범위는 [reports.md](./reports.md), [compatibility.md](./compatibility.md), [tarot.md](./tarot.md), [taekil.md](./taekil.md), 질문권 사용은 [ask.md](./ask.md)·[dream.md](./dream.md)를 본다.
 
 **테이블**
@@ -117,7 +133,7 @@
 
 - 게스트는 403(`reason: LOGIN_REQUIRED`)이다. 웹은 403 을 받으면 로그인 화면으로 보낸다.
 - 리포트 상품은 내 프로필이, 궁합은 상대도 내 프로필이어야 한다. 관계별 미니 궁합(`report_compat_mini`)은 두 사람(`profileId`·`partnerProfileId`)이 모두 있어야 하고, 하나라도 없거나 같은 사람이면 400 이다(`requiresPair`). 사주 없이 먼저 결제하거나 1회권으로 맡아 두는 경로가 없다. 타로·택일 상품은 내 결과 ID 이고 펼침 방식·상품이 맞아야 한다.
-- 계정당 한도(`perUserLimit`)가 있는 상품에서 한도를 넘었으면 409 다(지금 카탈로그에는 한도가 있는 상품이 없다). 결제사가 설정되지 않았거나, 그로블 결제창이 연결되지 않은 상품은 주문을 만들기 전에 501 `NOT_CONFIGURED` 다.
+- 계정당 한도(`perUserLimit`)가 있는 상품에서 한도를 넘었으면 409 다(지금 카탈로그에는 한도가 있는 상품이 없다). 결제사가 설정되지 않았거나, 그로블 결제창이 연결되지 않은 상품은 주문을 만들기 전에 501 `NOT_CONFIGURED` 다. 결제창이 연결되지 않은 상품의 문구는 '<상품 이름>은/는 지금 결제할 수 없어요. 다른 상품을 고르거나 잠시 뒤에 다시 시도해 주세요.'이고 `details` 에 `envKeys` 와 `reason: 'CHECKOUT_NOT_LINKED'` 가 실린다(2026-12-24, `createOrder`). 결제사 미설정을 포함한 공통 501 문구(`lib/errors.ts` 의 `notConfigured`)도 '<기능>은/는 지금 이용할 수 없어요. 잠시 뒤에 다시 시도해 주세요.'로 바뀌어 손님에게 보이는 문구에 환경 변수 이름이 나오지 않고, 이름은 `details.envKeys` 에만 남는다. 웹은 미연결 상품을 `isListed` 로 먼저 걸러 주문을 보내지 않으며, 웹 코드에 `details.reason` 을 읽는 곳은 없다(2026-12-24 확인).
 - 같은 대상으로 이미 가진 리포트·풀이는 409 `ALREADY_OWNED` 다(`ownsAllGrants`). 그 권한을 덮는 상위 권한을 가진 경우도 같다: 평생 사주분석서(`report:lifetime:<프로필>`)가 있는 사주의 미니 리포트, 같은 두 사람의 사주 궁합 리포트(`report:compatibility:<a>:<b>`)가 있는 조합의 관계별 미니 궁합이다. 사주 미니 리포트는 사주마다 따로 살 수 있고, 같은 사주로 다시 사는 것은 이 규칙이 막는다. 이 검사는 권한 행만 보므로 관리자 계정(권한 행 없이 모든 기능이 열림)에는 걸리지 않는다. 리포트에 덤으로 딸린 질문권은 따지지 않고, 질문권 팩과 1회권이 든 상품(신년 패키지·상대 없는 궁합)은 해당하지 않는다.
 - 결제창 링크형 결제사(그로블)에서만, 같은 상품·같은 대상·같은 금액의 미결 주문이 30분(`CHECKOUT_RESUME_WINDOW_MS`) 안에 있으면 409 `PAYMENT_IN_PROGRESS { orderId, amount, productId }` 다. `resumeOrderId` 가 그 주문이면 같은 주문의 결제창을 다시 준다. 이어서 결제하려던 주문이 그사이 확정됐으면 409 `ALREADY_PAID` 다.
 - 두 탭에서 동시에 주문하면 주문을 넣은 뒤 다시 조회해 가장 먼저 만든 것만 남기고 나머지는 `canceled(DUPLICATE_CHECKOUT)` 와 409 로 끝낸다.
@@ -183,7 +199,7 @@
 - 쓸 때는 무상분부터 차감한다. 환불 대상인 유상분을 최대한 남기기 위해서다. 나눈 몫이 실행 시점에도 남아 있는지 `atomic` 조건으로 확인하므로 동시 차감으로 음수가 되지 않는다.
 - 같은 요청 ID 의 상담·꿈풀이는 한 번만 차감한다(`requestClaim`). AI 장애 환급은 차감한 몫 그대로(유상분은 유상으로) 사용자당 하루(KST) 5번까지다. 자세한 규칙은 [ask.md](./ask.md)·[dream.md](./dream.md) 에 있다.
 - 회원에게는 매일 20:00 KST 에 무상 질문권 1회를 준다(매일 저녁 질문권, 2026-12-15). 무상 잔액(`credits - paid_credits`)이 2회 미만일 때만 주고 유상 잔액은 세지 않는다. 다른 무상 지급과 같이 원장에 남으며, 그날 이미 받았는지를 원장의 `ref_type='daily_ticket'`·`ref_id=<KST 날짜>` 줄로 판정한다([ask.md](./ask.md) 「매일 저녁 질문권」). 예전의 '오늘의 무료 질문'(질문권 없이 하루 1번 묻기, 원장에 남지 않고 `daily_free_chats` 로 셈)은 없앴고 그 표는 쓰지 않은 채 남아 있다.
-- 무상 지급은 관리자 지급, 가입 보너스(운영 0), 앱 보상형 광고(하루 한도를 지급 batch 실행 시점에 확인, [ads-analytics.md](./ads-analytics.md)), 출석 보상(7일 연속 출석에 1회, [attendance.md](./attendance.md)), 매일 저녁 질문권(회원에게 매일 20:00 KST 1회), 게스트 병합 이동이다. 한도는 원장 행을 `memo`·`ref_type` 으로 세므로 종류끼리 서로 세지 않는다.
+- 무상 지급은 관리자 지급, 가입 보너스(가입 즉시 `SIGNUP_BONUS_CREDITS` 회. 코드 기본값은 0이고 2026-12-24 에 1로 켜기로 결정해 `apps/api/wrangler.jsonc` 의 vars 에 1을 넣었다. 운영 반영은 배포 뒤 확인 필요, [결정 기록](../decisions/2026-12-paid-value-rebuild.md)), 앱 보상형 광고(하루 한도를 지급 batch 실행 시점에 확인, [ads-analytics.md](./ads-analytics.md)), 출석 보상(7일 연속 출석에 1회, [attendance.md](./attendance.md)), 매일 저녁 질문권(회원에게 매일 20:00 KST 1회), 게스트 병합 이동이다. 한도는 원장 행을 `memo`·`ref_type` 으로 세므로 종류끼리 서로 세지 않는다.
 
   | 종류 | `reason` | `source` | `memo` | `ref_type` · `ref_id` | 한도(원장 행으로 셈) |
   |---|---|---|---|---|---|
@@ -195,7 +211,7 @@
   | 출석 보상 | `bonus` | free | `출석 보상` | `attendance` · 지급한 KST 날짜 | 최근 7일 1번, 한 달(KST) 5번 |
   | 매일 저녁 질문권 | `bonus` | free | `매일 저녁 질문권` | `daily_ticket` · 지급한 KST 날짜 | 회원마다 하루(KST) 1번, 무상 잔액 2회 미만일 때만 |
   | 관리자 지급 | `bonus` | free | 관리자가 적은 메모(기본 `운영 지급`) | 없음 | - |
-  | 가입 보너스(운영 0) | `bonus` | free | `가입 축하 크레딧` | 없음 | 계정당 1번 |
+  | 가입 보너스(2026-12-24 에 1로 켜기로 결정, `wrangler.jsonc` vars 의 `SIGNUP_BONUS_CREDITS`. 운영 반영은 배포 뒤 확인 필요) | `bonus` | free | `가입 축하 크레딧` | 없음 | 계정당 1번(새로 가입하거나 게스트가 회원으로 바뀔 때, `users.grantSignupBonus`) |
   | 게스트 병합 이동 | `admin` | free | `로그인한 회원 계정으로 이동`·`게스트로 받은 질문권 이동` | 없음 | - |
 - 의도된 동작: 유상 질문권은 주문별이 아니라 계정 합계(`paid_credits`)로 관리한다. 팩 두 개를 산 뒤 하나를 환불하면 실제로 어느 팩을 썼는지와 관계없이 남은 유상분에서 그 팩의 질문권 수만큼(남은 것보다 많으면 남은 만큼) 뺀다. 질문권은 서로 구별되지 않는 같은 이용권이라 어느 팩의 것을 썼는지가 고객에게 의미가 없고, 주문별로 나누려면 원장 스키마와 차감 규칙 전체를 바꿔야 해서 합계 방식을 유지한다. 환불 때 이미 쓴 몫을 거두지 못하는 것도 같은 이유다.
 - 질문권에는 유효기간이 없다. 인앱결제로 산 크레딧은 만료될 수 없다는 Apple 3.1.1 과 맞춘 것이다.
@@ -208,7 +224,7 @@
 **관리자 API**: 결제에 쓰는 쓰기 API 는 `POST /admin/orders/:id/refund { reason(1~200자) }` 와 `POST /admin/users/:id/credits { amount(1~1000), memo }`(무상 지급) 두 개다. 관리자 화면(`/admin`)의 회원 상세가 이 두 API 를 부른다: 결제 완료 주문의 '환불' 버튼(그로블·인앱결제 주문은 버튼 대신 '그로블 판매자 화면에서 환불'·'스토어에서 환불' 안내)과 '무상 질문권 지급' 칸(메모 기본값 `운영 지급`). 조회 API(`GET /admin/stats`·`/admin/users`·`/admin/users/:id`·`/admin/orders`·`/admin/ops`·`/admin/todo`)와 화면 구성은 [ops.md](./ops.md) 「관리자 화면」, 문의 답변(`/admin/inquiries`)은 [support.md](./support.md), 상담·페르소나(`/admin/counseling`·`/admin/personas`)는 [ask.md](./ask.md), 마케팅 집계(`/admin/marketing`)는 [ads-analytics.md](./ads-analytics.md)를 본다. 아래 콘텐츠 점검(`GET /admin/content`)과 질문권 집계(`GET /admin/credits`)는 이 문서가 다룬다.
 
 **관리자 콘텐츠 점검**(`/admin/content`, 2026-12-16, 2026-12-17 설계 보드와 맞춤): 화면 하나에 세 표를 둔다. 칸·문구는 관리자 설계 아티팩트의 콘텐츠 점검 보드와 같다.
-- 상품과 결제창 연결(칸: 상품, 가격, 그로블 결제창, 스토어 상품 ID, 상태 / 오른쪽 위 '가격은 서버 값 그대로, 할인 표시 없음'): `GET /admin/content`(`modules/adminContent`)가 `catalog.ts` 의 판매 중인 상품(출시 예정 제외)마다 이름·가격·스토어 상품 ID 와 `GROBLE_PRODUCT_LINKS` 에 결제창이 있는지를 준다. 화면은 상품 이름만 보이고 상품 ID 는 마우스를 올리면 보인다. 상태는 '정상' 또는 '결제창 없음'(주문 때 501, 상점에서 결제 버튼이 막힘)이다. 링크 주소·결제창 ID 는 응답에 넣지 않고 있다·없다만 준다. 웹 결제사가 그로블이 아니면(개발의 mock 등) 그 사실을, 비밀 값 형식이 틀리면 읽지 못했다는 사실만 화면 위쪽에 알린다.
+- 상품과 결제창 연결(칸: 상품, 가격, 그로블 결제창, 스토어 상품 ID, 상태 / 오른쪽 위 '가격은 서버 값 그대로, 할인 표시 없음'): `GET /admin/content`(`modules/adminContent`)가 `catalog.ts` 의 판매 중인 상품(출시 예정 제외)마다 이름·가격·스토어 상품 ID 와 `GROBLE_PRODUCT_LINKS` 에 결제창이 있는지를 준다. 화면은 상품 이름만 보이고 상품 ID 는 마우스를 올리면 보인다. 상태는 '정상' 또는 '결제창 없음'(주문 때 501, 웹 상점과 결제 시트에 진열되지 않음)이다. 링크 주소·결제창 ID 는 응답에 넣지 않고 있다·없다만 준다. 웹 결제사가 그로블이 아니면(개발의 mock 등) 그 사실을, 비밀 값 형식이 틀리면 읽지 못했다는 사실만 화면 위쪽에 알린다.
 - 마감이 있는 일(칸: 할 일, 기한, 남은 기간, 상태): 저장소 문서에 기한이 적힌 일만 서버가 둔다(`listDeadlines`). 2028 신년운세 상품·결제창 추가(2027-09-30, `report_newyear_2028` 이 catalog 에 생기면 완료), 통신판매업 신고 여부 판단(2027년 거래 50회 기준, 2027-12-31, [../LAUNCH_TODO.md](../LAUNCH_TODO.md)), AI 생성 그림·풀이 고지 문구 법무 확인(기한 '출시 전', [../PRD.md](../PRD.md) 출시 체크리스트 — 날짜가 없어 `dueDate` 는 null, `dueLabel` 이 '출시 전'이고, 코드로 완료를 알 수 없어 확인을 마치면 항목을 지운다)이다. 남은 날 수는 KST 날짜로 센다. 상태는 완료·예정(30일보다 더 남음)·곧 마감(30일 이내)·기한 지남·남음(날짜 없는 일)이다. 같은 목록을 대시보드 '확인할 일'이 함께 쓴다(기한 지난 일, 30일 이내 일, 다음 마감 하나를 띄운다, [ops.md](./ops.md) 「대시보드」).
 - 그림 준비 상태(칸: 묶음, 들어온 그림, 빠진 그림, 상태 / 오른쪽 위 '<오늘 KST 날짜> 기준(지금 열린 번들)'): 그림 파일은 웹 번들에만 있어 웹이 계산한다(`apps/web/src/pages/admin/contentArt.ts`). 화면이 쓰는 `productCards.ts` 의 glob 결과 키만 보고 상담사 사진 6장(물어보기 진·재·몽·도, 궁합의 연, 타로의 서)·무료 카드(전체 운세) 9장·안내 배너 2장(사주 기초, 계산 방법)·상품 카드 8장의 기대 목록과 비교해 빠진 그림의 이름을 보여 준다(파일 이름은 마우스를 올리면 보이고, 묶음이 모두 빠졌으면 'N장 모두'). 상태는 모두 있음 / N장 필요 / 예전 버튼으로 표시 중·예전 한 줄로 표시 중(무료 카드·안내 배너는 묶음이 모두 들어올 때까지 예전 모양)이다. 배포된 번들 기준이라 그림을 넣으면 다음 배포 뒤에 바뀐다.
 - 테스트: `apps/api/test/admin-content.test.ts`, `apps/web/src/pages/admin/__tests__/contentArt.test.ts`·`ContentPage.test.tsx`.
@@ -229,7 +245,7 @@
 
 **남용 방지(2026-11-30)**: 주문에는 상품에 필요한 대상(`profileId`·`partnerProfileId`·`readingId`)만 저장한다. 한 사용자가 24시간 안에 만든 미결제 주문(결제 대기·실패·취소)이 `MAX_UNPAID_ORDERS_PER_DAY`(30)건이면 새 주문은 429 다. ID 칸은 64자, 결제 실패 사유는 코드 100자·문구 200자까지 받는다. 설정하지 않은 결제사의 웹훅 경로는 검증 전에 404 를 준다. 결제 실패 화면은 주소의 문구를 보여 주지 않고, 주소에 주문 ID 가 있을 때만 실패 처리를 요청한다.
 
-관련 결정: [미니 리포트를 사주마다 사게 하고 관계별 미니 궁합을 더함](../decisions/2026-12-mini-per-person-and-relation-compat.md), [상점은 묶음 없는 한 목록](../decisions/2026-12-store-single-list.md), [관리자 계정은 모든 기능을 열고 질문권을 차감하지 않음](../decisions/2026-12-admin-full-access.md)
+관련 결정: [미니 리포트를 사주마다 사게 하고 관계별 미니 궁합을 더함](../decisions/2026-12-mini-per-person-and-relation-compat.md), [상점은 묶음 없는 한 목록](../decisions/2026-12-store-single-list.md), [관리자 계정은 모든 기능을 열고 질문권을 차감하지 않음](../decisions/2026-12-admin-full-access.md), [유료 콘텐츠 품질 개선(결제창 미연결 상품 진열, 상품 설명, 가입 보너스)](../decisions/2026-12-paid-value-rebuild.md)
 
 ## 주의사항 / 알려진 이슈
 
@@ -253,4 +269,4 @@
 18. 미구현(출시 뒤 검토): Apple `CONSUMPTION_REQUEST` 소비 정보 회신(고객 동의 절차가 없어 기록만), Apple 인증서 OCSP 폐기 확인, Google Voided Purchases API 정기 대조, Google Play 구매의 서버 측 acknowledge, Google 구독 검증. 내장 Apple Root CA - G3 는 2039-04-30 에 만료된다([../PAYMENTS.md](../PAYMENTS.md) §8, [../SECURITY_REVIEW.md](../SECURITY_REVIEW.md) 「남은 권장 사항」).
 19. 토스 미니앱 결제는 환불 알림이 없어 Cron 이 하루 한 번 최근 주문의 환불 여부를 다시 확인한다. 보류 기능이라 [toss-miniapp.md](./toss-miniapp.md) 에서 다룬다.
 20. 미구현(앱 출시 전에 고칠 것, 2026-12-23): 관계별 미니 궁합(`report_compat_mini`)은 앱 인앱결제로 살 수 없다. 스토어 상품 ID(iOS `com.daldalsaju.report.compatmini`, Android `report_compat_mini`)는 카탈로그에 있지만, 인앱결제 확인·검증(`iapVerifySchema`, `resolveIapTarget`)이 `profileId`·`readingId` 만 받고 상대(`partnerProfileId`)를 받지 않는다. 두 사람이 모두 있는지 보는 확인(`requiresPair`)도 웹 주문 생성(`createOrder`)에만 있다. 이대로 앱에서 결제하면 상대 자리가 빈 권한 키(`report:compat_mini:<프로필>:undefined`)가 지급되어 궁합 핵심이 열리지 않는다. 앱은 출시 전이라 지금 영향은 없다. 토스 미니앱 주문 의도에도 같은 확인이 없고, 토스 SKU 에는 연결하지 않았다([toss-miniapp.md](./toss-miniapp.md)). 2026-12-23 추가: 잘못된 권한 키가 지급되지 않도록 인앱결제 결제 전 확인(`resolveIapTarget`)과 토스 주문 의도(`createIntent`)가 이 상품을 400 으로 거절한다.
-21. 운영자 할 일(2026-12-23): 관계별 미니 궁합의 그로블 990원 결제창을 새로 만들고 비밀 값 `GROBLE_PRODUCT_LINKS` 에 `report_compat_mini=<링크>` 를 더해야 한다. 그 전에는 운영에서 이 상품 주문이 501 `NOT_CONFIGURED` 다([../LAUNCH_TODO.md](../LAUNCH_TODO.md) §3).
+21. 운영자 할 일(2026-12-23): 관계별 미니 궁합의 그로블 990원 결제창을 새로 만들고 비밀 값 `GROBLE_PRODUCT_LINKS` 에 `report_compat_mini=<링크>` 를 더해야 한다. 그 전에는 운영에서 이 상품 주문이 501 `NOT_CONFIGURED` 다([../LAUNCH_TODO.md](../LAUNCH_TODO.md) §3). 2026-12-24 보완: 연결 전에는 상품 응답의 `webCheckout` 이 `false` 라서 웹 상점과 결제 시트에 진열되지 않고, 궁합 핵심 잠금 카드는 사주 궁합 리포트로 안내한다. 501 응답에는 `details.reason: 'CHECKOUT_NOT_LINKED'` 가 실리고 문구에 설정 이름이 나오지 않는다. 연결하면 코드 변경 없이 상점과 결제 시트에 나타나며, 그로블 결제창의 상품 설명도 새 카탈로그 설명에 맞춰야 한다. 운영의 연결 상태는 확인 필요다(관리자 콘텐츠 화면의 '결제창 없음' 표시로 볼 수 있다).

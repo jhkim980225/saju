@@ -58,6 +58,11 @@ describe('공개 API', () => {
     const wealth = r.body.sections.find((s: any) => s.key === 'wealth');
     expect(wealth.locked).toBe(true);
     expect(wealth.unlockProductId).toBe('report_saju_mini');
+    // 잠긴 섹션에는 근거 줄·점수가 없고, 본문 대신 사실 한 줄만 있다
+    expect(wealth.basis).toBeUndefined();
+    expect(wealth.score).toBeUndefined();
+    expect(typeof wealth.lockFact).toBe('string');
+    expect(wealth.paragraphs).toEqual([wealth.lockFact]);
     expect(r.body.sections.find((s: any) => s.key === 'personality').locked).toBeUndefined();
   });
   it('비회원 오늘의 운세', async () => {
@@ -160,6 +165,12 @@ describe('회원 흐름 — 게스트 → 가입 → 결제 → 리포트', () =
     const reading = await api('POST', '/saju/reading', { token, body: { profileId } });
     expect(reading.body.sections.find((s: any) => s.key === 'wealth').locked).toBeUndefined();
     expect(reading.body.sections.find((s: any) => s.key === 'daeun').locked).toBe(true);
+    // 미니 리포트로 열린 섹션은 근거 줄과 점수를 그대로 갖고, 잠긴 섹션은 사실 한 줄만 갖는다
+    expect(typeof reading.body.sections.find((s: any) => s.key === 'wealth').basis).toBe('string');
+    const lockedDaeun = reading.body.sections.find((s: any) => s.key === 'daeun');
+    expect(lockedDaeun.basis).toBeUndefined();
+    expect(lockedDaeun.keywords).toBeUndefined();
+    expect(typeof lockedDaeun.lockFact).toBe('string');
     // 승인 재호출은 멱등
     const again = await api('POST', '/payments/confirm', { token, body: { provider: 'mock', orderId: o.body.order.id, amount: 990, paymentKey: 'mock_pay_1' } });
     expect(again.status).toBe(200);
@@ -213,6 +224,16 @@ describe('회원 흐름 — 게스트 → 가입 → 결제 → 리포트', () =
     partnerId = partner.body.id;
     const locked = await api('GET', `/fortune/yearly?profileId=${profileId}&year=2027`, { token });
     expect(locked.body.locked).toBe(true);
+    // 잠긴 분야는 점수만 남기고 근거 줄·해 볼 일·키워드를 싣지 않는다
+    const lockedAreas = locked.body.sections.filter((s: any) => s.locked);
+    expect(lockedAreas.map((s: any) => s.key)).toEqual(['wealth', 'love', 'career', 'health']);
+    for (const s of lockedAreas) {
+      expect(typeof s.score).toBe('number');
+      expect(s.basis).toBeUndefined();
+      expect(s.tips).toBeUndefined();
+      expect(typeof s.lockFact).toBe('string');
+      expect(s.paragraphs).toEqual([s.lockFact]);
+    }
     const o = await api('POST', '/orders', { token, body: { productId: 'bundle_newyear_2027', profileId } });
     const c = await api('POST', '/payments/confirm', { token, body: { provider: 'mock', orderId: o.body.order.id, amount: o.body.order.amount } });
     expect(c.status).toBe(200);

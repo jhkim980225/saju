@@ -91,13 +91,16 @@ describe('유료 리포트 — 사람이 말하듯 쉬운 말', () => {
       });
     });
 
-    it(`신년운세 · ${tag}`, () => {
+    // 연도는 인자다 — 다음 해 상품(2028년)이 같은 코드를 쓰므로 두 해를 모두 본다
+    it.each([2027, 2028])(`신년운세 %i년 · ${tag}`, (year) => {
       charts.forEach((c, i) => {
-        const secs = buildYearlyReport(c, 2027, name);
-        check(secs, `신년운세 #${i} ${tag}`, { noNameHonorific: !name });
+        const secs = buildYearlyReport(c, year, name);
+        check(secs, `신년운세 ${year}년 #${i} ${tag}`, { noNameHonorific: !name });
         expect(secs[0]!.points!.length).toBeGreaterThanOrEqual(5);
         // 한 해 리포트에 '오늘은 …' 같은 하루 운세 문구가 섞이지 않는다
         for (const s of secs) expect(s.summary, s.key).not.toMatch(/^오늘/);
+        // 본문을 채우는 자리표시({when}·{months}·{prev}·{cur})가 남지 않는다
+        for (const s of secs) expect([s.summary, ...s.paragraphs, ...(s.tips ?? [])].join(' '), s.key).not.toMatch(/\{[a-z]+\}/);
       });
     });
 

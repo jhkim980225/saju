@@ -4,17 +4,46 @@
  * - 만세력: /saju/years 기본 범위의 KST 기준 연도
  * - 리포트: 궁합 A×B·B×A 재사용과 동시 생성, 상품 없는 연도, 낡은 저장본 갱신, 평생 권한이 있는 프로필의 미니 구매 차단,
  *   프로필 삭제 전 산 리포트 만들어 두기, 무료 궁합의 같은 프로필 두 번
+ * - 신년운세(2026-12 구성 변경): yearNatal 섹션이 없는 옛 저장본은 열 때 한 번 새 본문으로 바뀐다(AI 가 켜져 있으면 다듬기도 한 번 다시 돈다),
+ *   GET /fortune/yearly 의 ownsLifetime(이 프로필의 평생 사주분석서 권한이 있을 때만 true), 잠긴 응답에 리포트 본문이 실리지 않는다.
+ *   Anthropic SDK 는 vi.mock 으로 바꿔 끼운다(네트워크 없음. AI 를 켠 앱은 그 묶음에서만 따로 만든다).
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { calculateSaju } from '@saju/core';
+import type { ReadingSection } from '@saju/shared';
 import { eq } from 'drizzle-orm';
 import type { App } from '../src/app.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { createDb, runMigrations, type Db } from '../src/db/local.js';
-import { entitlements, profiles, reports } from '../src/db/schema.js';
+import { entitlements, orders, profiles, reports } from '../src/db/schema.js';
 import { seedProducts } from '../src/db/seed.js';
 import { newId } from '../src/lib/ids.js';
+import { buildYearlyReport } from '../src/modules/interpretation/report.js';
 import { RENAME_REBUILD_INTERVAL_MS } from '../src/modules/reports/service.js';
+
+/** AI 다듬기 흉내 — 받은 초안의 문단마다 '[AI] '를 붙여 바로 돌려준다. calls 는 다듬기 요청(덩어리) 수 */
+const ai = vi.hoisted(() => ({ calls: 0 }));
+vi.mock('@anthropic-ai/sdk/helpers/zod', () => ({ zodOutputFormat: () => ({ type: 'json_schema' }) }));
+vi.mock('@anthropic-ai/sdk', () => {
+  class APIError extends Error {}
+  class Anthropic {
+    static APIError = APIError;
+    static RateLimitError = class extends APIError {};
+    static AuthenticationError = class extends APIError {};
+    static BadRequestError = class extends APIError {};
+    messages = {
+      parse: async (req: { messages: { content: string }[] }) => {
+        ai.calls++;
+        const content = req.messages[0]!.content;
+        const { draft } = JSON.parse(content.slice(content.indexOf('\n\n') + 2)) as { draft: { key: string; summary: string; paragraphs: string[] }[] };
+        return { stop_reason: 'end_turn', usage: { output_tokens: 1000 }, parsed_output: { sections: draft.map((x) => ({ key: x.key, summary: x.summary, paragraphs: x.paragraphs.map((p) => `[AI] ${p}`) })) } };
+      },
+    };
+    beta = { messages: { create: async () => ({ stop_reason: 'end_turn', content: [] }) } };
+  }
+  return { default: Anthropic };
+});
 
 let app: App;
 let db: Db;
@@ -35,8 +64,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const api = async (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, opts: { token?: string; body?: unknown } = {}) => {
-  const res = await app.inject({
+const api = async (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, opts: { token?: string; body?: unknown; via?: App } = {}) => {
+  const res = await (opts.via ?? app).inject({
     method,
     url: `/api/v1${url}`,
     headers: opts.token ? { authorization: `Bearer ${opts.token}` } : {},
@@ -278,5 +307,340 @@ describe('프로필 삭제', () => {
     // 본문은 그대로 열린다(근거 표에 쓰는 원국은 프로필이 없어 다시 계산할 수 없다)
     expect((await api('GET', `/reports/${lifetime.id}`, { token })).status).toBe(200);
     expect((await api('POST', '/saju/chart', { token, body: { profileId: partner } })).status).toBe(404);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 신년운세 — 2026-12 구성 변경(시기 판단 문서, 섹션 23개)과 함께 더한 서버 연결
+// ---------------------------------------------------------------------------
+const YEARLY_KEYS = ['total', 'yearNatal', 'daeunContext', 'quarters', 'timing', 'wealth', 'love', 'career', 'health', 'study', 'months', ...Array.from({ length: 12 }, (_, i) => `month-${i + 1}`)];
+/** 구성 변경 이전의 저장본 — yearNatal 섹션이 없다 */
+const OLD_MARK = '옛 구성의 본문이에요.';
+const oldYearly = (): ReadingSection[] => [
+  { key: 'total', title: '2027년 총운', summary: '옛 구성의 요약이에요', paragraphs: [OLD_MARK] },
+  { key: 'daeunContext', title: '올해가 속한 대운', summary: '옛 구성의 요약이에요', paragraphs: [OLD_MARK] },
+  { key: 'wealth', title: '재물운', summary: '옛 구성의 요약이에요', paragraphs: [OLD_MARK] },
+  { key: 'months', title: '2027년 열두 달의 흐름', summary: '옛 구성의 요약이에요', paragraphs: [OLD_MARK] },
+  { key: 'month-1', title: '2월 · 좋음', summary: '옛 구성의 요약이에요', paragraphs: [OLD_MARK] },
+];
+const keysOf = (body: { sections: ReadingSection[] }) => body.sections.map((x) => x.key);
+const rowOf = async (id: string, from: Db = db) => (await from.select().from(reports).where(eq(reports.id, id)))[0]!;
+const yearlyIdOf = async (token: string, via?: App) => ((await api('GET', '/reports', { token, via })).body as { id: string; type: string }[]).find((r) => r.type === 'yearly')!.id;
+
+describe('신년운세 저장본 — 구성 변경 이전 본문(yearNatal 섹션 없음)은 열 때 한 번 새 본문으로 바뀐다', () => {
+  /** 신년운세를 사고, 저장본을 옛 구성으로 되돌려 둔다 */
+  async function withOldYearly(extra: Partial<typeof reports.$inferInsert> = {}) {
+    const token = await member();
+    const me = await profile(token, '민수');
+    await buy(token, 'report_newyear_2027', { profileId: me });
+    const id = await yearlyIdOf(token);
+    const made = Date.now() - 10 * 24 * 60 * 60_000;
+    await db.update(reports).set({ content: oldYearly(), createdAt: made, ...extra }).where(eq(reports.id, id));
+    return { token, me, id, made };
+  }
+
+  it('결제 직후 만든 저장본은 새 구성(섹션 23개)이다', async () => {
+    const token = await member();
+    const me = await profile(token, '민수');
+    await buy(token, 'report_newyear_2027', { profileId: me });
+    const row = await rowOf(await yearlyIdOf(token));
+    expect((row.content as ReadingSection[]).map((x) => x.key)).toEqual(YEARLY_KEYS);
+    expect(row).toMatchObject({ type: 'yearly', year: 2027, title: '민수님의 2027 신년운세', generator: 'rule' });
+  });
+
+  it('GET /reports/:id 로 열면 같은 행이 새 본문으로 바뀌고, 다시 열어도 한 번 더 만들지 않는다. 권한·주문은 그대로다', async () => {
+    const { token, id, made } = await withOldYearly({ generator: 'ai', model: 'claude-test' });
+    const userId = await userIdOf(token);
+    const before = { ents: await db.select().from(entitlements).where(eq(entitlements.userId, userId)), orders: await db.select().from(orders).where(eq(orders.userId, userId)) };
+
+    const opened = await api('GET', `/reports/${id}`, { token });
+    expect(opened.status).toBe(200);
+    expect(opened.body).toMatchObject({ id, type: 'yearly', year: 2027, title: '민수님의 2027 신년운세', status: 'ready', generator: 'rule', progress: null });
+    expect(keysOf(opened.body)).toEqual(YEARLY_KEYS);
+    expect(JSON.stringify(opened.body.sections)).not.toContain(OLD_MARK);
+    const first = new Date(opened.body.createdAt).getTime();
+    expect(first).toBeGreaterThan(made);
+    // AI 가 꺼져 있으면 예전에 다듬은 본문이었더라도 규칙 기반 본문으로 남는다
+    expect(await rowOf(id)).toMatchObject({ generator: 'rule', model: null, polishDone: 0, polishTotal: 0, polishLeaseUntil: null, createdAt: first });
+
+    // 다시 열기(GET·POST 모두) — 새 구성이 됐으므로 그대로 둔다
+    const again = await api('GET', `/reports/${id}`, { token });
+    expect(new Date(again.body.createdAt).getTime()).toBe(first);
+    expect(again.body.sections).toEqual(opened.body.sections);
+    const viaPost = await api('POST', '/reports', { token, body: { type: 'yearly', profileId: opened.body.profileId, year: 2027 } });
+    expect(viaPost.body.id).toBe(id);
+    expect(new Date(viaPost.body.createdAt).getTime()).toBe(first);
+    expect((await rowOf(id)).createdAt).toBe(first);
+
+    // 권한·주문·보관함은 건드리지 않는다
+    expect(await db.select().from(entitlements).where(eq(entitlements.userId, userId))).toEqual(before.ents);
+    expect((await db.select().from(orders).where(eq(orders.userId, userId))).map((o) => [o.id, o.status])).toEqual(before.orders.map((o) => [o.id, o.status]));
+    expect((await api('GET', '/reports', { token })).body).toHaveLength(1);
+  });
+
+  it('새 본문은 그 프로필의 사주로 만든 신년운세 리포트와 같다', async () => {
+    const { token, id } = await withOldYearly();
+    const opened = await api('GET', `/reports/${id}`, { token });
+    expect(opened.body.sections).toEqual(JSON.parse(JSON.stringify(buildYearlyReport(calculateSaju(BIRTH), 2027, '민수'))));
+  });
+
+  it('POST /reports(화면이 리포트를 여는 요청)로 열어도 바뀐다', async () => {
+    const { token, me, id, made } = await withOldYearly();
+    const opened = await api('POST', '/reports', { token, body: { type: 'yearly', profileId: me, year: 2027 } });
+    expect(opened.status).toBe(201);
+    expect(opened.body.id).toBe(id);
+    expect(keysOf(opened.body)).toEqual(YEARLY_KEYS);
+    expect(new Date(opened.body.createdAt).getTime()).toBeGreaterThan(made);
+  });
+
+  it('두 요청이 함께 열어도 한 번만 바꾸고, 둘 다 새 본문을 받는다', async () => {
+    const { token, id } = await withOldYearly();
+    const [a, b] = await Promise.all([api('GET', `/reports/${id}`, { token }), api('GET', `/reports/${id}`, { token })]);
+    expect(keysOf(a.body)).toEqual(YEARLY_KEYS);
+    expect(keysOf(b.body)).toEqual(YEARLY_KEYS);
+    expect(a.body.createdAt).toBe(b.body.createdAt);
+    expect(new Date(a.body.createdAt).getTime()).toBe((await rowOf(id)).createdAt);
+  });
+
+  it('프로필 이름을 바꾼 지 하루가 안 됐어도 옛 구성이면 바로 바꾸고, 제목도 새 이름을 쓴다', async () => {
+    const { token, me, id } = await withOldYearly({ createdAt: Date.now() - 60_000 });
+    await api('PATCH', `/profiles/${me}`, { token, body: { name: '민준' } });
+    const opened = await api('GET', `/reports/${id}`, { token });
+    expect(opened.body.title).toBe('민준님의 2027 신년운세');
+    expect(keysOf(opened.body)).toEqual(YEARLY_KEYS);
+    expect(JSON.stringify(opened.body.sections)).not.toContain('민수');
+  });
+
+  it('새 구성의 저장본은 오래됐어도 다시 만들지 않는다(다듬은 문장이 그대로 남는다)', async () => {
+    const token = await member();
+    const me = await profile(token, '민수');
+    await buy(token, 'report_newyear_2027', { profileId: me });
+    const id = await yearlyIdOf(token);
+    const row = await rowOf(id);
+    const polished = (row.content as ReadingSection[]).map((x) => ({ ...x, paragraphs: x.paragraphs.map((p) => `[AI] ${p}`) }));
+    const made = new Date('2026-12-01T00:00:00Z').getTime();
+    await db.update(reports).set({ content: polished, generator: 'ai', model: 'claude-test', createdAt: made }).where(eq(reports.id, id));
+    const opened = await api('GET', `/reports/${id}`, { token });
+    expect(opened.body).toMatchObject({ generator: 'ai', status: 'ready' });
+    expect(new Date(opened.body.createdAt).getTime()).toBe(made);
+    expect(opened.body.sections).toEqual(JSON.parse(JSON.stringify(polished)));
+    expect(await rowOf(id)).toMatchObject({ generator: 'ai', model: 'claude-test', createdAt: made });
+  });
+
+  it('평생 사주분석서 저장본은 이 규칙의 영향을 받지 않는다(yearNatal 섹션이 원래 없다)', async () => {
+    const token = await member();
+    const me = await profile(token, '민수');
+    await buy(token, 'bundle_newyear_2027', { profileId: me });
+    const list = (await api('GET', '/reports', { token })).body as { id: string; type: string }[];
+    const lifetime = list.find((r) => r.type === 'lifetime')!;
+    const before = await rowOf(lifetime.id);
+    expect((before.content as ReadingSection[]).some((x) => x.key === 'yearNatal')).toBe(false);
+    const marked = (before.content as ReadingSection[]).map((x, i) => (i === 0 ? { ...x, summary: '다듬은 요약이에요' } : x));
+    await db.update(reports).set({ content: marked, generator: 'ai', model: 'claude-test' }).where(eq(reports.id, lifetime.id));
+    for (const open of [() => api('GET', `/reports/${lifetime.id}`, { token }), () => api('POST', '/reports', { token, body: { type: 'lifetime', profileId: me } })]) {
+      const r = await open();
+      expect(r.body.id).toBe(lifetime.id);
+      expect(r.body.sections[0].summary).toBe('다듬은 요약이에요');
+      expect(r.body.generator).toBe('ai');
+    }
+    expect((await rowOf(lifetime.id)).createdAt).toBe(before.createdAt);
+    // 같은 묶음으로 받은 신년운세는 새 구성이다
+    expect(keysOf((await api('GET', `/reports/${list.find((r) => r.type === 'yearly')!.id}`, { token })).body)).toEqual(YEARLY_KEYS);
+  });
+
+  it('프로필을 지우면 지우기 직전에 옛 저장본을 새 구성으로 바꿔 둔다(지운 뒤에는 출생 정보가 없어 다시 만들 수 없다)', async () => {
+    const token = await member();
+    await profile(token, '나');
+    const other = await profile(token, '지은', OTHER, 'partner');
+    await buy(token, 'report_newyear_2027', { profileId: other });
+    const id = await yearlyIdOf(token);
+    await db.update(reports).set({ content: oldYearly() }).where(eq(reports.id, id));
+    // 지우기 전의 '산 리포트 만들어 두기'(materializeForProfile)가 저장본을 열면서 갱신한다
+    expect((await api('DELETE', `/profiles/${other}`, { token })).status).toBe(204);
+    const saved = await rowOf(id);
+    expect((saved.content as ReadingSection[]).map((x) => x.key)).toEqual(YEARLY_KEYS);
+    // 지운 뒤에도 열리고, 더는 다시 만들지 않는다
+    const opened = await api('GET', `/reports/${id}`, { token });
+    expect(opened.status).toBe(200);
+    expect(keysOf(opened.body)).toEqual(YEARLY_KEYS);
+    expect(new Date(opened.body.createdAt).getTime()).toBe(saved.createdAt);
+  });
+
+  it('프로필이 이미 지워진 옛 저장본은 그대로 열린다', async () => {
+    const token = await member();
+    await profile(token, '나');
+    const other = await profile(token, '지은', OTHER, 'partner');
+    await buy(token, 'report_newyear_2027', { profileId: other });
+    const id = await yearlyIdOf(token);
+    expect((await api('DELETE', `/profiles/${other}`, { token })).status).toBe(204);
+    await db.update(reports).set({ content: oldYearly() }).where(eq(reports.id, id));
+    const opened = await api('GET', `/reports/${id}`, { token });
+    expect(opened.status).toBe(200);
+    expect(JSON.stringify(opened.body.sections)).toContain(OLD_MARK);
+    expect(keysOf(opened.body)).not.toContain('yearNatal');
+  });
+});
+
+describe('신년운세 저장본 갱신 — AI 다듬기가 켜져 있을 때', () => {
+  let aiApp: App;
+  let aiDb: Db;
+  beforeAll(async () => {
+    const config = loadConfig({ __SKIP_ENV_FILE: '1', NODE_ENV: 'test', PAYMENT_PROVIDER: 'mock', ANTHROPIC_API_KEY: 'test-key', SIGNUP_BONUS_CREDITS: '0' });
+    aiDb = createDb(':memory:').db;
+    await runMigrations(aiDb);
+    await seedProducts(aiDb);
+    aiApp = await buildApp({ config, db: aiDb });
+  });
+  afterAll(async () => {
+    await aiApp.close();
+  });
+
+  it('AI 가 다듬은 옛 저장본은 새 규칙 기반 본문으로 바뀐 뒤 다듬기가 한 번 다시 돌고, 그 뒤에는 다시 돌지 않는다', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const via = aiApp;
+    const signup = await api('POST', '/auth/signup', { via, body: { email: `fixes-ai${++seq}@example.com`, password: 'password123', nickname: '테스트' } });
+    const token = signup.body.accessToken as string;
+    const me = (await api('POST', '/profiles', { via, token, body: { name: '민수', relation: 'self', birth: BIRTH } })).body.id as string;
+    const o = await api('POST', '/orders', { via, token, body: { productId: 'report_newyear_2027', profileId: me } });
+    expect((await api('POST', '/payments/confirm', { via, token, body: { provider: 'mock', orderId: o.body.order.id, amount: o.body.order.amount } })).status).toBe(200);
+    const id = await yearlyIdOf(token, via);
+    const ready = async () => expect((await api('GET', `/reports/${id}/progress`, { via, token })).body.status).toBe('ready');
+    // 결제 직후 미리 만들기 — 다듬기가 끝날 때까지 기다린다
+    await vi.waitFor(ready, { timeout: 10_000 });
+    const firstPolish = ai.calls;
+    expect(firstPolish).toBeGreaterThan(0);
+    expect(await rowOf(id, aiDb)).toMatchObject({ generator: 'ai' });
+
+    // 구성 변경 이전에 AI 가 다듬어 둔 저장본으로 되돌린다
+    const made = Date.now() - 10 * 24 * 60 * 60_000;
+    await aiDb.update(reports).set({ content: oldYearly().map((x) => ({ ...x, paragraphs: x.paragraphs.map((p) => `[AI] ${p}`) })), generator: 'ai', createdAt: made }).where(eq(reports.id, id));
+
+    // 열면 기다리지 않고 새 규칙 기반 본문을 받는다(다듬는 중)
+    const opened = await api('GET', `/reports/${id}`, { via, token });
+    expect(opened.status).toBe(200);
+    expect(keysOf(opened.body)).toEqual(YEARLY_KEYS);
+    expect(JSON.stringify(opened.body.sections)).not.toContain(OLD_MARK);
+    expect(new Date(opened.body.createdAt).getTime()).toBeGreaterThan(made);
+    await vi.waitFor(ready, { timeout: 10_000 });
+    const secondPolish = ai.calls - firstPolish;
+    // 다듬기 요청 수는 처음 만들 때와 같다(본문이 같으므로) — 건당 한 번 더 든다
+    expect(secondPolish).toBe(firstPolish);
+
+    const done = await api('GET', `/reports/${id}`, { via, token });
+    expect(done.body).toMatchObject({ status: 'ready', generator: 'ai' });
+    expect(keysOf(done.body)).toEqual(YEARLY_KEYS);
+    expect(done.body.sections.some((x: ReadingSection) => x.paragraphs.some((p) => p.startsWith('[AI] ')))).toBe(true);
+    // 다듬기가 끝난 본문에도 표식(yearNatal)이 남아 있어 다시 열어도 만들지 않는다
+    await api('GET', `/reports/${id}`, { via, token });
+    await api('POST', '/reports', { via, token, body: { type: 'yearly', profileId: me, year: 2027 } });
+    expect(ai.calls - firstPolish).toBe(secondPolish);
+    expect((await rowOf(id, aiDb)).createdAt).toBe(new Date(done.body.createdAt).getTime());
+  });
+});
+
+describe('GET /fortune/yearly — 분석서 보유 여부와 잠긴 응답', () => {
+  const yearly = (token: string | undefined, profileId: string) => api('GET', `/fortune/yearly?profileId=${profileId}&year=2027`, { token });
+  const sentencesOf = (lines: string[]) => lines.flatMap((l) => l.split(/(?<=[.!?…])\s+/)).map((x) => x.trim()).filter((x) => x.length > 12);
+
+  it('ownsLifetime 은 이 프로필의 평생 사주분석서 권한이 있을 때만 true 다(다른 프로필의 분석서·미니 리포트·신년운세로는 false)', async () => {
+    const token = await member();
+    const me = await profile(token, '민수');
+    const other = await profile(token, '지은', OTHER, 'partner');
+    expect((await yearly(token, me)).body).toMatchObject({ ownsLifetime: false, locked: true });
+
+    await buy(token, 'report_saju_mini', { profileId: me });
+    await buy(token, 'report_saju_lifetime', { profileId: other });
+    expect((await yearly(token, me)).body.ownsLifetime).toBe(false);
+    expect((await yearly(token, other)).body).toMatchObject({ ownsLifetime: true, locked: true });
+
+    // 신년운세만 사면 화면은 열리지만 분석서를 가진 것은 아니다
+    await buy(token, 'report_newyear_2027', { profileId: me });
+    expect((await yearly(token, me)).body).toMatchObject({ ownsLifetime: false, locked: false });
+
+    await buy(token, 'report_saju_lifetime', { profileId: me });
+    expect((await yearly(token, me)).body).toMatchObject({ ownsLifetime: true, locked: false });
+    // 상품이 없는 해의 미리보기에도 값이 실린다(프로필 기준이라 해와 무관하다)
+    expect((await api('GET', `/fortune/yearly?profileId=${me}&year=2030`, { token })).body).toMatchObject({ ownsLifetime: true, locked: true });
+  });
+
+  it('신년 패키지로 받은 분석서도 보유로 본다', async () => {
+    const token = await member();
+    const me = await profile(token, '민수');
+    await buy(token, 'bundle_newyear_2027', { profileId: me });
+    expect((await yearly(token, me)).body).toMatchObject({ ownsLifetime: true, locked: false });
+  });
+
+  it('분석서 권한이 사라지면(환불로 회수) 다시 false 다', async () => {
+    const token = await member();
+    const me = await profile(token, '민수');
+    await buy(token, 'report_saju_lifetime', { profileId: me });
+    expect((await yearly(token, me)).body.ownsLifetime).toBe(true);
+    await db.delete(entitlements).where(eq(entitlements.key, `report:lifetime:${me}`));
+    expect((await yearly(token, me)).body.ownsLifetime).toBe(false);
+  });
+
+  it('게스트(가입 전)는 false 이고, 로그인하지 않으면 401, 남의 프로필은 볼 수 없다', async () => {
+    const guest = await api('POST', '/auth/guest', { body: { deviceId: 'device-yearly-0001' } });
+    const token = guest.body.accessToken as string;
+    const me = await profile(token, '서윤');
+    const r = await yearly(token, me);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ownsLifetime: false, locked: true, year: 2027 });
+    expect((await yearly(undefined, me)).status).toBe(401);
+    expect((await yearly(await member(), me)).status).toBe(404);
+  });
+
+  it('잠긴 응답 — 3월부터의 달은 점수와 요약이 비고, 분야 섹션은 점수와 사실 한 줄만 남는다', async () => {
+    const token = await member();
+    const me = await profile(token, '민수');
+    const { body } = await yearly(token, me);
+    expect(body.locked).toBe(true);
+    expect(body.months).toHaveLength(12);
+    body.months.forEach((m: { locked: boolean; score: number; summary: string }, i: number) => {
+      if (i < 2) {
+        expect(m.locked).toBe(false);
+        expect(m.score).toBeGreaterThan(0);
+        expect(m.summary.length).toBeGreaterThan(5);
+      } else expect(m).toMatchObject({ locked: true, score: 0, summary: '' });
+    });
+    const sections = body.sections as (ReadingSection & { lockFact?: string })[];
+    expect(sections.map((x) => x.key)).toEqual(['total', 'wealth', 'love', 'career', 'health']);
+    expect(sections[0]!.locked).toBeFalsy();
+    expect(sections[0]!.paragraphs.length).toBeGreaterThan(0);
+    for (const x of sections.slice(1)) {
+      expect(Object.keys(x).sort(), x.key).toEqual(['key', 'lockFact', 'locked', 'paragraphs', 'score', 'summary', 'title', 'toc', 'unlockProductId']);
+      expect(x, x.key).toMatchObject({ locked: true, unlockProductId: 'report_newyear_2027' });
+      expect(typeof x.score, x.key).toBe('number');
+      expect(x.lockFact!.length, x.key).toBeGreaterThan(10);
+      expect(x.lockFact, x.key).not.toMatch(/…|\.\.\./);
+      expect(x.paragraphs, x.key).toEqual([x.lockFact]);
+      expect(x.toc, x.key).toHaveLength(3);
+    }
+  });
+
+  it('잠긴 응답에 유료 리포트의 본문 문장이 실리지 않는다', async () => {
+    const token = await member();
+    const me = await profile(token, '민수');
+    const { body } = await yearly(token, me);
+    const report = buildYearlyReport(calculateSaju(BIRTH), 2027, '민수');
+    const whole = JSON.stringify(body);
+    const lockedPart = JSON.stringify({ sections: body.sections.filter((x: ReadingSection) => x.locked), months: body.months.filter((m: { locked: boolean }) => m.locked) });
+    const leaked: string[] = [];
+    for (const x of report) {
+      for (const sentence of sentencesOf([...x.paragraphs, ...(x.tips ?? [])])) {
+        // 총운(한눈에 보기)은 무료 화면에도 같은 풀이가 일부 실린다. 그 밖의 섹션의 문장은 응답 어디에도 없어야 한다
+        if (x.key === 'total' ? lockedPart.includes(sentence) : whole.includes(sentence)) leaked.push(`${x.key}: ${sentence}`);
+      }
+    }
+    expect(leaked).toEqual([]);
+    // 잠긴 달의 한 줄 요약(리포트의 달 섹션 요약)도 실리지 않는다
+    for (const m of report.filter((x) => /^month-([3-9]|1[0-2])$/.test(x.key))) expect(lockedPart, m.key).not.toContain(m.summary);
+
+    // 구매하면 같은 화면이 열리고 잠금 표시가 없다
+    await buy(token, 'report_newyear_2027', { profileId: me });
+    const opened = (await yearly(token, me)).body;
+    expect(opened.locked).toBe(false);
+    expect(opened.sections.some((x: ReadingSection) => x.locked)).toBe(false);
+    expect(opened.months.every((m: { locked: boolean; score: number; summary: string }) => !m.locked && m.score > 0 && m.summary.length > 5)).toBe(true);
   });
 });

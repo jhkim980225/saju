@@ -148,7 +148,14 @@ export function TarotResultPage() {
       )}
       {r && (
         <div className="animate-fade">
-          <TarotReadingView reading={r} onUnlock={r.locked ? () => setPaywall(true) : undefined} side={<ResultActions reading={r} />} />
+          <TarotReadingView
+            reading={r}
+            onUnlock={r.locked ? () => setPaywall(true) : undefined}
+            side={<ResultActions reading={r} />}
+            // AI 이야기 '다시 만들기' — 리딩을 다시 불러오면 서버가 횟수와 간격 안에서 다시 시도한다
+            onRetryStory={() => void q.refetch()}
+            retryingStory={q.isFetching}
+          />
         </div>
       )}
       {r?.productId && (
@@ -157,8 +164,9 @@ export function TarotResultPage() {
           onClose={() => setPaywall(false)}
           productIds={[r.productId]}
           title={t('tarot.paywall.sheetTitle', { topic: r.topic ? t(`tarot.topics.${r.topic}.label`) : r.spreadName })}
-          subtitle={t('tarot.paywall.lockBody', { count: r.cards.length })}
-          benefits={[t('tarot.paywall.benefitContinue'), t('tarot.paywall.benefitRevisit'), t('tarot.paywall.benefitDepth'), t('tarot.paywall.sameCards')]}
+          // 양자택일에는 '자리끼리 견주어 읽기'가 없으므로 안내 문구를 따로 쓴다
+          subtitle={t(r.spread === 'choice' ? 'tarot.paywall.lockBodyChoice' : 'tarot.paywall.lockBody', { count: r.cards.length })}
+          benefits={[t('tarot.paywall.benefitContinue'), t('tarot.paywall.benefitRevisit'), t(r.spread === 'choice' ? 'tarot.paywall.benefitDepthChoice' : 'tarot.paywall.benefitDepth'), t('tarot.paywall.sameCards')]}
           onPurchase={onPurchase}
         />
       )}

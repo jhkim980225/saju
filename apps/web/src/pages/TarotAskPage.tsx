@@ -1,4 +1,4 @@
-import { CRISIS_PATTERN, TAROT_OPTION_MAX, TAROT_QUESTION_MAX, TAROT_SPREADS, TAROT_TOPICS, type ProfileDto, type TarotTopic } from '@saju/shared';
+import { CRISIS_PATTERN, TAROT_FOCUS_KEYS, TAROT_OPTION_MAX, TAROT_QUESTION_MAX, TAROT_SPREADS, TAROT_TOPICS, type ProfileDto, type TarotFocus, type TarotTopic } from '@saju/shared';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
@@ -95,6 +95,8 @@ export function TarotAskPage() {
   const [optionA, setOptionA] = useState('');
   const [optionB, setOptionB] = useState('');
   const [pair, setPair] = useState<{ me?: string; partner?: string }>({});
+  // 켈틱 크로스의 고민 분야 — 고르지 않아도 되고, 고른 칩을 다시 누르면 풀린다
+  const [focus, setFocus] = useState<TarotFocus | null>(null);
   const [touched, setTouched] = useState(false);
   const profiles = useProfiles(topic === 'compat');
   if (!topic || !(topic in TAROT_TOPICS)) return <Navigate to="/tarot" replace />;
@@ -120,6 +122,7 @@ export function TarotAskPage() {
     question: q.trim(),
     ...(spreadKey === 'choice' ? { optionA: optionA.trim(), optionB: optionB.trim() } : {}),
     ...(spreadKey === 'compat' ? { profileId: me, partnerProfileId: partner } : {}),
+    ...(spreadKey === 'celtic' && focus ? { focus } : {}),
   });
   const error = draftError(draft(question));
 
@@ -186,7 +189,36 @@ export function TarotAskPage() {
               </section>
             )}
 
-            <h2 className={cx('font-serif text-[22px] font-semibold', spreadKey === 'compat' || spreadKey === 'choice' ? 'mt-8' : 'mt-4 lg:mt-0')}>{t('tarot.question.title')}</h2>
+            {spreadKey === 'celtic' && (
+              <section className="mt-4 lg:mt-0">
+                <h2 id="tarot-focus-title" className="font-serif text-[22px] font-semibold">
+                  {t('tarot.spreads.celtic.focusTitle')} <span className="font-sans text-sm font-normal text-ink-3">({t('tarot.question.optional')})</span>
+                </h2>
+                <p id="tarot-focus-hint" className="mt-2 text-[15px] leading-relaxed text-ink-2">
+                  {t('tarot.spreads.celtic.focusHint')}
+                </p>
+                {/* 좁은 화면(320px)에서는 칩이 다음 줄로 넘어간다 */}
+                <div role="radiogroup" aria-labelledby="tarot-focus-title" aria-describedby="tarot-focus-hint" className="mt-4 flex flex-wrap gap-2">
+                  {TAROT_FOCUS_KEYS.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={focus === k}
+                      onClick={() => setFocus(focus === k ? null : k)}
+                      className={cx(
+                        'inline-flex h-11 max-w-full items-center rounded-full border px-4 text-[15px] font-medium transition-colors',
+                        focus === k ? 'border-action bg-action text-on-action' : 'border-line-strong bg-surface text-ink-2',
+                      )}
+                    >
+                      {t(`tarot.topics.${k}.label`)}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <h2 className={cx('font-serif text-[22px] font-semibold', spreadKey === 'compat' || spreadKey === 'choice' || spreadKey === 'celtic' ? 'mt-8' : 'mt-4 lg:mt-0')}>{t('tarot.question.title')}</h2>
             <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{questionRequired ? t('tarot.spreads.yesno.questionRequired') : t('tarot.question.subtitle')}</p>
 
             <div className="mt-6">

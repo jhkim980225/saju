@@ -1,10 +1,10 @@
 # 유료 리포트 (리포트 5종 · 미니 리포트 · 2027 신년 패키지 · 보관함 · AI 다듬기)
 
-> 기준일: 2026-11-26. `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §4(4.3 은 [fortune.md](fortune.md))와 §14 의 보관함 부분, §22 중 이 도메인 항목을 대체한다. 결제 흐름·환불 절차는 [payments.md](payments.md)에 있다.
+> 기준일: 2026-11-26(신년운세 리포트 본문 재구성과 사주분석서 성격 장은 2026-12-24). `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §4(4.3 은 [fortune.md](fortune.md))와 §14 의 보관함 부분, §22 중 이 도메인 항목을 대체한다. 결제 흐름·환불 절차는 [payments.md](payments.md)에 있다.
 
 ## 목적
 
-결제한 사람에게 A4 10~20쪽 분량의 풀이 문서를 만들어 보관함에 남긴다. 본문은 규칙 기반 생성기가 몇 ms 안에 만들고, AI(Claude Haiku)는 그 초안의 문장만 다듬는다. 이렇게 나눈 이유는 두 가지다. 사용자가 결제 직후 기다리지 않고 바로 읽게 하려는 것과, AI 가 실패하거나 꺼져 있어도 산 문서가 항상 나오게 하려는 것이다. 한 번 만든 리포트는 저장해 두고 다시 쓰므로 AI 비용은 리포트당 처음 한 번만 든다([COSTS.md §2](../COSTS.md): 사주분석서 약 40원, 나머지 약 20원).
+결제한 사람에게 긴 풀이 문서를 만들어 보관함에 남긴다. 분량은 쪽수가 아니라 공백을 뺀 글자 수로 관리한다. 평생 사주분석서는 1만 6천 자 이상, 궁합 리포트는 3천 3백 자 이상이고(`apps/api/test/report.test.ts` 의 하한), 신년운세 리포트는 평균 약 14,600자다(아래 「신년운세 리포트 본문」의 측정값). 인쇄했을 때의 쪽수는 재지 않았다. 본문은 규칙 기반 생성기가 몇 ms 안에 만들고, AI(Claude Haiku)는 그 초안의 문장만 다듬는다. 이렇게 나눈 이유는 두 가지다. 사용자가 결제 직후 기다리지 않고 바로 읽게 하려는 것과, AI 가 실패하거나 꺼져 있어도 산 문서가 항상 나오게 하려는 것이다. 한 번 만든 리포트는 저장해 두고 다시 쓰므로 AI 비용은 리포트당 처음 한 번만 든다([COSTS.md §2](../COSTS.md): 사주분석서 약 40원, 나머지 약 20원).
 
 운영 상태: **운영 중**(그로블 웹 결제·AI 다듬기 켜짐). 인앱결제로 사는 경로는 앱 전용(출시 전)이다.
 
@@ -27,6 +27,7 @@
 - **관계별 미니 궁합**(`report_compat_mini`, 990원, 2026-12-23 추가)도 문서가 아니라 궁합 화면의 '궁합 핵심' 섹션 하나를 여는 권한(`report:compat_mini:<A>:<B>`)이다. 보관함에 아무것도 만들지 않고 결제 직후 미리 만들기 대상도 아니다. 규칙은 [compatibility.md](compatibility.md).
 - 서버가 켜질 때 카탈로그를 DB 로 덮어쓰고(`ensureCatalog`, 해시가 바뀐 경우만), 카탈로그에서 뺀 상품은 지우지 않고 판매 중지한다.
 - 가격은 고정이다(2026-11-26 결정). 정가 취소선·할인 배지·기한 있는 가격을 두지 않는다. 정가·할인 마감 칸은 2026-12-23 에 코드와 DB 에서 지웠다([payments.md](./payments.md)).
+- **상품 설명 변경**(2026-12-24, 가격·상품 ID·지급 권한·구성은 그대로): `report_newyear_2027` 의 설명은 새 리포트의 구성을 그대로 늘어놓는다(그해의 글자가 내 사주의 자리와 맺는 관계, 분기별 흐름, 재물·애정·일·건강·학업의 달별 점수, 열두 달마다 해 볼 일과 미룰 일, 흐름이 좋은 날). `apps/api/test/catalog.test.ts` 가 이 설명을 쉼표로 나눈 구성 하나하나가 실제 리포트의 섹션에 있는지 대조하므로, 설명을 고치면 그 테스트의 대조표도 함께 고친다. `bundle_newyear_2027` 의 설명은 사주분석서(타고난 구조와 10년 흐름)와 신년운세(그해의 시기 판단)의 역할을 나누어 말하고, 열두 달의 점수와 달마다의 주제 한 줄은 두 문서에 함께 나온다고 밝힌다. `report_saju_lifetime` 의 설명에서는 근거 없는 쪽수 표현을 빼고 '한 문서에'로 바꿨다. 어느 설명에도 분량 숫자는 없다. 설명은 배포하면 `ensureCatalog` 가 DB 에 반영하고, 그로블 결제창에 적힌 설명은 따로 맞춰야 한다(확인 필요: 결제창 쪽 문구를 고쳤는지는 저장소로 확인할 수 없다).
 
 ### 사는 곳과 여는 곳
 
@@ -38,7 +39,7 @@
 |---|---|---|
 | 미니 리포트 | 결과·내 사주의 재물·연애·직업 잠금 섹션, `/store` | 결과·내 사주 화면 그대로 |
 | 평생 사주분석서 | 잠금 섹션 결제 시트, 미니 리포트를 연 결과 화면의 직업 섹션 뒤 안내 카드, `/store`(`?product=report_saju_lifetime` 이면 이 상품을 먼저 골라 둔다) | 내 사주 화면의 '보고서 열기' 카드(`OpenReportCard`), `/my/reports` |
-| 신년운세 | `/yearly/:profileId` 결제 시트(신년운세 + 패키지), `/store` | `/yearly/:profileId` 의 열기 카드, `/my/reports` |
+| 신년운세 | `/yearly/:profileId` 결제 시트(신년운세 + 패키지. 그 프로필의 평생 사주분석서를 가진 사람에게는 신년운세만, [fortune.md](fortune.md)), `/store` | `/yearly/:profileId` 의 열기 카드, `/my/reports` |
 | 궁합 리포트 | `/compatibility` 결제 시트(궁합 리포트 + 패키지), `/store` | `/compatibility` 의 열기 카드, `/my/reports` |
 | 연애·결혼운, 재물·직업운 | 내 사주·보관함의 주제별 리포트 카드(`TopicReportCards`), `/store`(2026-12-15 부터 묶음 없이 한 목록) | 같은 카드, `/my/reports` |
 | 신년 패키지 | 위 결제 시트들, `/store` | 각 리포트 자리 |
@@ -58,12 +59,12 @@
 | 컴포넌트 | `apps/web/src/components/OpenReportCard.tsx`(`useOpenReport`), `apps/web/src/components/TopicReportCards.tsx`(`useOwnedTopicReports`), `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/ReadingView.tsx`, `apps/web/src/components/SampleReportLink.tsx` |
 | 웹 로직 | `apps/web/src/hooks/usePurchase.ts`, `apps/web/src/native/`(앱 인쇄) |
 | API | `apps/api/src/modules/reports/routes.ts`, `apps/api/src/modules/reports/service.ts`, `apps/api/src/modules/reports/polish.ts`(다듬기 작업 `startPolish`·`runPolish`·`resumeIfStalled`, `POLISH_LEASE_MS`, `POLISH_HEARTBEAT_MS`), `apps/api/src/modules/saju/routes.ts`(견본 `/saju/sample-report`) |
-| 생성기 | `apps/api/src/modules/interpretation/report.ts`(`buildSajuAnalysis`, `buildYearlyReport`, `buildCompatibilityReport`), `apps/api/src/modules/interpretation/loveReport.ts`, `apps/api/src/modules/interpretation/careerWealthReport.ts`, `apps/api/src/modules/interpretation/topicReportKit.ts`, `apps/api/src/modules/interpretation/verdicts.ts`, `apps/api/src/modules/interpretation/content/reportPlain.ts`, `apps/api/src/modules/interpretation/content/loveReport.ts`, `apps/api/src/modules/interpretation/content/careerWealthReport.ts` |
+| 생성기 | `apps/api/src/modules/interpretation/report.ts`(`buildSajuAnalysis`, `buildCompatibilityReport`, `monthSections`. `buildYearlyReport` 는 다시 내보내기만 한다), `apps/api/src/modules/interpretation/yearlyReport.ts`(신년운세 리포트 조립기 `buildYearlyReport`), `apps/api/src/modules/interpretation/yearlyFacts.ts`(신년운세 사실 계산기 `yearlyFacts`), `apps/api/src/modules/interpretation/content/yearlyYear.ts`·`yearlyRelations.ts`·`yearlyAreas.ts`·`yearlyMonth.ts`·`yearlyMonthUp.ts`·`yearlyMonthDown.ts`(신년운세 전용 문안), `apps/api/src/modules/interpretation/reading.ts`(`personalityParagraphs`, 사주분석서 성격 장의 문단), `apps/api/src/modules/interpretation/loveReport.ts`, `apps/api/src/modules/interpretation/careerWealthReport.ts`, `apps/api/src/modules/interpretation/topicReportKit.ts`, `apps/api/src/modules/interpretation/verdicts.ts`, `apps/api/src/modules/interpretation/content/reportPlain.ts`, `apps/api/src/modules/interpretation/content/loveReport.ts`, `apps/api/src/modules/interpretation/content/careerWealthReport.ts` |
 | AI | `apps/api/src/modules/ai/service.ts`(`enhanceSections`), `apps/api/src/modules/ai/polish.ts`(`polishSections`, `chunkSections`, `REPORT_CHUNK_CHARS`, `REPORT_CONCURRENCY`, `REPORT_GLOBAL_CONCURRENCY`), `apps/api/src/modules/ai/prompts.ts`(`REPORT_SYSTEM`), `apps/api/src/modules/interpretation/plainGuard.ts` |
 | 작업 처리 | `apps/api/src/worker.ts`(`queue` 처리기), `apps/api/wrangler.jsonc`(`queues`), `apps/api/src/services.ts`(`setFulfilledListener` 로 `prewarm` 연결) |
 | 권한·상품 | `apps/api/src/modules/commerce/catalog.ts`, `apps/api/src/modules/commerce/rules.ts`(`entitlementKeys`, `currentPrice`), `apps/api/src/modules/commerce/entitlements.ts`(`ownsAllGrants`, `redeemTicket`) |
 | 데이터 | `apps/api/src/db/schema.ts`(`reports`), `apps/api/drizzle/0000_init.sql`(`reports_target_uq`) |
-| 테스트 | `apps/api/test/report.test.ts`, `apps/api/test/report-polish.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/report-consistency.test.ts`, `apps/api/test/topic-report.test.ts`, `apps/api/test/topic-report-api.test.ts`, `apps/api/test/plain-report.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/catalog.test.ts`, `e2e/report.spec.ts`, `e2e/topic-report.spec.ts`, `e2e/purchase.spec.ts` |
+| 테스트 | `apps/api/test/report.test.ts`, `apps/api/test/yearly-overlap.test.ts`(신년운세 리포트의 품질 기준), `apps/api/test/yearly-facts.test.ts`(사실 계산기), `apps/api/test/report-polish.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/report-consistency.test.ts`, `apps/api/test/topic-report.test.ts`, `apps/api/test/topic-report-api.test.ts`, `apps/api/test/plain-report.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/api/test/catalog.test.ts`, `e2e/report.spec.ts`, `e2e/topic-report.spec.ts`, `e2e/purchase.spec.ts` |
 
 
 ## 견본
@@ -74,6 +75,87 @@
 - 화면은 `/reports/:id` 와 같은 컴포넌트(`ReportViewPage` 의 `sample`)다. 맨 위 배지·작성일 대신 '견본: 예시 사주로 만든 평생 사주분석서' 안내(누구의 사주인지, AI 다듬기를 거치지 않은 기본 본문이라는 점)를 두고, PDF 저장은 없다. 맨 아래 '내 사주로 받아 보기' 카드가 `/store?product=report_saju_lifetime` 으로 보낸다.
 - 견본 링크(`SampleReportLink`, '평생 사주분석서 견본 보기')가 있는 곳은 [saju.md](saju.md) '평생 사주분석서로 넘어가는 안내'를 본다.
 - 테스트: `apps/api/test/api.test.ts`(`GET /saju/sample-report`), `apps/web/src/pages/__tests__/StorePage.test.tsx`(상점의 견본 링크).
+- 하지 않은 것: 신년운세 리포트의 견본(`type=yearly`)은 만들지 않았다. `GET /saju/sample-report` 는 평생 사주분석서 견본만 돌려준다.
+
+## 리포트 본문
+
+### 신년운세 리포트 본문 (2026-12-24 재구성)
+
+신년운세 리포트는 평생 사주분석서의 '올해' 장과 다른 전용 조립기 `buildYearlyReport(chart, year, profileName)`(`interpretation/yearlyReport.ts`)가 만든다. 예전 리포트는 분석서의 열두 달(`report.ts` 의 `monthSections`)을 다시 실어, 분석서를 가진 사람에게는 사실상 같은 글이었다(바꾸기 전 측정으로 신년운세 글자의 평균 76.1%가 분석서와 같은 문장이었다. 출처는 `apps/api/test/yearly-overlap.test.ts` 의 머리 주석). 지금은 그해의 시기 판단 문서로, 사실 계산기 `yearlyFacts(chart, year)`(`interpretation/yearlyFacts.ts`)가 낸 값과 신년운세 전용 문안(`content/yearly*.ts`)으로 조립한다. 분석서의 조립기는 바꾸지 않았고, `report.ts` 는 신년운세 전용 문안과 계산기를 가져오지 않는다(`yearly-overlap.test.ts` 가 확인한다). 배경과 결정은 [유료 콘텐츠 품질 개선 결정 기록](../decisions/2026-12-paid-value-rebuild.md)에 있다.
+
+연도는 인자로 받는다. 조립기와 문안에는 연도와 간지를 적지 않아 다음 해 상품이 같은 코드를 쓴다. 현재 시각에도 기대지 않아 같은 사주와 같은 연도면 언제 만들어도 같은 본문이 나온다.
+
+**사실 계산기**(`yearlyFacts`)는 문장을 만들지 않고 값만 낸다. 세운(그해 간지)과 전년 세운의 평가, 세운이 원국 자리와 맺는 합·충·형·파·해·원진(`touches`), 세운의 십성 무리가 원국에 없는지 많은지(`groupMeets`. 0개와 3개 이상의 구분은 달달사주 자체 기준), 그해가 속한 대운과 등급 묶음, 열두 달의 사실(`months`: 월운 평가, 천간·지지 십성의 무리, 원국 자리와의 관계, 다섯 분야 순위, 시작일과 마지막 날, 흐름이 좋은 날 3개와 여유를 둘 날 2개), 분기 넷(`quarters`: 평균, 순위, 방향, 가장 높은 달, 앞서는 분야), 분야별 달 점수(`area`: 높은 세 달, 낮은 두 달, 총운보다 8점 이상 앞서는 달), 분야와 이어지는 달(`link`)이다. 달 평가는 사주분석서의 열두 달과, 날짜별 점수는 오늘의 운세와 같은 씨앗을 써서 화면마다 점수가 어긋나지 않는다(`yearly-facts.test.ts`).
+
+**섹션 23개**(화면 순서. 순서와 key 는 `report.test.ts` 와 `yearly-overlap.test.ts` 가 고정한다)
+
+| 순서 | key | 제목 | 담는 것과 재료 |
+|---|---|---|---|
+| 1 | `total` | {연도}년 한눈에 보기 | 한눈에 보기 여섯 줄(올해의 흐름, 흐름이 좋은 달, 속도를 조절할 달, 가장 힘이 실리는 구간, 나에게 필요한 것, 행운 포인트). 본문은 세운 천간·지지의 십성, 용신·희신·기신과 세운의 관계, 12운성(`YEAR_STAGE`), 원국에 없거나 많은 십성 무리(`YEAR_GROUP_MEETS`, 해당이 없으면 `YEAR_GROUP_SOME`), 전년 총운과의 비교(`YEAR_COMPARE`), 신살 문장 최대 2개다. 십성의 한 해 풀이는 공용 문안(`content/tenGods.ts`)을 쓰고, 등급이 낮은 해에는 낮은 쪽 문장을 쓴다 |
+| 2 | `yearNatal` | 올해의 글자와 내 사주의 관계 | 세운의 두 글자가 원국 자리와 맺는 관계 최대 4건(`facts.touches`). 관계마다 사실 문장(조립기)과 자리 문안(`POSITION_RELATION`)을 잇는다. 관계가 없으면 `NO_RELATION`. 끝에 자리 풀이가 달달사주가 생활 장면으로 옮긴 것임을 밝히는 `RELATION_CAVEAT`. 이 key 는 저장본이 새 구성인지 가리는 표식이라 바꾸지 않는다 |
+| 3 | `daeunContext` | 올해가 속한 대운 | 그해가 속한 대운의 기간과 천간 십성, 대운 등급과 세운 등급의 조합(`DAEUN_SEUN`, 3 × 3). 대운 평가는 사주분석서와 같은 `verdicts.ts` 를 쓴다 |
+| 4 | `quarters` | 분기별 흐름 | 사주의 달 순서로 세 달씩 네 구간(2~4월, 5~7월, 8~10월, 11월~다음 해 1월)의 평균과 순위, 구간에서 가장 높은 달, 앞서는 분야, 일정 안내(`QUARTER_GUIDE`) |
+| 5 | `timing` | 기회가 되는 달과 속도를 조절할 달 | 기회가 되는 달 최대 3개와 속도를 조절할 달 2개, 달마다 그렇게 본 근거 한 문장(`TIMING_REASON`: 용신·희신·기신 해당, 일주·월주와의 합이나 충, 천을귀인·공망, 12운성. 근거는 두 개까지 싣는다), 안내 문장(`TIMING_GUIDE`) |
+| 6~10 | `wealth`·`love`·`career`·`health`·`study` | 재물운, 애정운, 일·사업운, 건강운, 학업·자기계발운 | 분야 점수와 한 줄 요약, 세운 십성으로 본 그 분야(점수 50 미만이면 `IN_LUCK_LOW`, 학업은 `STUDY_IN_LUCK`), 원국의 사실 한 문단(`AREA_NATAL`: 재물은 재성, 일은 관성, 학업은 인성의 개수와 놓인 자리, 애정은 일지에 놓인 십성의 무리, 건강은 일간의 강약), 열두 달 점수 줄, 높은 달(`AREA_HIGH` + `AREA_PUSH`), 낮은 달(`AREA_LOW` + `AREA_HOLD`), 총운보다 앞서는 달(`AREA_AHEAD`), 분야와 이어지는 달(`AREA_LINK`) |
+| 11 | `months` | {연도}년 열두 달의 흐름 | 달을 절기로 나누는 기준, 열두 달 총운 점수 줄, 가장 높은 달과 낮은 달의 차이, 좋은 날을 고른 기준, 달 풀이를 읽는 법 |
+| 12~23 | `month-1` ~ `month-12` | {달} · {등급} | 본문은 (1) 그달의 간지와 날짜 범위, 천간·지지의 십성, 총운 점수의 순위, 무리 조합 문안(`MONTH_PAIR`, 앞 달과 이어지면 `MONTH_PAIR_AGAIN`) (2) 원국 자리와의 관계 최대 2건(`POSITION_RELATION`) (3) 점수가 가장 높은 분야와 낮은 분야 (4) 12운성(`MONTH_STAGE`) (5) 용신·희신·기신 판정 (6) 신살 문장 순이다. 목록(`tips`)은 해 볼 일(`MONTH_AREA_UP`), 미룰 일(`MONTH_AREA_DOWN`), 흐름이 좋은 날 3개, 여유를 둘 날 2개의 네 줄이다. 한 줄 요약은 사주분석서의 열두 달과 같은 문구(`content/luck.ts` 의 `LUCK_CONTENT.month`)를 쓴다 |
+
+날짜와 할 일을 목록(`tips`)에 두는 까닭은 AI 다듬기가 목록을 건드리지 않기 때문이다.
+
+**문안 파일**(`apps/api/src/modules/interpretation/content/`. 개수는 2026-12-24 에 실제 파일의 문자열 항목을 세었고, 한 항목이 두 문장인 것도 한 개로 셌다. 모두 687개다)
+
+| 파일 | 개수 | 내용 |
+|---|---|---|
+| `yearlyYear.ts` | 73 | `YEAR_STAGE` 12, `YEAR_GROUP_MEETS` 10, `YEAR_GROUP_SOME` 1, `DAEUN_SEUN` 9, `QUARTER_GUIDE` 12, `YEAR_COMPARE` 3, `TIMING_REASON` 20, `TIMING_GUIDE` 6 |
+| `yearlyRelations.ts` | 97 | `POSITION_RELATION` 95(자리 넷 × 관계 다섯 종류, 조합마다 변형 3~8개. 일주의 합 8개, 월주의 합 7개처럼 한 권에 자주 나오는 조합일수록 많다), `NO_RELATION` 1, `RELATION_CAVEAT` 1 |
+| `yearlyAreas.ts` | 135 | `IN_LUCK_LOW` 40(십성 10 × 네 분야), `STUDY_IN_LUCK` 20, `STUDY_YEAR_SUMMARY` 3, `AREA_HIGH`·`AREA_LOW`·`AREA_AHEAD` 각 5, `AREA_PUSH`·`AREA_HOLD` 각 15(분야마다 변형 3개), `AREA_LINK` 10, `AREA_NATAL` 17 |
+| `yearlyMonth.ts` | 232 | `MONTH_PAIR` 150(천간 무리 5 × 지지 무리 5 × 높은 쪽·낮은 쪽 × 변형 3), `MONTH_PAIR_AGAIN` 10, `MONTH_STAGE` 72(12운성 12단계 × 높은 쪽·낮은 쪽 × 변형 3) |
+| `yearlyMonthUp.ts` | 75 | `MONTH_AREA_UP`(분야 5 × 무리 5 × 변형 3) |
+| `yearlyMonthDown.ts` | 75 | `MONTH_AREA_DOWN`(같은 짜임) |
+
+`IN_LUCK_LOW` 는 무료 신년운세 화면의 분야 카드도 쓴다([fortune.md](fortune.md)). 나머지는 신년운세 리포트에만 쓴다.
+
+**조립 규칙**(`yearlyReport.ts` 의 머리 주석이 기준이다)
+
+- **사람별 변형 선택**: 변형이 여럿인 문안은 씨앗(`연도-출생 시각`)의 해시로 고른다(`variantOf`). 같은 입력이면 같은 본문이 나오고, 일간이 같아도 출생 시각이 다르면 다른 변형이 뽑힌다. 달의 조합 문안, 12운성 문안, 자리 문안, 할 일 문장, 분야의 할 일 문장이 모두 이 방식이다. 두 사람의 리포트가 같은 문장을 나눠 쓰는 비율을 낮추려는 것이다.
+- **달 순위 문장**: 달 섹션의 첫 문장은 그달의 총운 점수가 열두 달 가운데 몇 번째인지를 함께 말한다. 위의 네 달은 높은 쪽에서('세 번째로 높아요'), 아래의 네 달은 낮은 쪽에서 세고, 가운데 달은 '중간 정도예요'라고만 한다. 열두 달 점수가 모두 같으면 '다른 달과 같아요'다.
+- **분야별 문단 순서**: 다섯 분야가 같은 틀로 읽히지 않게 분야마다 문단 순서(`AREA_ORDER`)와 문장의 짜임이 다르다. 총운보다 앞서는 달은 그 분야 점수가 50점 이상이고 낮은 달로 꼽히지 않은 달만 싣는다. 건강의 '피로가 쌓이기 쉬운 달'은 일주·월주와 어긋나는 관계가 서로 다른 글자 쌍으로 두 건 이상인 달이고, 그런 달은 건강 점수가 높은 달에서 뺀다.
+- **반복 방지**: 용어의 뜻은 화면 순서대로 처음 나오는 곳에만 붙인다. 같은 (자리, 관계 종류)의 자리 문안은 변형을 한 번씩만 쓰고, 한 섹션 안에서 같은 자리의 뜻풀이('일주는 … 자리여서')는 한 번만 한다. 합·충이 없는 달의 설명(`NO_RELATION`)은 한 권에 한 번만 쓴다. 같은 무리 조합이 바로 앞 달과 이어지면(해마다 2·3월과 8·9월) `MONTH_PAIR_AGAIN` 을, 떨어진 달에 다시 나오면 남은 변형을 쓴다. '해 볼 일'과 '미룰 일'은 이미 쓴 문장을 건너뛰고, 그 분야의 문장을 다 쓰면 다음 순위 분야로 넘어간다. 분야 섹션이 낮은 달로 꼽은 달에는 그 분야의 '해 볼 일'을, 높은 달로 꼽은 달에는 '미룰 일'을 권하지 않고, 서로 엇갈리는 두 문장(`TIP_CONFLICTS`)이 같은 달에 함께 나오지 않게 한다.
+- **시기 정리와 달 섹션의 일치**: 시기 정리(`timing`)가 근거로 든 합·충은 그달의 섹션에도 나오게 한다(달 섹션은 관계를 두 건까지만 싣는다).
+- **12월의 '다음 해'**: 열두 달은 절기 달이라 12월 섹션의 범위가 다음 해 1월 초에 끝난다. 범위와 그 안의 날짜에 '다음 해'를 붙인다. 열두 번째 섹션은 제목이 '{다음 연도}년 1월'이다.
+- **대운 시작 전**: 그해가 첫 대운보다 앞이면 `daeunContext` 가 대운이 시작되기 전이라는 점과 첫 대운이 시작하는 나이·연도를 알린다. 이때는 대운과 세운의 조합 문안을 쓰지 않는다.
+- **만 19세 미만**(대상 연도에서 태어난 해를 뺀 값이 19 미만): `total` 의 둘째 문단에 바꾸어 읽는 법(재물은 용돈과 물건을 다루는 습관, 애정은 친구와 가족 사이의 관계, 일은 학교생활과 맡은 역할)을 붙인다. 직장·금융·연애 장면의 문안(`ADULT_TIP` 에 걸리는 문장)은 다른 변형이 남아 있으면 건너뛴다. 시주의 '자녀와 아랫사람'은 '동생과 후배'로 바꿔 쓰고, 대운 문단은 학업 방식과 친구 관계, 집안 분위기로 읽는다.
+- **만 65세 이상**(같은 계산으로 65 이상): `total` 의 둘째 문단에 일터를 떠났을 때 바꾸어 읽는 법을 붙이고, 직장·시험 장면의 문안(`WORK_TIP`)을 같은 방식으로 건너뛴다.
+- **장면 거르기의 한계**: 고를 변형이 남지 않으면 그대로 쓴다. 십성의 한 해 풀이처럼 공용 문안에서 오는 문장은 바꾸지 못하므로 읽는 법 안내가 그 몫을 맡는다.
+- **점수 차이 설명**: 한 해의 총운 점수와 열두 달 평균의 차이가 15점 이상이면 `months` 머리말에 두 점수를 따로 계산한다는 설명을 붙인다.
+- **시간 모름**: 태어난 시간을 모르면 시주를 말하지 않고, 시주를 빼고 봤다고 한 번 알린다.
+
+**측정값**(2026-12-24 구현 검토 단계의 최종 측정. 출생 정보 320건을 2027년과 2028년으로 각각 돌린 값이고, 글자 수는 공백 제외다. 출처는 작업 기록이며 저장소에는 `yearly-overlap.test.ts` 의 기준값(`LIMIT`)과 머리 주석으로 남는다. 테스트의 표본은 60건과 어린 사주 14건이라 값이 조금 다를 수 있다)
+
+| 항목 | 2027년 | 2028년 | 테스트 기준(`LIMIT`) |
+|---|---|---|---|
+| 분량 평균 | 14,603자 | 14,590자 | 평균 15,000자 이하, 모든 표본 12,000자 이상 |
+| 평생 사주분석서와 글자 그대로 같은 문장(글자 수 비율) | 평균 9.1%, 최대 10.7% | 평균 9.1%, 최대 10.8% | 평균 12% 이하, 최대 14% 이하 |
+| 서로 다른 두 사람 사이의 같은 문장 | 평균 28.6%, 최대 48.7% | 평균 28.5%, 최대 47.2% | 평균 30% 이하, 최대 50% 이하 |
+
+- 분석서와 지금 겹치는 것은 달의 한 줄 요약, 그해 한 줄 제목, 용어의 뜻, 신살 문장이다. 신년운세 재구성은 평생 사주분석서의 조립기를 건드리지 않아, 재구성 전후로 분석서의 출력이 글자 단위까지 같았다(같은 작업 기록의 확인 결과. 성격 장과 머리글의 변경은 별개 항목이고 아래에 적었다).
+- 사람 사이 겹침은 기준(30%, 50%)에 여유가 작다. 일주가 같은 두 사람은 달의 십성과 12운성이 모두 같아 50%를 넘는 쌍이 있고, 테스트는 따로 상한(`LIMIT.sameDayPillarMax`)으로 묶는다.
+- 재지 않은 것: AI 다듬기를 거친 뒤의 겹침, Worker 에서의 CPU 시간, 인쇄 쪽수. 조립 시간은 테스트가 리포트 한 건 평균 300ms 이하로 묶는다.
+- 테스트: `yearly-overlap.test.ts`(겹침·분량·형식·나이별 안내·문안 형식·조립기 구조), `yearly-facts.test.ts`(사실 계산기), `report.test.ts`(섹션 순서, 9천 자 이상, 2028년으로도 같은 구성), `catalog.test.ts`(상품 설명과 섹션 대조), `profile-report-fixes.test.ts`(옛 저장본 갱신, `ownsLifetime`), `plain-report.test.ts`(한 권 안 반복과 문체).
+
+**남은 한계**
+
+- 달 섹션의 문단 순서가 열두 번 같아 틀이 보인다. 분야 섹션도 뒤 절반(달 점수, 높은 달, 낮은 달)이 같은 틀이다.
+- 세운이 원국과 합·충을 이루지 않는 사람은 `yearNatal` 이 짧다.
+- 미성년, 특히 유아의 사주는 읽는 법 안내에 크게 기댄다. 공용 십성 문안의 승진·결혼·급여 같은 장면이 그대로 나온다.
+- 월주의 충·형 문안은 모두 직장 장면이다.
+- 공용 문안이 한신·구신의 뜻을 풀어 주지 않는다.
+- '미룰 일' 머리말 아래에 미루라는 말이 아니라 '…는 일은 줄이고 …하세요' 꼴의 문장이 놓여 머리말과 내용이 어긋나는 달이 있다(`MONTH_AREA_DOWN`).
+- 태어난 시간을 모르면 원국의 자리가 셋이므로, 상품 설명과 화면 문구(`yearly.overlapNotice`, `yearly.openReportBody`)는 자리의 개수를 말하지 않는다(2026-12-24 에 '네 자리' 표현을 뺐다). 리포트 본문은 시주를 빼고 봤다는 사실을 밝힌다.
+
+### 평생 사주분석서의 성격 장과 머리글 (2026-12-24)
+
+사주분석서의 성격 장(`report.ts` 의 `personalitySection`)은 `reading.ts` 의 `personalityParagraphs(chart, name, 'report')` 가 만든 여섯 문단이다. 순서는 일간 세 문단, 일주 문단, 개인 문단(월지에 놓인 십성과 세력이 큰 십성 무리 둘. 일주 문단이 일지의 십성을 이미 말하므로 일지 부분을 뺀 문서용 변형), 보완할 점이다. 무료 화면의 '타고난 성격'은 일간 첫 문단(`FREE_DM_PARAGRAPHS` = 1), 개인 문단, 보완할 점만 보여 주므로 일간 둘째·셋째 문단과 일주 문단은 이 장에만 있다. 한눈에 보기의 머리글(`overview.summary`)은 무료 화면과 같은 일주 한 줄 요약(일주 60가지)으로 바뀌었다. 이미 만든 리포트는 이 변경만으로 다시 만들지 않는다. `refreshIfStale` 이 사주분석서를 다시 만드는 조건은 날짜 기준이 바뀌었을 때와 프로필 이름이 바뀌었을 때뿐이어서, 저장본은 그때까지 옛 글을 유지하고 다시 만들어질 때 새 구성이 된다(아래 「권한과 생성」). 무료 화면 쪽 규칙은 [saju.md](saju.md)에 있다.
 
 ## API / 데이터 모델
 
@@ -96,6 +178,7 @@
 - **결제 직후 미리 만들기**(`prewarm`): 결제 확정(웹 승인·그로블 웹훅·인앱결제)의 지급 알림을 받아 산 리포트를 만든다. 미니 리포트와 궁합 1회권은 대상 문서가 정해지지 않아 건너뛴다. 궁합은 주문의 순서(`profileId` → `partnerProfileId`)대로 만든다. 실패해도 결제는 그대로이고 처음 열 때 다시 만든다.
 - **재사용**: 같은 사용자·프로필·종류·연도·상대의 리포트는 하나만 저장한다(DB 유니크 인덱스 `reports_target_uq`, 택일 제외). 결제 직후 미리 만들기와 첫 열람이 겹쳐도 `ON CONFLICT DO NOTHING` 으로 하나만 남고, 진 쪽은 먼저 저장된 행을 쓴다. 다시 열면 저장본을 준다. 궁합은 A×B 와 B×A 를 같은 리포트로 찾는다. 유니크 인덱스는 순서를 그대로 쓰므로, 두 순서를 동시에 처음 만들면 저장 직후 ID 가 큰 쪽이 자기 행을 지우고 먼저 만든 행을 쓴다.
 - **낡은 저장본 갱신**: 열 때(`POST /reports`, `GET /reports/:id`) 저장본이 지금과 맞지 않으면 같은 ID 로 새 본문을 만든다(`refreshIfStale`). 사주분석서·궁합·연애·재물 리포트는 만든 때와 지금의 KST 연도·대상 연도 가운데 하나라도 다를 때, 모든 종류는 지금 프로필 이름으로 만든 제목이 저장된 제목과 다를 때다. `createdAt` 이 지금으로 바뀌어 보관함 맨 위로 오고, AI 가 켜져 있으면 다시 다듬는다. 다듬는 중이거나 프로필을 지운 리포트는 바꾸지 않는다.
+- **옛 구성의 신년운세 저장본**(2026-12-24): 신년운세 리포트는 연도가 정해진 문서라 날짜로는 다시 만들지 않지만, 저장된 본문에 key `yearNatal` 섹션이 없으면 2026-12 구성 변경 이전의 글로 보고 열 때 새 본문으로 바꾼다(`refreshIfStale` 의 `hasYearNatal`). 새로 만든 본문에 `yearNatal` 이 있을 때만 바꾸므로, 바꾼 뒤의 저장본은 표식을 갖게 되어 리포트마다 한 번만 일어난다. AI 다듬기는 섹션 key 를 유지하므로 다듬은 뒤에도 표식이 남는다. 이름 변경의 24시간 간격과 무관하게 바로 바꾸고, 리포트 ID·권한·주문·질문권 원장은 그대로다. 다른 갱신과 같이 `createdAt` 이 지금으로 바뀌고, AI 가 켜져 있으면 다듬기가 한 번 다시 돈다(기존 구매자의 리포트마다 다듬기 비용이 한 번 더 든다). 다듬는 중인 행과 프로필을 지운 리포트는 옛 글 그대로 둔다. 두 요청이 함께 열어도 `createdAt` 조건부 UPDATE 로 한 번만 바꾼다. 회귀 테스트: `profile-report-fixes.test.ts`('신년운세 저장본').
 - **프로필 삭제 전 만들어 두기**: `DELETE /profiles/:id` 는 지우기 전에 그 프로필로 산 리포트(평생·주제별·신년운세, 그 프로필이 들어간 궁합) 가운데 아직 없는 것을 만든다(`materializeForProfile`). 실패해도 삭제는 진행한다.
 - **사주 없이 먼저 결제한 리포트**(2026-12-15): 저장한 사주가 없는 회원이 결제한 리포트는 대상이 정해질 때까지 보관함에 나오지 않고, 보관함 위쪽에 사주를 입력하라는 안내가 나온다. 사주를 처음 저장하면 서버가 그 사주로 권한을 열고 지급 직후와 같이 미리 만든다([payments.md](./payments.md) '사주 없이 먼저 결제하기').
 - **중복 구매 차단**: 이미 모든 권한을 가진 리포트를 다시 사려 하면 주문 단계에서 409(`ALREADY_OWNED`)다. 평생 사주분석서는 미니 리포트가 여는 섹션을 모두 열므로, 평생 권한이 있는 프로필의 미니 리포트 주문도 409 다. 1회권이 든 상품(패키지, 상대 없는 궁합)과 질문권 팩은 이 검사를 하지 않는다. 미니 리포트의 계정당 1회 제한은 2026-12-23 에 없앴다. 저장한 사주마다 따로 살 수 있고, 같은 사주로 다시 사는 것만 이 검사가 막는다. 같은 두 사람의 사주 궁합 리포트를 가진 조합의 관계별 미니 궁합 주문도 409 다([payments.md](payments.md)).
@@ -115,7 +198,7 @@
 
 - **이름 변경 반영 간격**: 프로필 이름만 바뀐 리포트는 마지막으로 만든 지 `RENAME_REBUILD_INTERVAL_MS`(24시간)가 지난 뒤 열람할 때 새 이름으로 다시 만든다. 이름을 반복해 바꿔 AI 다듬기를 계속 돌리는 것을 막기 위해서다(2026-11-30 보안 점검). 날짜 기준이 바뀐 경우는 바로 다시 만든다.
 
-관련 결정: ['AI로 만들었어요' 그림 안내 제거](../decisions/2026-12-remove-ai-image-notice.md)
+관련 결정: ['AI로 만들었어요' 그림 안내 제거](../decisions/2026-12-remove-ai-image-notice.md), [유료 콘텐츠 품질 개선](../decisions/2026-12-paid-value-rebuild.md)(신년운세 리포트 재구성, 사주분석서 성격 장)
 
 ## 주의사항 / 알려진 이슈
 
@@ -132,8 +215,9 @@
 
 ### 미완성·운영 확인 필요
 
-9. 남김(운영 일정): **2028 상품 준비 기한**(FEATURES §22 #10). 2027-09-30 까지 `report_newyear_2028`·`bundle_newyear_2028` 을 넣어야 한다. 해결(2026-11-26): 웹의 `ReadingView`·`CompatibilityPage` 는 이제 `bundle_newyear_<targetFortuneYear()>` 를 넘기므로 화면은 고칠 것이 없다. 상품이 없는 연도의 신년운세 리포트 요청은 400 이다([fortune.md](fortune.md) 이슈 2).
+9. 남김(운영 일정): **2028 상품 준비 기한**(FEATURES §22 #10). 2027-09-30 까지 `report_newyear_2028`·`bundle_newyear_2028` 을 넣어야 한다. 해결(2026-11-26): 웹의 `ReadingView`·`CompatibilityPage` 는 이제 `bundle_newyear_<targetFortuneYear()>` 를 넘기므로 화면은 고칠 것이 없다. 상품이 없는 연도의 신년운세 리포트 요청은 400 이다([fortune.md](fortune.md) 이슈 2). 할 일은 카탈로그(`apps/api/src/modules/commerce/catalog.ts`)에 두 상품을 넣고 그로블 결제창을 연결하는 것이다. 리포트의 조립기와 문안은 연도를 인자로 받고 연도·간지를 적지 않아 고칠 것이 없고, `yearly-overlap.test.ts` 와 `report.test.ts` 가 이미 2028년으로도 돈다. 상품 설명을 새로 쓰면 `catalog.test.ts` 의 설명 대조표는 2027년 상품만 보므로 2028년 상품의 대조를 더할지 정해야 한다.
 10. 바뀜(2026-12-13): **구독 판정은 관리자 전체 이용에 쓰인다**(FEATURES §22 #11). `access`·`yearlyUnlocked`·`compatUnlocked`·`topicUnlocked`·`canView` 가 모두 `commerce.isPremium` 을 먼저 본다. 구독 상품이 없어 일반 사용자는 해당하지 않지만, 2026-12-13 부터 `role=admin` 계정은 `isPremium` 이 참이라 모든 리포트를 결제 없이 연다([payments.md](payments.md) 「관리자는 모든 기능을 연다」). 그래서 죽은 코드가 아니다. 남은 구독 잔재(기간 이용권 `premium_until`)는 PRD §2 의 "구독 안 함" 결정과 같아 동작 문제가 없다.
 11. TODO: 확인 필요. 그로블 결제창 15개는 2026-11-25 에 모두 연결하고 가격을 대조했다고 기록돼 있지만(FEATURES §22 #9), 링크 목록은 시크릿(`GROBLE_PRODUCT_LINKS`)이라 문서에서 확인할 수 없고, 웹훅의 `content.id` 가 링크 ID 와 같은지는 첫 실결제로 확인해야 한다([PAYMENTS.md §3.5](../PAYMENTS.md)). 2026-12-23 에 더한 `report_compat_mini` 의 결제창은 운영자가 새로 만들어 연결해야 한다([LAUNCH_TODO.md](../LAUNCH_TODO.md) §3).
 12. TODO: 확인 필요. 앱(인앱결제)에서 리포트 PDF 저장이 화면과 같게 나오는지는 실기기 확인 항목으로 남아 있다([QA.md §4](../QA.md)).
 13. 참고: 다듬기 작업 전체의 실행 시간에는 따로 상한이 없다. 덩어리 하나는 제한 시간 120초·재시도 2회로 끝나지만, 서버 전체 동시 상한을 기다리는 시간이 길어지면 Queue 소비자의 실행 시간 한도(15분)에 닿을 수 있다. 그때는 작업이 끊기고 담당 기한 늘리기도 멈추므로, 5분 뒤 다음 열람이 처음부터 다시 맡는다.
+14. TODO: 확인 필요. 신년운세 리포트의 분량이 평균 약 14,600자로 늘어 다듬기 덩어리 수와 AI 비용이 함께 늘었을 것이다. 위 「목적」의 '나머지 약 20원'은 재구성 전의 추정이고, 재구성 뒤의 덩어리 수와 비용은 실측하지 않았다([COSTS.md §2](../COSTS.md)).

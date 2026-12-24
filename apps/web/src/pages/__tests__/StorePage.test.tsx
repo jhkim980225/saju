@@ -124,6 +124,23 @@ describe('상점 — 골라서 결제', () => {
     expect(m.purchase).toHaveBeenCalledWith({ product: PRODUCTS[5], profileId: undefined, returnTo: '/my/payments' });
   });
 
+  it('웹 결제창이 연결되지 않은 상품(webCheckout false)은 진열하지 않고, 주소로 지정해도 고르지 않는다', async () => {
+    m.products.mockResolvedValue([
+      ...PRODUCTS.map((p) => ({ ...p, webCheckout: p.id !== 'report_love' && p.id !== 'tarot_question_3' })),
+      product('taekil_detail', '택일 상세', 1900, { grants: ['taekil:detail'], requiresProfile: false, requiresReading: true, webCheckout: true }),
+    ]);
+    renderStore('/store?product=report_love');
+    const all = await list();
+    expect(within(all).queryByRole('radio', { name: /연애·결혼운 리포트/ })).not.toBeInTheDocument();
+    expect(within(all).getAllByRole('radio')).toHaveLength(5);
+    // 주소의 상품이 진열에 없으면 고를 수 있는 첫 상품이 골라진다(미니 리포트는 구매 완료)
+    expect(within(all).getByRole('radio', { name: /평생 사주분석서/ })).toHaveAttribute('aria-checked', 'true');
+    expect(within(all).getByRole('button', { name: '평생 사주분석서 결제하기' })).toBeEnabled();
+    // PC 의 타로·택일 가격 안내에서도 연결되지 않은 상품은 빠진다
+    expect(screen.getByText('택일 상세')).toBeInTheDocument();
+    expect(screen.queryByText('질문 타로 3장 깊은 풀이')).not.toBeInTheDocument();
+  });
+
   it('/store#credits 로 오면 첫 질문권 상품이 골라져 있다', async () => {
     renderStore('/store#credits');
     const all = await list();

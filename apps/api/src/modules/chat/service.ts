@@ -11,7 +11,7 @@
  * AI 에 넘기는 이전 대화도 같은 방의 것만 쓴다 — 다른 상담사와 나눈 말이 섞이지 않게.
  */
 import { and, asc, desc, eq } from 'drizzle-orm';
-import type { Element, SajuChart } from '@saju/core';
+import { evaluateFortune, yearPillarOf, type Element, type SajuChart } from '@saju/core';
 import {
   CHAT_COUNSELORS,
   CRISIS_LINE,
@@ -35,6 +35,8 @@ import { createRequestClaims } from '../../lib/requestClaim.js';
 import { isAiFailure, isRefundableAiFailure, type AiService } from '../ai/service.js';
 import type { CommerceService } from '../commerce/service.js';
 import { EL_NAME, buildBasicReading, dayMasterContent, dayPillarContent, josa, type ReadingAccess } from '../interpretation/reading.js';
+import { GROUPS, groupCount } from '../interpretation/topicReportKit.js';
+import { groupShare, rankTenGodGroups } from '../interpretation/verdicts.js';
 import type { ProfileService } from '../profiles/service.js';
 import { todayInSeoul } from '../saju/routes.js';
 
@@ -42,22 +44,35 @@ import { todayInSeoul } from '../saju/routes.js';
  * AI 컨텍스트용 사주 요약 (근거 데이터).
  * 오늘 날짜와 현재 대운은 KST(한국 날짜) 기준이다 — 서버 시각(UTC)으로 정하면 KST 0~9시에 하루 전 날짜가,
  * 1월 1일 0~9시에 전년도 대운이 들어간다. today 는 테스트에서 날짜를 고정할 때만 넘긴다.
+ * 시기 자료(십성 무리의 세력과 개수, 올해 세운, 다음 대운, 시간 모름)는 엔진이 계산한 값만 넣는다 — 운의 등급 낱말과 점수는 넣지 않는다
+ * (AI 가 등급을 단정적인 예측으로 옮기지 않게). 세운은 다른 화면과 같이 달력 연도(today.year)의 연주다.
+ * 간지는 기존 줄처럼 한자로 적는다 — ai/personaChecks.ts 의 ganzhiInSummary 가 이 요약의 한자 간지를 '말해도 되는 간지'로 읽는다.
  */
 export function chartSummary(chart: SajuChart, today: { year: number; month: number; day: number } = todayInSeoul()): string {
   const p = chart.pillars;
   const pillars = [p.year, p.month, p.day, p.hour].map((x) => (x ? `${x.ganzhi.hanja}(${x.stem.tenGod}/${x.branch.tenGod})` : '시주 모름'));
   const now = today.year;
   const daeun = chart.daeun.periods.find((d) => now >= d.startYear && now <= d.endYear);
+  // 다음 대운 — 대운이 아직 시작되지 않았으면 첫 대운, 마지막 대운이면 없음
+  const nextDaeun = chart.daeun.periods.find((d) => d.startYear > now);
+  const seun = evaluateFortune(chart, yearPillarOf(now), `year-${now}`).pillar;
+  const share = groupShare(chart);
+  const count = groupCount(chart);
+  const [first, second] = rankTenGodGroups(chart);
   const pad = (n: number) => String(n).padStart(2, '0');
   return [
     `성별: ${chart.input.gender === 'male' ? '남' : '여'}, 양력 생일: ${chart.solarDate.year}-${chart.solarDate.month}-${chart.solarDate.day}`,
     `사주(년/월/일/시): ${pillars.join(' ')}`,
+    ...(p.hour ? [] : ['태어난 시각 모름: 시주 없이 여섯 글자로 계산']),
     `일간: ${chart.dayMaster.hanja}(${EL_NAME[chart.dayMaster.element]}) — ${dayMasterContent(chart).title}`,
     `일주: ${p.day.ganzhi.hanja} — ${dayPillarContent(chart).title}`,
     `오행 개수: 목${chart.elements.count.wood} 화${chart.elements.count.fire} 토${chart.elements.count.earth} 금${chart.elements.count.metal} 수${chart.elements.count.water}`,
     `신강약: ${chart.strength.level}(${chart.strength.score}), 용신: ${EL_NAME[chart.yongsin.yongsin]}, 희신: ${EL_NAME[chart.yongsin.heesin]}`,
+    `십성 무리 세력(달달사주 기준): 1위 ${first} ${share[first!]}%, 2위 ${second} ${share[second!]}%`,
+    `십성 무리 개수(일간 제외, 지지는 본기): ${GROUPS.map((g) => `${g} ${count[g]}`).join(' ')}`,
     `신살: ${chart.shinsal.map((s) => s.name).join(', ') || '없음'}`,
-    `대운: 만 ${chart.daeun.startAge}세 시작, 현재 대운 ${daeun ? `${daeun.ganzhi.hanja}(${daeun.startYear}~${daeun.endYear}, ${daeun.stemTenGod})` : '미시작'}`,
+    `대운: 만 ${chart.daeun.startAge}세 시작, 현재 대운 ${daeun ? `${daeun.ganzhi.hanja}(${daeun.startYear}~${daeun.endYear}, ${daeun.stemTenGod})` : '미시작'}${nextDaeun ? `, 다음 대운 ${nextDaeun.ganzhi.hanja}(${nextDaeun.startYear}~)` : ''}`,
+    `올해 세운: ${seun.ganzhi.hanja}(천간 ${seun.stemTenGod}/지지 ${seun.branchTenGod})`,
     `오늘 날짜: ${today.year}-${pad(today.month)}-${pad(today.day)}`,
   ].join('\n');
 }

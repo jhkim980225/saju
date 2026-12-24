@@ -3,11 +3,15 @@ import { Moon } from 'lucide-react';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { t } from '@/lib/copy';
 import { won } from '@/lib/format';
+import { isBuyable, isListed } from '@/lib/products';
 import { FREE_BANNER_IMAGES, PRODUCT_CARD_IMAGES } from './productCards';
 import { Badge, cx } from './ui';
 
-/** 지금 고를 수 있는 상품인가 — 출시 예정·이미 산 상품(계정당 1회 등)은 목록에 보이되 고를 수 없다 */
-export const isSelectable = (p: ProductDto) => p.purchasable && !p.comingSoon;
+/**
+ * 지금 고를 수 있는 상품인가 — 출시 예정·이미 산 상품(계정당 1회 등)은 목록에 보이되 고를 수 없다.
+ * 웹에서 결제창이 연결되지 않은 상품은 목록에도 보이지 않는다(lib/products.ts 의 isListed). 판정은 isBuyable 하나로 모은다
+ */
+export const isSelectable = isBuyable;
 
 /**
  * 처음 골라 둘 상품 — 목록에서 고를 수 있는 첫 상품.
@@ -76,7 +80,9 @@ export function ProductPicker({
 }) {
   const baseId = useId();
   const refs = useRef(new Map<string, HTMLButtonElement>());
-  const selectable = products.filter(isSelectable);
+  // 웹에서 결제창이 연결되지 않은 상품은 그리지 않는다 — 골라도 주문이 만들어지지 않는다
+  const listed = products.filter(isListed);
+  const selectable = listed.filter(isSelectable);
   // Tab 으로 들어올 줄 — 고른 줄, 없으면 고를 수 있는 첫 줄
   const tabStop = selectable.some((p) => p.id === value) ? value : (selectable[0]?.id ?? null);
 
@@ -98,7 +104,7 @@ export function ProductPicker({
 
   return (
     <div role="radiogroup" aria-label={labelledBy ? undefined : label} aria-labelledby={labelledBy} className={cx('space-y-2', className)}>
-      {products.map((p) => {
+      {listed.map((p) => {
         const on = value === p.id;
         const can = isSelectable(p);
         const id = `${baseId}-${p.id}`;

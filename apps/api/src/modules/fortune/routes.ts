@@ -45,13 +45,14 @@ export function fortuneRoutes({ ctx, authenticate, optionalAuth }: RouteKit) {
     return c.json(buildFortuneMonth(calculateSaju(birthDtoToInput(body.birth!)), body.year, body.month, null));
   });
 
-  /** 신년운세 — 미구매 시 총운·첫 두 달만 공개 */
+  /** 신년운세 — 미구매 시 총운과 첫 두 달만 열고, 분야 섹션은 점수·목차·사실 한 줄만 보낸다. ownsLifetime 은 결제 전 겹침 안내용(이 프로필의 평생 사주분석서 권한 보유 여부)이다 */
   app.get('/yearly', authenticate, async (c) => {
     const q = parse(z.object({ profileId: z.string().max(64), year: z.coerce.number().int().min(1900).max(2100).optional() }), c.req.query());
     const user = requireUser(c);
     const profile = await profiles.getOwned(user.id, q.profileId);
     const year = q.year ?? targetFortuneYear();
-    return c.json(buildYearlyFortune(profiles.chartOf(profile), year, await reports.yearlyUnlocked(user.id, profile.id, year), profile.name));
+    const [unlocked, ownsLifetime] = await Promise.all([reports.yearlyUnlocked(user.id, profile.id, year), reports.lifetimeOwned(user.id, profile.id)]);
+    return c.json({ ...buildYearlyFortune(profiles.chartOf(profile), year, unlocked, profile.name), ownsLifetime });
   });
 
   return app;

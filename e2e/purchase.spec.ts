@@ -1,13 +1,18 @@
 /**
  * 시나리오 3 — 비회원 결제 시도 → 로그인 유도 → 가입 → 같은 프로필로 복귀 → 목업 결제 → 결제 성공 → 이어서 읽기 → 잠금 0개
  */
-import { apiCall, buyViaApi, createProfileViaApi, expect, fullReadingButton, goToResult, injectSession, lockedSections, signupViaApi, test, uid, type Tokens } from './support/fixtures';
+import { apiCall, buyViaApi, createProfileViaApi, expect, fullReadingButton, goToResult, injectSession, lockFacts, lockedSections, signupViaApi, test, uid, type Tokens } from './support/fixtures';
 
 test('비회원 결제 → 가입 → 같은 프로필로 복귀 → 목업 결제 → 전체 풀이 열림', async ({ page, api }) => {
   await goToResult(page, { name: '서윤', date: '19950314', time: '14:30', gender: 'female' });
   await expect(page.getByText(/^갑진일주 · /)).toBeVisible({ timeout: 15_000 });
   const lockedBefore = await lockedSections(page).count();
   expect(lockedBefore).toBeGreaterThan(0);
+  // 잠긴 섹션마다 본문 미리보기 대신 이 사주에서 계산한 사실 한 줄 상자가 하나씩 있다
+  await expect(lockFacts(page)).toHaveCount(lockedBefore);
+  // 흐리게 끝나는 본문 미리보기와, 모든 사람에게 같던 대운 정의 문장('대운은 태어난 달의 기둥에서 …')은 잠긴 화면에 없다
+  await expect(page.locator('.fade-out-bottom')).toHaveCount(0);
+  await expect(page.getByText(/^대운(\([^)]*\))?은 태어난 달의 기둥에서/)).toHaveCount(0);
 
   // 결제 시트: 평생 리포트가 기본 선택
   await (await fullReadingButton(page)).click();

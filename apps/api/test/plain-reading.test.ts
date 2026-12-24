@@ -16,7 +16,7 @@ const births: BirthInput[] = Array.from({ length: 60 }, (_, i) => {
   return { calendar: 'solar', year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: i % 3 === 0 ? null : 9 + (i % 12), minute: i % 3 === 0 ? null : 0, gender: i % 2 ? 'male' : 'female' };
 });
 
-/** 화면에 그대로 보이는 글(근거 접힘 제외) — 잠긴 섹션은 미리보기 문단·요약만 */
+/** 화면에 그대로 보이는 글(근거 접힘 제외) — 잠긴 섹션은 사실 한 줄과 요약만 */
 const visible = (s: ReadingSection) => [s.summary, ...s.paragraphs, ...(s.tips ?? [])].filter(Boolean);
 /** 문단 끝 괄호 속 신살 이름 '(천을귀인)'은 용어를 원하는 사람을 위한 꼬리표라 허용 */
 const stripTermTag = (t: string) => t.replace(/\s\([가-힣]+(귀인|살|망)\)$/, '');
@@ -34,6 +34,8 @@ describe('무료 풀이 — 사람이 말하듯 쉬운 말', () => {
         const free = secs.filter((s) => FREE.includes(s.key));
         expect(free.map((s) => s.key)).toEqual(FREE);
         expect(r.keyPoints?.map((k) => k.label)).toEqual(['성격', '잘하는 것', '조심할 것', '필요한 것', '행운 포인트']);
+        // 한눈에 보는 나의 모든 줄에는 그 줄이 나온 사주 사실(basis)이 붙는다
+        for (const k of r.keyPoints!) expect(k.basis, `${birth.year}-${birth.month}-${birth.day} ${k.label}`).toBeTruthy();
         // 화면에서 총평 섹션은 '한눈에 보는 나' 카드가 대신한다 — 카드 문구도 같은 기준으로
         const lines = [r.headline, ...r.keyPoints!.map((k) => k.text), ...secs.filter((s) => s.key !== 'overview').flatMap(visible)].map(stripTermTag);
         const where = `${birth.year}-${birth.month}-${birth.day} ${name || '(이름 없음)'}`;
@@ -43,7 +45,7 @@ describe('무료 풀이 — 사람이 말하듯 쉬운 말', () => {
           expect(line, where).not.toMatch(/undefined|null|\{|\}|\s{2,}|님님/);
           if (!name) expect(line, where).not.toContain('님');
         }
-        // 같은 문장이 화면에 두 번 나오지 않는다(잠긴 섹션 미리보기 포함)
+        // 같은 문장이 화면에 두 번 나오지 않는다(잠긴 섹션의 사실 한 줄과 요약 포함)
         const sentences = lines.flatMap((l) => l.split(/(?<=[.!?…])\s+/)).map((x) => x.trim()).filter((x) => x.length > 12);
         const seen = new Set<string>();
         for (const s of sentences) {

@@ -9,9 +9,10 @@ import { calculateSaju } from '@saju/core';
 import { and, eq } from 'drizzle-orm';
 import { entitlements, tarotReadings } from '../src/db/schema.js';
 import { newId } from '../src/lib/ids.js';
-import { TAROT_DRAW_SPREADS, TAROT_SPREADS, TAROT_SPREAD_TOPICS, TAROT_TOPICS, TAROT_YESNO_DAILY_FREE } from '@saju/shared';
+import { TAROT_DRAW_SPREADS, TAROT_FOCUS_KEYS, TAROT_LINK_PAIRS, TAROT_SPREADS, TAROT_SPREAD_TOPICS, TAROT_TOPICS, TAROT_YESNO_DAILY_FREE, type TarotSpread } from '@saju/shared';
 import { CATALOG } from '../src/modules/commerce/catalog.js';
-import { DECK } from '../src/modules/tarot/content/index.js';
+import { fill, frameOf, linkDefsOf, linkKind } from '../src/modules/tarot/compose.js';
+import { CELTIC_LENS, DECK, FACETS, THREE_LENS, facetOf } from '../src/modules/tarot/content/index.js';
 import { DECK_SIZE, dailyCard, drawAt, issueDeckToken, readDeckToken, shuffledDeck } from '../src/modules/tarot/deck.js';
 import { buildTarotReading, cardElement } from '../src/modules/tarot/reading.js';
 import { TAROT_HISTORY_RECENT, questionKey } from '../src/modules/tarot/service.js';
@@ -127,17 +128,63 @@ describe('덱', () => {
     expect(cardElement(DECK.find((c) => c.id === 'major-10')!)).toBe('wood'); // 운명의 수레바퀴 = 목성(木星)
   });
 
-  it('잠긴 리딩은 유료 섹션의 첫 문단 미리보기만 담는다', () => {
-    const r = buildTarotReading({ id: 'x', spread: 'three', topic: 'love', drawn: [{ index: 0, orientation: 'upright' }, { index: 30, orientation: 'reversed' }, { index: 60, orientation: 'upright' }], chart: null, unlocked: false });
+  it('잠긴 리딩은 유료 섹션의 사실 한 줄만 담는다', () => {
+    const drawn = [{ index: 0, orientation: 'upright' as const }, { index: 30, orientation: 'reversed' as const }, { index: 60, orientation: 'upright' as const }];
+    const r = buildTarotReading({ id: 'x', spread: 'three', topic: 'love', drawn, chart: calculateSaju(BIRTH), unlocked: false, name: '민수' });
     const overview = r.sections.find((s) => s.key === 'overview')!;
     expect(overview.locked).toBeUndefined();
+    expect(r.sections.map((s) => s.key)).toEqual(['overview', 'pos-situation', 'pos-flow', 'pos-advice', 'links', 'story', 'actions', 'saju']);
+    const open = buildTarotReading({ id: 'x', spread: 'three', topic: 'love', drawn, chart: calculateSaju(BIRTH), unlocked: true, name: '민수' });
+    const openParagraphs = new Set(open.sections.filter((s) => s.key !== 'overview').flatMap((s) => s.paragraphs));
     for (const s of r.sections.filter((x) => x.key !== 'overview')) {
       expect(s.locked).toBe(true);
       expect(s.paragraphs).toHaveLength(1);
+      // 본문을 잘라 쓴 미리보기가 아니라 사실 한 줄 — 근거 줄과 키워드도 싣지 않는다
+      expect(s.lockFact, s.key).toBeTruthy();
+      expect(s.paragraphs[0]).toBe(s.lockFact);
+      expect(s.basis).toBeUndefined();
+      expect(s.keywords).toBeUndefined();
+      expect(openParagraphs.has(s.paragraphs[0]!), s.key).toBe(false);
+      expect(s.paragraphs[0]).not.toMatch(/…|undefined/);
     }
-    const open = buildTarotReading({ id: 'x', spread: 'three', topic: 'love', drawn: [{ index: 0, orientation: 'upright' }, { index: 30, orientation: 'reversed' }, { index: 60, orientation: 'upright' }], chart: null, unlocked: true });
-    expect(open.sections.every((s) => !s.locked)).toBe(true);
+    // 잠긴 행동 섹션의 문장은 열린 리딩의 행동 문단 어느 것과도 같지 않다(유료 행동이 미리보기로 새지 않는다)
+    const sentences = (t: string) => t.split(/(?<=[.!?])\s+/);
+    const openActions = open.sections.find((s) => s.key === 'actions')!.paragraphs;
+    for (const sentence of sentences(r.sections.find((s) => s.key === 'actions')!.paragraphs[0]!)) {
+      for (const p of openActions) expect(p.includes(sentence), sentence).toBe(false);
+    }
+    // 잠긴 응답 어디에도 뽑힌 카드의 유료 조각(core 포함)이 실리지 않는다
+    const json = JSON.stringify({ cards: r.cards, headline: r.headline, sections: r.sections });
+    for (const c of r.cards) for (const piece of Object.values(facetOf(c.id, c.orientation))) expect(json.includes(piece), piece).toBe(false);
+    expect(r.aiMaterial).toEqual({ focusLabel: null, cards: [], links: [] });
+    expect(open.sections.every((s) => !s.locked && s.lockFact === undefined)).toBe(true);
     expect(open.cards.map((c) => c.position.key)).toEqual(['situation', 'flow', 'advice']);
+  });
+
+  it('조립 문안 — 조각은 78장 모두 있고, 자리 틀·견주기 쌍·주제 문장의 자리 key 가 펼침 자리와 맞는다', () => {
+    expect(Object.keys(FACETS).sort()).toEqual(DECK.map((c) => c.id).sort());
+    for (const [spread, def] of Object.entries(TAROT_SPREADS) as [TarotSpread, (typeof TAROT_SPREADS)[TarotSpread]][]) {
+      const keys = def.positions.map((p) => p.key);
+      const links = linkDefsOf(spread);
+      expect(links.length, spread).toBe(TAROT_LINK_PAIRS[spread]);
+      for (const l of links) expect(keys, `${spread} ${l.title}`).toEqual(expect.arrayContaining([l.a, l.b]));
+      if (def.productId) for (const key of keys) expect(frameOf(spread, key), `${spread}/${key}`).not.toBeNull();
+    }
+    for (const focus of TAROT_FOCUS_KEYS) {
+      expect(Object.keys(CELTIC_LENS[focus]).sort()).toEqual(TAROT_SPREADS.celtic.positions.map((p) => p.key).sort());
+      expect(Object.keys(THREE_LENS[focus]).sort()).toEqual(TAROT_SPREADS.three.positions.map((p) => p.key).sort());
+    }
+  });
+
+  it('틀 문장 채우기 — 조사 네 쌍을 받침에 맞추고, 모르는 토큰은 오류로 알린다', () => {
+    expect(fill('{card}{card:은} 「{core}」{core:을} {card:이} {core:과}', { card: '완드 2', core: '새 출발' })).toBe('완드 2는 「새 출발」을 가 과');
+    expect(fill('{a}{a:는} {b}{b:가} {a:를} {b:와}', { a: '컵 10', b: '바보' })).toBe('컵 10은 바보가 을 와');
+    // 값 안의 중괄호는 다시 훑지 않는다
+    expect(fill('{q}{q:이}', { q: '{core}' })).toBe('{core}이');
+    expect(() => fill('{card} {nope}', { card: '별' })).toThrow();
+    expect(() => fill('{card:로}', { card: '별' })).toThrow();
+    expect(() => fill('{card', { card: '별' })).toThrow();
+    expect([linkKind('yes', 'yes'), linkKind('no', 'no'), linkKind('maybe', 'maybe'), linkKind('no', 'maybe'), linkKind('yes', 'maybe')]).toEqual(['bothOpen', 'bothHeavy', 'unsettled', 'easing', 'tightening']);
   });
 });
 
@@ -181,9 +228,10 @@ describe('타로 API', () => {
     expect(res.body.productId).toBe('tarot_question_3');
     expect(res.body.sections.find((s: any) => s.key === 'overview').locked).toBeUndefined();
     expect(res.body.sections.find((s: any) => s.key === 'pos-situation').locked).toBe(true);
-    // 잠긴 사주 섹션은 쉬운 말 결론만 — 용어 근거(basis)는 열린 뒤에만
+    // 잠긴 사주 섹션은 안내 문장과 사실 한 줄만 — 결론과 용어 근거(basis)는 열린 뒤에만
     const lockedSaju = res.body.sections.find((s: any) => s.key === 'saju');
-    expect(lockedSaju.summary).toMatch(/카드예요$/);
+    // 잠긴 동안에는 결론(힘이 되는 카드의 장 수) 대신 무엇을 읽는 섹션인지만 적는다
+    expect(lockedSaju.summary).toBe('뽑은 카드를 내 사주의 오행과 견주어 읽어요');
     expect(lockedSaju.basis).toBeUndefined();
     // 응답 최상위 basis 도 잠긴 동안은 보내지 않는다(섹션과 같은 규칙)
     expect(res.body.basis).toBeNull();
@@ -390,17 +438,76 @@ describe('2차 펼침 방식 정의', () => {
     expect(DECK[70]!.upright.advice.startsWith(r.cards[4]!.line)).toBe(true);
   });
 
-  it('켈틱 크로스 — 10자리, 자리 풀이는 모두 깊은 풀이(첫 문단 미리보기), 이야기는 십자·기둥 순서', () => {
+  it('켈틱 크로스 — 10자리, 자리 풀이는 모두 깊은 풀이(잠기면 사실 한 줄), 견주기 다섯 쌍, 이야기는 시간 흐름·마음 안쪽·흐름의 방향 순서', () => {
     const drawn = Array.from({ length: 10 }, (_, i) => ({ index: i * 7, orientation: i % 3 === 0 ? ('reversed' as const) : ('upright' as const) }));
     const locked = buildTarotReading({ id: 'k', spread: 'celtic', topic: 'celtic', drawn, chart: null, unlocked: false });
     expect(locked.cards).toHaveLength(10);
     expect(locked.sections.filter((s) => s.key.startsWith('pos-')).every((s) => s.locked)).toBe(true);
     expect(locked.sections.find((s) => s.key === 'overview')!.locked).toBeUndefined();
+    // 견주기 섹션도 잠긴 상태에서는 문단 1개(사실 한 줄)
+    const lockedLinks = locked.sections.find((s) => s.key === 'links')!;
+    expect(lockedLinks.locked).toBe(true);
+    expect(lockedLinks.paragraphs).toHaveLength(1);
+    expect(lockedLinks.paragraphs[0]).toContain('다섯 쌍');
     const open = buildTarotReading({ id: 'k', spread: 'celtic', topic: 'celtic', drawn, chart: null, unlocked: true });
+    expect(open.sections.map((s) => s.key)).toEqual(['overview', ...TAROT_SPREADS.celtic.positions.map((p) => `pos-${p.key}`), 'links', 'story', 'actions']);
     const story = open.sections.find((s) => s.key === 'story')!.paragraphs;
-    expect(story).toHaveLength(4);
-    expect(story[0]).toContain('가로지르고 있어요');
-    expect(story[3]).toMatch(/^흐름의 방향 자리의/);
+    expect(story).toHaveLength(3);
+    expect(story[0]).toMatch(/^시간 순서로 먼저 이으면/);
+    expect(story[2]).toMatch(/정해진 결과가 아니라 지금 그대로 갈 때 이어지기 쉬운 방향이에요\.$/);
+    // 견주기 — 다섯 쌍 + 기준 안내 한 문단. '기울기'라는 말은 기준 안내에서만 뜻과 함께
+    const links = open.sections.find((s) => s.key === 'links')!.paragraphs;
+    expect(links).toHaveLength(TAROT_LINK_PAIRS.celtic + 1);
+    expect(links.at(-1)).toContain('예·아니오 기울기(');
+    expect(links.slice(0, -1).join(' ')).not.toContain('기울기');
+    // 행동 — 가로막는 것·다가오는 것 자리의 조언 두 줄과 다시 살펴볼 신호 한 줄. 자리 풀이에 나온 문장을 다시 쓰지 않는다
+    const actions = open.sections.find((s) => s.key === 'actions')!.paragraphs;
+    expect(actions).toHaveLength(3);
+    // 머리말은 어느 자리의 어느 카드가 권하는 일인지만 밝힌다(조언의 내용을 미리 규정하지 않는다)
+    expect(DECK[7]!.nameKo).toBe('전차');
+    expect(actions[0]).toBe(`가로막는 것 자리의 전차가 권하는 일: ${DECK[7]!.upright.advice}`);
+    expect(actions[1]).toMatch(/^다가오는 것 자리의 .+ 권하는 일: /);
+    expect(actions[2]).toMatch(/^다시 살펴볼 신호: /);
+    const positionText = open.sections.filter((s) => s.key.startsWith('pos-')).map((s) => s.paragraphs.join(' ')).join(' ');
+    expect(positionText).not.toContain(DECK[7]!.upright.advice);
+    // 자리 풀이 — 문단 두 개(고민 분야가 없을 때), 첫 문단은 자리가 묻는 것으로 시작하고 자리 성격에 맞는 조각을 쓴다
+    const sec = (key: string) => open.sections.find((s) => s.key === `pos-${key}`)!;
+    for (const p of TAROT_SPREADS.celtic.positions) {
+      expect(sec(p.key).paragraphs, p.key).toHaveLength(2);
+      expect(sec(p.key).paragraphs[0]!.startsWith(`${p.label} 자리는 `), p.key).toBe(true);
+    }
+    expect(sec('cross').paragraphs[1]!.startsWith(facetOf('major-07', 'upright').block)).toBe(true);
+    expect(sec('past').paragraphs[1]).toBe(facetOf('major-21', 'reversed').past);
+    expect(sec('goal').paragraphs[1]!.startsWith(facetOf(DECK[28]!.id, 'upright').wish)).toBe(true);
+    expect(open.aiMaterial.focusLabel).toBeNull();
+    expect(open.aiMaterial.cards).toHaveLength(10);
+    expect(open.aiMaterial.cards[1]).toEqual({ position: '가로막는 것', role: 'block', core: facetOf('major-07', 'upright').core });
+    expect(open.aiMaterial.links.map((l) => l.title)).toEqual(linkDefsOf('celtic').map((l) => l.title));
+  });
+
+  it('켈틱 크로스 고민 분야 — 한 줄 풀이와 지금·앞날 자리의 문안, 셋째 문단이 분야를 따르고, 분야가 없는 옛 리딩은 전체 흐름으로 읽는다', () => {
+    const drawn = Array.from({ length: 10 }, (_, i) => ({ index: i * 7, orientation: i % 3 === 0 ? ('reversed' as const) : ('upright' as const) }));
+    const build = (focus?: (typeof TAROT_FOCUS_KEYS)[number] | null, question?: string) => buildTarotReading({ id: 'k', spread: 'celtic', topic: 'celtic', drawn, chart: null, unlocked: true, focus, question });
+    const none = build();
+    expect(build(null).sections).toEqual(none.sections);
+    expect(DECK[0]!.reversed.general.startsWith(none.cards[0]!.line)).toBe(true);
+    const love = build('love');
+    expect(DECK[0]!.reversed.love.startsWith(love.cards[0]!.line)).toBe(true);
+    expect(love.sections.find((s) => s.key === 'pos-present')!.paragraphs).toHaveLength(3);
+    expect(love.sections.find((s) => s.key === 'pos-present')!.paragraphs[1]).toBe(DECK[0]!.reversed.love);
+    expect(love.sections.find((s) => s.key === 'pos-present')!.paragraphs[2]).toBe(CELTIC_LENS.love.present);
+    expect(love.aiMaterial.focusLabel).toBe(TAROT_TOPICS.love.label);
+    // 관계·나는 카드에 전용 문안이 없어 전체 흐름 문안을 쓰고, 셋째 문단만 분야를 따른다
+    const self = build('self');
+    expect(self.cards.map((c) => c.line)).toEqual(none.cards.map((c) => c.line));
+    expect(self.sections.find((s) => s.key === 'pos-outcome')!.paragraphs.at(-1)).toBe(CELTIC_LENS.self.outcome);
+    // 질문은 규칙 기반 이야기의 첫 문장에 그대로 인용만 한다
+    const asked = build('career', ' 이직해도  될까요? ');
+    expect(asked.sections.find((s) => s.key === 'story')!.paragraphs[0]).toMatch(/^적어 주신 질문 「이직해도 될까요\?」에 대한 카드로 이어 읽어요\. 시간 순서로/);
+    expect(asked.sections.filter((s) => s.key !== 'story')).toEqual(build('career').sections.filter((s) => s.key !== 'story'));
+    // 다른 펼침은 고민 분야를 무시한다
+    const three = { id: 't', spread: 'three' as const, topic: 'money' as const, drawn: drawn.slice(0, 3), chart: null, unlocked: true };
+    expect(buildTarotReading({ ...three, focus: 'love' }).sections).toEqual(buildTarotReading(three).sections);
   });
 });
 
@@ -535,6 +642,62 @@ describe('2차 펼침 방식 API', () => {
     expect((await api('GET', '/wallet', { token: member })).body.credits).toBe(before + 3);
     const h = await api('GET', '/tarot/readings', { token: member });
     expect(h.body.find((x: any) => x.id === res.body.id)).toMatchObject({ spread: 'celtic', spreadName: '켈틱 크로스 10장', locked: false });
+  });
+
+  it('켈틱 크로스 고민 분야 — 저장하고 응답에 싣는다. 같은 질문 판정에 들어가고, 고르지 않으면 null 이며, 다른 펼침에서는 무시한다', async () => {
+    const picks = [2, 9, 16, 23, 30, 37, 44, 51, 58, 65];
+    const question = '지금 일을 계속해도 될까요';
+    const { res } = await draw(member, { spread: 'celtic', topic: 'celtic', question, focus: 'career', picks });
+    expect(res.status).toBe(200);
+    expect(res.body.focus).toBe('career');
+    // 잠긴 리딩 — AI 이야기 상태는 none, AI 자료는 응답에 없다
+    expect(res.body.locked).toBe(true);
+    expect(res.body.aiStory).toEqual({ status: 'none', retryAt: null });
+    expect(JSON.stringify(res.body)).not.toContain('aiMaterial');
+    expect((await testDb.select().from(tarotReadings).where(eq(tarotReadings.id, res.body.id)))[0]!.focus).toBe('career');
+
+    const shuffle = (body: Record<string, unknown>) => api('POST', '/tarot/shuffle', { token: member, body: { spread: 'celtic', topic: 'celtic', question, ...body } });
+    // 같은 분야면 같은 질문, 분야가 없거나 다르면 다른 질문
+    expect((await shuffle({ focus: 'career' })).body.existingReadingId).toBe(res.body.id);
+    expect((await shuffle({})).body.existingReadingId).toBeNull();
+    expect((await shuffle({ focus: 'love' })).body.existingReadingId).toBeNull();
+    expect((await shuffle({ focus: 'health' })).status).toBe(400);
+    expect((await draw(member, { spread: 'celtic', topic: 'celtic', question, focus: 'career', picks })).res.status).toBe(409);
+
+    // 분야 없이 뽑은 켈틱(옛 앱 번들) — focus 는 null 이고 오류 없이 열린다
+    const plain = (await draw(member, { spread: 'celtic', topic: 'celtic', question, picks })).res;
+    expect(plain.status).toBe(200);
+    expect(plain.body.focus).toBeNull();
+    expect(plain.body.id).not.toBe(res.body.id);
+    const reopened = await api('GET', `/tarot/readings/${plain.body.id}`, { token: member });
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.focus).toBeNull();
+    expect(reopened.body.sections.some((s: any) => s.key === 'links')).toBe(true);
+
+    // 열면 분야가 풀이에 반영된다. AI 키가 없는 환경이라 AI 이야기 상태는 off 이고 규칙 기반 이야기가 질문을 인용한다
+    await buy(member, 'tarot_celtic_10', res.body.id, 4900);
+    const opened = (await api('GET', `/tarot/readings/${res.body.id}`, { token: member })).body;
+    expect(opened).toMatchObject({ locked: false, focus: 'career', generator: 'rule', aiStory: { status: 'off', retryAt: null } });
+    expect(opened.sections.find((s: any) => s.key === 'story').paragraphs[0]).toContain(`「${question}」`);
+    expect(JSON.stringify(opened)).not.toContain('aiMaterial');
+
+    // 3장 펼침에 분야를 보내도 무시한다 — 응답·저장·같은 질문 판정 모두
+    const three = (await draw(member, { spread: 'three', topic: 'career', question: '분야를 보낸 3장', focus: 'love', picks: [4, 5, 6] })).res;
+    expect(three.status).toBe(200);
+    expect(three.body.focus).toBeNull();
+    expect((await testDb.select().from(tarotReadings).where(eq(tarotReadings.id, three.body.id)))[0]!.focus).toBeNull();
+    expect((await api('POST', '/tarot/shuffle', { token: member, body: { spread: 'three', topic: 'career', question: '분야를 보낸 3장' } })).body.existingReadingId).toBe(three.body.id);
+
+    // 오늘 뽑은 리딩을 지우면 표지에서 분야도 비운다
+    expect((await api('DELETE', `/tarot/readings/${res.body.id}`, { token: member })).status).toBeLessThan(300);
+    expect((await testDb.select().from(tarotReadings).where(eq(tarotReadings.id, res.body.id)))[0]).toMatchObject({ focus: null, question: null });
+  });
+
+  it('무료 펼침(오늘의 카드)의 AI 이야기 상태는 none 이다', async () => {
+    const d = await api('GET', '/tarot/daily', { token: member });
+    expect(d.status).toBe(200);
+    expect(d.body.aiStory).toEqual({ status: 'none', retryAt: null });
+    expect(d.body.focus).toBeNull();
   });
 
   it('상품 목록에 새 타로 상품이 리딩 필요 상품으로 나온다', async () => {
@@ -716,5 +879,80 @@ describe('타로 사주 스냅샷 — 뽑을 때의 출생 정보로 읽는다',
     const [row] = await testDb.select({ snap: tarotReadings.sajuSnapshot }).from(tarotReadings).where(eq(tarotReadings.id, first.body.id));
     expect(row!.snap).toBeNull();
     expect((await api('GET', '/tarot/daily', { token })).body.basis ?? null).toBeNull();
+  });
+});
+
+describe('타로 보완 — 자리 요약, 재회의 연락 권유, 궁합의 사주 사실 한 줄', () => {
+  const SPREAD_CASES = [
+    { spread: 'celtic', topic: 'celtic', n: 10 },
+    { spread: 'three', topic: 'love', n: 3 },
+    { spread: 'feelings5', topic: 'feelings', n: 5 },
+    { spread: 'reunion5', topic: 'reunion', n: 5 },
+    { spread: 'compat', topic: 'compat', n: 5 },
+    { spread: 'choice', topic: 'choice', n: 3 },
+  ] as const;
+  const me = { name: '민수', chart: calculateSaju(BIRTH) };
+  const partner = { name: '지은', chart: calculateSaju({ calendar: 'solar', year: 1992, month: 8, day: 20, hour: 9, minute: 0, gender: 'female' }) };
+
+  it('자리 섹션의 요약은 그 자리가 보는 것과 카드 이름만 말한다 — 카드의 한 줄 풀이나 유료 조각을 넣지 않고, 잠겨도 같은 문장이다', () => {
+    for (const c of SPREAD_CASES) {
+      for (let start = 0; start < 78; start += 5) {
+        const drawn = Array.from({ length: c.n }, (_, i) => ({ index: (start + i * 7) % 78, orientation: (start + i) % 3 === 0 ? ('reversed' as const) : ('upright' as const) }));
+        const input = { id: 'sum', spread: c.spread, topic: c.topic, drawn, chart: me.chart, options: c.spread === 'choice' ? { a: '남기', b: '옮기기' } : null, people: c.spread === 'compat' ? { me, partner } : null } as const;
+        const open = buildTarotReading({ ...input, unlocked: true });
+        const locked = buildTarotReading({ ...input, unlocked: false });
+        const pos = open.sections.filter((s) => s.key.startsWith('pos-'));
+        expect(pos).toHaveLength(c.n);
+        pos.forEach((s, i) => {
+          const card = open.cards[i]!;
+          const where = `${c.spread} ${s.key} ${card.nameKo}`;
+          expect(s.summary, where).toBe(fill(frameOf(c.spread, card.position.key)!.summary, { card: card.nameKo }));
+          expect(s.summary.startsWith(`${card.nameKo} 카드로 `), where).toBe(true);
+          expect(s.summary, where).not.toBe(card.line);
+          const facet = facetOf(card.id, card.orientation);
+          for (const piece of [facet.core, facet.block, facet.past, facet.wish, facet.bond]) expect(s.summary, where).not.toContain(piece);
+          const lockedSection = locked.sections.find((x) => x.key === s.key)!;
+          expect(lockedSection.summary, where).toBe(s.summary);
+          if (lockedSection.locked) expect(lockedSection.lockFact, where).not.toBe(s.summary);
+        });
+      }
+    }
+  });
+
+  it('재회 5장은 78장 정·역방향을 어느 자리에 놓아도 헤어진 상대에게 연락하거나 다시 만나기를 권하지 않는다', () => {
+    // 실제 출력을 전수로 뽑아 정한 낱말 — 누군가에게 연락·고백·사과하거나 다가가라고 권하는 표현
+    const RECOMMEND = /연락해 보세요|연락하세요|먼저 연락|메시지를 보내|안부|전화해|전화를 걸|통화|고백하세요|고백해 보|사과하세요|사과해 보|만나 보세요|만나자고|다시 만나 보|다가가 보세요|다가가세요|먼저 다가가면|마음을 전하세요|전해 보세요|표현해 보세요|표현하세요|표현해 주면|표현하기 좋/;
+    for (let ci = 0; ci < 78; ci++) {
+      for (const orientation of ['upright', 'reversed'] as const) {
+        for (let pos = 0; pos < 5; pos++) {
+          const others = [1, 2, 3, 4].map((k) => (ci + k * 17) % 78);
+          const drawn = Array.from({ length: 5 }, (_, i) => (i === pos ? { index: ci, orientation } : { index: others[i > pos ? i - 1 : i]!, orientation: (i + ci) % 3 === 0 ? ('reversed' as const) : ('upright' as const) }));
+          const r = buildTarotReading({ id: 're', spread: 'reunion5', topic: 'reunion', drawn, chart: null, unlocked: true });
+          const texts = [r.headline, ...r.cards.flatMap((c) => [c.meaning, c.line]), ...r.sections.flatMap((s) => [s.summary, ...s.paragraphs])];
+          for (const t of texts) expect(t, `${DECK[ci]!.nameKo} ${orientation} 자리 ${pos}`).not.toMatch(RECOMMEND);
+        }
+      }
+    }
+  });
+
+  it('궁합 타로(사주 있음)의 잠긴 사주 섹션은 이야기 섹션과 다른 사실 한 줄을 쓰고, 어느 펼침에서도 잠긴 사실 한 줄이 겹치지 않는다', () => {
+    const drawn = [3, 40, 0, 77, 25].map((index, i) => ({ index, orientation: i % 2 ? ('reversed' as const) : ('upright' as const) }));
+    const compat = buildTarotReading({ id: 'cs', spread: 'compat', topic: 'compat', drawn, chart: me.chart, unlocked: false, people: { me, partner } });
+    const saju = compat.sections.find((s) => s.key === 'saju')!;
+    const story = compat.sections.find((s) => s.key === 'story')!;
+    expect(saju.locked).toBe(true);
+    expect(saju.lockFact).not.toBe(story.lockFact);
+    expect(saju.lockFact).toContain('민수님의 일간(');
+    expect(saju.lockFact).toContain('지은님의 일간');
+    expect(saju.lockFact).toContain('달달사주 기준으로');
+    expect(saju.paragraphs).toEqual([saju.lockFact]);
+    for (const c of SPREAD_CASES) {
+      for (let start = 0; start < 78; start += 3) {
+        const cards = Array.from({ length: c.n }, (_, i) => ({ index: (start + i * 11) % 78, orientation: (start + i) % 2 ? ('reversed' as const) : ('upright' as const) }));
+        const r = buildTarotReading({ id: 'lf', spread: c.spread, topic: c.topic, drawn: cards, chart: me.chart, unlocked: false, options: c.spread === 'choice' ? { a: '남기', b: '옮기기' } : null, people: c.spread === 'compat' ? { me, partner } : null });
+        const facts = r.sections.filter((s) => s.locked).map((s) => s.lockFact);
+        expect(new Set(facts).size, `${c.spread} ${start}`).toBe(facts.length);
+      }
+    }
   });
 });

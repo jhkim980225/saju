@@ -1,6 +1,6 @@
 # 운세 (오늘의 운세 · 신년운세 화면)
 
-> 기준일: 2026-11-26(이달의 흐름은 2026-12-03, 본문과 분야 점수 맞추기는 2026-12-13). `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §3·§4.3과 §22 중 이 도메인 항목을 대체한다. 유료 신년운세 리포트(`/reports/:id`)와 상품 규칙은 [reports.md](reports.md)에 있다.
+> 기준일: 2026-11-26(이달의 흐름은 2026-12-03, 본문과 분야 점수 맞추기는 2026-12-13, 신년운세 화면의 잠금 카드·겹침 안내·판매 가능 판정은 2026-12-24). `feat/cloudflare` 작업 트리의 코드를 기준으로 적었다. 이 문서는 [FEATURES.md](../FEATURES.md) §3·§4.3과 §22 중 이 도메인 항목을 대체한다. 유료 신년운세 리포트(`/reports/:id`)와 상품 규칙은 [reports.md](reports.md)에 있다.
 
 ## 목적
 
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 오늘의 운세 | `/today` | 전부 무료 | 운영 중 |
 | 오늘의 운세 푸시(매일 08:00 KST) | 앱 알림 | 무료 | 키 없어 꺼짐(앱 전용, [push.md](push.md)) |
-| 신년운세 화면 | `/yearly`, `/yearly/:profileId` | 총운·첫 두 달 무료, 나머지는 2027 신년운세(5,900원) 구매 | 운영 중 |
+| 신년운세 화면 | `/yearly`, `/yearly/:profileId` | 총운·분야 점수와 사실 한 줄·첫 두 달 무료, 나머지는 2027 신년운세(5,900원) 구매 | 운영 중 |
 | 오늘의 운세 뽑기 | 첫 화면 `/` 머리말 안(인물 그림 아래) | 전부 무료, 로그인 불필요(사주가 있어야 결과가 나옴) | 2026-12-13 추가, 같은 날 일반 점괘를 빼고 내 사주 운세 요약으로 바꿈 |
 
 ## 사용자 흐름
@@ -54,23 +54,32 @@
 
 1. `/yearly`(메뉴의 신년운세 버튼)는 마지막으로 고른 프로필 → 대표 프로필 → 첫 번째 프로필로 넘기고, 프로필이 없으면 프로필 추가 화면(`next=/yearly`)으로 보낸다(`YearlyEntryPage`).
 2. 내 사주·오늘 화면의 "2027 신년운세" 바로가기와 첫 화면·전체 운세의 신년운세 상품 카드(`/yearly`)로도 들어온다. 연도는 `?year=` 가 없으면 `targetFortuneYear()` 다.
-3. 총운·키포인트·영역별 섹션·열두 달 흐름을 보여 주고, 잠금을 누르거나 아래 버튼을 누르면 결제 시트(그해 신년운세 + 그해 신년 패키지)를 연다. 그해 상품이 둘 다 없으면 결제 시트 대신 "판매하지 않아요" 안내를 띄우고, 아래 버튼 자리에 판매 중인 해로 가는 링크를 둔다.
-4. 산 뒤에는 잠금이 모두 풀리고 '신년운세 리포트 열기' 카드가 붙는다. 리포트 본문은 [reports.md](reports.md).
+3. 총운·키포인트·분야 섹션(재물운·애정운·직장·사업운·건강운)·열두 달 흐름을 보여 준다.
+4. **잠긴 분야 카드**(2026-12-24): 제목과 한 줄 요약 아래에 '내 사주에서 확인한 사실' 상자(`paywall.factLabel`)가 서버가 내려 준 사실 한 줄(`lockFact`)을 보여 주고, 그 아래에 잠금 카드가 온다. 본문을 잘라 흐리게 보여 주던 미리보기는 없다. 첫 잠긴 분야만 큰 잠금 카드(서버가 준 목차 세 줄과 가격이 적힌 버튼)이고, 그다음 분야부터는 한 줄 잠금 카드다(`ReadingSectionCard` 의 `compactLock`). 응답에는 분야 점수(`score`)도 남아 있지만 `ReadingSectionCard` 는 잠긴 섹션의 점수 막대를 그리지 않는다(아래 이슈 9).
+5. **결제 시트**: 잠금 카드나 아래 버튼('{연도} 신년운세 전체 보기 · 가격')을 누르면 결제 시트(`PaywallSheet`)를 연다. 후보는 그해 신년운세와 그해 신년 패키지이고, 소제목은 리포트의 구성을 늘어놓은 `yearly.paywallSubtitle` 이다.
+6. **겹침 안내**(2026-12-24): 응답의 `ownsLifetime` 이 true 이면(이 프로필의 평생 사주분석서를 가진 사람) 잠긴 화면의 아래 버튼 위와 결제 시트 안에 안내(`yearly.overlapNotice`, `role="note"`)를 보여 준다. 열두 달의 점수와 달마다의 주제 한 줄은 분석서에도 들어 있다는 점과, 신년운세에서 새로 읽는 것(올해의 글자와 내 사주의 관계, 분기별 흐름, 분야별로 힘이 실리는 달, 달마다 해 볼 일과 미룰 일, 흐름이 좋은 날)을 결제 전에 알린다. 이때 결제 시트의 후보에서 분석서가 든 신년 패키지를 빼고 신년운세 하나만 둔다. `ownsLifetime` 칸이 없는 옛 응답과 false 는 안내 없이 두 후보를 보여 준다. 이미 신년운세를 연 사람에게는 안내가 없다.
+7. **살 수 없는 해와 상품**: 판정은 상점·결제 시트와 같은 `isBuyable`(`apps/web/src/lib/products.ts`: 구매 가능하고, 준비 중이 아니며, 웹에서는 결제창이 연결된 상품)이다.
+   - 그해 신년운세와 패키지가 상품 목록에 둘 다 없으면(지난해·먼 미래의 `?year=`) 잠금을 눌러도 결제 시트를 열지 않고 안내를 토스트로 띄우며, 아래 버튼 자리에 같은 안내와 판매 중인 해로 가는 링크를 둔다. 안내는 대상 연도이면 "아직 판매를 시작하지 않았어요"(`yearly.notOnSaleYet`), 그 밖의 해이면 "판매하지 않아요"(`yearly.notForSale`)다.
+   - 후보는 있는데 지금 살 수 있는 것이 하나도 없으면(결제창이 연결되지 않은 경우 등) 빈 결제 시트를 여는 대신 '지금 구매할 수 있는 상품이 없어요'(`store.payNone`)를 토스트와 아래 버튼 자리의 한 줄로 보여 준다. 분석서를 가진 사람은 후보가 신년운세 하나뿐이므로, 신년운세만 살 수 없어도 이 안내가 나온다.
+   - 신년운세 단품만 살 수 없고 패키지는 살 수 있으면 아래 버튼('전체 보기', `yearly.ctaNoPrice`)과 큰 잠금 카드의 버튼('전체 풀이 열기', `paywall.ctaNoPrice`)에 가격을 적지 않고 결제 시트에는 살 수 있는 후보만 나온다. 버튼에 적는 가격은 지금 살 수 있는 신년운세 단품의 서버 가격이다.
+8. 산 뒤에는 잠금이 모두 풀리고 '신년운세 리포트 열기' 카드(설명 `yearly.openReportBody`)가 붙는다. 리포트 본문은 [reports.md](reports.md) 「신년운세 리포트 본문」에 있다. 신년운세 리포트의 견본 링크는 없다(견본은 만들지 않았다).
+9. 이 화면의 문구는 `ko.json` 의 `yearly.*` 키에 있다(2026-12-24 에 `YearlyPage.tsx` 안에 적혀 있던 제목·총운 배지·점수 안내·열두 달 안내·판매 안내·버튼 문구를 옮겼다).
 
 ## 관련 파일
 
 | 구분 | 경로 |
 |---|---|
-| 화면 | `apps/web/src/pages/TodayPage.tsx`, `apps/web/src/pages/today/`(`TodayIntro.tsx`·`WeekFlowCard.tsx`), `apps/web/src/pages/YearlyPage.tsx`(`YearlyEntryPage`, `YearlyPage`) |
+| 화면 | `apps/web/src/pages/TodayPage.tsx`, `apps/web/src/pages/today/`(`TodayIntro.tsx`·`WeekFlowCard.tsx`), `apps/web/src/pages/YearlyPage.tsx`(`YearlyEntryPage`, `YearlyPage`), `apps/web/src/i18n/ko.json`(`yearly.*`) |
 | 오늘의 운세 뽑기 | `apps/web/src/components/FortuneDraw.tsx`(첫 화면 `LandingPage.tsx` 머리말 안에 `inHero` 로 넣는다), `apps/web/src/lib/fortuneDraw.ts`(결과 카드 값 고르기·하루 한 번 저장), `apps/web/src/styles/index.css`(`draw-shake`·`draw-rise`·`draw-unfold`·`draw-wobble`·`moon-burst`·`moon-ring`·`moon-spark`), 테스트 `apps/web/src/lib/__tests__/fortuneDraw.test.ts`, `apps/web/src/components/__tests__/FortuneDraw.test.tsx`, `e2e/fortune-draw.spec.ts` |
 | 컴포넌트 | `apps/web/src/components/DailySections.tsx`(오늘 들어오는 기운·분야별 운·실천·식사·장소·사람·마지막 한마디), `apps/web/src/components/ProductCardGrid.tsx`(`limit`), `apps/web/src/components/AttendanceCard.tsx`(출석 카드·자동 출석, [attendance.md](attendance.md)), `apps/web/src/components/FortuneMonthCalendar.tsx`(이달의 흐름 달력, 날짜 계산은 `lib/taekil.ts` 의 `monthGrid`·`shiftMonth` 를 함께 쓴다), `apps/web/src/components/KeyPointsCard.tsx`, `apps/web/src/components/ReadingSection.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/components/OpenReportCard.tsx`, `apps/web/src/components/ShareSheet.tsx`, `apps/web/src/components/AdSlot.tsx`, `apps/web/src/components/MoreMenu.tsx` |
-| 웹 로직 | `apps/web/src/lib/format.ts`(`targetFortuneYear` 다시 내보내기, `todayKst`, `weekdayOf`), `packages/shared/src/fortuneYear.ts`(`targetFortuneYear`·`kstYear` 정의), `apps/web/src/lib/tossBridge.ts`(`useFutureDayGate`) |
+| 웹 로직 | `apps/web/src/lib/products.ts`(`isBuyable`, `isListed`), `apps/web/src/lib/format.ts`(`targetFortuneYear` 다시 내보내기, `todayKst`, `weekdayOf`), `packages/shared/src/fortuneYear.ts`(`targetFortuneYear`·`kstYear` 정의), `apps/web/src/lib/tossBridge.ts`(`useFutureDayGate`) |
 | API | `apps/api/src/modules/fortune/routes.ts`, `apps/api/src/modules/fortune/service.ts`(`buildFortuneMonth`, `assertMonthInRange`), `packages/shared/src/fortune.ts`(`fortuneMonthRequestSchema`, `FORTUNE_MONTH_SPAN`, `FortuneMonthDto`), `apps/api/src/modules/saju/routes.ts`(`dateQuery`, `todayInSeoul`) |
-| 생성기 | `apps/api/src/modules/interpretation/reading.ts`(`buildDailyFortune`, `dailyExtras`, `buildYearlyFortune`, `monthSummaries`, `targetFortuneYear`), `apps/api/src/modules/interpretation/content/dailyExtras.ts`(덧붙임 칸 문구), `apps/api/src/modules/interpretation/content/fortuneTemplates.ts`, `apps/api/src/modules/interpretation/content/plainFortune.ts`, `apps/api/src/modules/interpretation/content/luck.ts` |
-| 권한 | `apps/api/src/modules/reports/service.ts`(`yearlyUnlocked`) |
+| 생성기 | `apps/api/src/modules/interpretation/reading.ts`(`buildDailyFortune`, `dailyExtras`, `buildYearlyFortune`, `monthSummaries`, `targetFortuneYear`), `apps/api/src/modules/interpretation/content/dailyExtras.ts`(덧붙임 칸 문구), `apps/api/src/modules/interpretation/content/fortuneTemplates.ts`, `apps/api/src/modules/interpretation/content/plainFortune.ts`, `apps/api/src/modules/interpretation/content/luck.ts`, `apps/api/src/modules/interpretation/content/yearlyAreas.ts`(`IN_LUCK_LOW`, 점수 50 미만인 분야의 본문) |
+| 잠금 | `apps/api/src/modules/interpretation/lock.ts`(`lock`, `syncLockFacts`), `apps/api/src/modules/interpretation/lockFacts/yearlyCompat.ts`(`yearlyLockFact`, `yearlyTouchOf`, `yearlyNatalOf`, `yearlyRankOf`) |
+| 권한 | `apps/api/src/modules/reports/service.ts`(`yearlyUnlocked`, `lifetimeOwned`) |
 | 계산 엔진 | `packages/saju-core/src/fortune.ts`(운 평가), `packages/saju-core/src/luck.ts`(세운·월운·일진) |
 | 푸시 | `apps/api/src/jobs/dailyPush.ts` |
-| 테스트 | `apps/api/test/profile-report-fixes.test.ts`(상품 없는 연도), `apps/web/src/lib/__tests__/core.test.ts`(대상 연도 경계), `apps/api/test/plain-daily-yearly.test.ts`, `apps/api/test/daily-extras.test.ts`(덧붙임 칸), `apps/api/test/daily-consistency.test.ts`(한눈에 보는 오늘·분야 점수·본문이 어긋나지 않는지, 48명 × 120일), `packages/saju-core/test/analysis.test.ts`('운세 평가'), `apps/api/test/plain-fortune.test.ts`, `apps/api/test/api.test.ts`('오늘의 운세'), `apps/api/test/fortune-month.test.ts`(이달의 흐름), `apps/web/src/pages/__tests__/TodayMonthFlow.test.tsx`, `apps/web/src/pages/__tests__/TodayDailySections.test.tsx`(선택 칸이 있을 때·없을 때), `e2e/today.spec.ts`, `e2e/content.spec.ts`(신년운세) |
+| 테스트 | `apps/api/test/profile-report-fixes.test.ts`(상품 없는 연도, `ownsLifetime`), `apps/api/test/lock-core.test.ts`(`keep: ['score']`), `apps/api/test/lock-boundary.test.ts`(잠긴 분야의 응답에 점수와 사실 한 줄만 남는지), `apps/api/test/lock-facts-yearly-compat.test.ts`(사실 한 줄), `apps/web/src/pages/__tests__/YearlyPage.test.tsx`(겹침 안내, 결제 시트 후보, 살 수 있는 후보가 없을 때), `apps/web/src/lib/__tests__/core.test.ts`(대상 연도 경계), `apps/api/test/plain-daily-yearly.test.ts`, `apps/api/test/daily-extras.test.ts`(덧붙임 칸), `apps/api/test/daily-consistency.test.ts`(한눈에 보는 오늘·분야 점수·본문이 어긋나지 않는지, 48명 × 120일), `packages/saju-core/test/analysis.test.ts`('운세 평가'), `apps/api/test/plain-fortune.test.ts`, `apps/api/test/api.test.ts`('오늘의 운세'), `apps/api/test/fortune-month.test.ts`(이달의 흐름), `apps/web/src/pages/__tests__/TodayMonthFlow.test.tsx`, `apps/web/src/pages/__tests__/TodayDailySections.test.tsx`(선택 칸이 있을 때·없을 때), `e2e/today.spec.ts`, `e2e/content.spec.ts`(신년운세) |
 
 ## API / 데이터 모델
 
@@ -79,7 +88,7 @@
 | `GET /fortune/daily?profileId&date` | ✓ | `profileId` 가 없으면 대표 프로필. 프로필이 하나도 없으면 `{ needsProfile: true }` |
 | `POST /fortune/daily` | - | 비회원 `{ birth, date?, name? }`. `name` 이 있으면 "서윤님," 하고 부른다 |
 | `POST /fortune/month` | 선택 | 이달의 흐름 `{ profileId \| birth, year, month }`. `profileId` 는 로그인 필요(없으면 401, 남의 프로필은 404). 날마다 `{ date, score, grade, gradeLabel, headline }` |
-| `GET /fortune/yearly?profileId&year` | ✓ | `year` 가 없으면 `targetFortuneYear()` |
+| `GET /fortune/yearly?profileId&year` | ✓ | `year` 가 없으면 `targetFortuneYear()`. 응답에 `ownsLifetime`(이 프로필의 평생 사주분석서 권한 보유 여부)이 항상 실린다 |
 
 요청·응답 형식은 [API.md 「사주 · 운세 · 궁합」](../API.md), 운 평가 방법(용신 적합도·12운성·합충·신살로 점수 10~98)은 [SAJU_ENGINE.md §3](../SAJU_ENGINE.md)을 본다. 저장하는 테이블은 없다.
 
@@ -121,11 +130,16 @@
 | 범위 | 무료 | `report:yearly:<프로필>:<연도>` 권한이 있을 때 |
 |---|---|---|
 | 총운 섹션, 키포인트(올해의 기운·잘 풀리는 일·조심할 것·해 볼 일), 그해 이름·등급·총운 점수 | 공개 | 공개 |
-| 재물·애정·직장·건강 섹션 | 제목·한 줄 요약·점수 + 첫 문단 80자까지 | 공개 |
+| 재물·애정·직장·건강 섹션 | 제목·한 줄 요약·점수·사실 한 줄·목차 세 줄. 본문·근거 줄은 응답에 없다 | 공개 |
 | 열두 달 흐름 | 첫 두 달(寅월·卯월, 양력 2·3월 무렵)만. 나머지 열 달은 점수 0·요약 빈 값으로 잘라 보낸다 | 공개 |
 
 신년운세의 **잘 풀리는 일**도 오늘의 운세와 같은 점수 구간을 쓴다(2026-12-13): 네 분야 중 1등 점수가 70 이상이면 '일과 직장이 가장 순조로운 편이에요', 50~69 이면 '일과 직장이 큰 기복 없이 무난한 편이에요', 50 아래면 '두드러지게 앞서는 분야는 없어요'. 예전에는 50점만 넘으면 '가장 순조로운 편'이라고 했다. `plain-daily-yearly.test.ts` 가 60일주 × 3년으로 검사한다.
 
+- **잠긴 분야의 응답**(2026-12-24, `reading.ts` 의 `buildYearlyFortune` 이 `lock()` 을 `keep: ['score']` 로 부른다): 잠긴 분야 섹션은 `key`·`title`·`summary`·`score`·`toc`·`lockFact`·`paragraphs`(사실 한 줄과 같은 문장 하나. `paragraphs` 만 그리는 옛 웹·앱 번들을 위한 것이다)·`locked`·`unlockProductId` 만 담는다. `lock()` 이 허용 목록으로 새 객체를 만들기 때문에 본문, 근거 줄(`basis`), 키워드, 해 볼 일은 무료 응답에 남지 않는다. 예전처럼 첫 문단을 80자까지 잘라 보내지 않는다. 점수는 원래 무료로 정해 둔 값이라 `keep` 으로 남긴다.
+- **사실 한 줄**(`lockFacts/yearlyCompat.ts` 의 `yearlyLockFact`): 무료 화면에서 다시 셀 수 있는 값만 쓴다. 앞 문장은 원국에서 그 분야와 연결해 보는 값의 개수다(재물은 재성, 직장은 관성, 애정은 배우자성(전통적으로 남성은 재성, 여성은 관성), 건강은 일간과 같은 오행의 글자 수). 뒤 문장은 그해 간지의 두 글자 가운데 그 무리에 해당하는 글자가 있는지이고("2027년 정미년의 두 글자 가운데 지지 미가 재성에 해당해요."), 그해 글자에 없고 원국에는 있으면 그 글자가 놓인 기둥을 말한다. 풀이·조언, 달별 흐름, 합·충 같은 관계 용어와 운의 등급 낱말은 쓰지 않는다. 사실 한 줄은 잠겨 있을 때만 계산한다.
+- **목차**(`reading.ts` 의 `YEAR_TOC`): 분야마다 세 줄이고 신년운세 리포트에 실제로 들어가는 구성을 적는다. 앞의 두 줄은 그 분야의 장이고 셋째 줄은 리포트의 다른 장이다(네 카드가 같은 줄을 되풀이하지 않게 카드마다 다르다).
+- **열린 분야의 본문**: 분야 점수가 50 이상이면 그해 천간·지지 십성의 좋은 해 문장(`content/tenGods.ts` 의 `inLuck`)을, 50 미만이면 그 십성이 부담으로 나타나는 모습을 말하는 `IN_LUCK_LOW`(`content/yearlyAreas.ts`) 한 문단을 쓴다. 낮은 점수 옆에 좋은 해의 문장이 놓이지 않게 하려는 것이다.
+- **`ownsLifetime`**: 요청한 프로필의 `report:lifetime:<프로필>` 권한이 있을 때만 true 다(`reports/service.ts` 의 `lifetimeOwned`. 신년 패키지로 받은 분석서 포함). 유료 범위 판정이 아니라 결제 전 안내용이어서 프리미엄·관리자 여부는 보지 않고, 다른 프로필의 분석서나 미니 리포트로는 true 가 되지 않는다. 상품이 없는 연도를 열어도 값은 같다. 회귀 테스트: `profile-report-fixes.test.ts`.
 - 잠금 해제 조건은 그 연도의 권한 하나다(`yearlyUnlocked`). 사주분석서·패키지의 평생 권한은 신년운세 화면을 열지 않는다. 패키지는 신년운세 권한을 따로 함께 준다([reports.md](reports.md)).
 - 열두 달은 절기 달(寅월 = 양력 2월 무렵)부터 다음 해 丑월(1월)까지이고, 마지막 달에는 "다음 해" 표시가 붙는다.
 
@@ -134,7 +148,7 @@
 - 대상 연도는 **KST 10월 1일부터 다음 해**다. 정의는 `packages/shared/src/fortuneYear.ts` 한 곳에 있고, 서버(`reading.ts`)와 웹(`lib/format.ts`)은 그것을 다시 내보낸다. 기준일(2026-11-26)에는 2027 이다.
 - 이 규칙은 신년운세 화면 기본 연도, 내 사주·오늘 화면의 바로가기 문구, 결과 화면의 연간 운세 섹션, 유료 리포트의 기본 연도에 함께 쓰인다.
 - 예전에는 웹이 `getFullYear() + 1` 을 써서 2027년 1월부터 판매 상품이 없는 2028 화면으로 넘어가는 문제가 있었다(QA BUG-05, 해결).
-- 결제 시트의 상품 ID 는 `report_newyear_<연도>`, `bundle_newyear_<연도>` 로 연도에서 만든다. 결과·궁합 화면의 결제 시트도 신년 패키지를 `bundle_newyear_<targetFortuneYear()>` 로 만든다. 카탈로그에는 2027년분만 있으므로 그 밖의 연도에서는 살 수 있는 상품이 없고, 신년운세 화면은 결제 시트 대신 안내를 보여 주며 서버는 그 연도의 리포트 요청에 400 을 준다(아래 이슈 1·2).
+- 결제 시트의 상품 ID 는 `report_newyear_<연도>`, `bundle_newyear_<연도>` 로 연도에서 만든다. 결과·궁합 화면의 결제 시트도 신년 패키지를 `bundle_newyear_<targetFortuneYear()>` 로 만든다. 카탈로그에는 2027년분만 있으므로 그 밖의 연도에서는 살 수 있는 상품이 없고, 신년운세 화면은 결제 시트 대신 안내를 보여 주며 서버는 그 연도의 리포트 요청에 400 을 준다(아래 이슈 1·2). 상품이 목록에 있어도 지금 살 수 없는 경우(결제창 미연결 등)의 처리는 위 「신년운세 화면」 7번에 있다.
 
 ## 주의사항 / 알려진 이슈
 
@@ -146,3 +160,5 @@
 6. 남김(다른 영역): **푸시는 꺼져 있다**. 같은 오늘의 운세를 매일 08:00 KST 에 보내는 푸시는 FCM 키가 없어 동작하지 않는다(앱 전용). 자세한 내용은 [push.md](push.md).
 7. QA 이력(모두 해결, [QA.md §3](../QA.md)): BUG-04(미주 시간대에서 요일이 하루 밀림), BUG-05(1월부터 신년운세 진입로가 다음 해로 넘어감), BUG-02(프로필 수정 뒤 오늘·신년 캐시가 남음).
 8. 해결(2026-12-13): **잘 풀리는 일과 본문이 반대로 말함**. 1990-01-01 비회원, 2026-12-13(辛酉, 정재·정재가 모두 기신)에 잘 풀리는 일은 '돈 관리나 거래가 순조로운 편이에요', 본문은 '돈과 일을 꼼꼼히 따지느라 마음이 빠듯해지기 쉬워요 … 기신에 해당해'였다. 원인은 셋이었다: 잘 풀리는 일을 본문과 무관하게 점수 1등 분야로 골랐고, 50점(보통 구간)부터 '순조로운 편'이라고 했으며, 엔진이 기신인 재성에도 재물 가산점을 줬다. 위 「본문과 '한눈에 보는 오늘'·분야 점수 맞추기」로 고쳤다.
+9. 확인 필요(2026-12-24): **잠긴 분야의 점수가 화면에 그려지지 않는다**. 서버는 잠긴 분야에도 점수를 남기지만(`keep: ['score']`), `ReadingSectionCard` 는 점수 막대를 열린 섹션에만 그린다(`apps/web/src/components/ReadingSection.tsx`). 그래서 잠긴 신년운세 화면에는 총운 점수만 보이고 분야 점수는 보이지 않는다. 사실 한 줄을 만드는 파일의 주석은 화면에 분야 점수가 보인다고 적고 있어 의도와 화면이 어긋난다. 잠긴 카드에 점수를 그릴지는 정해야 한다.
+10. 바꿈(2026-12-24): **잠긴 분야의 80자 미리보기를 없앴다**. 본문 첫 문단을 잘라 보내던 방식을 사실 한 줄과 목차로 바꿨다. 유료 본문이 무료 응답에 조금도 실리지 않는다. 배경은 [유료 콘텐츠 품질 개선 결정 기록](../decisions/2026-12-paid-value-rebuild.md)에 있다.

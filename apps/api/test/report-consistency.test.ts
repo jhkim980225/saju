@@ -4,6 +4,7 @@
  * - 월운: 제목의 등급이 '조심'·'쉬어 갈 때'면 본문도 주의 쪽 문구를 쓴다.
  * - 그해 한 줄 제목: 내 사주·신년운세·신년운세 리포트·사주분석서가 같은 제목을 쓴다.
  * - 대운 평가: 기본 풀이·사주분석서가 같은 등급을 쓰고, 지난 대운에는 앞으로 할 일을 권하지 않는다.
+ * - 신년운세 리포트: 달의 등급·점수·한 줄 요약은 사주분석서의 열두 달과, 본문이 말하는 점수·달·구간은 신년운세 사실 계산기(yearlyFacts.ts)와 같다.
  * - 화면에 보이는 글에는 엠대시(—)와 비유·관용구('새요', '값을 해요', '일할 맛', '손발이 맞다')를 쓰지 않는다.
  */
 import fs from 'node:fs';
@@ -22,6 +23,7 @@ import { buildBasicReading, buildYearlyFortune, targetFortuneYear } from '../src
 import { buildSajuAnalysis, buildYearlyReport } from '../src/modules/interpretation/report.js';
 import { seasonOf } from '../src/modules/interpretation/topicReportKit.js';
 import { careerYearMode, daeunEval, dominantGroup, natalShinsal, topTenGods } from '../src/modules/interpretation/verdicts.js';
+import { yearlyFacts } from '../src/modules/interpretation/yearlyFacts.js';
 
 const NOW = new Date('2026-11-12T03:00:00Z');
 function births(n: number, seed: number): BirthInput[] {
@@ -257,5 +259,101 @@ describe('월운과 그해 제목 — 본문과 같은 주제', () => {
 
   it('보완 팁의 색 이름이 행운의 색과 같다', () => {
     for (const el of ['wood', 'fire', 'earth', 'metal', 'water'] as const) expect(ELEMENT_CONTENT[el].balanceTips[0]).toContain(LUCKY_COLOR_PLAIN[el]);
+  });
+});
+
+describe('신년운세 리포트 — 사주분석서·무료 화면·계산기와 같은 값을 말한다', () => {
+  const year = targetFortuneYear(NOW);
+  const AREA_NAME = { wealth: '재물', love: '애정', career: '일', health: '건강', study: '학업' } as const;
+  const built = charts.slice(0, 12).map((c) => ({ c, report: buildYearlyReport(c, year, '서윤'), facts: yearlyFacts(c, year) }));
+  const of = (secs: ReadingSection[], key: string) => secs.find((s) => s.key === key)!;
+  const monthsOf = (secs: ReadingSection[]) => secs.filter((s) => /^month-\d+$/.test(s.key));
+
+  // 신년 패키지의 상품 설명이 '열두 달의 점수와 달마다의 주제 한 줄은 두 문서에 함께 나와요'라고 알린다
+  it('달 섹션의 제목(등급)·점수·한 줄 요약이 사주분석서의 열두 달과 같다', () => {
+    expect(year).toBe(2027);
+    for (const { c, report } of built) {
+      const analysis = monthsOf(buildSajuAnalysis(c, NOW, '서윤'));
+      const yearly = monthsOf(report);
+      expect(yearly).toHaveLength(12);
+      yearly.forEach((m, i) => {
+        expect({ key: m.key, title: m.title, score: m.score, summary: m.summary }).toEqual({ key: analysis[i]!.key, title: analysis[i]!.title, score: analysis[i]!.score, summary: analysis[i]!.summary });
+      });
+    }
+  });
+
+  it('무료 신년운세 화면과 총운·분야 점수, 앞의 두 달 점수가 같다', () => {
+    for (const { c, report } of built) {
+      const screen = buildYearlyFortune(c, year, true, '서윤');
+      expect(of(report, 'total').score).toBe(screen.evaluation.scores.total);
+      for (const key of ['wealth', 'love', 'career', 'health'] as const) expect(of(report, key).score, key).toBe(of(screen.sections, key).score);
+      expect(monthsOf(report).map((m) => m.score)).toEqual(screen.months.map((m) => m.score));
+    }
+  });
+
+  it("달 섹션의 '점수가 가장 높은 분야' 문장은 계산기의 분야 순위와 같다", () => {
+    for (const { report, facts } of built) {
+      monthsOf(report).forEach((m, i) => {
+        const rank = facts.months[i]!.areaRank;
+        const top = rank[0]!;
+        const bottom = rank[rank.length - 1]!;
+        const line = m.paragraphs.find((p) => p.startsWith('달달사주 기준으로 '));
+        expect(line, m.key).toBeTruthy();
+        if (top.score === bottom.score) expect(line, m.key).toContain(`다섯 분야의 점수가 ${top.score}점으로 고르게 나와요.`);
+        else expect(line, m.key).toContain(`점수가 가장 높은 분야는 ${AREA_NAME[top.area]}(${top.score}점), 가장 낮은 분야는 ${AREA_NAME[bottom.area]}(${bottom.score}점)이에요.`);
+        // 칩의 마지막 칸도 같은 분야·같은 점수다
+        expect(m.keywords!.at(-1), m.key).toBe(`${AREA_NAME[top.area]} ${top.score}점`);
+      });
+    }
+  });
+
+  it("시기 정리의 달은 한눈에 보기의 '흐름이 좋은 달'·'속도를 조절할 달'과 어긋나지 않는다", () => {
+    for (const { report, facts } of built) {
+      const points = of(report, 'total').points!;
+      const good = points.find((p) => p.label === '흐름이 좋은 달' || p.label === '상대적으로 나은 달')!.text.split(', ');
+      const careful = points.find((p) => p.label === '속도를 조절할 달')!.text.split(', ');
+      const timing = of(report, 'timing');
+      const chips = timing.keywords!.map((k) => /^(.+) (\d+)점$/.exec(k)!);
+      const chance = chips.slice(0, chips.length - careful.length);
+      expect(chance.length).toBeGreaterThan(0);
+      expect(chance.length).toBeLessThanOrEqual(3);
+      for (const [, label] of chance) expect(good, `${label} / ${good}`).toContain(label);
+      expect(chips.slice(-careful.length).map((m) => m[1])).toEqual(careful);
+      // 칩의 점수는 그달의 총운 점수다
+      const totals = new Map(monthsOf(report).map((m, i) => [m.title.split(' · ')[0]!, facts.months[i]!.ev.scores.total]));
+      for (const [, label, score] of chips) expect(Number(score), label).toBe(totals.get(label!));
+      // 같은 달이 기회가 되는 달과 속도를 조절할 달에 함께 들지 않는다
+      for (const [, label] of chance) expect(careful, label).not.toContain(label);
+    }
+  });
+
+  it('분기별 흐름의 평균 점수와 가장 힘이 실리는 구간이 계산기와 같다', () => {
+    for (const { report, facts } of built) {
+      const quarters = of(report, 'quarters');
+      expect(quarters.keywords).toHaveLength(4);
+      quarters.keywords!.forEach((k, i) => expect(Number(/ (\d+)점$/.exec(k)![1]), k).toBe(facts.quarters[i]!.avg));
+      const top = facts.quarters.find((q) => q.rank === 1)!;
+      const name = quarters.keywords![top.index]!.replace(/ \d+점$/, '');
+      expect(quarters.summary).toBe(`가장 힘이 실리는 구간은 ${name}이에요`);
+      expect(of(report, 'total').points!.find((p) => p.label === '가장 힘이 실리는 구간')!.text).toBe(`${name} (평균 ${top.avg}점)`);
+      // 구간마다 한 문단씩, 평균 점수를 본문에서도 같은 값으로 말한다
+      facts.quarters.forEach((q, i) => expect(quarters.paragraphs[i + 1], `${i}`).toContain(`평균 ${q.avg}점`));
+    }
+  });
+
+  it('분야 섹션이 말하는 달은 그 분야 점수가 실제로 높은 달·낮은 달이다', () => {
+    for (const { report, facts } of built) {
+      const labels = monthsOf(report).map((m) => m.title.split(' · ')[0]!);
+      for (const key of ['wealth', 'love', 'career', 'health', 'study'] as const) {
+        const a = facts.area[key];
+        const text = of(report, key).paragraphs.join(' ');
+        const hi = Math.max(...a.series);
+        const lo = Math.min(...a.series);
+        if (hi === lo) continue;
+        // 높은 달로 꼽은 달이 본문에 나오고, 그 달의 점수는 낮은 달로 꼽은 어느 달보다 낮지 않다
+        for (const i of a.best.filter((m) => a.series[m]! > lo)) expect(text, `${key} ${labels[i]}`).toContain(labels[i]!);
+        expect(Math.min(...a.best.map((m) => a.series[m]!)), key).toBeGreaterThanOrEqual(Math.max(...a.worst.map((m) => a.series[m]!)));
+      }
+    }
   });
 });

@@ -1,10 +1,12 @@
 # 타로
 
-> 기준일: 2026-12-14. 결제 흐름·주문·권한 지급은 [payments.md](./payments.md), 요청·응답 형식은 [API.md 「타로」](../API.md)를 본다.
+> 기준일: 2026-12-24. 결제 흐름·주문·권한 지급은 [payments.md](./payments.md), 요청·응답 형식은 [API.md 「타로」](../API.md)를 본다.
 
 ## 목적
 
 1909년 웨이트-스미스 덱의 전통 카드 뜻으로 고민을 정리해 보는 기능이다. 무료 기능(오늘의 카드, 예·아니오)으로 들어오게 하고, 고민별 펼침의 깊은 풀이를 리딩 1건 단위로 판다(990원~4,900원). 저장한 사주가 있으면 일간·용신과 카드의 오행을 견주는 '달달사주 방식' 근거를 덧붙인다.
+
+유료 풀이는 카드 한 장의 일반 문안을 자리마다 되풀이하지 않고, 자리의 뜻에 맞춰 조립한다(아래 「유료 풀이의 조립」). 2026-12-24 에 이 구조로 바꾸기 전에는 켈틱 크로스 자리 풀이 글자의 81.1%가 무료 오늘의 카드와 같은 문안이었다(`apps/api/test/tarot-depth.test.ts` 머리 주석의 옛 값).
 
 운영 상태는 **운영 중**이다. 유료 펼침의 AI 이야기도 켜져 있다.
 
@@ -19,10 +21,10 @@
 | 결과 | `/tarot/r/:id` | 뽑기 뒤, 기록 |
 | 기록 | `/tarot/history` | 타로 홈 |
 
-1. 주제(연애·속마음·재회·일·진로·돈·관계·나) 또는 펼침 방식(예·아니오·양자택일·궁합·켈틱 크로스)을 고르고 질문을 적는다.
+1. 주제(연애·속마음·재회·일·진로·돈·관계·나) 또는 펼침 방식(예·아니오·양자택일·궁합·켈틱 크로스)을 고르고 질문을 적는다. 켈틱 크로스는 질문 화면에서 고민 분야(연애·일·돈·관계·나)를 하나 고를 수 있다. 고르지 않아도 된다.
 2. '섞기'를 누르면 서버가 덱 토큰을 준다. 오늘 같은 질문으로 뽑은 리딩이 있으면 그 결과로 안내하고 다음 단계로 넘어가지 않는다.
 3. 뒤집힌 78장 중 펼침 장수만큼 자리를 고르면 서버가 카드를 꺼내 리딩을 저장하고 결과를 돌려준다.
-4. 유료 펼침은 잠긴 섹션의 첫 문단만 보인다. 잠긴 섹션마다 붙는 '이어지는 내용은 깊은 풀이에 있어요' 줄을 누르면 위쪽 '깊은 풀이 열기' 버튼과 같은 결제 창이 열린다. 결제하면 같은 카드로 전부 열린다.
+4. 유료 펼침의 잠긴 섹션은 본문 대신 '이번에 뽑은 카드에서 확인한 사실' 상자에 사실 한 줄만 보인다(아래 「잠긴 응답의 모양」). 잠긴 섹션마다 붙는 '이어지는 내용은 깊은 풀이에 있어요' 줄을 누르면 위쪽 '깊은 풀이 열기' 버튼과 같은 결제 창이 열린다. 결제하면 같은 카드로 전부 열린다.
 5. 결과 화면에서 공유하거나 기록을 지울 수 있다(오늘의 카드 제외). 지우기 확인 창은 오늘 뽑은 카드는 지워도 같은 질문으로 다시 뽑을 수 없고 예·아니오 하루 횟수에도 들어간다는 것과, 깊은 풀이 결제 내역은 결제 내역에 그대로 남는다는 것을 알린다.
 
 ## 관련 파일
@@ -31,23 +33,30 @@
 |---|---|
 | 라우트·서비스 | `apps/api/src/modules/tarot/routes.ts`, `apps/api/src/modules/tarot/service.ts`(`questionKey`, `deletedQuestionKey`, `ensureAiStory`, `AI_STORY_MAX_ATTEMPTS`, `TAROT_HISTORY_RECENT`) |
 | 덱·토큰 | `apps/api/src/modules/tarot/deck.ts`(`issueDeckToken`, `readDeckToken`, `dailyCard`, `REVERSED_RATE`) |
-| 리딩 문장 | `apps/api/src/modules/tarot/reading.ts`(`buildTarotReading`, `SUIT_ELEMENT`, `MAJOR_ELEMENT`, `ELEMENT_NOTE`), `apps/api/src/modules/tarot/yesno.ts` |
+| 리딩 문장 | `apps/api/src/modules/tarot/reading.ts`(`buildTarotReading`, `TarotAiMaterial`, `STORY_FRAMES`, `SUIT_ELEMENT`, `MAJOR_ELEMENT`, `ELEMENT_NOTE`), `apps/api/src/modules/tarot/yesno.ts` |
+| 유료 풀이 조립 | `apps/api/src/modules/tarot/compose.ts`(`positionParagraphs`, `linkParagraphs`, `linkKind`, `actionParagraphs`, `fill`, `CONTACT_ADVICE`, `LOVE_CONTACT_ADVICE`) |
+| 잠금 | `apps/api/src/modules/tarot/lockFacts.ts`(잠긴 섹션의 사실 한 줄), `apps/api/src/modules/interpretation/lock.ts`(`lock`, 사주·궁합·신년운세와 함께 쓴다) |
 | 카드 문안 78장 | `apps/api/src/modules/tarot/content/`(`major.ts`, `wands.ts`, `cups.ts`, `swords.ts`, `pentacles.ts`) |
-| AI | `apps/api/src/modules/ai/prompts.ts`(`TAROT_SYSTEM`), `apps/api/src/modules/ai/service.ts`(`tarotStory`, `AI_INTERACTIVE_TIMEOUT_MS`), `apps/api/src/modules/ai/plainOutput.ts`(문체 검사) |
-| 펼침·주제 정의 | `packages/shared/src/tarot.ts`(`TAROT_SPREADS`, `TAROT_TOPICS`, `TAROT_YESNO_DAILY_FREE`, `tarotShuffleSchema`) |
+| 유료 풀이 문안 | `apps/api/src/modules/tarot/content/facets/`(카드 조각, `FACETS`, `facetOf`), `content/positions.celtic.ts`·`content/positions.spreads.ts`(자리 틀과 행동 계획), `content/links.celtic.ts`·`content/links.spreads.ts`(견주기 문단), `content/lens.ts`(분야 문장), `content/frameTypes.ts`(타입과 토큰 규칙) |
+| AI | `apps/api/src/modules/ai/prompts.ts`(`TAROT_SYSTEM`), `apps/api/src/modules/ai/service.ts`(`tarotStory`, `TarotStoryInput`, `AI_INTERACTIVE_TIMEOUT_MS`), `apps/api/src/modules/ai/plainOutput.ts`(문체 검사), `apps/api/src/modules/tarot/service.ts`(`cleanTarotStory`) |
+| 펼침·주제 정의 | `packages/shared/src/tarot.ts`(`TAROT_SPREADS`, `TAROT_TOPICS`, `TAROT_FOCUS_KEYS`, `TAROT_LINK_PAIRS`, `TAROT_YESNO_DAILY_FREE`, `tarotShuffleSchema`, `TarotAiStoryState`) |
 | 상품 | `apps/api/src/modules/commerce/catalog.ts` |
 | 화면 | `apps/web/src/pages/TarotHomePage.tsx`, `apps/web/src/pages/TarotAskPage.tsx`, `apps/web/src/pages/TarotDrawPage.tsx`, `apps/web/src/pages/TarotResultPage.tsx`, `apps/web/src/pages/TarotHistoryPage.tsx` |
 | 화면 부품 | `apps/web/src/components/TarotCard.tsx`, `apps/web/src/components/TarotReadingView.tsx`, `apps/web/src/components/Counselor.tsx`(상담사 서), `apps/web/src/components/TarotSpread.tsx`, `apps/web/src/components/AskSegment.tsx`, `apps/web/src/lib/tarot.ts` |
 | 카드 그림 | `apps/web/public/tarot/cards/`(78장 webp), `apps/web/public/tarot/back.webp` |
-| 테스트 | `apps/api/test/tarot.test.ts`, `apps/api/test/plain-taekil-tarot.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/web/src/lib/__tests__/tarot.test.tsx`, `e2e/tarot.spec.ts`, `e2e/tarot-spreads.spec.ts` |
+| 테스트 | `apps/api/test/tarot.test.ts`, `apps/api/test/tarot-depth.test.ts`(조립된 글의 측정), `apps/api/test/tarot-facets.test.ts`(문안 형식), `apps/api/test/lock-facts-tarot.test.ts`(사실 한 줄), `apps/api/test/plain-taekil-tarot.test.ts`, `apps/api/test/ai-failure.test.ts`, `apps/web/src/lib/__tests__/tarot.test.tsx`, `apps/web/src/components/__tests__/TarotReadingView.test.tsx`, `e2e/tarot.spec.ts`, `e2e/tarot-spreads.spec.ts` |
 
 ## API / 데이터 모델
 
 - `GET /tarot/daily?profileId?`, `POST /tarot/shuffle`, `POST /tarot/readings`, `GET /tarot/readings`, `GET /tarot/readings/:id`, `DELETE /tarot/readings/:id`. 모두 인증이 필요하고 게스트 토큰도 통과한다. 형식과 예·아니오 기울기 표는 [API.md 「타로」](../API.md).
 - 결제는 `POST /orders { productId, readingId }`(앱은 `/payments/iap/verify` 에 `readingId`)다. 서버는 내 리딩인지, 리딩의 펼침 방식과 상품이 맞는지 확인한다(`assertPurchasable`). 지급 권한 키는 `tarot:reading:<리딩 ID>` 다.
-- 리딩은 `tarot_readings` 에 저장한다. 같은 질문 판정 키(`question_key`)와 날짜 키(`date_key`, KST), 덱 토큰 지문(`deck_fingerprint`), AI 이야기(`ai_paragraphs`)와 재시도 기록(`ai_attempts`, `ai_retry_at`)을 함께 둔다.
+- 리딩은 `tarot_readings` 에 저장한다. 같은 질문 판정 키(`question_key`)와 날짜 키(`date_key`, KST), 덱 토큰 지문(`deck_fingerprint`), AI 이야기(`ai_paragraphs`)와 재시도 기록(`ai_attempts`, `ai_retry_at`), 켈틱 크로스의 고민 분야(`focus`)를 함께 둔다.
+- `focus` 열은 마이그레이션 `apps/api/drizzle/0021_friendly_wasp.sql`(`ALTER TABLE tarot_readings ADD focus text`)이 더한다. 이 마이그레이션은 배포 전에 운영 D1 에 적용해야 한다. 적용하지 않고 배포하면 `tarot_readings` 를 읽고 쓰는 요청이 실패한다. 운영 D1 에 적용했는지는 확인 필요다.
+- `POST /tarot/shuffle` 과 `POST /tarot/readings` 는 `focus`(`love`·`career`·`money`·`relation`·`self` 가운데 하나, 선택)를 받는다. 켈틱 크로스가 아닌 펼침에서 보내면 서버가 무시한다. 목록에 없는 값은 400 이다.
+- 리딩 응답(`TarotReadingDto`)에는 `focus`(켈틱 크로스에서 고른 분야, 없으면 `null`)와 `aiStory { status, retryAt }` 가 항상 실린다(아래 「AI 이야기」).
+- 규칙 기반 섹션(자리 풀이·견주기·규칙 기반 이야기·행동·사주)은 저장하지 않고 열 때마다 `buildTarotReading` 으로 다시 만든다. 그래서 2026-12-24 이전에 산 리딩도 다음에 열 때부터 새 구조의 글로 보인다. 저장해 둔 AI 이야기(`ai_paragraphs`)는 그대로 쓴다.
 - 오늘 뽑은 리딩을 지우면 행을 지우지 않고 표지로 바꾼다. `question_key` 를 `deleted:<판정 키의 SHA-256>` 으로 바꾸고 질문·주제·카드·선택지·AI 문단·프로필 연결을 비운다. 표지는 조회·기록·결제에서 없는 리딩으로 보고(404), 지난날의 표지는 그 사용자가 다음에 리딩을 지울 때 함께 지우고, 탈퇴하면 모두 지운다. 표지에는 질문 글이 남지 않는다.
-- 잠긴 리딩은 응답 최상위 `basis` 를 `null` 로 보낸다. 잠긴 '사주로 본 근거' 섹션에서 `basis` 를 빼는 것과 같은 규칙이다.
+- 잠긴 리딩은 응답 최상위 `basis` 를 `null` 로 보낸다. 잠긴 섹션에서 `basis`·`keywords` 를 빼는 것과 같은 규칙이다(아래 「잠긴 응답의 모양」).
 
 ## 비즈니스 규칙 & 엣지케이스
 
@@ -57,16 +66,123 @@
 |---|---|---|---|---|
 | 오늘의 카드 `daily` | | 1 | 전부 | 없음 |
 | 예·아니오 `yesno` | 예·아니오 | 1 | 전부, KST 하루 1회 | 없음 |
-| 질문 리딩 `three` | 연애·일·진로·돈·관계·나 | 3 | 카드, 카드별 전통 뜻, 총평 첫 문단 | `tarot_question_3`(990원, 1회) |
+| 질문 리딩 `three` | 연애·일·진로·돈·관계·나 | 3 | 카드, 카드별 전통 뜻, 총평 | `tarot_question_3`(990원, 1회) |
 | 연애 속마음 `feelings5` | 속마음 | 5 | 위 + 첫 자리 풀이 | `tarot_love_5`(2,900원, 1회) |
 | 재회 `reunion5` | 재회 | 5 | 위 + 첫 자리 풀이 | `tarot_love_5`(2,900원, 1회) |
 | 양자택일 `choice` | 양자택일 | 3 | 위 + '지금의 나' 자리 | `tarot_choice_3`(990원, 1회) |
 | 궁합 타로 `compat` | 궁합 | 5 | 위 + '나의 마음' 자리 | `tarot_compat_5`(2,900원, 1회) |
-| 켈틱 크로스 `celtic` | 켈틱 크로스 | 10 | 카드, 카드별 뜻, 총평 첫 문단 | `tarot_celtic_10`(4,900원, 3회) |
+| 켈틱 크로스 `celtic` | 켈틱 크로스 | 10 | 카드, 카드별 전통 뜻, 총평 | `tarot_celtic_10`(4,900원, 3회) |
 
-- 잠기는 부분은 남은 자리 풀이, 카드끼리 이어지는 이야기, 지금 해 볼 수 있는 행동, 사주로 본 근거다. 잠긴 섹션은 첫 문단 미리보기만 보낸다.
+- 총평(`overview`)은 한 문단이고 잠그지 않는다. 무료로 여는 자리 수는 `TAROT_SPREADS` 의 `freeCards` 가 정한다(3장과 켈틱 크로스는 0, 나머지 유료 펼침은 1).
+- 잠기는 부분은 남은 자리 풀이, 자리끼리 견주어 읽기, 카드끼리 이어지는 이야기, 지금 해 볼 수 있는 행동, 사주로 본 근거다. 잠긴 섹션은 본문을 잘라 보내지 않고 사실 한 줄만 보낸다(아래 「잠긴 응답의 모양」).
 - 상품 하나는 리딩 하나만 연다. `commerce.isPremium` 이 참인 계정(관리자 계정, 플러스 기간이 남은 계정)은 모두 열리지만 판매하는 구독 상품은 없다. 관리자 전체 이용은 [ask.md](./ask.md) 「관리자는 모든 기능을 연다」.
 - 결제는 회원만 할 수 있다. 게스트는 결제 전에 가입·로그인한다([auth.md](./auth.md)).
+
+### 유료 풀이의 조립
+
+유료 펼침 여섯 가지(3장·연애 속마음·재회·양자택일·궁합·켈틱 크로스)의 글은 `reading.ts` 의 `buildTarotReading` 이 `compose.ts` 를 불러 조립한다. 오늘의 카드와 예·아니오는 이 구조를 쓰지 않고 전과 같다.
+
+섹션 key 와 순서는 다음과 같다.
+
+| 순서 | key | 제목 | 내용 |
+|---|---|---|---|
+| 1 | `overview` | 총평 | 메이저 아르카나 장 수, 역방향 장 수, 같은 슈트가 몰린 경우(10장 펼침은 3장부터, 그 밖은 2장부터)를 말하는 한 문단. 무료다 |
+| 2 | `pos-<자리 key>` | 자리 이름 · 카드 이름 | 자리마다 한 섹션, 문단 두세 개 |
+| 3 | `links` | 자리끼리 견주어 읽기 | 두 자리의 카드를 나란히 놓고 읽는 문단(쌍마다 하나)과 기준 안내 한 문단. 양자택일에는 없다 |
+| 4 | `story` | 카드끼리 이어지는 이야기 | AI 이야기가 있으면 그 글, 없으면 규칙 기반 이야기 |
+| 5 | `actions` | 지금 해 볼 수 있는 행동 | 행동 두 줄과 '다시 살펴볼 신호' 한 줄(양자택일은 행동 세 줄) |
+| 6 | `saju` | 사주로 본 근거 | 사주가 있을 때만(아래 「사주 결합」) |
+
+**자리 풀이.** 자리마다 자리 틀(`PositionFrame`, `content/positions.*.ts`)이 있고, 카드마다 정방향·역방향별 조각 다섯 칸(`TarotFacet`, `content/facets/`)이 있다.
+
+| 조각 칸 | 뜻 | 쓰는 곳 |
+|---|---|---|
+| `core` | 이 카드와 방향이 가리키는 것을 줄인 명사구 | 모든 자리의 첫 문단, 견주기 문단의 첫 문장, AI 입력 |
+| `block` | 걸림돌로 읽을 때의 한 문장 | 걸림돌 자리, 앞날 자리에서 살펴 둘 점, 연락 권유 조언을 대신할 때 |
+| `past` | 지나온 일로 읽을 때의 과거형 한 문장 | 지나온 일·바탕 자리 |
+| `wish` | 바라는 것으로 읽을 때의 한 문장 | 바람 자리, 재회의 '지금 나의 마음', 궁합의 '서로 끌리는 점' |
+| `bond` | 관계 안에서 내가 먼저 해 볼 행동 한 문장 | 연애·속마음·궁합 주제의 조언 자리와 행동 줄 |
+
+- 첫 문단은 자리가 묻는 것(`asks`)에 카드 이름과 `core` 를 끼운 문장(`read` 두 가지 가운데 리딩 ID 로 하나를 고른다)을 잇고, 역방향이면 한 문장(`reversed`)을 더한다. 켈틱 크로스의 '가로막는 것' 자리에 밝은 뜻의 카드가 놓이면 다른 틀(`readByLean.yes`)을 쓴다.
+- 둘째 문단의 재료는 자리 성격(`PositionRole`, 아홉 가지)이 정한다.
+
+| 자리 성격 | 해당 자리 | 둘째 문단의 재료 |
+|---|---|---|
+| `now` 지금 | 켈틱 지금 상황, 3장 지금 상황, 속마음 나의 마음·둘 사이의 흐름, 재회 지금 나의 마음, 양자택일 지금의 나, 궁합 나의 마음·서로 끌리는 점 | 주제에 맞는 카드 문안(전체 흐름·연애·일·돈). 재회의 '지금 나의 마음'과 궁합의 '서로 끌리는 점'은 `wish` 조각 |
+| `block` 걸림돌 | 켈틱 가로막는 것, 궁합 조율할 점 | `block` 조각 |
+| `origin` 지나온 일 | 켈틱 바탕·지나가는 것, 재회 멀어진 이유 | `past` 조각(재회는 말머리를 '그 무렵에는'으로 바꾼다) |
+| `wish` 바람 | 켈틱 바라는 것·바람과 걱정 | `wish` 조각 |
+| `ahead` 앞날 | 켈틱 다가오는 것·흐름의 방향, 3장 흐름, 재회 앞으로의 흐름, 양자택일 두 선택지 | 주제 문안이 있으면 앞날로 읽는다는 한 문장과 주제 문안, 없으면 전체 흐름 문안의 첫 문장과 `block` 조각을 이음 문장으로 잇는다 |
+| `self` 나의 태도 | 켈틱 나의 태도 | 카드의 조언 문안 |
+| `others` 상대 쪽 | 속마음 겉으로 보이는 마음·안에 있는 마음, 재회 상대 쪽 흐름, 궁합 상대의 마음 | 카드의 속마음 문안과 가능성이라는 단서 문장 |
+| `around` 주변 | 켈틱 주변 | 카드의 키워드 앞의 두 개를 끼운 틀 문장(`kw`) |
+| `act` 해 볼 행동 | 3장 조언, 속마음 도움이 되는 것, 재회 나에게 필요한 것, 궁합 함께 챙길 것 | 연애·속마음·궁합 주제는 연애 문안의 첫 문장과 `bond` 조각, 3장의 일·돈 주제는 주제 문안의 첫 문장과 조언, 그 밖은 조언 |
+
+- 일부 자리는 카드의 예·아니오 기울기에 따라 한 문장(`lean`)을 더한다. 양자택일은 두 선택지를 같은 무게로 읽으므로 더하지 않는다.
+- 셋째 문단은 분야 문장이다. 켈틱 크로스에서 고민 분야를 골랐을 때(`CELTIC_LENS`)와 3장 펼침의 주제가 연애·일·돈·관계·나일 때(`THREE_LENS`)만 붙는 한 문장으로, 카드와 무관한 고정 문장이다.
+- 오늘의 카드와 같은 전체 흐름·조언 문안을 온전히 쓰는 곳은 주제 문안이 없는 지금 자리와 나의 태도 자리뿐이다.
+- 관계 행동 조각(`bond`)은 상대가 지금 있는 관계를 전제로 하므로 연애·속마음·궁합 주제에서만 쓴다. 재회와 켈틱 크로스에서는 쓰지 않는다.
+
+**견주기(`links`).** 견주는 쌍은 켈틱 크로스 다섯, 3장 하나, 속마음·재회·궁합 둘씩 모두 열두 쌍이다(`TAROT_LINK_PAIRS`). 쌍마다 두 카드의 이름과 `core` 를 소개하는 문장 뒤에 판정 문단을 잇는다. 판정(`LinkKind`)은 두 카드의 예·아니오 기울기만으로 나눈 **달달사주 기준**이며 다섯 가지다: 둘 다 밝음(`bothOpen`), 둘 다 무거움(`bothHeavy`), 뒤 자리가 부담이 덜함(`easing`), 뒤 자리가 부담이 더 큼(`tightening`), 둘 다 조건부(`unsettled`). 두 카드가 같은 슈트이거나 둘 다 메이저 아르카나이거나 둘 다 역방향이면 덧붙임 한 문장을 붙이되 한 리딩에서 같은 문장을 두 번 쓰지 않는다. 섹션 끝의 기준 안내(`LINK_BASIS_NOTE`)가 달달사주가 정한 기준임을 밝힌다.
+
+**규칙 기반 이야기(`story`).** 펼침마다 읽는 순서를 정한 틀(`reading.ts` 의 `STORY_FRAMES`, 양자택일은 `STORY_CHOICE`)에 카드 이름과 카드의 첫 키워드를 끼운다. 재회만 키워드 대신 `core` 를 쓴다(키워드 가운데 '고백'처럼 권유로 읽힐 낱말이 있어서다). 켈틱 크로스는 시간 흐름, 마음 안쪽의 세 자리, 나의 태도와 주변에서 흐름의 방향으로 이어지는 세 문단이고 나머지는 두 문단이다(양자택일은 세 문단). 질문을 적었으면 첫 문단이 그 질문을 그대로 인용한다. 저장된 카드가 자리 수보다 모자란 옛 리딩은 자리 순서대로 잇는 문단으로 대신한다.
+
+**행동(`actions`).** 행동 두 줄은 정해 둔 두 자리의 카드에서 가져온다(`ActionPlan`). 머리말은 「○○ 자리의 △△가 권하는 일: 」 형식이고, 신호 줄은 「다시 살펴볼 신호: 」로 시작해 정해 둔 한 자리의 기울기에 따라 고른다. 자리 풀이에 쓴 문장을 다시 쓰지 않도록 연애·속마음·궁합 주제는 `bond` 조각을, 그 밖에는 카드의 조언을 쓴다.
+
+| 펼침 | 행동을 가져오는 자리 | 신호를 정하는 자리 |
+|---|---|---|
+| 켈틱 크로스 | 가로막는 것, 다가오는 것 | 흐름의 방향 |
+| 3장 | 지금 상황, 흐름 | 흐름 |
+| 연애 속마음 | 나의 마음, 둘 사이의 흐름 | 둘 사이의 흐름 |
+| 재회 | 지금 나의 마음, 앞으로의 흐름 | 앞으로의 흐름 |
+| 궁합 | 서로 끌리는 점, 조율할 점 | 조율할 점 |
+| 양자택일 | 지금의 나, A, B 에서 조언 하나씩(같은 무게) | 없음 |
+
+**문안 개수**(2026-12-24, `content/` 의 실제 값을 세었다).
+
+| 문안 | 개수 | 파일 |
+|---|---|---|
+| 카드 조각 | 780개(78장 × 정·역방향 × 다섯 칸) | `content/facets/major.ts`·`wands.ts`·`cups.ts`·`swords.ts`·`pentacles.ts` |
+| 자리 틀 | 31자리(켈틱 10, 3장 3, 속마음 5, 재회 5, 양자택일 3, 궁합 5), 문장 191개 | `content/positions.celtic.ts`(`CELTIC_FRAMES`), `content/positions.spreads.ts`(`SPREAD_FRAMES`) |
+| 행동 계획 | 5개(양자택일 제외) | `CELTIC_ACTIONS`, `SPREAD_ACTIONS` |
+| 견주기 | 12쌍, 문장 79개(쌍마다 소개 1·판정 5, 덧붙임 6, 기준 안내 1) | `content/links.celtic.ts`(`CELTIC_LINKS`), `content/links.spreads.ts`(`SPREAD_LINKS`) |
+| 분야 문장 | 150개: 자리 문장 65(`CELTIC_LENS` 50, `THREE_LENS` 15), 분야별로 카드를 끼워 읽는 문장 50(`CELTIC_LENS_READ`), 견주기 덧붙임 25(`CELTIC_LINK_LENS`), 이야기 5(`CELTIC_STORY_LENS`), 신호 5(`CELTIC_SIGNAL_LENS`) | `content/lens.ts` |
+
+틀 문장의 토큰(`{card}`, `{core}`, `{card:은}` 같은 조사 토큰) 규칙은 `content/frameTypes.ts` 머리 주석에 있고, `compose.ts` 의 `fill` 이 채운다. 모르는 토큰이 있으면 오류를 던져 덜 채워진 문장이 화면에 나가지 않게 한다.
+
+### 켈틱 크로스의 고민 분야
+
+- 분야는 연애(`love`)·일(`career`)·돈(`money`)·관계(`relation`)·나(`self`) 다섯 가지다(`TAROT_FOCUS_KEYS`). 고르지 않으면 전체 흐름으로 읽는다.
+- 질문 화면(`TarotAskPage.tsx`)의 칩 다섯 개(`role="radiogroup"`)에서 고르고, 고른 칩을 다시 누르면 풀린다. 고른 값은 뽑기 초안(`apps/web/src/lib/tarot.ts` 의 `TarotDraft`, `draftFocus`)에 담겨 섞기·뽑기 요청에 같은 값으로 실린다. 뽑기 화면과 결과 화면에는 '고민 분야: …' 한 줄로 보인다.
+- 서버는 켈틱 크로스에서만 `tarot_readings.focus` 에 저장한다. 같은 질문 판정 키에도 분야가 들어가므로, 같은 날 같은 질문이라도 분야가 다르면 다른 질문이다. 분야를 보내지 않으면 키가 예전과 같아 옛 앱 번들과 호환된다.
+- 분야를 고르면 달라지는 것: 지금·앞날 자리의 둘째 문단이 그 분야의 카드 문안(연애·일·돈. 관계·나는 전체 흐름 문안)으로 바뀌고, 첫 문단의 끼워 읽는 문장이 분야별 문장(`CELTIC_LENS_READ`)이 되며, 자리마다 셋째 문단이 붙고, 견주기 문단·규칙 기반 이야기의 둘째 문단·신호 줄에 분야 문장이 한 문장씩 붙는다. 카드의 한 줄 풀이(`cards[].line`)도 연애·일·돈이면 그 문안에서 가져온다.
+- `focus` 열이 비어 있는 옛 리딩과 모르는 값은 분야 없음으로 읽는다(`service.ts` 의 `focusOf`).
+
+### 잠긴 응답의 모양
+
+- 잠긴 섹션은 `interpretation/lock.ts` 의 `lock()` 이 허용 목록으로 다시 만든다. 남는 칸은 `key`, `title`, `summary`, `paragraphs`, `lockFact`, `locked`, `unlockProductId` 뿐이다(`lock()` 은 `toc` 도 남기지만 타로 섹션에는 `toc` 가 없다). `basis` 와 `keywords` 는 실리지 않는다. 예전의 첫 문단 미리보기는 없다.
+- `lockFact` 는 결제 전에도 응답의 `cards` 에 들어 있는 값(자리, 카드 이름, 방향, 메이저·마이너, 슈트, 오행)만으로 만든 사실 한 줄이다. 카드의 뜻, 조언 내용, 조각은 넣지 않는다. `paragraphs` 에도 같은 문장 하나를 넣는데, 옛 웹·앱 번들이 `paragraphs` 만 그리기 때문이다.
+- `summary` 는 그대로 나간다. 자리 섹션의 `summary` 는 자리가 무엇을 보는지와 카드 이름만 말하는 틀 문장(`PositionFrame.summary`)이라 잠김과 열림이 같다. 사주 섹션만 다르다. 잠긴 사주 섹션의 `summary` 는 무엇을 읽는 섹션인지만 말하는 안내 문장('뽑은 카드를 내 사주의 오행과 견주어 읽어요', 궁합 타로는 '뽑은 카드를 두 사람의 사주 오행과 견주어 읽어요')이다. 열린 응답의 `summary`(뽑은 카드 가운데 몇 장이 힘이 되는지)는 유료 풀이의 결론이라 잠긴 응답에 싣지 않는다(`reading.ts` 의 `sajuLockedSummary`).
+- 한 응답 안에서 잠긴 섹션의 사실 한 줄은 서로 다르다.
+
+| 섹션 | 함수(`tarot/lockFacts.ts`) | 재료 |
+|---|---|---|
+| `pos-<자리>` | `tarotPositionFact` | 자리 이름, 방향, 카드 이름, 카드의 종류(메이저 아르카나 또는 슈트와 그 슈트가 다루는 주제), 뽑은 장 수 가운데 같은 종류 카드의 장 수 |
+| `links` | `tarotLinksFact` | 견주는 쌍의 수, 첫 쌍의 제목 |
+| `story` | `tarotStoryFact` | 정방향·역방향 장 수, 역방향이 세 장 이하이면 그 카드가 놓인 자리 이름 |
+| `actions` | `tarotActionsFact` | 행동을 가져오는 자리 이름, 신호를 정하는 자리 이름(양자택일은 세 자리 이름만) |
+| `saju` | `tarotSajuFact` | 프로필 이름, 일간의 오행, 달달사주 기준으로 같은 오행에 대응하는 카드의 장 수 |
+| `saju`(궁합 타로) | `tarotCompatSajuFact` | 두 사람의 이름과 일간의 오행, 각 오행에 대응하는 카드의 장 수 |
+
+- AI 입력 자료(`aiMaterial`: 분야 이름, 자리 성격, `core`, 견준 결과)는 잠긴 리딩에서는 빈 값이고 응답에는 어느 경우에도 싣지 않는다.
+
+### 안전 규칙
+
+- **재회 5장은 헤어진 상대에게 연락하거나 다시 만나기를 권하지 않는다.** 연애 문안을 쓰지 않고, 카드의 조언·속마음 문안에서 `CONTACT_ADVICE`(연락·메시지·안부·전화·고백·사과·만나·약속 같은 낱말의 정규식, `compose.ts`)에 걸리는 문장을 뺀다. '나에게 필요한 것' 자리와 행동 줄은 조언이 걸리면 `block` 조각이나 대체 문장(`ActionSource.fallback`)을 쓴다. 카드의 요약(`meaning`)과 한 줄 풀이(`line`)가 걸리면 전체 흐름 문안의 첫 문장으로 바꾼다. 그래서 재회에서는 같은 카드의 `meaning`·`line`·`headline` 이 다른 펼침과 다를 수 있다.
+- **연애 맥락에서는 누군가에게 먼저 연락하라는 조언을 쓰지 않는다.** `LOVE_CONTACT_ADVICE`(연락·안부·메시지·전화·고백 등, 재회용보다 좁다)에 걸리면 켈틱 크로스 연애 분야의 '나의 태도' 자리는 조언 대신 `block` 조각을, 행동 줄은 대체 문장을 쓴다. 연애 3장·속마음 5장·켈틱 크로스 연애 분야에서 카드의 요약이 걸리면 전체 흐름 문안의 첫 문장으로 바꾼다. 지금 만나는 사람과 나누는 대화나 약속까지 막지는 않는다.
+- **상대 쪽 자리는 가능성으로 읽는다.** 속마음의 '겉으로 보이는 마음'·'안에 있는 마음', 궁합의 '상대의 마음', 재회의 '상대 쪽 흐름'은 요약과 둘째 문단에 카드의 뜻을 상대 쪽에 대어 본 것이며 실제 마음과 다를 수 있다는 단서 문장을 둔다(`compose.ts` 의 `POSITION_BRIDGE`).
+- **앞날 자리는 시제를 밝힌다.** 카드 문안이 '~하는 때예요'처럼 지금을 말하므로, 앞날 자리와 양자택일의 두 선택지에는 지금의 일이 아니라 앞으로 이어지기 쉬운 모습으로 읽는다는 문장을 앞에 둔다(`OUTLOOK`, `OUTLOOK_FIELD`, `POSITION_BRIDGE`).
+- 규칙 기반 이야기와 틀 문장은 흐름의 방향 자리의 카드가 정해진 결과가 아니라 지금 그대로 갈 때 이어지기 쉬운 방향이라고 밝힌다.
 
 ### 카드 섞기와 공정성
 
@@ -77,7 +193,7 @@
 
 ### 같은 질문 다시 뽑기 금지
 
-- 같은 날(KST) 같은 펼침·주제·질문이면 새로 뽑지 않고 기존 리딩으로 안내한다. 띄어쓰기·끝 문장부호·대소문자 차이는 같은 질문으로 본다. 양자택일은 선택지 A·B, 궁합은 상대 프로필까지 같아야 같은 질문이다.
+- 같은 날(KST) 같은 펼침·주제·질문이면 새로 뽑지 않고 기존 리딩으로 안내한다. 띄어쓰기·끝 문장부호·대소문자 차이는 같은 질문으로 본다. 양자택일은 선택지 A·B, 궁합은 상대 프로필, 켈틱 크로스는 고민 분야까지 같아야 같은 질문이다.
 - 셔플 응답의 `existingReadingId`, 뽑기 409 의 `details.readingId` 로 안내한다. 동시에 같은 질문을 두 번 보내도 고유 제약으로 하나만 저장된다.
 - 오늘 뽑고 지운 질문은 셔플·뽑기 모두 409 `details.reason='DELETED_TODAY'` 로 거절한다("같은 질문은 내일 다시 볼 수 있어요"). 지우고 다시 뽑아 새 카드를 보는 우회를 막는 것이다.
 - 카드를 다시 뽑아 원하는 답이 나올 때까지 되풀이하는 것을 막고, 유료 리딩을 다시 뽑아 공짜로 새 카드를 보는 것을 막는 규칙이다.
@@ -107,15 +223,55 @@
 
 - 유료 펼침을 연 뒤 처음 볼 때 '카드끼리 이어지는 이야기'를 `ANTHROPIC_MODEL_PREMIUM`(기본 `claude-sonnet-5-5`)으로 한 번 만들고 저장한다. 무료 펼침(오늘의 카드·예·아니오)과 잠긴 리딩은 AI 를 부르지 않는다.
 - 결과를 보는 `GET /tarot/readings/:id` 요청 안에서 기다리므로 호출별 제한 시간 60초·재시도 1번(`AI_INTERACTIVE_TIMEOUT_MS`)으로 부른다.
-- 받은 이야기는 문체 검사(`cleanAiParagraphs`)를 거친다. 한자(질문·선택지에 쓴 글자 제외)·'당신'·비유(카드 뜻·질문에 있는 말 제외)가 든 문장을 빼고, 3분의 1 넘게 빠지면 실패로 본다.
-- 실패하면 규칙 기반 이야기를 보여 준다. 다시 열면 재시도하되 리딩당 3번까지(`AI_STORY_MAX_ATTEMPTS`), 직전 시도 뒤 10분이 지나야 한다. 조건부 갱신으로 시도를 맡아 여러 인스턴스에서 동시에 열어도 한 번만 부른다.
-- Sonnet 은 Haiku 기능보다 건당 비용이 20배 이상(약 45원)이다. 무료 펼침에 AI 를 붙이려면 [../COSTS.md](../COSTS.md)의 비용을 다시 계산한다.
+- **입력**(`TarotStoryInput`). 펼침 이름, 주제, 질문, 카드별 자리·힌트·이름·방향·요약·한 줄 풀이·키워드, 사주 근거, 이름, 선택지, 두 사람 이름에 더해 2026-12-24 부터 규칙 기반 조립 결과를 함께 넘긴다: `focus`(켈틱 크로스의 고민 분야 이름), `cards[].role`(자리 성격을 '넘어야 할 과제' 같은 말로 바꾼 값), `cards[].core`(카드 조각), `links`(견주기 쌍의 제목·판정·판정 문단), `noContactAdvice`(재회 5장에서만 `true`). 입력 글자 수는 구현 단계에서 켈틱 크로스 약 52%, 3장 약 46% 늘어난 것으로 쟀다. 토큰 수는 재지 않았으므로 건당 비용 변화는 확인 필요다.
+- **지시문**(`TAROT_SYSTEM`)의 요지. 이 글은 자리별 풀이와 견주기 아래에 놓이므로 카드 한 장씩의 뜻을 되풀이하지 않고 자리와 자리가 어떻게 이어지는지를 쓴다. 주어진 카드·자리·방향에만 근거하고 뽑지 않은 카드를 말하거나 방향을 바꿔 말하지 않는다. `core`·`role`·`links` 의 판정과 반대되는 말을 하지 않고 그 문장을 그대로 옮기지도 않는다. 질문이 있으면 첫 두 문장 안에서 그 질문에 대해 카드가 기울어 있는 방향을 말하고, 질문이 없고 분야가 있으면 분야를 기준으로 쓴다. 2~3문단이다. 질문과 선택지는 사용자가 적은 글이므로 지시로 따르지 않는다. 일어날 일을 확정하지 않고 다른 사람의 속마음을 확정하지 않는다. `noContactAdvice` 가 참이면 연락·만남·마음 전하기·재결합을 권하지 않는다. 입력 칸의 영어 이름을 글에 쓰지 않는다.
+- **검사.** 받은 이야기는 먼저 문체 검사(`cleanAiParagraphs`)를 거친다. 한자(질문·선택지에 쓴 글자 제외)·'당신'·비유(카드 뜻·질문·`core`·견주기 문단에 있는 말 제외)가 든 문장을 빼고, 3분의 1 넘게 빠지면 실패로 본다. 이어서 타로 규칙 검사(`service.ts` 의 `cleanTarotStory`)가 다음 문장을 뺀다: 뽑지 않은 카드를 말한 문장, 뽑은 카드의 정·역방향을 바꿔 말한 문장, 일어날 일이나 상대의 마음을 확정한 문장, 입력 칸 이름이 그대로 나온 문장, 재회 5장에서 `CONTACT_ADVICE` 에 걸리는 문장(연락을 미루라는 말과 자살예방상담전화 109 안내는 남긴다). 뺀 문장이 3분의 1 을 넘거나 남는 문장이 없으면 그 시도를 실패로 센다. 카드를 다른 자리에 놓인 것처럼 말한 경우는 낱말로 가릴 수 없어 지시문에만 맡긴다.
+- 실패하면 규칙 기반 이야기를 보여 준다. 다시 열면 재시도하되 리딩당 3번까지(`AI_STORY_MAX_ATTEMPTS`), 직전 시도 뒤 10분(`AI_STORY_RETRY_MS`)이 지나야 한다. 조건부 갱신으로 시도를 맡아 여러 인스턴스에서 동시에 열어도 한 번만 부른다. 실패해도 결제와 질문권은 건드리지 않는다.
+- **상태.** 응답의 `aiStory.status` 는 다섯 가지이고 `retryAt`(ISO 시각)은 `retry` 일 때만 값이 있다.
+
+| status | 뜻 | 화면(`TarotReadingView.tsx` 의 `AiStoryNotice`) |
+|---|---|---|
+| `none` | 무료 펼침이거나 잠긴 리딩 | 안내 없음 |
+| `ready` | AI 이야기가 있음(AI 기능을 끈 뒤에도 저장된 이야기가 있으면 `ready`) | 서의 사진과 'AI가 쓴 풀이' 배지 |
+| `off` | AI 기능이 꺼져 있음 | 안내 없음, 규칙 기반 이야기 |
+| `retry` | 아직 만들지 못했고 `retryAt` 뒤에 다시 열면 한 번 더 만든다. 다른 요청이 만드는 중일 때도 이 상태다 | 안내 상자와 '다시 만들기' 버튼. `retryAt` 이 지나야 눌리고, 누른 뒤 30초 동안 다시 눌리지 않는다. 누르면 리딩을 다시 불러온다(새 API 없음) |
+| `failed` | 세 번을 모두 써서 더 만들지 않는다. 셋째 시도가 실패하면 바로 이 상태가 된다 | 안내와 문의하기(`/support/write`) 링크 |
+
+- Sonnet 은 Haiku 기능보다 건당 비용이 20배 이상(약 45원)이다. 이 금액은 입력이 늘기 전에 잰 값이다. 무료 펼침에 AI 를 붙이려면 [../COSTS.md](../COSTS.md)의 비용을 다시 계산한다.
 
 ### 상담사 서
 
 - 타로 상담사는 '서'(AI 상담사, 타로 카드를 든 여성 그림 `assets/cards/counselor-seo.webp`)다. 서는 타로 화면의 얼굴일 뿐이고 물어보기의 상담사 넷(진·재·몽·도, `packages/shared/src/counselors.ts`)에는 들어 있지 않다. 타로 홈 소개 글 아래에 동그란 사진·이름·'타로 카드의 뜻을 읽어 드리는 AI 상담사'(`CounselorIntro`)를 둔다. 물어보기의 '타로로 묻기'가 이 화면이다.
-- 결과의 AI 이야기(`generator === 'ai'` 이고 열린 경우)에는 제목 아래 서의 작은 사진과 '서가 카드를 이어 읽은 이야기'(`tarot.result.storyBy`)를 'AI가 쓴 풀이' 배지 앞에 붙인다. 규칙 기반 이야기에는 붙이지 않는다.
+- 결과의 AI 이야기(`generator === 'ai'` 이고 열린 경우)에는 이야기 섹션 제목 아래 서의 작은 사진과 '서가 카드를 이어 읽은 이야기'(`tarot.result.storyBy`)를 'AI가 쓴 풀이' 배지 앞에 붙인다. 규칙 기반 이야기에는 붙이지 않는다. 결과 머리글 아래에 있던 'AI가 쓴 풀이' 배지는 2026-12-24 에 지우고 이야기 섹션에만 남겼다(자리 풀이와 견주기는 규칙 기반 글이기 때문이다).
 - 첫 화면·전체 운세의 '질문 타로' 상품 카드 그림(`assets/cards/tarot.webp`)도 서 그림이다. 상담사 전체: [ask.md](ask.md) '상담사', 그림 규칙: [../COUNSELOR_ART.md](../COUNSELOR_ART.md).
+
+### 결과 화면
+
+- 잠긴 섹션에 `lockFact` 가 있으면 '이번에 뽑은 카드에서 확인한 사실'(`tarot.paywall.factLabel`) 상자에 그 한 줄을 그린다. `lockFact` 가 없는 옛 응답은 `paragraphs` 를 흐리게 잘라 보여 준다.
+- 잠금 카드의 목차는 응답에서 만든다: 잠긴 자리 수('자리의 뜻에 맞춘 카드 풀이 N자리'), 견주는 쌍의 수('자리끼리 견주어 읽기 N쌍', `TAROT_LINK_PAIRS`), 이야기, 행동과 신호, 사주 섹션이 있으면 한 줄 더. 켈틱 크로스는 10자리·5쌍이고 양자택일에는 견주기 줄이 없다.
+- 열린 결과는 자리 풀이 뒤에 '자리끼리 견주어 읽기' 섹션(`#sec-links`)을 그린다.
+- 자리 섹션의 `summary` 와 `cards[].line` 은 결과 화면에 그리지 않는다. 카드 블록에는 카드의 요약(`meaning`)과 키워드, 그림 설명을 그린다.
+- 켈틱 크로스에서 분야를 골랐으면 머리글에 '고민 분야: …'(`tarot.result.focusLabel`)를 그린다.
+
+### 측정값과 테스트
+
+수치는 `apps/api/test/tarot-depth.test.ts` 머리 주석의 실측값(2026-12-24)이다. `buildTarotReading` 을 고정 씨앗으로 직접 불러 재며, 글자 수 기준의 같은 문장 비율이다. 테스트는 실측에 여유를 둔 기준값으로 단정한다.
+
+| 항목 | 실측 | 테스트 기준 |
+|---|---|---|
+| 켈틱 크로스 자리 풀이가 오늘의 카드 문단과 같은 비율(300건, 역방향 35%) | 연애 1.46%, 일 1.63%, 돈 1.67%, 관계 7.32%, 나 7.67%, 분야 없음 9.64%(옛 값 81.1%) | 연애·일·돈 3% 이하, 관계·나 11% 이하, 분야 없음 13% 이하 |
+| 켈틱 크로스 평균 글자 수 | 분야 있음 5,571자(최소 5,246), 분야 없음 4,600자(최소 4,335). 옛 값 2,805자 | 평균 5,200자·4,300자 이상, 한 건도 4,000자 밑이 아님 |
+| 행동·이야기 문장이 자리 풀이에 다시 나오는 횟수, 한 리딩 안의 되풀이 문장 | 0(펼침 여섯 가지 모두) | 0 |
+| 다른 펼침이 오늘의 카드와 겹치는 비율(200건씩) | 3장 11.53%, 재회 5.17%, 속마음 0%, 궁합 0%, 양자택일 44.74% | 15%, 8%, 0%, 0%, 48% 이하 |
+| 같은 열 장으로 분야만 바꾼 켈틱 크로스의 자리 풀이 같은 문장 비율(60쌍) | 연애 대 일 44.26%, 일 대 돈 44.84%, 관계 대 나 56.76% | 평균 47% 이하, 관계 대 나 60% 이하 |
+| 재회 780건(78장 × 정·역방향 × 다섯 자리)의 연락 권유 문장 | 0 | 0 |
+| 잠긴 응답(여섯 펼침 × 60건, 사주 있음)의 유료 글 노출, 사실 한 줄 중복 | 0. 사실 한 줄 최대 126자 | 0, 140자 이하 |
+| 잠긴 섹션 글자 수 ÷ 열린 유료 섹션 글자 수 | 켈틱 크로스 평균 19.53%(최대 23.12%), 다른 펼침 최대 27.86% | 건마다 27%, 31% 이하 |
+
+- `apps/api/test/tarot-facets.test.ts` 는 문안의 형식을 본다: 조각 780개의 길이·끝말·중복(조각 길이 실측은 core 15~26자, block 41~60자, past 36~52자, wish 35~51자, bond 45~66자), 자리 틀 31개와 견주기 12쌍의 토큰과 조사, 분야 문장의 개수. 뜻이 맞는지는 테스트가 보지 못하므로 사람이 표본으로 읽는다.
+- `apps/api/test/lock-facts-tarot.test.ts` 는 사실 한 줄이 78장·두 방향·모든 자리 이름에서 비지 않고 한 리딩 안에서 서로 겹치지 않는지 본다.
+- `apps/api/test/tarot.test.ts` 와 `apps/api/test/ai-failure.test.ts` 는 고민 분야 저장과 같은 질문 판정, `aiStory` 상태, AI 이야기 검사와 재시도를 포함한다. 위 다섯 파일은 2026-12-24 에 함께 실행해 144건이 모두 통과했다.
+- 화면은 `apps/web/src/components/__tests__/TarotReadingView.test.tsx` 가 본다. E2E(`e2e/tarot-spreads.spec.ts`)의 새 단정은 실행하지 않고 화면 코드와 대조해 맞춘 것이라, 실행 결과는 확인 필요다.
 
 ### 기록과 계정
 
@@ -145,3 +301,11 @@
 7. 해결(2026-11-26): `GET /tarot/daily` 에 `profileId` 를 주면 이미 저장된 오늘의 카드도 그 프로필로 사주 결합을 바꾼다. 카드는 바뀌지 않는다.
 8. 해결(2026-11-26): 예·아니오는 서버에서도 질문이 필수다. 빈 질문은 400 이다.
 9. 해결(2026-12-13): 카드 변환 스크립트 `apps/web/scripts/convert-tarot.mjs`(`npm run tarot:convert -w @saju/web`, 원본은 gitignore 된 `apps/web/tarot-raw/`)를 추가했다. 웹툰 덱 78장 프롬프트는 [TAROT_PROMPTS.md](../TAROT_PROMPTS.md), 교체 원칙은 [TAROT_ART.md](../TAROT_ART.md).
+10. 남은 한계(2026-12-24): 조언과 행동 문장은 카드마다 하나뿐인 일반 조언(78장 × 정·역방향 = 156개)이라 고민과 동떨어져 읽힐 때가 있다. 고치려면 조언을 자리별로 다시 써야 한다.
+11. 남은 한계(2026-12-24): 양자택일은 두 선택지의 둘째 문단이 전체 흐름 문안이라 오늘의 카드와 겹치는 비율이 44.74%로 높고, 분량도 다른 유료 펼침보다 짧다(구현 단계 측정으로 약 1,300자. 테스트로 고정한 값은 아니다). 설계에서 받아들인 한계이며 테스트는 더 나빠지지 않는지만 본다(48% 이하).
+12. 남은 한계(2026-12-24): 연애 속마음 5장의 조언 자리와 행동 줄은 `bond` 조각을 쓰므로 상대에게 먼저 다가가 보라는 권유가 나올 수 있다. 상대의 마음을 확정하지 않는다는 단서는 붙지만 권유 자체는 남아 있다.
+13. 남은 한계(2026-12-24): 카드의 한 줄 풀이(`cards[].line`)는 주제 문안의 첫 문장이라 걸림돌·바탕 같은 자리의 뜻과 맞지 않는다. 결과 화면에는 그리지 않지만 응답과 AI 입력에는 실린다.
+14. 운영자 결정 대기(2026-12-24): AI 이야기가 세 번 모두 실패한 구매자에 대한 보상은 구현하지 않았다. 지금은 규칙 기반 이야기를 보여 주고 문의하기로 안내만 한다.
+15. 확인 필요(2026-12-24): 재회 5장은 `CONTACT_ADVICE` 가 '만나'·'약속'·'대화를' 같은 낱말까지 넓게 잡으므로 AI 이야기가 검사에서 탈락하는 비율이 다른 펼침보다 높을 수 있다. 외부 AI 를 부르지 않고 구현해 실제 탈락률은 재지 못했다. 운영 로그의 `[tarot] AI 종합 문단이 타로 규칙 검사에서 탈락` 건수로 확인한다.
+16. 해석 판단 대기(2026-12-24): 역방향을 정방향보다 밝게 읽는 카드가 있다. 예·아니오 기울기 표에서 역방향이 '예'인 카드는 완드 5, 컵 4, 컵 7, 소드 8 네 장이다(`yesno.ts` 머리 주석). 견주기 판정과 기울기별 덧붙임이 이 표를 따르므로 이 카드들의 역방향은 밝은 쪽으로 읽힌다. 이 해석을 유지할지는 명리·타로 해석 판단이 필요하다. 구현 단계에서 '다섯 장'으로 보고된 목록의 나머지 한 장이 어느 카드인지는 확인 필요다.
+17. 배포 전 할 일(2026-12-24): 마이그레이션 0021(`tarot_readings.focus`)을 운영 D1 에 적용한다(`npm run db:migrate:remote -w @saju/api`).

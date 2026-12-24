@@ -50,8 +50,12 @@ import {
   type TenGod,
   type TenGodGroup,
 } from '@saju/core';
-import { LENS_BASIS, LENS_CARE, LENS_FAN_NOTE, LENS_FIT, LENS_MECHANISM, LENS_ROLE, LENS_TIPS, type StemRel } from './content/compatLens.js';
-import { COMPAT_LENS_LABEL, GRADE_PLAIN_LABEL, TEN_GOD_PLAIN_LABEL, type CompatLens, type DailyFortuneDto, type ReadingDto, type ReadingSection, type YearlyFortuneDto } from '@saju/shared';
+import { buildLensSections, lensLockFact } from './compatLens.js';
+import { lock, syncLockFacts } from './lock.js';
+import { sajuLockFact, sajuLockKeyOf, sajuLockToc } from './lockFacts/saju.js';
+import { YEAR_LOCK_LABEL, compatLockFact, compatSourceOf, yearlyLockFact, yearlyNatalOf, yearlyRankOf, yearlyTouchOf, type CompatSource } from './lockFacts/yearlyCompat.js';
+import { IN_LUCK_LOW } from './content/yearlyAreas.js';
+import { GRADE_PLAIN_LABEL, TEN_GOD_PLAIN_LABEL, type CompatLens, type DailyFortuneDto, type ReadingDto, type ReadingSection, type YearlyFortuneDto } from '@saju/shared';
 import {
   DAY_MASTERS,
   DAY_PILLARS,
@@ -66,7 +70,9 @@ import {
 import { ELEMENT_PLAIN, SHINSAL_ORDER, SHINSAL_PLAIN, STEM_PLAIN, STRENGTH_PLAIN, displayName, nameSubject, personalize } from './content/plain.js';
 import { CHILD_HINT, GROUP_PLAIN, HIGHLIGHT_PLAIN, HIGHLIGHT_TERM as HIGHLIGHT_TERM_REPORT, PAST_HINT, TEN_GOD_PLAIN as TEN_GOD_REPORT } from './content/reportPlain.js';
 import { EL_NAME as EL_KO, EL_TERM, groupCount, groupOfElement } from './topicReportKit.js';
-import { daeunContinues, daeunEval, daeunLuck, isLowGrade, natalShinsal, tgLabel, topTenGods, yearHeadline } from './verdicts.js';
+import { daeunContinues, daeunEval, daeunLuck, groupShare, isLowGrade, natalShinsal, rankTenGodGroups, tgLabel, topTenGods, yearHeadline } from './verdicts.js';
+import { GROUP_GLOSS, GROUP_HIDDEN_NOTE, GROUP_LEAD, GROUP_NEXT, KEY_CAUTION, KEY_GOOD_BY_MONTH, TEN_GOD_FACE } from './content/personalityFacts.js';
+import { CAREER_HEAD, LOVE_HEAD, LOVE_TAIL, WEALTH_HEAD, WEALTH_TAIL } from './content/summaryFacts.js';
 import { LUCK_CONTENT } from './content/luck.js';
 import { CLOSING_FOCUS, CLOSING_GRADE, ENERGY_HEADLINE, ENERGY_LABEL, GROUP_RELATION, HELPERS, MEALS, MINDSET, ONE_MINUTE, SPOTS } from './content/dailyExtras.js';
 
@@ -112,11 +118,8 @@ function hasShinsal(chart: SajuChart, name: string) {
   return chart.shinsal.some((s) => s.name === name);
 }
 
-/** 잠금 섹션: 첫 문단만 남기고 locked 표시 */
-export function lock(section: ReadingSection, locked: boolean, productId: string): ReadingSection {
-  if (!locked) return section;
-  return { ...section, paragraphs: section.paragraphs.slice(0, 1).map((p) => (p.length > 80 ? `${p.slice(0, 80)}…` : p)), locked: true, unlockProductId: productId };
-}
+/** 잠금 섹션 — 허용 목록의 칸과 사실 한 줄만 남긴다(lock.ts). 타로 조립이 이 파일에서 가져다 쓰므로 다시 내보낸다 */
+export { lock };
 
 // ---------------------------------------------------------------------------
 // 용어 풀이 — 한 화면에서 처음 나오는 명리학 용어에 짧은 뜻을 붙인다(docs/PLAIN_KOREAN.md '사주 용어' 2번)
@@ -249,21 +252,73 @@ function overviewSection(chart: SajuChart, name: string | null): ReadingSection 
   };
 }
 
-function personalitySection(chart: SajuChart, name: string | null): ReadingSection {
+/** 일간의 강약 방향 — 극신약·신약은 weak, 중화는 even, 신강·극신강은 strong('조심할 것' 한 줄을 고르는 열쇠) */
+export type StrengthDir = 'weak' | 'even' | 'strong';
+export const strengthDir = (chart: SajuChart): StrengthDir => {
+  const level = chart.strength.level;
+  return level === '극신약' || level === '신약' ? 'weak' : level === '중화' ? 'even' : 'strong';
+};
+
+/** 무료 성격 섹션에 넣는 일간 문단 수 — 나머지 일간 문단과 일주 문단은 사주분석서 성격 장에만 넣는다 */
+export const FREE_DM_PARAGRAPHS = 1;
+
+/**
+ * 개인 문단 — 일지·월지의 십성(전통 개념)과 세력이 가장 큰 십성 무리 둘(달달사주 기준)을 두 문장으로 잇는다.
+ * 문안 조각은 content/personalityFacts.ts 에 있고 여기에는 틀 문장만 둔다.
+ * 일지·월지의 뜻은 defineTerms 가 붙이고, 십성과 무리 이름에는 짧은 괄호를 직접 달아 긴 뜻풀이가 다시 붙지 않게 한다.
+ * dayBranch 가 false 면(사주분석서) 일지 부분을 뺀다 — 일주 문단이 일지의 십성을 이미 말한다.
+ */
+function personalFacts(chart: SajuChart, opts: { dayBranch: boolean }): string {
+  const dt = chart.pillars.day.branch.tenGod;
+  const mt = chart.pillars.month.branch.tenGod;
+  const [g1, g2] = rankTenGodGroups(chart) as [TenGodGroup, TenGodGroup];
+  const tenGod = '십성(일간과의 관계를 나타내는 이름)';
+  const first = !opts.dayBranch
+    ? `월지에 놓인 ${tenGod} ${tgLabel(mt)}${particle(mt, '은', '는')} 일터에서 ${TEN_GOD_FACE[mt].social}으로 드러납니다.`
+    : dt === mt
+      ? `일지와 월지에 모두 ${tenGod} ${tgLabel(dt)}${particle(dt, '이', '가')} 놓여, 가까운 사이에서도 일터에서도 ${TEN_GOD_FACE[dt].close}가 한결같이 드러납니다.`
+      : `일지에 놓인 ${tenGod} ${tgLabel(dt)}${particle(dt, '은', '는')} 가까운 사이에서 ${TEN_GOD_FACE[dt].close}로, 월지에 놓인 ${tgLabel(mt)}${particle(mt, '은', '는')} 일터에서 ${TEN_GOD_FACE[mt].social}으로 드러납니다.`;
+  // 조각(GROUP_NEXT)이 '그다음으로는'으로 시작하므로 틀에서는 '그다음'을 쓰지 않고 순서만 말한다
+  const second = `달달사주 기준으로 세력이 큰 십성 무리는 ${g1}(${GROUP_GLOSS[g1]}), ${g2}(${GROUP_GLOSS[g2]}) 순이라, ${GROUP_LEAD[g1]} ${GROUP_NEXT[g2]}`;
+  // 세력 순위에 든 무리가 글자 수로는 0개인 드문 사주 — 재물 요약과 잠금 카드는 글자 수로 말하므로 기준이 다르다는 점을 한 문장으로 밝힌다
+  const n = groupCount(chart);
+  const hidden = [g1, g2].filter((g) => n[g] === 0).map((g) => GROUP_HIDDEN_NOTE.replace('{group}', g));
+  return [first, second, ...hidden].join(' ');
+}
+
+/**
+ * 성격 섹션의 문단 — 용어 뜻을 붙이기 전(defineTerms 전)의 글을 돌려준다.
+ * - free(무료 화면): 일간 문단 FREE_DM_PARAGRAPHS 개, 개인 문단, 보완할 점
+ * - report(사주분석서 성격 장): 일간 세 문단, 일주 문단, 개인 문단(월지와 무리만), 보완할 점
+ * 첫 문단은 언제나 일간 문단이다(이름이 있으면 '서윤님은 '으로 시작한다).
+ */
+export function personalityParagraphs(chart: SajuChart, name: string | null, variant: 'free' | 'report'): string[] {
   const dm = dayMasterContent(chart);
-  const stage = TWELVE_STAGE_CONTENT[chart.pillars.day.branch.twelveStage];
   const body = dm.personality.map((p) => dmText(chart, p, name));
-  // 성격 문단에서 이미 한 이야기(예: 자존심)는 '보완할 점'에서 다시 꺼내지 않는다
+  // 성격 문단에서 이미 한 이야기(예: 자존심)는 '보완할 점'에서 다시 꺼내지 않는다 — 무료 화면에서도 일간 세 문단 전체를 기준으로 고른다
   const told = body.join(' ');
   const fresh = dm.weaknesses.filter((w) => !told.includes(w.split(' ')[0]!.replace(/(이|가|은|는|을|를|에|의|도)$/, '')));
   const cautions = (fresh.length >= 2 ? fresh : dm.weaknesses).slice(0, 2).map((w) => w.split(' — ').map(sentence).join(' '));
+  const care = `보완하면 좋은 점도 있어요. ${cautions.join(' ')}`;
+  if (variant === 'report') return [...body, dayPillarContent(chart).personality, personalFacts(chart, { dayBranch: false }), care];
+  return [...body.slice(0, FREE_DM_PARAGRAPHS), personalFacts(chart, { dayBranch: true }), care];
+}
+
+function personalitySection(chart: SajuChart, name: string | null): ReadingSection {
+  const dm = dayMasterContent(chart);
+  const stage = TWELVE_STAGE_CONTENT[chart.pillars.day.branch.twelveStage];
+  const [g1, g2] = rankTenGodGroups(chart) as [TenGodGroup, TenGodGroup];
+  const share = groupShare(chart);
   return {
     key: 'personality',
     title: '타고난 성격',
     summary: `${josa(dm.strengths[0]!, '이', '가')} 가장 큰 강점이에요`,
     keywords: dm.keywords,
-    paragraphs: [...body, `보완하면 좋은 점도 있어요. ${cautions.join(' ')}`],
-    basis: `일간 ${dm.name} · ${chart.pillars.day.ganzhi.hangul}(${chart.pillars.day.ganzhi.hanja})일주 · 일지 12운성 ${stage.name}(${stage.keyword})`,
+    paragraphs: personalityParagraphs(chart, name, 'free'),
+    basis:
+      `일간 ${dm.name} · ${chart.pillars.day.ganzhi.hangul}(${chart.pillars.day.ganzhi.hanja})일주 · 일지 ${chart.pillars.day.branch.tenGod} · 월지 ${chart.pillars.month.branch.tenGod} · 일지 12운성 ${stage.name}(${stage.keyword})` +
+      ` · 가장 큰 십성 무리 ${g1}(세력 ${share[g1]}%) · 그다음 ${g2}(${share[g2]}%) · 강약 ${chart.strength.level} · 무리와 강약은 달달사주 기준` +
+      (chart.hourKnown ? '' : ' · 태어난 시간을 몰라 여섯 글자로 계산했으며 시간을 넣으면 무리와 강약이 달라질 수 있어요'),
   };
 }
 
@@ -413,7 +468,8 @@ function wealthSection(chart: SajuChart, name: string | null): ReadingSection {
   return {
     key: 'wealth',
     title: '재물운',
-    summary: g.재성 ? '돈이 들고 나는 흐름을 잘 읽는 편이에요' : '실력을 쌓을수록 수입이 늘어나기 쉬운 사주예요',
+    // 요약은 조각 조립(content/summaryFacts.ts) — 재성의 개수 × 식상·비겁의 개수
+    summary: `${WEALTH_HEAD[g.재성 === 0 ? 'none' : g.재성 >= 3 ? 'many' : 'some']} ${WEALTH_TAIL[g.식상 >= 2 ? 'output' : g.비겁 >= 3 ? 'peers' : 'plain']}`,
     paragraphs: [...p, '재물·연애·일 항목의 점수는 십성 개수를 100점 만점으로 환산한 달달사주 지표예요.'],
     score,
     basis: `재성 ${g.재성} · 식상 ${g.식상} · 비겁 ${g.비겁} (일간을 뺀 천간·지지의 십성 개수, 지지는 지장간 본기 기준) · 분야별 점수는 이 개수로 환산한 달달사주 지표`,
@@ -436,8 +492,8 @@ function loveSection(chart: SajuChart, name: string | null): ReadingSection {
   const dayClash = dayRel.some((r) => r.type === '충');
   if (dayClash) p.push('일지가 사주 안의 다른 지지와 충을 이뤄, 가까운 관계에 변화가 생기기 쉬워요. 이별을 뜻하는 것은 아니며, 서로의 공간과 속도를 존중하면 관계를 오래 이어 갈 수 있습니다.');
   const score = Math.min(95, 58 + g[spouseGroup] * 6 + (hasShinsal(chart, '도화살') ? 6 : 0) - (dayClash ? 8 : 0));
-  // 요약은 본문 첫 문장과 겹치지 않게 — 배우자성 개수로 짧게
-  const loveSummary = g[spouseGroup] === 0 ? '인연이 들어오는 시기를 잘 살피면 좋은 사주예요' : g[spouseGroup] >= 3 ? '사람을 끄는 힘이 있는 사주예요' : '진심으로 오래가는 사랑을 하는 편이에요';
+  // 요약은 본문 첫 문장과 겹치지 않게 — 일지에 놓인 십성의 무리 × 배우자성 개수(content/summaryFacts.ts)
+  const loveSummary = `${LOVE_HEAD[TEN_GOD_GROUP[chart.pillars.day.branch.tenGod]]} ${LOVE_TAIL[g[spouseGroup] === 0 ? 'none' : g[spouseGroup] >= 3 ? 'many' : 'some']}`;
   const tags = [hasShinsal(chart, '도화살') && '도화살', hasShinsal(chart, '홍염살') && '홍염살', dayClash && '일지 충'].filter(Boolean);
   return {
     key: 'love',
@@ -460,10 +516,13 @@ function careerSection(chart: SajuChart, name: string | null): ReadingSection {
   if (hasShinsal(chart, '역마살')) p.push('이동과 변화를 뜻하는 역마가 있어, 일에서도 자리를 옮기거나 외부 활동이 많은 업무가 잘 맞는 편이에요. 출장이 잦거나 해외와 연결된 일을 눈여겨보세요.');
   if (hasShinsal(chart, '문창귀인')) p.push('학문과 문장을 뜻하는 문창귀인이 있어, 글과 말로 생각을 정리하는 능력이 일에서도 강점이 돼요. 기획서·보고서·강의처럼 사고력이 필요한 일에서 돋보입니다.');
   const score = Math.min(95, 58 + g.관성 * 5 + g.인성 * 3 + g.식상 * 3);
+  // 요약 앞 조각 — 관성·식상·인성 가운데 2개 이상이면서 가장 많은 무리(같으면 관성, 식상, 인성 순). 없으면 일간 기준 문장 그대로
+  const lead = (['관성', '식상', '인성'] as const).filter((k) => g[k] >= 2).sort((a, b) => g[b] - g[a])[0];
+  const jobs = dm.jobs.slice(0, 3).join(', ');
   return {
     key: 'career',
     title: '일과 적성',
-    summary: `일간의 기질로 보면 ${dm.jobs.slice(0, 3).join(', ')} 같은 일이 잘 맞아요`,
+    summary: lead ? `${CAREER_HEAD[lead]} ${jobs} 같은 일이 잘 맞아요` : `일간의 기질로 보면 ${jobs} 같은 일이 잘 맞아요`,
     keywords: dm.jobs.slice(0, 5),
     paragraphs: p,
     score,
@@ -594,33 +653,44 @@ export function buildBasicReading(chart: SajuChart, opts: { access: ReadingAcces
   const PRODUCT = 'report_saju_lifetime';
   const MINI = 'report_saju_mini';
   const sp = STEM_PLAIN[chart.dayMaster.index]!;
+  // '한눈에 보는 나'의 근거 — 성격은 일간, 잘하는 것은 월지 십성, 조심할 것은 가장 큰 십성 무리와 강약 방향, 나머지는 용신
+  const monthTenGod = chart.pillars.month.branch.tenGod;
+  const topGroup = rankTenGodGroups(chart)[0]!;
+  const yongsinBasis = `용신 ${EL_KO[chart.yongsin.yongsin]}`;
+  const fortuneYear = targetFortuneYear(now);
+  // 잠긴 섹션에는 본문 대신 무료 원국에서 다시 셀 수 있는 사실 한 줄과 목차만 싣는다(잠겨 있을 때만 계산)
+  const locked = (section: ReadingSection, isLocked: boolean, productId: string): ReadingSection => {
+    const key = isLocked ? sajuLockKeyOf(section.key) : null;
+    return lock(section, isLocked, productId, key ? { fact: sajuLockFact(key, chart, { now, name, year: fortuneYear }), toc: sajuLockToc(key, chart) } : undefined);
+  };
   const [overview, ...shown] = [
     overviewSection(chart, name),
     personalitySection(chart, name),
     elementsSection(chart),
     yongsinSection(chart, name),
     shinsalSection(chart),
-    lock(wealthSection(chart, name), !mini, MINI),
-    lock(loveSection(chart, name), !mini, MINI),
-    lock(careerSection(chart, name), !mini, MINI),
-    lock(healthSection(chart, name), !full, PRODUCT),
-    lock(tenGodSection(chart, name), !full, PRODUCT),
-    lock(daeunSection(chart, now, name), !full, PRODUCT),
-    lock(yearBriefSection(chart, targetFortuneYear(now), name), !full, PRODUCT),
+    locked(wealthSection(chart, name), !mini, MINI),
+    locked(loveSection(chart, name), !mini, MINI),
+    locked(careerSection(chart, name), !mini, MINI),
+    locked(healthSection(chart, name), !full, PRODUCT),
+    locked(tenGodSection(chart, name), !full, PRODUCT),
+    locked(daeunSection(chart, now, name), !full, PRODUCT),
+    locked(yearBriefSection(chart, fortuneYear, name), !full, PRODUCT),
   ];
   return {
     chart,
-    headline: sp.headline,
+    // 머리글은 일주(60가지) 기준 — 일간(10가지)만으로는 같은 일간끼리 모두 같아진다
+    headline: dp.summary,
     dayPillarTitle: dp.title,
     keyPoints: [
-      { label: '성격', text: sp.trait },
-      { label: '잘하는 것', text: sp.strength },
-      { label: '조심할 것', text: sp.caution },
-      { label: '필요한 것', text: ELEMENT_PLAIN[chart.yongsin.yongsin].need },
-      { label: '행운 포인트', text: luckyPoint(chart.yongsin.yongsin) },
+      { label: '성격', text: sp.trait, basis: `일간 ${dayMasterContent(chart).name.slice(0, 2)}` },
+      { label: '잘하는 것', text: KEY_GOOD_BY_MONTH[monthTenGod], basis: `월지 ${monthTenGod}` },
+      { label: '조심할 것', text: KEY_CAUTION[topGroup][strengthDir(chart)], basis: `가장 큰 십성 무리 ${topGroup} · ${chart.strength.level}` },
+      { label: '필요한 것', text: ELEMENT_PLAIN[chart.yongsin.yongsin].need, basis: yongsinBasis },
+      { label: '행운 포인트', text: luckyPoint(chart.yongsin.yongsin), basis: yongsinBasis },
     ],
     idealMatch: idealMatchOf(chart),
-    sections: [overview!, ...defineSections(shown)],
+    sections: [overview!, ...syncLockFacts(defineSections(shown))],
     generator: 'rule',
     disclaimer: DISCLAIMER,
   };
@@ -917,11 +987,16 @@ export function buildDailyFortune(chart: SajuChart, date: { year: number; month:
 type YearCategory = 'wealth' | 'love' | 'career' | 'health';
 const YEAR_CATEGORIES: YearCategory[] = ['wealth', 'love', 'career', 'health'];
 const YEAR_SECTION_TITLE: Record<YearCategory, string> = { wealth: '재물운', love: '애정운', career: '직장·사업운', health: '건강운' };
+/**
+ * 잠금 카드의 목차 — 신년운세 리포트(yearlyReport.ts)에 실제로 들어가는 구성.
+ * 앞의 두 줄은 그 분야의 장이고, 셋째 줄은 리포트에 함께 담기는 다른 장이다(네 카드가 같은 줄을 되풀이하지 않게 카드마다 다른 장을 적는다).
+ */
+const yearToc = (area: string, also: string): string[] => [`올해 ${area}의 흐름과 열두 달 점수`, `${area} 점수가 높은 달과 낮은 달에 할 일`, also];
 const YEAR_TOC: Record<YearCategory, string[]> = {
-  wealth: ['올해 돈이 들어오고 나가는 흐름', '돈 관리에서 챙길 점', '열두 달 흐름'],
-  love: ['올해 연애와 대인 관계의 흐름', '관계에서 챙길 점', '열두 달 흐름'],
-  career: ['올해 일과 직장의 흐름', '일에서 챙길 점', '열두 달 흐름'],
-  health: ['올해 몸 컨디션의 흐름', '건강을 위해 챙길 습관', '열두 달 흐름'],
+  wealth: yearToc('재물', '달마다 해 볼 일과 미룰 일'),
+  love: yearToc('애정', '올해의 글자와 내 사주의 관계, 분기별 흐름'),
+  career: yearToc('일', '기회가 되는 달과 속도를 조절할 달'),
+  health: yearToc('건강', '달마다 흐름이 좋은 날과 여유를 둘 날'),
 };
 
 /** 열두 달 요약 — 같은 문장이 두 번 나오지 않게 고른다(같은 등급 문구가 모자라면 그달 기운의 문장으로) */
@@ -974,11 +1049,14 @@ export function buildYearlyFortune(chart: SajuChart, year: number, unlocked: boo
         title: YEAR_SECTION_TITLE[key],
         score: ev.scores[key],
         summary: pick(YEARLY_CATEGORY[key][band(ev.scores[key])], `${seed}${key[0]}`),
-        paragraphs: [tg.inLuck[key], ...(btg !== stg ? [`한편 ${bt.inLuck[key]}`] : [])],
+        // 분야 점수가 50 미만이면 그 십성이 부담으로 나타나는 모습을 말한다(낮은 점수 옆에 좋은 해의 문장이 놓이지 않게). 지지 문장은 붙이지 않는다
+        paragraphs: ev.scores[key] < 50 ? [IN_LUCK_LOW[stg][key]] : [tg.inLuck[key], ...(btg !== stg ? [`한편 ${bt.inLuck[key]}`] : [])],
         toc: YEAR_TOC[key],
       },
       !unlocked,
       PRODUCT,
+      // 분야 점수는 잠겨도 무료로 보여 주는 값이라 남긴다. 사실 한 줄은 잠겨 있을 때만 계산한다
+      unlocked ? undefined : { keep: ['score'], fact: yearlyLockFact({ year, category: key, categoryLabel: YEAR_LOCK_LABEL[key], name, ...yearlyNatalOf(chart, key), ...yearlyRankOf(ev.scores, key), yearTouch: yearlyTouchOf(chart, year, key) }) },
     );
   const ranked = [...YEAR_CATEGORIES].sort((x, y) => ev.scores[y] - ev.scores[x]);
   const best = ranked[0]!;
@@ -1006,7 +1084,7 @@ export function buildYearlyFortune(chart: SajuChart, year: number, unlocked: boo
       { label: '조심할 것', text: ev.scores[worst] >= 70 ? '크게 조심할 일은 없어요' : YEAR_CATEGORY_PLAIN[worst].watch },
       { label: '해 볼 일', text: plain.yearTip },
     ],
-    sections: defineSections([total, ...YEAR_CATEGORIES.map(category)]),
+    sections: syncLockFacts(defineSections([total, ...YEAR_CATEGORIES.map(category)])),
     // 잠긴 달은 점수·요약을 비운다 — 화면은 자물쇠만 보이고, 안내는 목록 아래 한 줄로
     months: months.map((m) => (m.locked ? { ...m, summary: '', score: 0 } : m)),
     locked: !unlocked,
@@ -1023,7 +1101,7 @@ export const COMPAT_GRADE_LABEL = { excellent: '아주 잘 맞는 사이', good:
  * 궁합 섹션 — 무료: 두 사람이 어떤 사람인지 + 잘 맞는 점 두 가지까지 / 유료: 끌림·조심할 점·조언.
  * names 는 프로필 이름(비회원은 입력 이름, 없으면 '나'·'상대'). 이름이 없으면 '나'와 '상대'로 부른다.
  */
-/** {A}·{B}·{A은}… 자리에 두 사람 이름과 받침에 맞는 조사를 넣는다(content/compatLens.ts) */
+/** {A}·{B}·{A은}… 자리에 두 사람 이름과 받침에 맞는 조사를 넣는다(content/compatLens*.ts 의 문안, 조립은 compatLens.ts) */
 function fillPeople(text: string, A: string, B: string): string {
   const pair: Record<string, [string, string]> = { 은: ['은', '는'], 이: ['이', '가'], 을: ['을', '를'], 과: ['과', '와'] };
   return text.replace(/\{([AB])(은|이|을|과)?\}/g, (_m, who: string, j?: string) => {
@@ -1032,28 +1110,6 @@ function fillPeople(text: string, A: string, B: string): string {
     if (word === '나' && j === '이') return '내가';
     return josa(word, pair[j]![0], pair[j]![1]);
   });
-}
-
-/**
- * 관계별 궁합 핵심(미니 궁합) 섹션 — 관계 유형에 맞춘 역할 구도, 잘 맞는 점, 조심할 점, 바로 해 볼 일.
- * swap 이면 a 가 그 관계의 상대(상사·최애 등)다 — 풀이는 늘 '보는 쪽 → 상대' 방향으로 쓴다
- */
-function compatLensSection(a: SajuChart, b: SajuChart, r: CompatibilityResult, A: string, B: string, lens: CompatLens, swap: boolean): ReadingSection {
-  const me = swap ? b : a;
-  const other = swap ? a : b;
-  const [nameMe, nameOther] = swap ? [B, A] : [A, B];
-  const rel = mod(ELEMENTS.indexOf(other.dayMaster.element) - ELEMENTS.indexOf(me.dayMaster.element), 5) as StemRel;
-  const fill = (s: string) => fillPeople(s, nameMe, nameOther);
-  const [role, advice] = LENS_ROLE[lens][rel];
-  return {
-    key: 'lens',
-    title: `${COMPAT_LENS_LABEL[lens]} 궁합 핵심`,
-    summary: '두 사람의 역할 · 잘 맞는 점 · 조심할 점',
-    paragraphs: [fill(`${LENS_MECHANISM[rel]} ${role}`), fill(advice), fill(LENS_FIT[lens][band(r.categories.personality)]), fill(LENS_CARE[lens][band(r.categories.stability)])],
-    tips: LENS_TIPS[lens],
-    basis: [LENS_BASIS, ...(lens === 'fan' ? [LENS_FAN_NOTE] : [])].join(' · '),
-    toc: ['두 사람의 역할', '잘 맞는 점과 조심할 점', '바로 해 볼 수 있는 일 세 가지'],
-  };
 }
 
 export interface CompatOptions {
@@ -1077,11 +1133,16 @@ export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: Compat
   const people = { a: A, b: B, ca: a, cb: b };
   const dmA = dayMasterContent(a);
   const dmB = dayMasterContent(b);
+  // 궁합 핵심은 늘 '보는 쪽 → 상대' 방향으로 쓴다. swap 이면 a 가 그 관계의 상대(상사·최애 등)다
+  const lensOpen = opts.lensUnlocked || unlocked;
+  const [me, other] = opts.swap ? [b, a] : [a, b];
+  const [nameMe, nameOther] = opts.swap ? [B, A] : [A, B];
 
   // 엔진 요인 → 문장. 같은 말이 두 번 나오지 않게 묶는다
   // - 오행 보완은 사람별로 한 문장에, 용신과 같은 오행이면 보완 문장은 뺀다
   // - 서로가 서로의 배우자성이면 한 문장으로
-  type Line = { text: string; term: string; tone: 'positive' | 'negative' | 'neutral' };
+  // from 은 그 요인이 나온 자리(일간·일지·띠·오행 분포) — 잠긴 섹션의 사실 한 줄이 쓴다
+  type Line = { text: string; term: string; tone: 'positive' | 'negative' | 'neutral'; from: CompatSource };
   const lines: Line[] = [];
   const has = (key: string) => r.factors.some((f) => f.key === key);
   const lacking = (side: 'a' | 'b') => {
@@ -1100,19 +1161,19 @@ export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: Compat
     if (f.key.startsWith('complement_')) {
       if (complementDone) continue;
       complementDone = true;
-      if (lacking('a').length) lines.push({ ...complementPlain(lacking('a'), A, B), tone: 'positive' });
-      if (lacking('b').length) lines.push({ ...complementPlain(lacking('b'), B, A), tone: 'positive' });
+      if (lacking('a').length) lines.push({ ...complementPlain(lacking('a'), A, B), tone: 'positive', from: compatSourceOf(f.key) });
+      if (lacking('b').length) lines.push({ ...complementPlain(lacking('b'), B, A), tone: 'positive', from: compatSourceOf(f.key) });
       continue;
     }
     if (spouseBoth && f.key.startsWith('spouse_star_')) {
       if (spouseDone) continue;
       spouseDone = true;
       const p = compatFactorPlain({ ...f, key: 'spouse_star_both' }, people);
-      if (p) lines.push({ ...p, tone: f.tone });
+      if (p) lines.push({ ...p, tone: f.tone, from: compatSourceOf(f.key) });
       continue;
     }
     const p = compatFactorPlain(f, people);
-    if (p) lines.push({ ...p, tone: f.tone });
+    if (p) lines.push({ ...p, tone: f.tone, from: compatSourceOf(f.key) });
   }
   const pos = lines.filter((l) => l.tone === 'positive');
   const neg = lines.filter((l) => l.tone === 'negative');
@@ -1127,6 +1188,17 @@ export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: Compat
   const loveLines = sameStem
     ? [`두 사람 모두 ${LOVE_STYLE[a.dayMaster.index]}`]
     : [`${josa(A, '은', '는')} ${LOVE_STYLE[a.dayMaster.index]}`, `${josa(B, '은', '는')} ${LOVE_STYLE[b.dayMaster.index]}`];
+
+  // 잠긴 세 섹션의 사실 한 줄에 쓰는 값 — 요인의 개수와 나온 자리, 두 사람의 일간 이름(유료 본문의 문장은 넘기지 않는다)
+  const factInput = {
+    positiveCount: pos.length,
+    shownPositiveCount: freePos.length,
+    negativeCount: neg.length,
+    gradeLabel: COMPAT_GRADE_LABEL[r.grade],
+    restPositiveSources: restPos.map((l) => l.from),
+    negativeSources: neg.map((l) => l.from),
+    people: { a: A, b: B, stemA: dmA.name.slice(0, 2), stemB: dmB.name.slice(0, 2) },
+  };
 
   const sections: ReadingSection[] = [
     {
@@ -1143,7 +1215,10 @@ export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: Compat
         '궁합 점수와 등급은 일간·일지·띠·오행·용신·배우자성의 관계를 합산한 달달사주 기준이에요',
       ].join(' · '),
     },
-    lock(compatLensSection(a, b, r, A, B, lens, opts.swap ?? false), !(opts.lensUnlocked || unlocked), 'report_compat_mini'),
+    // 궁합 핵심 — 열리면 네 섹션(lens, lensTalk, lensPace, lensClash), 잠기면 lens 한 섹션에 사실 한 줄만(나머지 세 섹션의 글은 만들지 않는다)
+    ...(lensOpen
+      ? buildLensSections(me, other, nameMe, nameOther, lens, fillPeople, { lockedOnly: false })
+      : [lock(buildLensSections(me, other, nameMe, nameOther, lens, fillPeople, { lockedOnly: true })[0]!, true, 'report_compat_mini', { fact: sentence(lensLockFact(me, other, nameMe, nameOther, fillPeople)) })]),
     lock(
       {
         key: 'strengths',
@@ -1156,6 +1231,7 @@ export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: Compat
       },
       !unlocked,
       PRODUCT,
+      { fact: compatLockFact('strengths', factInput) },
     ),
     lock(
       {
@@ -1171,6 +1247,7 @@ export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: Compat
       },
       !unlocked,
       PRODUCT,
+      { fact: compatLockFact('cautions', factInput) },
     ),
     lock(
       {
@@ -1182,9 +1259,10 @@ export function buildCompatibilitySections(a: SajuChart, b: SajuChart, r: Compat
       },
       !unlocked,
       PRODUCT,
+      { fact: compatLockFact('advice', factInput) },
     ),
   ];
-  return { sections: defineSections(dedupeSentences(sections)), gradeLabel: COMPAT_GRADE_LABEL[r.grade], headline: pick(FORTUNE_TEMPLATES.compatibilityHeadline[r.grade], `${a.birthUtc}|${b.birthUtc}`) };
+  return { sections: syncLockFacts(defineSections(dedupeSentences(sections))), gradeLabel: COMPAT_GRADE_LABEL[r.grade], headline: pick(FORTUNE_TEMPLATES.compatibilityHeadline[r.grade], `${a.birthUtc}|${b.birthUtc}`) };
 }
 
 /** 여러 섹션에 걸쳐 같은 문장이 또 나오면 뒤의 것을 지운다(문단이 통째로 비면 문단도 뺀다) */

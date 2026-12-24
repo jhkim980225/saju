@@ -6,7 +6,8 @@ import { useProducts } from '@/hooks/queries';
 import { usePurchase } from '@/hooks/usePurchase';
 import { track } from '@/lib/analytics';
 import { IS_TOSS } from '@/lib/platform';
-import { honorOf, t } from '@/lib/copy';
+import { isBuyable } from '@/lib/products';
+import { t } from '@/lib/copy';
 import { sajuCardOf } from '@/lib/shareCard';
 import { pad2, targetFortuneYear, won } from '@/lib/format';
 import { AdSlot } from './AdSlot';
@@ -68,7 +69,8 @@ export function ReadingView({
   };
   const unlockProductOf = (s: ReadingSection) => {
     const p = productById.get(s.unlockProductId === 'report_saju_mini' ? 'report_saju_mini' : 'report_saju_lifetime');
-    return p && p.purchasable ? p : undefined;
+    // 버튼에 적는 상품과 가격은 결제 시트 후보와 같은 기준(isBuyable)으로 정한다 — 웹 결제창이 연결되지 않은 상품의 가격을 버튼에 적지 않는다
+    return p && isBuyable(p) ? p : undefined;
   };
 
   const onPurchase = async (product: ProductDto) => {
@@ -89,10 +91,13 @@ export function ReadingView({
   const corr = chart.correctionMinutes;
   const timeText = chart.hourKnown ? `${pad2(chart.input.hour!)}:${pad2(chart.input.minute ?? 0)}` : '시간 모름';
 
+  const longHeadline = Array.from(reading.headline ?? '').length >= 25;
+  const hasKeyPointBasis = Boolean(reading.keyPoints?.some((k) => k.basis));
+
   const lifetime = productById.get('report_saju_lifetime');
   // 미니 리포트로 재물·연애·직업을 연 사람 — 나머지(평생 사주분석서)로 넘어가는 안내를 직업 섹션 뒤에 둔다
   const miniOpened = anyLocked && reading.sections.some((s) => s.key === 'career' && !s.locked);
-  const reportCard = profileId && !anyLocked ? { dto: { type: 'lifetime' as const, profileId }, title: `${honorOf(name)} 사주분석서`, body: `사주 원국과 오행 분포, 대운(10년 단위의 흐름), 올해·내년 운세, 열두 달의 흐름을 한 권으로 정리했어요. ${IS_TOSS ? 'A4 20쪽 안팎이에요.' : 'A4 20쪽 안팎이며 PDF로 저장할 수 있어요.'}` } : null;
+  const reportCard = profileId && !anyLocked ? { dto: { type: 'lifetime' as const, profileId }, title: t('result.lifetimeCardTitle', { name }), body: t(IS_TOSS ? 'result.lifetimeCardBody' : 'result.lifetimeCardBodyPdf') } : null;
 
   // 데스크톱(lg↑): 12칸 격자 — 맨 위 머리글(12칸), 왼쪽 8칸에 목차 칩·요약·섹션 카드, 오른쪽 4칸에 원국·오행·대운·리포트 안내.
   // 모바일은 DOM 순서 그대로(머리글 → 요약 → 원국 → 오행 → 바로가기 → 섹션) 위에서 아래로 쌓인다. 격자 줄은 row-start 로 정한다.
@@ -100,7 +105,8 @@ export function ReadingView({
     <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 lg:pt-2">
       <section className="pt-4 lg:col-span-12 lg:row-start-1 lg:pt-0">
         <p className="text-sm text-ink-3 lg:text-[15px]">{t('result.iljuLabel', { ilju: chart.pillars.day.ganzhi.hangul, alias: reading.dayPillarTitle })}</p>
-        <h1 className="mt-2 font-serif text-[26px] font-semibold leading-[1.35] lg:text-[36px] lg:font-bold lg:tracking-tight">{reading.headline}</h1>
+        {/* 머리글은 일주 기준 문장이라 40자까지 온다 — 25자 이상이면 한 단계 작게 써서 모바일에서 세 줄 안에 들어오게 한다 */}
+        <h1 className={cx('mt-2 font-serif font-semibold leading-[1.35] lg:font-bold lg:tracking-tight', longHeadline ? 'text-[22px] lg:text-[30px]' : 'text-[26px] lg:text-[36px]')}>{reading.headline}</h1>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-3 lg:text-[15px]">
           <span>
             {chart.input.calendar === 'lunar' ? '음력' : '양력'} {chart.input.year}.{chart.input.month}.{chart.input.day} {timeText}
@@ -136,10 +142,15 @@ export function ReadingView({
                 {reading.keyPoints.map((k) => (
                   <div key={k.label} className="grid grid-cols-[5.25rem_1fr] gap-3 text-[15px] leading-relaxed lg:grid-cols-[6.5rem_1fr] lg:text-[17px] lg:leading-[1.7]">
                     <dt className="text-ink-3">{k.label}</dt>
-                    <dd className="text-ink">{k.text}</dd>
+                    <dd className="min-w-0 text-ink">
+                      {k.text}
+                      {/* 이 줄이 나온 사주의 근거 — 서버가 준 값만 쓴다(옛 응답에는 없다) */}
+                      {k.basis && <span className="mt-0.5 block text-xs leading-relaxed text-ink-3 lg:text-[13px]">{k.basis}</span>}
+                    </dd>
                   </div>
                 ))}
               </dl>
+              {hasKeyPointBasis && <p className="mt-3 text-xs leading-relaxed text-ink-3 lg:mt-4 lg:text-[13px]">{t('result.keyPointsBasisNote')}</p>}
             </Card>
           )}
           {summaryHref && (
@@ -189,12 +200,13 @@ export function ReadingView({
             key={s.key}
             href={`#sec-${s.key}`}
             className={cx(
-              'shrink-0 rounded-full border px-3 py-1.5 text-sm lg:inline-flex lg:h-9 lg:items-center lg:gap-1.5 lg:border-line lg:bg-surface lg:px-3.5 lg:py-0 lg:hover:bg-subtle',
+              'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm lg:h-9 lg:gap-1.5 lg:border-line lg:bg-surface lg:px-3.5 lg:py-0 lg:hover:bg-subtle',
               s.locked ? 'border-line text-ink-3' : 'border-line-strong text-ink-2',
             )}
           >
             {navLabel(s)}
-            {s.locked && <Lock className="hidden size-3.5 text-gold lg:inline" aria-label="잠김" />}
+            {/* 잠긴 섹션은 모바일에서도 자물쇠로 표시한다(칩 줄은 가로로 넘겨 보는 영역이다) */}
+            {s.locked && <Lock className="inline size-3.5 shrink-0 text-gold" aria-label={t('a11y.locked')} />}
           </a>
         ))}
       </nav>
@@ -226,7 +238,7 @@ export function ReadingView({
                       <h2 className="font-serif text-lg font-semibold lg:text-[22px]">{t('paywall.lifetimeNextTitle')}</h2>
                       <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{t('paywall.lifetimeNextBody')}</p>
                       <SampleReportLink className="mt-4" />
-                      {lifetime.purchasable && (
+                      {isBuyable(lifetime) && (
                         <Button block className="mt-3 lg:h-14 lg:text-[17px]" onClick={() => openPaywall()}>
                           {t('paywall.ctaProduct', { product: lifetime.name, price: won(lifetime.price) })}
                         </Button>

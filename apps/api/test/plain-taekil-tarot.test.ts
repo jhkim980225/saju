@@ -5,7 +5,7 @@
  */
 import { calculateSaju, parseYmd, selectTaekilDays, taekilDateRange, ymdKey, type BirthInput, type TaekilPurpose } from '@saju/core';
 import { describe, expect, it } from 'vitest';
-import { CHAT_COUNSELORS, type ChatCounselor } from '@saju/shared';
+import { CHAT_COUNSELORS, TAROT_FOCUS_KEYS, TAROT_LINK_PAIRS, type ChatCounselor, type TarotFocus, type TarotSpread, type TarotTopic } from '@saju/shared';
 import { ruleBasedAnswer } from '../src/modules/chat/service.js';
 import { buildSections, dayDtos, headlineOf, lockedSections, type TaekilTextContext } from '../src/modules/taekil/content.js';
 import { buildTarotReading } from '../src/modules/tarot/reading.js';
@@ -142,12 +142,50 @@ describe('타로 — 사주로 본 카드는 일간·오행·용신을 뜻과 �
     });
   });
 
-  it('잠긴 사주 섹션은 쉬운 말 미리보기만, 용어 근거는 보내지 않는다', () => {
+  it('유료 펼침의 자리 풀이·견주기·이야기·행동 — 조립 흔적과 반복 없이, 켈틱은 고민 분야 다섯 가지와 없음으로', { timeout: 60_000 }, () => {
+    const CASES: { spread: TarotSpread; topic: TarotTopic; n: number; focus?: TarotFocus | null }[] = [
+      ...(['love', 'career', 'money', 'relation', 'self'] as const).map((topic) => ({ spread: 'three' as const, topic, n: 3 })),
+      { spread: 'feelings5', topic: 'feelings', n: 5 },
+      { spread: 'reunion5', topic: 'reunion', n: 5 },
+      { spread: 'compat', topic: 'compat', n: 5 },
+      { spread: 'choice', topic: 'choice', n: 3 },
+      ...[...TAROT_FOCUS_KEYS, null].map((focus) => ({ spread: 'celtic' as const, topic: 'celtic' as const, n: 10, focus })),
+    ];
+    /** 덜 채워진 토큰과 잘못 붙은 조사 */
+    const TRACE = /을를|이가 가|은는|」과와|\{|\}|undefined/;
+    for (const c of CASES) {
+      // 78장이 정·역방향으로 모든 자리에 골고루 놓이게 덱을 돌려 가며 뽑는다
+      for (let k = 0; k < 40; k++) {
+        const drawn = Array.from({ length: c.n }, (_, i) => ({ index: (k * 7 + i * 11) % 78, orientation: (i + k) % 3 === 0 || k % 5 === 4 ? ('reversed' as const) : ('upright' as const) }));
+        const where = `${c.spread} ${c.topic} ${c.focus ?? ''} #${k}`;
+        const r = buildTarotReading({ id: `q${k}`, spread: c.spread, topic: c.topic, drawn, chart: null, unlocked: true, options: c.spread === 'choice' ? { a: '지금 회사', b: '새 회사' } : null, focus: c.focus ?? null, question: k % 2 ? '이번 일은 어떻게 될까요?' : null });
+        const body = r.sections.filter((s) => s.key.startsWith('pos-') || ['links', 'story', 'actions'].includes(s.key));
+        const paragraphs = body.flatMap((s) => s.paragraphs);
+        expectPlain([...body.map((s) => s.summary), ...paragraphs], where);
+        expectNoRepeat(paragraphs, where);
+        for (const p of paragraphs) {
+          expect(p, where).not.toMatch(TRACE);
+          expect(p, where).toMatch(/[요다]\.$/);
+        }
+        // 견주기 문단 수 = 쌍의 수 + 기준 안내(양자택일에는 섹션이 없다)
+        const links = r.sections.find((s) => s.key === 'links');
+        expect(links?.paragraphs.length ?? 0, where).toBe(TAROT_LINK_PAIRS[c.spread] ? TAROT_LINK_PAIRS[c.spread] + 1 : 0);
+        expect(r.sections.find((s) => s.key === 'actions')!.paragraphs, where).toHaveLength(3);
+        // 행동 문장은 자리 풀이에 다시 나오지 않는다
+        const positionText = r.sections.filter((s) => s.key.startsWith('pos-')).flatMap((s) => s.paragraphs).join(' ');
+        for (const a of r.sections.find((s) => s.key === 'actions')!.paragraphs) expect(positionText.includes(a.replace(/^[^:—]+(: | — )/, '')), `${where}: ${a}`).toBe(false);
+      }
+    }
+  });
+
+  it('잠긴 사주 섹션은 사실 한 줄만, 용어 근거는 보내지 않는다', () => {
     const r = buildTarotReading({ id: 'L', spread: 'three', topic: 'love', drawn: [{ index: 3, orientation: 'upright' }, { index: 40, orientation: 'reversed' }, { index: 70, orientation: 'upright' }], chart: calculateSaju(births[1]!), unlocked: false, name: '서윤' });
     const saju = r.sections.find((s) => s.key === 'saju')!;
     expect(saju.locked).toBe(true);
     expect(saju.basis).toBeUndefined();
-    expectPlain([saju.summary, ...saju.paragraphs.map((p) => p.replace(/…$/, '').trim())], 'locked');
+    expect(saju.paragraphs).toEqual([saju.lockFact]);
+    expect(saju.lockFact).toMatch(/^서윤님의 일간\(태어난 날의 천간으로, 나 자신을 나타내는 글자\)은 . 기운이고, 달달사주 기준으로/);
+    expectPlain([saju.summary, ...saju.paragraphs], 'locked');
   });
 });
 

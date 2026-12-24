@@ -12,10 +12,10 @@ import { loadConfig, type AppConfig } from '../src/config/env.js';
 import { createDb, runMigrations } from '../src/db/local.js';
 import { creditLedger, reports, tarotReadings, users } from '../src/db/schema.js';
 import { seedProducts } from '../src/db/seed.js';
-import type { AiFailure } from '../src/modules/ai/service.js';
+import type { AiFailure, TarotStoryInput } from '../src/modules/ai/service.js';
 import { AI_REFUND_DAILY_LIMIT, AI_REFUND_REF } from '../src/modules/commerce/service.js';
 import { AI_POLISH_MAX_ATTEMPTS } from '../src/modules/taekil/service.js';
-import { AI_STORY_MAX_ATTEMPTS } from '../src/modules/tarot/service.js';
+import { AI_STORY_MAX_ATTEMPTS, cleanTarotStory } from '../src/modules/tarot/service.js';
 
 const BIRTH = { calendar: 'solar', year: 1990, month: 5, day: 15, hour: 14, minute: 30, gender: 'male' } as const;
 const DAY = 86_400_000;
@@ -69,9 +69,12 @@ describe('타로 이야기 — 실패해도 재시도 횟수·간격 제한', ()
   let calls = 0;
   let delay = 0;
   let reply: string[] | null = null;
+  /** 마지막으로 AI 에 넘긴 입력 */
+  let lastInput: TarotStoryInput | null = null;
   beforeAll(() => {
-    const stub = async () => {
+    const stub = async (input: TarotStoryInput) => {
       calls++;
+      lastInput = input;
       if (delay) await new Promise((r) => setTimeout(r, delay));
       return reply;
     };
@@ -97,18 +100,52 @@ describe('타로 이야기 — 실패해도 재시도 횟수·간격 제한', ()
     expect(reading.locked).toBe(false);
     expect(reading.generator).toBe('rule');
     expect(calls).toBe(1);
-    for (let i = 0; i < 5; i++) expect((await api('GET', `/tarot/readings/${reading.id}`, { token })).body.generator).toBe('rule');
+    // 실패 직후 — 다시 만들 수 있는 시각을 알려 준다(약 10분 뒤)
+    expect(reading.aiStory.status).toBe('retry');
+    expect(Date.parse(reading.aiStory.retryAt)).toBeGreaterThan(Date.now() + 9 * 60_000);
+    for (let i = 0; i < 5; i++) {
+      const again = (await api('GET', `/tarot/readings/${reading.id}`, { token })).body;
+      expect(again.generator).toBe('rule');
+      expect(again.aiStory).toEqual(reading.aiStory);
+    }
     expect(calls).toBe(1);
     expect((await row(reading.id)).aiAttempts).toBe(1);
     expect((await row(reading.id)).aiRetryAt).toBeGreaterThan(Date.now() + 9 * 60_000);
 
-    for (let attempt = 2; attempt <= AI_STORY_MAX_ATTEMPTS + 2; attempt++) {
+    // 둘째 시도도 실패 — 아직 한 번 남아 retry
+    await elapse(reading.id);
+    expect((await api('GET', `/tarot/readings/${reading.id}`, { token })).body.aiStory.status).toBe('retry');
+    // 마지막 시도가 실패하면 그 응답부터 failed 이고 다시 만들 시각이 없다
+    await elapse(reading.id);
+    const last = (await api('GET', `/tarot/readings/${reading.id}`, { token })).body;
+    expect(calls).toBe(AI_STORY_MAX_ATTEMPTS);
+    expect(last.aiStory).toEqual({ status: 'failed', retryAt: null });
+    // 규칙 기반 풀이는 그대로 다 들어 있다
+    expect(last.generator).toBe('rule');
+    expect(last.sections.find((s: any) => s.key === 'story').paragraphs.length).toBeGreaterThan(0);
+    expect(last.sections.some((s: any) => s.locked)).toBe(false);
+
+    for (let attempt = 0; attempt < 2; attempt++) {
       await elapse(reading.id);
-      await api('GET', `/tarot/readings/${reading.id}`, { token });
+      expect((await api('GET', `/tarot/readings/${reading.id}`, { token })).body.aiStory).toEqual({ status: 'failed', retryAt: null });
       await api('GET', `/tarot/readings/${reading.id}`, { token });
     }
     expect(calls).toBe(AI_STORY_MAX_ATTEMPTS);
     expect((await row(reading.id)).aiAttempts).toBe(AI_STORY_MAX_ATTEMPTS);
+  });
+
+  it('마지막 시도가 다른 요청에서 진행 중이면(횟수는 찼고 맡아 둔 시각이 남음) retry 로 알리고, 그 시각이 지나면 failed', async () => {
+    const { token } = await member({ premium: true });
+    calls = 0;
+    reply = null;
+    const reading = await draw(token, '진행 중인 마지막 시도');
+    const until = Date.now() + 5 * 60_000;
+    await db.update(tarotReadings).set({ aiAttempts: AI_STORY_MAX_ATTEMPTS, aiRetryAt: until }).where(eq(tarotReadings.id, reading.id));
+    const during = (await api('GET', `/tarot/readings/${reading.id}`, { token })).body;
+    expect(during.aiStory).toEqual({ status: 'retry', retryAt: new Date(until).toISOString() });
+    await elapse(reading.id);
+    expect((await api('GET', `/tarot/readings/${reading.id}`, { token })).body.aiStory).toEqual({ status: 'failed', retryAt: null });
+    expect(calls).toBe(1);
   });
 
   it('동시에 여러 번 열어도(다른 인스턴스 포함) 한 번만 부른다', async () => {
@@ -118,6 +155,8 @@ describe('타로 이야기 — 실패해도 재시도 횟수·간격 제한', ()
     const reading = await draw(token, '동시에 열기'); // 아직 잠김 — AI 를 부르지 않는다
     expect(reading.locked).toBe(true);
     expect(calls).toBe(0);
+    // 잠긴 리딩은 AI 이야기 상태를 알리지 않는다
+    expect(reading.aiStory).toEqual({ status: 'none', retryAt: null });
     const userId = (await db.select({ userId: tarotReadings.userId }).from(tarotReadings).where(eq(tarotReadings.id, reading.id)))[0]!.userId;
     await db.update(users).set({ premiumUntil: Date.now() + DAY }).where(eq(users.id, userId));
     delay = 30;
@@ -136,11 +175,98 @@ describe('타로 이야기 — 실패해도 재시도 횟수·간격 제한', ()
     reply = ['카드끼리 이어지는 이야기 첫 문단', '둘째 문단'];
     const ok = await api('GET', `/tarot/readings/${reading.id}`, { token });
     expect(ok.body.generator).toBe('ai');
+    expect(ok.body.aiStory).toEqual({ status: 'ready', retryAt: null });
     expect(calls).toBe(2);
     expect((await row(reading.id)).aiParagraphs).toEqual(reply);
     await elapse(reading.id);
-    await api('GET', `/tarot/readings/${reading.id}`, { token });
+    expect((await api('GET', `/tarot/readings/${reading.id}`, { token })).body.aiStory.status).toBe('ready');
     expect(calls).toBe(2);
+  });
+
+  it('AI 입력 — 켈틱 크로스는 고민 분야·자리 성격·핵심 조각·견준 결과를 넘기고, 응답에는 그 자료를 싣지 않는다', async () => {
+    const { token } = await member({ premium: true });
+    calls = 0;
+    reply = null;
+    lastInput = null;
+    const body = { spread: 'celtic', topic: 'celtic', question: '올해 옮겨도 될까요?', focus: 'career' };
+    const s = await api('POST', '/tarot/shuffle', { token, body });
+    const r = await api('POST', '/tarot/readings', { token, body: { ...body, deckToken: s.body.deckToken, picks: [0, 7, 14, 21, 28, 35, 42, 49, 56, 63] } });
+    expect(r.status).toBe(200);
+    expect(calls).toBe(1);
+    const input = lastInput!;
+    expect(input.focus).toBe('일·진로');
+    expect(input.question).toBe('올해 옮겨도 될까요?');
+    expect(input.noContactAdvice).toBeUndefined();
+    expect(input.cards).toHaveLength(10);
+    for (const c of input.cards) {
+      expect(c.role, c.position).toMatch(/[가-힣]/);
+      expect(c.core!.length, c.position).toBeGreaterThan(3);
+    }
+    expect(input.cards[1]).toMatchObject({ position: '가로막는 것', role: '넘어야 할 과제' });
+    expect(input.links).toHaveLength(5);
+    for (const l of input.links!) expect(l.text.length).toBeGreaterThan(10);
+    // 응답에는 AI 자료가 없다 — 서버 안에서만 쓴다
+    expect(JSON.stringify(r.body)).not.toContain('aiMaterial');
+    expect(r.body.focus).toBe('career');
+    expect(r.body.aiStory.status).toBe('retry');
+  });
+
+  it('재회 5장 — 연락을 권하지 말라는 표시를 넘기고, AI 가 연락을 권한 글은 쓰지 않는다(실패로 세고 규칙 기반 이야기를 보여 준다)', async () => {
+    const { token } = await member({ premium: true });
+    calls = 0;
+    lastInput = null;
+    reply = ['멀어진 이유 자리의 카드는 서로 지친 시기를 뜻해요. 지금이 먼저 연락해 보기 좋은 때예요.', '상대도 기다리고 있으니 이번 주 안에 만나자고 제안하세요. 솔직하게 사과하면 다시 이어질 수 있어요.'];
+    const body = { spread: 'reunion5', topic: 'reunion', question: '정리하는 게 맞을까요' };
+    const s = await api('POST', '/tarot/shuffle', { token, body });
+    const r = await api('POST', '/tarot/readings', { token, body: { ...body, deckToken: s.body.deckToken, picks: [3, 9, 20, 31, 44] } });
+    expect(r.status).toBe(200);
+    expect(calls).toBe(1);
+    expect(lastInput!.noContactAdvice).toBe(true);
+    expect(lastInput!.focus).toBeNull();
+    expect(r.body.generator).toBe('rule');
+    expect(r.body.aiStory.status).toBe('retry');
+    expect((await row(r.body.id)).aiParagraphs).toBeNull();
+    expect(JSON.stringify(r.body.sections)).not.toContain('먼저 연락해 보기');
+
+    // 연락을 권하지 않는 글은 그대로 쓴다
+    await elapse(r.body.id);
+    reply = ['멀어진 이유 자리의 카드는 서로 지친 시기를 뜻해요. 지금 나의 마음 자리는 아직 정리되지 않은 감정을 보여 줍니다.', '연락을 서두르지 않는 편이 좋아요. 이번 주에는 내 생활의 일정부터 다시 세우세요.'];
+    const ok = await api('GET', `/tarot/readings/${r.body.id}`, { token });
+    expect(ok.body.generator).toBe('ai');
+    expect(ok.body.aiStory.status).toBe('ready');
+    expect(ok.body.sections.find((x: any) => x.key === 'story').paragraphs).toEqual(reply);
+  });
+
+  it('타로 규칙 검사 — 뽑지 않은 카드, 바뀐 방향, 정해진 결과, 칸 이름이 든 문장을 빼고, 많이 빠지면 쓰지 않는다', () => {
+    const drawn = [
+      { name: '황제', orientation: 'upright' as const },
+      { name: '컵 2', orientation: 'reversed' as const },
+      { name: '힘', orientation: 'upright' as const },
+    ];
+    const keep = (text: string) => cleanTarotStory([`지금 상황 자리의 황제는 정해 둔 순서를 지키려는 마음을 뜻해요. 컵 2(역방향)는 서로 어긋난 기대를 나타냅니다. 힘 카드는 서두르지 않는 태도를 권합니다. ${text}`], 'three', drawn);
+    const dropped = (text: string) => !keep(text)!.join(' ').includes(text);
+    // 그대로 두는 문장
+    for (const fine of ['큰 힘을 들이지 않아도 되는 달이에요.', '컵 카드 2장이 함께 나와 감정이 중심이에요.', '역방향으로 나온 컵 2는 대화가 막힌 상태예요.', '황제(정방향)는 책임을 뜻합니다.']) expect(dropped(fine), fine).toBe(false);
+    // 빼는 문장
+    for (const bad of [
+      '여황제는 넉넉한 마음을 뜻해요.',
+      '탑 카드가 변화를 알립니다.',
+      '소드 3도 함께 읽어요.',
+      '컵의 퀸이 곁에 있어요.',
+      '황제(역방향)는 고집을 뜻해요.',
+      '정방향의 컵 2는 화해를 뜻해요.',
+      '곧 연락이 와요.',
+      '그 사람도 아직 좋아하고 있어요.',
+      'core 에 적힌 대로 읽으면 됩니다.',
+    ])
+      expect(dropped(bad), bad).toBe(true);
+    // 재회 5장에서만 연락 권유를 뺀다 — 상담전화 안내는 남긴다
+    expect(cleanTarotStory(['황제는 책임을 뜻해요. 힘 카드는 기다림을 뜻합니다. 솔직하게 안부를 전하세요.'], 'reunion5', drawn)).toEqual(['황제는 책임을 뜻해요. 힘 카드는 기다림을 뜻합니다.']);
+    expect(cleanTarotStory(['황제는 책임을 뜻해요. 힘 카드는 기다림을 뜻합니다. 솔직하게 안부를 전하세요.'], 'feelings5', drawn)![0]).toContain('안부');
+    expect(cleanTarotStory(['황제는 책임을 뜻해요. 힘 카드는 기다림을 뜻합니다. 자살예방상담전화 109에 연락해 주세요.'], 'reunion5', drawn)![0]).toContain('109');
+    // 3분의 1 넘게 빠지면 전체를 쓰지 않는다
+    expect(cleanTarotStory(['여황제는 넉넉한 마음을 뜻해요. 황제는 책임을 뜻해요.'], 'three', drawn)).toBeNull();
+    expect(cleanTarotStory([], 'three', drawn)).toBeNull();
   });
 });
 

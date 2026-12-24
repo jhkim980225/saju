@@ -29,14 +29,14 @@
 |---|---|
 | 머리말·마이페이지 패널 | `apps/web/src/components/HeaderActions.tsx`(질문권 알약·문의하기·☰), `apps/web/src/components/MyDrawer.tsx`(패널, `CREDITS_ANCHOR`), `apps/web/src/components/ui.tsx`(`PageHeader` 의 `actions`), `apps/web/src/hooks/useLogout.ts` |
 | 화면 | `apps/web/src/pages/BirthFormPage.tsx`(`BirthForm`: 입력·추가·수정 공용), `apps/web/src/pages/birth/`(`BannerForm.tsx`·`FormGuide.tsx`·`Sheets.tsx`), `apps/web/src/pages/ConfirmPage.tsx`, `apps/web/src/pages/ResultPage.tsx`, `apps/web/src/pages/MySajuPage.tsx`, `apps/web/src/pages/SummaryPage.tsx`, `apps/web/src/pages/BasicsPage.tsx`, `apps/web/src/pages/AccuracyPage.tsx`, `apps/web/src/pages/MiscPages.tsx`(`MansePage`), `apps/web/src/pages/LandingPage.tsx` |
-| 공통 본문 | `apps/web/src/components/ReadingView.tsx`(결과·내 사주 공용, 결제 시트 선택), `apps/web/src/components/ReadingSection.tsx`(`navLabel`, 잠금 카드), `apps/web/src/components/PillarTable.tsx`, `apps/web/src/components/ElementBars.tsx`, `apps/web/src/components/DaeunTimeline.tsx`, `apps/web/src/components/TermSheet.tsx`, `apps/web/src/components/BasicsDialog.tsx`, `apps/web/src/components/SampleReportLink.tsx`(견본 링크) |
-| 웹 로직 | `apps/web/src/lib/birth.ts`(폼 검증·변환, 도시 목록, `sameBirth`·`draftProfileFields`), `apps/web/src/lib/sajuSummary.ts`(`buildSajuSummary`, `summaryToText`, `chartToAiPrompt`), `apps/web/src/lib/sajuBasics.ts`, `apps/web/src/lib/accuracy.ts`(계산 방법 화면 메타·검증 수치), `apps/web/src/lib/storage.ts` |
+| 공통 본문 | `apps/web/src/components/ReadingView.tsx`(결과·내 사주 공용, 결제 시트 선택), `apps/web/src/components/ReadingSection.tsx`(`navLabel`, 잠금 카드, 사실 한 줄 상자), `apps/web/src/components/PaywallSheet.tsx`(결제 시트, 후보 판정), `apps/web/src/components/PillarTable.tsx`, `apps/web/src/components/ElementBars.tsx`, `apps/web/src/components/DaeunTimeline.tsx`, `apps/web/src/components/TermSheet.tsx`, `apps/web/src/components/BasicsDialog.tsx`, `apps/web/src/components/SampleReportLink.tsx`(견본 링크) |
+| 웹 로직 | `apps/web/src/lib/birth.ts`(폼 검증·변환, 도시 목록, `sameBirth`·`draftProfileFields`), `apps/web/src/lib/sajuSummary.ts`(`buildSajuSummary`, `summaryToText`, `chartToAiPrompt`), `apps/web/src/lib/sajuBasics.ts`, `apps/web/src/lib/accuracy.ts`(계산 방법 화면 메타·검증 수치), `apps/web/src/lib/storage.ts`, `apps/web/src/lib/products.ts`(`isListed`, `isBuyable`: 상품 진열·판매 가능 판정) |
 | API | `apps/api/src/modules/saju/routes.ts`(`resolveChart`, `dateQuery`, 만세력), `apps/api/src/modules/profiles/routes.ts`, `apps/api/src/modules/profiles/service.ts` |
-| 풀이 생성 | `apps/api/src/modules/interpretation/reading.ts`(`buildBasicReading`, `lock`, `targetFortuneYear`), `apps/api/src/modules/interpretation/content/`, `apps/api/src/modules/interpretation/verdicts.ts` |
+| 풀이 생성 | `apps/api/src/modules/interpretation/reading.ts`(`buildBasicReading`, `personalityParagraphs`, `strengthDir`, `targetFortuneYear`), `apps/api/src/modules/interpretation/lock.ts`(`lock`, `syncLockFacts`), `apps/api/src/modules/interpretation/lockFacts/saju.ts`(`sajuLockFact`, `sajuLockToc`, `sajuLockKeyOf`), `apps/api/src/modules/interpretation/content/`(무료 성격 풀이 조각 `personalityFacts.ts`, 분야 요약 조각 `summaryFacts.ts` 포함), `apps/api/src/modules/interpretation/verdicts.ts`(`rankTenGodGroups`, `groupShare`) |
 | 권한 판정 | `apps/api/src/modules/reports/service.ts`(`access`) |
 | 계산 엔진 | `packages/saju-core/src/chart.ts`, `packages/saju-core/src/calendar.ts`, `packages/saju-core/src/basics.ts`, `packages/saju-core/src/elements.ts`, `packages/saju-core/src/shinsal.ts`, `packages/saju-core/src/relations.ts`, `packages/saju-core/src/luck.ts` |
 | 계약 | `packages/shared/src/birth.ts`(`birthInputSchema`), `packages/shared/src/saju.ts`(`chartRequestSchema`), `packages/shared/src/profileSchemas.ts`(`profileCreateSchema`), `packages/shared/src/profile.ts`(관계 목록·고를 수 있는 관계·`relationText`) |
-| 테스트 | `packages/saju-core/test/pillars.test.ts`, `packages/saju-core/test/analysis.test.ts`, `packages/saju-core/test/astro-crosscheck.test.ts`(astronomy-engine 독립 검증), `apps/web/src/lib/__tests__/aiPrompt.test.ts`(AI에 물어볼 글), `apps/api/test/api.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/plain-reading.test.ts`, `apps/web/src/pages/__tests__/ResultPage.test.tsx`, `apps/web/src/lib/__tests__/core.test.ts`, `apps/api/test/plain-tone.test.ts`, `e2e/onboarding.spec.ts`, `e2e/input-validation.spec.ts`, `e2e/profile-edit.spec.ts`, `e2e/summary.spec.ts`, `e2e/basics.spec.ts`, `e2e/content.spec.ts`(만세력), `apps/web/src/components/__tests__/HeaderActions.test.tsx`, `e2e/header-actions.spec.ts`(머리말 버튼·마이페이지 패널) |
+| 테스트 | `packages/saju-core/test/pillars.test.ts`, `packages/saju-core/test/analysis.test.ts`, `packages/saju-core/test/astro-crosscheck.test.ts`(astronomy-engine 독립 검증), `apps/web/src/lib/__tests__/aiPrompt.test.ts`(AI에 물어볼 글), `apps/api/test/api.test.ts`, `apps/api/test/profile-report-fixes.test.ts`, `apps/api/test/plain-reading.test.ts`, `apps/api/test/reading-variety.test.ts`(무료 풀이의 가짓수·분량·유료 경계), `apps/api/test/lock-core.test.ts`·`lock-boundary.test.ts`·`lock-facts-saju.test.ts`(잠금 함수, 잠긴 응답의 칸, 사실 한 줄), `apps/web/src/components/__tests__/ReadingSection.test.tsx`·`PaywallSheet.test.tsx`, `apps/web/src/pages/__tests__/ResultPage.test.tsx`, `apps/web/src/lib/__tests__/core.test.ts`, `apps/api/test/plain-tone.test.ts`, `e2e/onboarding.spec.ts`, `e2e/input-validation.spec.ts`, `e2e/profile-edit.spec.ts`, `e2e/summary.spec.ts`, `e2e/basics.spec.ts`, `e2e/content.spec.ts`(만세력), `apps/web/src/components/__tests__/HeaderActions.test.tsx`, `e2e/header-actions.spec.ts`(머리말 버튼·마이페이지 패널) |
 
 ## API / 데이터 모델
 
@@ -62,17 +62,72 @@
 | 재물·연애·직업 | 잠금 | 공개 | 공개 |
 | 건강·십신·대운·올해(10월부터는 다음 해) 운세 | 잠금 | 잠금 | 공개 |
 
-- **잠금 방식**: `lock()` 이 본문을 첫 문단 하나만 남기고, 그 문단이 80자를 넘으면 80자에서 자른 뒤 `locked: true` 와 `unlockProductId` 를 붙인다. 제목과 한 줄 요약(`summary`)은 그대로 둔다. 서버가 자르므로 화면을 조작해도 본문을 볼 수 없다.
+- **잠금 방식**(2026-12-24, [결정 기록](../decisions/2026-12-paid-value-rebuild.md)): 잠긴 섹션은 `lock()`(`interpretation/lock.ts`)이 허용 목록의 칸만 담아 새로 만든다. 남는 칸은 `key`, `title`, 한 줄 요약(`summary`), `paragraphs`, 목차(`toc`), 사실 한 줄(`lockFact`), `locked: true`, `unlockProductId` 여덟 개다. 본문, 근거 줄(`basis`), 점수(`score`), 키워드(`keywords`), 해 볼 일(`tips`)은 응답에 없다. 그전에는 본문 첫 문단을 80자까지 잘라 미리보기로 실었는데, 지금은 본문을 한 글자도 싣지 않는다. `paragraphs` 에는 사실 한 줄과 같은 문장 하나만 들어 있다(`paragraphs` 만 그리는 옛 웹·앱 번들을 위한 것이다). 서버가 자르므로 화면을 조작해도 본문을 볼 수 없다.
+- **사실 한 줄**(`lockFact`): 본문 미리보기 대신 그 사주에서 계산한 사실을 한두 문장으로 보여 준다(`lockFacts/saju.ts` 의 `sajuLockFact`). 재료는 무료로 내려가는 원국에서 누구나 다시 셀 수 있는 값뿐이다. 달달사주가 환산한 등급과 점수, 해석, 조언은 유료 본문에만 두고, 무료 「타고난 성격」 섹션이 이미 말하는 일지 십성·월지 십성·세력이 큰 십성 무리·강약·용신도 되풀이하지 않는다. 십성을 세는 기준은 `chart.tenGodCount` 와 같다(일간은 빼고, 지지는 지장간 본기 기준이며, 태어난 시간을 모르면 시주가 없어 일간을 뺀 글자가 다섯이다). 용어 뜻이 붙기 전 길이는 120자 이하이고, 넘으면 둘째 문장을 뺀다. 용어 뜻은 화면 순서대로 처음 나오는 자리에 붙고(`defineTerms`), `syncLockFacts` 가 뜻이 붙은 뒤의 문장으로 `lockFact` 를 맞춘다.
+
+  | 섹션 | 사실 한 줄의 재료 |
+  |---|---|
+  | 재물 | 재성이 어느 오행의 글자인지, 몇 개가 어느 기둥에 놓였는지(없으면 없다는 사실), 재물 풀이에서 함께 보는 식상·비겁의 개수 |
+  | 연애 | 배우자성(남성은 재성, 여성은 관성)의 개수와 놓인 글자 자리, 배우자성과 생하는 관계인 무리(남성은 식상, 여성은 인성)의 개수 |
+  | 직업 | 관성·식상·인성 세 무리의 개수, 그 가운데 가장 많은 무리가 놓인 기둥 |
+  | 건강 | 일간의 오행과 그 오행의 글자 수(천간·지지별), 글자가 없는 오행이나 글자 수가 가장 적은 오행 |
+  | 십성 | 일간을 뺀 글자가 십성 열 가지 가운데 몇 가지에 해당하는지, 가장 많은 십성과 놓인 기둥, 글자가 없는 십성 무리 |
+  | 대운 | 지금 지나는 대운의 간지·나이·연도, 그 천간과 지지의 십성, 다음 대운으로 넘어가는 해(대운이 시작되기 전이면 첫 대운, 여덟 대운이 끝난 뒤면 지나온 대운) |
+  | 올해(10월부터는 다음 해) 운세 | 대상 연도의 간지, 그 천간과 지지의 십성, 그해가 그 시점 대운의 몇 번째 해인지 |
+
+  가상의 사주 400개로 센 서로 다른 문장 수는 재물 326, 연애 194, 직업 256, 건강 281, 십성 349, 대운 392, 그해 운세 386이고, 용어 뜻이 붙은 뒤의 길이는 실제 화면 순서로 최대 190자다(`apps/api/test/lock-facts-saju.test.ts` 머리 주석, 2026-12-24 실측). 같은 테스트가 길이 한도(뜻이 붙기 전 120자, 붙은 뒤 220자)와 무료 화면 글과의 겹침을 검사한다.
+- **서버 목차**(`toc`): 잠금 카드의 「이어서 읽을 수 있는 내용」은 서버가 내려 준다(`sajuLockToc`). 항목은 2~4줄이고 그 사람의 본문에 실제로 들어가는 문단만 적는다. 예를 들어 재물 목차의 「재능을 수입으로 연결하는 방법」은 식상이 2개 이상일 때만, 십성 목차의 「없는 무리가 뜻하는 것」은 글자가 없는 무리가 있을 때만 나온다. 화면은 서버 목차를 먼저 쓰고, 목차가 없는 옛 응답에서만 `ReadingSection.tsx` 의 고정 목차(`TOC`)를 쓴다.
+- **화면의 잠금 표시**: 잠긴 섹션은 제목과 한 줄 요약 아래에 사실 한 줄 상자(라벨 「내 사주에서 확인한 사실」, `paywall.factLabel`)를 그리고, 그 아래 잠금 카드에 안내 문장·목차·버튼을 둔다(`ReadingSectionCard`). `lockFact` 가 없는 옛 응답이면 받은 문단을 아래쪽이 흐려지게 그린다. 섹션 바로가기 칩은 잠긴 섹션에 자물쇠 아이콘을 붙인다(모바일과 PC 모두, 읽기 도구에는 「잠김」으로 읽힌다, `a11y.locked`).
+- 잠긴 응답에 남는 칸과 유료 문장이 새지 않는지는 `apps/api/test/lock-boundary.test.ts`(사주·신년운세·궁합 화면별 11건)와 `apps/api/test/reading-variety.test.ts` 가 응답 JSON 으로 검사한다. 후자의 실측으로는 전체 공개 응답의 유료 섹션 문장 가운데 무료·미니 응답에 들어 있는 것이 0건이다(150건 표본의 문장 23,209개).
 - 사주표(8글자, 전문가 보기의 지장간·12운성·납음·신살)와 오행 분포는 무료다.
-- 사주 요약의 분야별 한 줄은 섹션 `summary` 를 그대로 쓰므로 잠긴 분야의 한 줄도 보인다. 의도된 동작이다.
+- 사주 요약의 분야별 한 줄은 섹션 `summary` 를 그대로 쓰므로 잠긴 분야의 한 줄도 보인다. 의도된 동작이다. 재물·연애·직업의 한 줄을 만드는 규칙은 아래 「무료 풀이의 구성」에 있다.
 - **결제 시트 구성**(`ReadingView` 의 `openPaywall`): 재물·연애·직업 잠금을 누르면 미니 리포트·평생 사주분석서·신년 패키지, 그 밖의 잠금을 누르면 평생 사주분석서·신년 패키지 차례로 보여 주고 맨 앞 상품을 골라 둔다. 누른 버튼에 적힌 상품이 늘 맨 앞이다(2026-12-13: 990원 버튼을 눌렀는데 9,900원 평생 사주분석서가 골라져 있어 모르고 큰 금액을 결제할 수 있던 문제를 고침). 신년 패키지는 대상 연도의 것(`bundle_newyear_<targetFortuneYear()>`)이고, 그해 상품이 카탈로그에 없으면 시트가 목록에서 뺀다.
-- **잠금 카드 버튼**: '사주 미니 리포트 열기 · 990원', '평생 사주분석서 열기 · 9,900원'처럼 상품 이름과 가격을 함께 적는다(`paywall.ctaProduct`). 한 화면에 두 가격이 섞여 있어 무엇을 사는지 버튼에서 보이게 했다. 상품을 불러오기 전이거나 그 상품을 살 수 없으면(출시 예정이거나 계정당 구매 한도를 채운 상품. 2026-12-23 부터 미니 리포트에 한도가 없어 지금 카탈로그에는 해당하는 상품이 없다) '전체 풀이 열기'만 적고, 결제 시트는 살 수 없는 상품을 빼고 보여 준다. 결제 시트의 기본 소제목('8개 영역 · 대운 흐름 · 올해 월별 흐름')은 평생 사주분석서를 골랐을 때만 보인다.
+- **잠금 카드 버튼**: '사주 미니 리포트 열기 · 990원', '평생 사주분석서 열기 · 9,900원'처럼 상품 이름과 가격을 함께 적는다(`paywall.ctaProduct`). 한 화면에 두 가격이 섞여 있어 무엇을 사는지 버튼에서 보이게 했다. 상품을 불러오기 전이거나 그 상품을 살 수 없으면 '전체 풀이 열기'(`paywall.ctaNoPrice`)만 적고, 결제 시트는 살 수 없는 상품을 빼고 보여 준다. 살 수 있는지는 잠금 버튼(`ReadingView` 의 `unlockProductOf`)과 결제 시트(`PaywallSheet` 의 후보)가 같은 함수 `isBuyable`(`apps/web/src/lib/products.ts`)로 판정한다(2026-12-24, 그전에는 버튼과 시트의 기준이 달랐다). `isBuyable` 은 서버가 살 수 있다고 내려 주고(`purchasable`), 출시 예정이 아니며(`comingSoon` 아님), 이 빌드에서 진열하는 상품(`isListed`)일 때 참이다. `isListed` 는 앱과 토스 미니앱에서는 늘 참이고, 웹에서는 그 상품의 결제창이 연결되지 않았을 때(`webCheckout: false`)만 거짓이다. 그래서 웹 결제창이 연결되지 않은 상품의 이름과 가격은 버튼에 적히지 않고 시트의 기본 선택도 되지 않는다. 계정당 구매 한도를 채운 상품도 같은 판정으로 빠지는데, 2026-12-23 부터 미니 리포트에 한도가 없어 지금 카탈로그에는 해당하는 상품이 없다. 결제 시트의 기본 소제목('8개 영역 · 대운 흐름 · 올해 월별 흐름')은 평생 사주분석서를 골랐을 때만 보인다.
 - **권한 판정**(`reports.access`): `report:lifetime:<프로필>` 이 있으면 전체, `report:mini:<프로필>` 이 있으면 미니, 아니면 무료. 권한은 프로필 ID 에 걸리므로 비회원 결과(`birth` 로 요청)는 산 사람이라도 언제나 무료 범위다. 상품·가격 규칙은 [reports.md](reports.md).
 - 미니 리포트는 저장한 사주마다 990원에 따로 살 수 있고(2026-12-23, 그전에는 계정당 1회), 권한은 프로필 하나에만 걸린다. 같은 사주로는 다시 살 수 없고, 평생 사주분석서가 있는 사주로도 살 수 없다(409 `ALREADY_OWNED`). 결과 화면을 여는 권한일 뿐 보관함에 문서를 만들지 않는다. 계정당 1회로 묶었던 이유(첫 결제 유도용 입문 상품, 여러 번 살 수 있으면 사주마다 990원씩 사는 편이 평생 사주분석서보다 싸져 상위 상품 판매가 줄 수 있다는 2026-12-14 점검)는 [decisions/2026-10-mini-report-once-per-account.md](../decisions/2026-10-mini-report-once-per-account.md)에, 그 제한을 없앤 결정은 [decisions/2026-12-mini-per-person-and-relation-compat.md](../decisions/2026-12-mini-per-person-and-relation-compat.md)에 있다.
 - **평생 사주분석서로 넘어가는 안내**(2026-12-14): 9,900원을 낼 이유가 화면에서 보이지 않는다는 점검 결과에 따라 세 가지를 더했다.
-  - 미니 리포트로 재물·연애·직업을 연 사람에게는 직업 섹션 바로 뒤에 '재물·연애·직업 다음은 10년 단위의 흐름이에요' 카드를 둔다(`paywall.lifetimeNextTitle`). 평생 사주분석서에만 있는 내용(건강·십성·대운·올해·내년 운세·열두 달 흐름)을 적고, 견본 링크와 '평생 사주분석서 열기 · 9,900원' 버튼이 있다.
+  - 미니 리포트로 재물·연애·직업을 연 사람에게는 직업 섹션 바로 뒤에 '재물·연애·직업 다음은 10년 단위의 흐름이에요' 카드를 둔다(`paywall.lifetimeNextTitle`). 평생 사주분석서에만 있는 내용(건강·십성·대운·올해·내년 운세·열두 달 흐름)을 적고, 견본 링크와 '평생 사주분석서 열기 · 9,900원' 버튼이 있다(버튼은 `isBuyable` 일 때만). 분량을 쪽수로 적던 'A4 20쪽 안팎' 표현은 2026-12-24 에 이 카드(`paywall.lifetimeNextBody`)와 리포트 열기 카드(`result.lifetimeCardBody`·`result.lifetimeCardBodyPdf`)에서 뺐고, 지금은 '한 문서로 정리해 드려요', '한 권으로 정리했어요'라고만 적는다.
   - 잠긴 대운 섹션에도 모바일에서 대운 칸(`DaeunTimeline`, 시작 나이·두 글자·시기의 성격)을 보여 준다(`ReadingSectionCard` 의 `preview`). 대운 칸은 원국에서 바로 나오는 무료 정보이고 PC 는 원래 오른쪽 보조 영역에 늘 보였다. 대운마다의 풀이와 시기별 조언은 계속 잠겨 있다.
   - 결과 화면 맨 아래 '전체 풀이 열기' 버튼 아래, 결제 시트(평생 사주분석서나 그것이 든 신년 패키지를 골랐을 때), 상점(같은 조건, 결제 버튼 아래)에 견본 링크(`SampleReportLink`)를 둔다. 견본은 [reports.md](reports.md#견본).
+
+### 무료 풀이의 구성 (2026-12-24)
+
+무료 성격 풀이가 일간 10가지로만 갈려 같은 일간이면 글이 같던 문제를 고쳤다. 문장을 통째로 늘리지 않고 조각을 조립하며, 조각은 `content/personalityFacts.ts` 와 `content/summaryFacts.ts` 에 있다. 결정의 배경은 [결정 기록](../decisions/2026-12-paid-value-rebuild.md)에 있다.
+
+- **머리글**(`headline`): 일주(60가지)의 한 줄 요약(`dayPillarContent(chart).summary`)이다. 그전에는 일간 기준이라 같은 일간이면 머리글이 같았다. 60일주에서 60가지가 나오고 가장 긴 것이 40자다.
+- **한눈에 보는 나**(`keyPoints`): 다섯 줄마다 열쇠가 다르고, 줄마다 근거(`basis`)가 붙는다.
+
+  | 줄 | 열쇠 | 근거 표기 |
+  |---|---|---|
+  | 성격 | 일간(`STEM_PLAIN` 의 `trait`, 10가지) | 일간 이름 |
+  | 잘하는 것 | 월지에 놓인 십성(`KEY_GOOD_BY_MONTH`, 10가지) | 월지의 십성 |
+  | 조심할 것 | 세력이 가장 큰 십성 무리 × 강약 방향 셋(`KEY_CAUTION`, 15가지) | 가장 큰 십성 무리와 강약 단계 |
+  | 필요한 것 | 용신 오행 | 용신 |
+  | 행운 포인트 | 용신 오행(`luckyPoint`) | 용신 |
+
+  강약 방향(`strengthDir`)은 극신약·신약이 약함, 중화가 균형, 신강·극신강이 강함이다. 화면은 줄 아래에 근거를 작은 글씨로 보이고 카드 아래에 "십성 무리의 세력과 강약은 달달사주 기준"이라는 안내(`result.keyPointsBasisNote`)를 둔다. 사주 요약 화면의 '텍스트로 복사' 글에도 근거가 괄호로 붙는다(`summaryToText`).
+- **타고난 성격 섹션**(`personalityParagraphs` 의 `free`): 일간 첫 문단 하나(`FREE_DM_PARAGRAPHS` = 1), 개인 문단, 보완할 점으로 이루어진다. 일간의 둘째·셋째 문단과 일주 문단은 평생 사주분석서의 성격 장에만 들어간다([reports.md](reports.md)).
+  - 개인 문단(`personalFacts`)의 첫 문장은 일지(태어난 날의 지지)와 월지(태어난 달의 지지)에 놓인 십성을 각각 가까운 사이에서 보이는 태도와 일터에서 보이는 모습으로 잇는다(`TEN_GOD_FACE`). 두 십성이 같으면 한 문장으로 합친다. 둘째 문장은 세력이 큰 십성 무리 1위와 2위를 잇는다(`GROUP_LEAD`, `GROUP_NEXT`).
+  - 일지·월지의 십성은 전통 명리학의 개념이고(지지의 십성은 지장간 본기 기준), 무리의 세력 순위(`rankTenGodGroups`: 자리별 가중 세력 순, 월지와 일지에 무게를 더 둔다)는 달달사주 기준이다. 그래서 둘째 문장이 '달달사주 기준으로'라고 밝힌다.
+  - 세력 1위나 2위에 든 무리가 글자 수로는 0개인 사주에서는 세는 기준이 다르다는 문장(`GROUP_HIDDEN_NOTE`)이 문단 끝에 붙는다. 재물 요약과 잠금 카드는 글자 수로 말하기 때문이다. 1,200건 표본에서 11건이 이에 해당한다.
+  - 근거 줄(`basis`)은 일간, 일주, 일지·월지의 십성, 일지의 12운성, 가장 큰 무리와 그다음 무리의 세력 비율(`groupShare`), 강약을 적는다.
+- **분야 요약**(재물·연애·직업 섹션의 `summary`): 잠겨 있어도 보이는 한 줄이며 앞 조각과 뒤 조각을 이어 만든다.
+
+  | 분야 | 앞 조각 | 뒤 조각 | 가짓수 |
+  |---|---|---|---|
+  | 재물 | 재성 개수: 0개, 1~2개, 3개 이상(`WEALTH_HEAD`) | 식상 2개 이상, 아니면 비겁 3개 이상, 둘 다 아님(`WEALTH_TAIL`) | 9 |
+  | 연애 | 일지에 놓인 십성의 무리 다섯(`LOVE_HEAD`) | 배우자성 개수: 0개, 1~2개, 3개 이상(`LOVE_TAIL`) | 15 |
+  | 직업 | 관성·식상·인성 가운데 2개 이상이면서 가장 많은 무리(`CAREER_HEAD`). 없으면 '일간의 기질로 보면' | 일간별 잘 맞는 일 세 가지 + '같은 일이 잘 맞아요' | 40 |
+
+  한 줄의 길이는 재물·연애가 55자 이하, 직업이 70자 이하다.
+- **태어난 시간을 모를 때**: 십성 무리의 세력과 강약을 여섯 글자로 계산한다. 시간을 넣으면 개인 문단과 '조심할 것' 줄이 달라질 수 있고, 성격 섹션의 근거 줄이 이 점을 알린다.
+- **측정값**(`apps/api/test/reading-variety.test.ts` 머리 주석, 2026-12-24 실측, 고정 시드의 1960~2007년생 1,200건):
+  - 성격 섹션 본문은 942가지(78.5%)이고 가장 흔한 글이 0.50%다. 같은 일간 두 사람의 성격 본문이 완전히 같은 비율은 0.53%다.
+  - 한눈에 보는 나 다섯 줄의 조합은 563가지다. 요약에서 가장 흔한 값의 비율은 재물 30.0%, 연애 13.5%, 직업 6.33%다.
+  - 분량(공백 제외)은 성격 본문 평균 407.7자, 화면 전체 평균 2,413자다. 잠긴 일곱 섹션에서 보이는 글(요약과 사실 한 줄)은 평균 765자다.
+  - 같은 일간 두 사람의 화면 전체 문장 겹침은 평균 40.4%이고(다른 일간은 23.5%), 테스트가 45% 이하로 고정한다. 화면 전체에는 잠긴 섹션의 요약과 사실 한 줄이 포함된다.
+- **목표에 못 미친 항목**: 설계 목표는 "같은 일간 두 사람의 무료 화면 문장 겹침 50% 이하"였는데, 무료 네 섹션과 머리글·한눈에 보는 나만 세는 방식으로는 50.9%다(고치기 전 61.2%). 오행·용신·신살 섹션의 개념 설명 문장과 성격 섹션의 일간 문단·보완할 점이 일간이 같으면 같기 때문이다(성격 섹션만 보면 문장의 80.9%가 같다). 이 값은 테스트가 단정하지 않고 실행할 때 출력만 한다.
+- 보관함에 이미 저장된 평생 사주분석서는 이 변경만으로 다시 만들어지지 않는다. 저장본은 기준 연도가 바뀌었거나 프로필 이름이 바뀌었을 때 열면서 새로 만들어지고(`reports/service.ts` 의 `refreshIfStale`), 그때 새 구성의 성격 장이 들어간다([reports.md](reports.md)).
 
 ### 입력 검증
 
@@ -128,7 +183,7 @@
 
 ### 공유 (결과·내 사주)
 
-결과·내 사주 화면 아래 '공유'는 공유 시트를 연다. 링크 공유는 무료 입력 화면(`/input`)으로 보내고 이름·일주·생년월일을 넣지 않는다. '이미지 저장'은 일간 유형 카드(1080×1920 PNG)를 만든다: 일간 한자, 'X목(X木) 유형', 일간 뜻 한 줄, 결과 머리글(`headline`), '한눈에 보는 나'의 성격 줄, 일주 이름·별칭. 이름·생년월일은 넣지 않고, 받은 사람은 첫 화면(`/?ref=card_saju`)으로 들어온다. 저장·공유 방식과 앱 제한은 [ads-analytics.md](ads-analytics.md) 공유에 있다.
+결과·내 사주 화면 아래 '공유'는 공유 시트를 연다. 링크 공유는 무료 입력 화면(`/input`)으로 보내고 이름·일주·생년월일을 넣지 않는다. '이미지 저장'은 일간 유형 카드(1080×1920 PNG)를 만든다: 일간 한자, 'X목(X木) 유형', 일간 뜻 한 줄, 결과 머리글(`headline`, 2026-12-24 부터 일주 기준의 한 줄 요약), '한눈에 보는 나'의 성격 줄, 일주 이름·별칭. 이름·생년월일은 넣지 않고, 받은 사람은 첫 화면(`/?ref=card_saju`)으로 들어온다. 저장·공유 방식과 앱 제한은 [ads-analytics.md](ads-analytics.md) 공유에 있다.
 
 ## 주의사항 / 알려진 이슈
 

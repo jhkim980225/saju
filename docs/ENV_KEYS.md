@@ -1,12 +1,12 @@
 # 환경 변수 · 외부 API 키 목록
 
 > 모든 외부 연동은 **"키만 넣으면 동작"**하도록 껍데기가 구현되어 있습니다.
-> 키가 비어 있으면 해당 기능은 **목업/규칙 기반으로 대체**되거나 `501 NOT_CONFIGURED`(어떤 키가 필요한지 메시지에 표시)를 반환하므로, 키 없이도 전체 서비스를 로컬에서 실행·테스트할 수 있습니다.
+> 키가 비어 있으면 해당 기능은 **목업/규칙 기반으로 대체**되거나 `501 NOT_CONFIGURED`(필요한 키 이름은 응답의 `details.envKeys` 에 표시하고, 손님에게 보이는 메시지에는 넣지 않음)를 반환하므로, 키 없이도 전체 서비스를 로컬에서 실행·테스트할 수 있습니다.
 >
 > - 서버 키 — 로컬: `apps/api/.env` (예시: `apps/api/.env.example`). `wrangler dev` 가 이 파일을 읽어 `wrangler.jsonc` 의 `vars` 위에 덮어씁니다.
 > - 서버 키 — 운영(Cloudflare Worker): 아래 표 "위치"의 구분대로 넣습니다. 설정 절차는 [`docs/DEPLOY.md`](./DEPLOY.md).
 >   - `api·secret`: 비밀 값. `apps/api` 에서 `npx wrangler secret put 이름` 으로 넣습니다(저장소에 남지 않음).
->   - `api·vars`: 비밀이 아닌 설정. `apps/api/wrangler.jsonc` 의 `vars` 에 적습니다. 지금 들어 있는 값은 `NODE_ENV`·`APP_NAME`·`PUBLIC_WEB_URL`·`CORS_ORIGINS`·`PAYMENT_PROVIDER`·`GROBLE_REF_PREFIX`(`saju`)·`DAILY_PUSH_ENABLED` 이고, 나머지는 기본값과 다르게 쓸 때만 추가합니다.
+>   - `api·vars`: 비밀이 아닌 설정. `apps/api/wrangler.jsonc` 의 `vars` 에 적습니다. 지금 들어 있는 값은 `NODE_ENV`·`APP_NAME`·`PUBLIC_WEB_URL`·`CORS_ORIGINS`·`PAYMENT_PROVIDER`·`GROBLE_REF_PREFIX`(`saju`)·`DAILY_PUSH_ENABLED`·`SIGNUP_BONUS_CREDITS`(`1`) 이고, 나머지는 기본값과 다르게 쓸 때만 추가합니다.
 > - 프론트 공개 키: `apps/web/.env` (예시: `apps/web/.env.example`) — 웹 빌드(`npm run deploy`) 때 번들에 들어갑니다. **`VITE_` 로 시작하는 값은 브라우저에 노출**되므로 비밀 키를 절대 넣지 마세요.
 > - 현재 어떤 연동이 켜져 있는지: `GET /api/v1/config` 의 `features`
 
@@ -130,7 +130,7 @@
 | 키 | 위치 | 용도 | 기본값 |
 |---|---|---|---|
 | `ADMIN_API_TOKEN` | api·secret | 관리자 API(`x-admin-token` 헤더) — 환불, 질문권 지급 | 비어 있으면 관리자 계정(role=admin)만 |
-| `SIGNUP_BONUS_CREDITS` | api·vars | 가입 축하 무상 질문권 | 0 |
+| `SIGNUP_BONUS_CREDITS` | api·vars | 가입하면 바로 주는 무상 질문권 수(새로 가입하거나 게스트가 회원으로 바뀔 때 한 번). 2026-12-24 에 1로 켜기로 결정해 `apps/api/wrangler.jsonc` 의 vars 에 `"1"` 을 넣었다([결정 기록](./decisions/2026-12-paid-value-rebuild.md)). 운영 반영은 배포 뒤 확인 필요다. `GET /config` 의 `signupBonusCredits` 로 웹에 내려가 게스트 안내 문구에 쓰인다 | 0(코드 기본값. `wrangler.jsonc` 는 1) |
 | `ACCESS_TOKEN_TTL_SEC` / `REFRESH_TOKEN_TTL_DAYS` | api·vars | 토큰 수명 | 3600 / 30 |
 | `NODE_ENV` | api·vars | 운영 모드. `wrangler.jsonc` 는 `production`, 로컬 `apps/api/.env` 는 `development` 로 덮어쓴다. 운영 모드는 JWT 시크릿·결제사 설정을 검사하고 요청 수 제한을 켠다 | `development` |
 | `APP_NAME` | api·vars | 서비스 이름 | `달달사주` |

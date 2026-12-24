@@ -1,7 +1,7 @@
 /**
  * 시나리오 7 — 콘텐츠 화면: 신년운세(2027 丁未), 만세력(24절기), 상점 상품 목록
  */
-import { createProfileViaApi, expect, guestViaApi, injectSession, lockedSections, test } from './support/fixtures';
+import { createProfileViaApi, expect, guestViaApi, injectSession, lockFacts, lockedSections, test } from './support/fixtures';
 
 test('신년운세: 2027 丁未년 — 미구매 시 총운·첫 두 달만 공개', async ({ page, api }) => {
   const guest = await guestViaApi(api);
@@ -18,18 +18,27 @@ test('신년운세: 2027 丁未년 — 미구매 시 총운·첫 두 달만 공�
   await expect(page.getByText('서윤님의 2027년 · 붉은 양의 해(정미년)')).toBeVisible();
   await expect(page.getByText(/^총운 \d+점$/)).toBeVisible();
   await expect(page.getByRole('heading', { name: '한눈에 보는 2027년' })).toBeVisible();
-  expect(await lockedSections(page).count()).toBeGreaterThan(0);
+  // 잠긴 분야 넷(재물·애정·직장·건강)은 본문 대신 이 사주에서 계산한 사실 한 줄을 보여 준다
+  await expect(lockedSections(page)).toHaveCount(4);
+  await expect(lockFacts(page)).toHaveCount(4);
+  // 큰 잠금 카드는 첫 분야 한 장뿐이고(가격이 적힌 버튼), 나머지 셋은 한 줄 잠금 카드다
+  await expect(page.getByRole('button', { name: '전체 풀이 열기 · 5,900원' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '전체 풀이 열기', exact: true })).toHaveCount(3);
 
   const months = page.getByRole('heading', { name: '열두 달의 흐름' }).locator('..').getByRole('listitem');
   await expect(months).toHaveCount(12);
   // 앞의 두 달은 점수 막대, 나머지는 잠금 표시
   await expect(months.filter({ has: page.locator('svg.lucide-lock') })).toHaveCount(10);
-  await expect(page.getByRole('button', { name: '2027 신년운세 전체 보기 · 5,900원' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '2027 신년운세 전체 보기 · 5,900원' })).toHaveCount(1);
+  // 평생 사주분석서가 없는 사람에게는 겹침 안내(role="note")가 나오지 않는다
+  await expect(page.getByRole('note')).toHaveCount(0);
 
-  // 결제 시트: 신년운세 단품 + 신년 패키지
+  // 결제 시트: 신년운세 단품 + 신년 패키지, 소제목은 새 리포트의 구성
   await page.getByRole('button', { name: '2027 신년운세 전체 보기 · 5,900원' }).click();
   const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('올해와 내 사주의 관계 · 분기별 흐름 · 다섯 분야 · 열두 달의 할 일과 좋은 날')).toBeVisible();
   await expect(sheet.getByRole('radio')).toHaveText([/2027 신년운세/, /2027 신년 패키지/]);
+  await expect(sheet.getByRole('note')).toHaveCount(0);
 });
 
 test('만세력: 날짜별 간지와 그 해의 24절기', async ({ page }) => {

@@ -11,7 +11,7 @@
  *  - 매일 저녁 질문권: ref_type='daily_ticket'(dailyTicket)
  *  - 출석 보상: ref_type='attendance'(attendance)
  *  - 보상형 광고: reason='bonus', memo='광고 보상', ref_type 없음(rewards·toss rewards 의 grantDailyCapped)
- *  - 가입 보너스: reason='bonus', memo='가입 축하 크레딧'(users.grantSignupBonus, 운영 0)
+ *  - 가입 보너스: reason='bonus', memo='가입 축하 크레딧'(users.grantSignupBonus, SIGNUP_BONUS_CREDITS 가 1 이상일 때)
  *  - 관리자 지급: reason='bonus', ref_type 없음, 그 밖의 memo(commerce.grantFreeCredits, 기본 '운영 지급')
  *  - 게스트 병합 이동: reason='admin', memo 두 가지(users.mergeGuestInto)
  *  - 그 밖은 기타

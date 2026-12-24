@@ -270,7 +270,7 @@ export function CompatInviteResultPage() {
               </Card>
               <div className="mt-2 lg:mt-0">
                 {r.sections.map((s) => (
-                  <ReadingSectionCard key={s.key} section={s} card />
+                  <ReadingSectionCard key={s.key} section={s} factLabel={t('paywall.factLabelCompat')} card />
                 ))}
               </div>
               <p className="mt-6 text-xs text-ink-3">{t('disclaimer.short')}</p>

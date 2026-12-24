@@ -16,6 +16,8 @@ export function configRoutes({ ctx }: RouteKit) {
       // 메일이 켜져 있을 때만 이메일 가입에 인증번호 확인을 요구한다 — 꺼져 있으면 지금처럼 바로 가입된다(modules/auth/emailVerification.ts)
       auth: { emailVerification: cfg.features.mail },
       ai: { enabled: cfg.features.ai, creditCost: cfg.AI_CHAT_CREDIT_COST },
+      // 가입하면 바로 주는 무상 질문권 수(코드 기본 0, 운영은 wrangler.jsonc 의 값) — 웹이 게스트 안내 문구를 이 값에 맞춘다
+      signupBonusCredits: cfg.SIGNUP_BONUS_CREDITS,
       ads: { enabled: cfg.ADS_ENABLED && cfg.ADS_PROVIDER !== 'none', provider: cfg.ADS_PROVIDER },
       features: {
         chat: true,

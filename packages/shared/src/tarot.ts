@@ -140,6 +140,11 @@ export const TAROT_QUESTION_MAX = 80;
 export const TAROT_OPTION_MAX = 20;
 /** 예·아니오 무료 횟수 (KST 하루 기준, 같은 질문 다시 열기는 횟수에 넣지 않는다) */
 export const TAROT_YESNO_DAILY_FREE = 1;
+/** 켈틱 크로스의 고민 분야 — 고르지 않으면 전체 흐름으로 읽는다 */
+export const TAROT_FOCUS_KEYS = ['love', 'career', 'money', 'relation', 'self'] as const;
+export type TarotFocus = (typeof TAROT_FOCUS_KEYS)[number];
+/** '자리끼리 견주어 읽기' 섹션에서 견주는 쌍의 수. 잠긴 화면의 목차가 쓴다 */
+export const TAROT_LINK_PAIRS: Record<TarotSpread, number> = { daily: 0, yesno: 0, choice: 0, three: 1, feelings5: 2, reunion5: 2, compat: 2, celtic: 5 };
 
 const tarotQuestion = z.string().trim().max(TAROT_QUESTION_MAX).optional();
 const tarotOption = z.string().trim().min(1).max(TAROT_OPTION_MAX).optional();
@@ -153,6 +158,8 @@ export const tarotShuffleSchema = z.object({
   optionB: tarotOption,
   /** 궁합 타로에서 함께 볼 상대 프로필 (compat 에서 필수) */
   partnerProfileId: idString.optional(),
+  /** 켈틱 크로스의 고민 분야. 다른 펼침에서는 서버가 무시한다 */
+  focus: z.enum(TAROT_FOCUS_KEYS).optional(),
 });
 export type TarotShuffleDto = z.input<typeof tarotShuffleSchema>;
 
@@ -197,7 +204,7 @@ export interface TarotCardDto {
 
 export interface TarotPlacedCardDto extends TarotCardDto {
   position: TarotPositionDef;
-  /** 이 자리·질문에 맞춘 한 줄 */
+  /** 이 자리와 주제에 맞춘 한 줄 */
   line: string;
 }
 
@@ -213,7 +220,7 @@ export interface TarotReadingDto {
   cards: TarotPlacedCardDto[];
   /** 카드가 건네는 한 줄 */
   headline: string;
-  /** 무료·유료 공통 섹션 — 잠긴 섹션은 첫 문단만 */
+  /** 무료·유료 공통 섹션 — 잠긴 섹션은 요약·목차·사실 한 줄(lockFact)만 */
   sections: ReadingSection[];
   locked: boolean;
   productId: string | null;
@@ -229,6 +236,24 @@ export interface TarotReadingDto {
   options?: { a: string; b: string } | null;
   /** 궁합 타로 — 함께 본 상대 이름 */
   partnerName?: string | null;
+  /** 켈틱 크로스의 고민 분야 (고르지 않았거나 다른 펼침 방식이면 null) */
+  focus?: TarotFocus | null;
+  /** AI 이야기(카드끼리 이어지는 이야기)의 상태 */
+  aiStory?: TarotAiStoryState;
+}
+
+/**
+ * AI 이야기의 상태.
+ * - ready: AI 이야기가 있음
+ * - retry: 아직 만들지 못했고 retryAt 뒤에 다시 만들 수 있음(다른 요청이 만드는 중일 때도 이 상태)
+ * - failed: 정해진 횟수를 모두 써서 더 만들지 않음
+ * - off: AI 기능이 꺼져 있음
+ * - none: 무료 펼침이거나 잠긴 리딩
+ */
+export interface TarotAiStoryState {
+  status: 'ready' | 'retry' | 'failed' | 'off' | 'none';
+  /** 다시 만들 수 있는 시각(ISO 시각) */
+  retryAt: string | null;
 }
 
 /** 예·아니오 기울기 — maybe 는 '조건부(아직 열려 있음)' */

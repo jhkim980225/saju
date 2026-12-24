@@ -26,6 +26,8 @@ export interface ProductDto {
   perUserLimit: number | null;
   /** 이 사용자가 더 구매할 수 있는가 */
   purchasable: boolean;
+  /** 웹 결제창으로 살 수 있는가. 링크형 결제사(그로블)가 설정돼 있는데 이 상품의 결제창만 연결되지 않았으면 false. 없으면 살 수 있는 것으로 본다 */
+  webCheckout?: boolean;
   badge: string | null;
   comingSoon: boolean;
   iosProductId: string | null;

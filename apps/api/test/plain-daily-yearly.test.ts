@@ -3,7 +3,7 @@
  * 화면에 그대로 보이는 글만 모은다. 근거(basis)는 '사주로 보면'에 접어 두므로 검사에서 뺀다.
  * - 오늘: 60일주 × 날짜 36개 × 이름 있음/없음
  * - 신년: 60일주 × 3년 × 잠김/풀림 × 이름 있음/없음
- * - 궁합: 60쌍 × 잠김/풀림 × 이름 있음/없음('나'·'상대')
+ * - 궁합: 60쌍 × 잠김/풀림 × 이름 있음/없음('나'·'상대'). 풀리면 섹션이 여덟 개(궁합 핵심 네 섹션 포함), 잠기면 다섯 개다
  */
 import { calculateCompatibility, calculateSaju, type BirthInput, type SajuChart } from '@saju/core';
 import { COMPAT_LENSES, TEN_GOD_PLAIN_LABEL, type DailyFortuneDto, type ReadingSection, type YearlyFortuneDto } from '@saju/shared';
@@ -13,6 +13,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { createDb, runMigrations } from '../src/db/local.js';
 import { seedProducts } from '../src/db/seed.js';
+import { TEN_GOD_CONTENT } from '../src/modules/interpretation/content/tenGods.js';
 import { buildCompatibilitySections, buildDailyFortune, buildYearlyFortune, yearList } from '../src/modules/interpretation/reading.js';
 
 /** 1990-01-01 부터 60일 — 일주 60개를 한 번씩, 시간 모름·성별도 섞는다 */
@@ -129,10 +130,16 @@ describe('오늘의 운세 — 사람이 말하듯 쉬운 말', () => {
   });
 });
 
+/** 십성 열 가지의 '운이 좋을 때' 분야별 문장(content/tenGods.ts 의 inLuck) — 점수가 낮은 분야의 본문에 나오면 안 된다 */
+const IN_LUCK_LINES = Object.fromEntries(
+  (['wealth', 'love', 'career', 'health'] as const).map((key) => [key, Object.values(TEN_GOD_CONTENT).flatMap((c) => c.inLuck[key].split(/(?<=[.!?])\s+/)).filter((x) => x.length > 12)]),
+) as Record<'wealth' | 'love' | 'career' | 'health', string[]>;
+
 describe('신년운세 — 사람이 말하듯 쉬운 말', () => {
   for (const name of ['서윤', '']) {
     it(`60일주 × 3년 × 잠김/풀림 · 이름 ${name ? '있음' : '없음'}`, () => {
       const problems: string[] = [];
+      let lowAreas = 0;
       for (const [ci, chart] of charts.entries()) {
         for (const year of [2026, 2027, 2028]) {
           for (const unlocked of [false, true]) {
@@ -151,11 +158,27 @@ describe('신년운세 — 사람이 말하듯 쉬운 말', () => {
             expect(y.sections.map((s) => s.summary), where).not.toContain(y.headline);
             expect(y.sections[0]!.basis, where).toMatch(/천간 .+ · 지지 /);
             if (name) expect(y.sections[0]!.paragraphs[0], where).toMatch(new RegExp(`^${year}년은 (서윤님에게 )?`));
+            expect(y.sections.map((s) => s.key), where).toEqual(['total', 'wealth', 'love', 'career', 'health']);
+            for (const s of y.sections.slice(1)) {
+              const key = s.key as 'wealth' | 'love' | 'career' | 'health';
+              expect(s.locked ?? false, `${where} ${key}`).toBe(!unlocked);
+              // 잠긴 분야의 문단은 사실 한 줄 하나뿐이다(본문 미리보기가 아니다)
+              if (!unlocked) expect(s.paragraphs, `${where} ${key}`).toEqual([s.lockFact]);
+              // 점수가 50 미만인 분야의 본문은 운이 좋을 때의 문장(inLuck)을 쓰지 않는다
+              if (unlocked && (y.evaluation.scores as Record<string, number>)[key]! < 50) {
+                lowAreas++;
+                const text = s.paragraphs.join(' ');
+                for (const line of IN_LUCK_LINES[key]) if (text.includes(line)) problems.push(`${where}: 점수 50 미만인 ${key} 에 운이 좋을 때의 문장 — ${line}`);
+                expect(s.paragraphs, `${where} ${key}`).toHaveLength(1);
+              }
+            }
             problems.push(...problemsIn(yearlyLines(y), where, { named: Boolean(name) }));
           }
         }
       }
       expect(problems.slice(0, 20)).toEqual([]);
+      // 50점 미만인 분야가 표본에 충분히 있어야 위 단정이 뜻이 있다
+      expect(lowAreas).toBeGreaterThan(20);
     }, 60_000);
   }
 
@@ -185,9 +208,20 @@ describe('궁합 — 사람이 말하듯 쉬운 말', () => {
           const lens = COMPAT_LENSES[pi % COMPAT_LENSES.length]!;
           const built = buildCompatibilitySections(a, b, r, { a: na, b: nb }, { unlocked, lensUnlocked: unlocked, lens, swap: pi % 4 === 3 });
           const where = `쌍 ${pi} ${unlocked ? '풀림' : '잠김'} ${na}×${nb} ${lens}`;
-          expect(built.sections.map((s) => s.key), where).toEqual(['summary', 'lens', 'strengths', 'cautions', 'advice']);
+          // 열리면 궁합 핵심이 네 섹션으로 나오고, 잠기면 lens 한 섹션에 사실 한 줄만 남는다
+          const LENS_KEYS = ['lens', 'lensTalk', 'lensPace', 'lensClash'];
+          expect(built.sections.map((s) => s.key), where).toEqual(unlocked ? ['summary', ...LENS_KEYS, 'strengths', 'cautions', 'advice'] : ['summary', 'lens', 'strengths', 'cautions', 'advice']);
+          expect(built.sections[1]!.key, where).toBe('lens');
           expect(built.sections[1]!.unlockProductId, where).toBe(unlocked ? undefined : 'report_compat_mini');
-          if (unlocked) expect(built.sections[1]!.paragraphs.join(' '), where).not.toMatch(/[{}]/);
+          if (unlocked) {
+            for (const s of built.sections.filter((x) => LENS_KEYS.includes(x.key))) {
+              expect(s.paragraphs.length, `${where} ${s.key}`).toBeGreaterThanOrEqual(2);
+              expect([s.title, s.summary, ...s.paragraphs, ...(s.tips ?? []), s.basis ?? ''].join(' '), `${where} ${s.key}`).not.toMatch(/[{}]/);
+            }
+          } else {
+            // 잠긴 섹션의 문단은 사실 한 줄 하나뿐이다
+            for (const s of built.sections.slice(1)) expect(s.paragraphs, `${where} ${s.key}`).toEqual([s.lockFact]);
+          }
           const summary = built.sections[0]!;
           expect(summary.locked, where).toBeUndefined();
           expect(summary.basis, where).toMatch(/일간 /);

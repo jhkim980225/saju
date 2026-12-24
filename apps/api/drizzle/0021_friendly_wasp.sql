@@ -1,0 +1,1 @@
+ALTER TABLE `tarot_readings` ADD `focus` text;

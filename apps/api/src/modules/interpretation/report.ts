@@ -1,5 +1,5 @@
 /**
- * 유료 보고서 생성기 — 사주분석서(평생) · 신년운세 · 궁합 리포트.
+ * 유료 보고서 생성기 — 사주분석서(평생) · 궁합 리포트. 신년운세 본문은 yearlyReport.ts 가 만들고 여기서 다시 내보낸다.
  *
  * 문체 기준(docs/PLAIN_KOREAN.md): 사주를 처음 접하는 성인도 쉽게 이해하는 전문 서비스.
  * - 맨 앞 섹션에 '한눈에 보기'(points)를 두고, 각 장은 결론부터.
@@ -10,7 +10,7 @@
  * - 이름으로 부르고("서윤님은"), 이름이 없으면 주어를 뺀다. "당신"은 쓰지 않는다.
  * - 한 권 안에서 같은 문장을 되풀이하지 않는다(reportOnce).
  * 규칙 기반 초안이 사실(간지·십성·점수·기간)을 모두 담고, AI 는 이 초안을 근거로 문장만 다듬는다(ai/service.ts).
- * 분량 목표(공백 제외): 사주분석서 약 1만 7천 자 · 신년운세 약 7천 자 · 궁합 약 5천 자.
+ * 분량 목표(공백 제외): 사주분석서 약 1만 7천 자 · 궁합 약 5천 자(신년운세는 yearlyReport.ts 참고).
  */
 import {
   ELEMENTS,
@@ -39,7 +39,6 @@ import {
   FORTUNE_TEMPLATES,
   SHINSAL_CONTENT,
   STRENGTH_CONTENT,
-  TEN_GOD_CONTENT,
   TWELVE_STAGE_CONTENT,
   YONGSIN_CONTENT,
   type CompatFactorKey,
@@ -60,7 +59,6 @@ import {
   STABILITY_KEEP,
   STAGE_SHORT,
   TEN_GOD_PLAIN,
-  YEAR_AREA_SUMMARY,
 } from './content/reportPlain.js';
 import { REPORT_MISC } from './content/reportMisc.js';
 import {
@@ -70,13 +68,13 @@ import {
   buildBasicReading,
   dayMasterContent,
   dayPillarContent,
+  defineTerms,
   dominantTenGod,
   groupCount,
   josa,
-  luckOpening,
   luckyKeywords,
-  luckyPoint,
   particle,
+  personalityParagraphs,
   pick,
   plainHighlights,
   targetFortuneYear,
@@ -91,7 +89,7 @@ import { daeunEval, daeunLuck, dominantGroup, groupShare, heesinCaveat, isLowGra
 const POSITIONS = ['year', 'month', 'day', 'hour'] as const;
 
 // 문장 조립 도우미 — 조사만 붙이는 particle 은 reading.ts 의 것을 쓴다('정관' → '과', '편재' → '와')
-const ieyo = (word: string) => particle(word, '이에요', '예요');
+export const ieyo = (word: string) => particle(word, '이에요', '예요');
 /** 목록 + 마지막 낱말에 맞춘 조사 */
 const list = (items: string[], withBatchim: string, without: string) => items.join(', ') + particle(items[items.length - 1] ?? '', withBatchim, without);
 const pct = (n: number) => Math.round(n);
@@ -99,13 +97,13 @@ const pct = (n: number) => Math.round(n);
 /** 오행의 정식 이름 — '목' */
 const el = (e: Element) => EL_HANGUL[e];
 /** '목 기운' */
-const elWord = (e: Element) => `${el(e)} 기운`;
+export const elWord = (e: Element) => `${el(e)} 기운`;
 /** 따옴표로 감싼 말 + 조사 — "'배우는 힘'이" */
 const q = (word: string, withBatchim: string, without: string) => `'${word}'${particle(word, withBatchim, without)}`;
 /** '득지·득세' + 조사 */
 const dots = (items: string[], withBatchim: string, without: string) => items.join('·') + particle(items[items.length - 1] ?? '', withBatchim, without);
 /** 십성 + '(으)로' — '편관으로', '정재로' */
-const ro = (word: string) => particle(word, '으로', '로');
+export const ro = (word: string) => particle(word, '으로', '로');
 
 /**
  * 다섯 기운의 상태 — 글자 개수 기준. 웹 ElementBars 의 elementStatus 와 같은 기준이라 글과 도넛의 숫자가 같다.
@@ -126,12 +124,12 @@ const FIT_TERM = { yongsin: '용신', heesin: '희신', gisin: '기신' } as con
  * 근거 줄의 오행 역할. 용신·희신·기신이 아닌 두 오행은 기신을 생하는 구신과 나머지 한신으로 나눈다.
  * (점수는 둘 다 중립으로 본다 — fortune.ts FIT_SCORE)
  */
-function fitTerm(chart: SajuChart, fit: ElementFit, el: Element): string {
+export function fitTerm(chart: SajuChart, fit: ElementFit, el: Element): string {
   if (fit !== 'neutral') return FIT_TERM[fit];
   return el === generatedBy(chart.yongsin.gisin) ? '구신' : '한신';
 }
 /** 운 기둥의 천간·지지(본기) 오행 — evaluateFortune 의 fit 과 같은 기준 */
-const luckEls = (p: { stem: number; branch: number }) => ({ stem: STEMS[p.stem]!.element, branch: STEMS[mainHiddenStem(p.branch)]!.element });
+export const luckEls = (p: { stem: number; branch: number }) => ({ stem: STEMS[p.stem]!.element, branch: STEMS[mainHiddenStem(p.branch)]!.element });
 /** 용어의 짧은 정의 — 한 권에서 처음 쓸 때만 괄호로 붙인다 */
 const DEF = {
   용신: '사주의 균형과 흐름에 가장 도움이 된다고 보는 오행',
@@ -169,9 +167,9 @@ export function reportOnce() {
     first,
   };
 }
-type Once = ReturnType<typeof reportOnce>;
+export type Once = ReturnType<typeof reportOnce>;
 /** 십성(처음이면 뜻까지) + 조사 — 조사는 십성 이름에 맞춘다 */
-const tgp = (once: Once, tg: TenGod, withBatchim: string, without: string) => `${once.tg(tg)}${particle(tg, withBatchim, without)}`;
+export const tgp = (once: Once, tg: TenGod, withBatchim: string, without: string) => `${once.tg(tg)}${particle(tg, withBatchim, without)}`;
 
 /** 이름이 있으면 "서윤님", 없으면 "나" — 궁합처럼 두 사람을 함께 부를 때 */
 const personLabel = (n: string | null | undefined) => (displayName(n) ? `${displayName(n)}님` : '나');
@@ -186,7 +184,7 @@ function who(label: string, spec?: string): string {
 export const fillNames = (text: string, A: string, B: string) => text.replace(/\{(A|B)(?::([^}]+))?\}/g, (_, x: string, spec?: string) => who(x === 'A' ? A : B, spec));
 
 /** 'YYYY-MM-DD…' → '2월 4일' (KST) */
-const monthDay = (iso: string) => {
+export const monthDay = (iso: string) => {
   const d = new Date(new Date(iso).getTime() + 9 * 3_600_000);
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
 };
@@ -195,9 +193,9 @@ const monthDay = (iso: string) => {
 const countList = (chart: SajuChart) => ELEMENTS.map((e) => `${el(e)} ${chart.elements.count[e]}개`).join(', ');
 const letterCount = (chart: SajuChart) => (chart.pillars.hour ? '여덟' : '여섯');
 /** 월운 순서(寅월 = 0) → 달 이름. 寅월 ≈ 양력 2월 … 丑월 = 다음 해 1월 */
-const monthLabel = (year: number, i: number) => (i === 11 ? `${year + 1}년 1월` : `${i + 2}월`);
+export const monthLabel = (year: number, i: number) => (i === 11 ? `${year + 1}년 1월` : `${i + 2}월`);
 /** 등급이 '좋음' 이상인가 */
-const isGoodGrade = (grade: string) => grade === 'great' || grade === 'good';
+export const isGoodGrade = (grade: string) => grade === 'great' || grade === 'good';
 
 // ---------------------------------------------------------------------------
 // 사주분석서 — 타고난 모습
@@ -235,11 +233,11 @@ function chartSection(chart: SajuChart, name: string | null, once: Once): Readin
   };
 }
 
-function personalitySection(base: ReadingSection, chart: SajuChart): ReadingSection {
-  // 일간 성격 뒤, '신경 쓸 점' 앞에 일주(태어난 날 두 글자)로 본 성향을 더한다 — 일주 문단은 일지의 십성부터 말한다(dayPillars.ts)
-  const dp = dayPillarContent(chart);
-  const body = base.paragraphs.slice(0, -1);
-  return { ...base, paragraphs: [...body, dp.personality, base.paragraphs.at(-1)!] };
+function personalitySection(base: ReadingSection, chart: SajuChart, name: string | null): ReadingSection {
+  // 문단 순서: 일간 세 문단, 일주 문단, 개인 문단(월지의 십성과 십성 무리), 보완할 점.
+  // 무료 화면은 일간 첫 문단과 개인 문단만 보여 주므로 일간 둘째·셋째 문단과 일주 문단은 이 장에만 있다.
+  // 일주 문단이 일지의 십성부터 말하므로(dayPillars.ts) 개인 문단은 일지 부분을 뺀 문서용 변형을 쓴다. 용어 뜻은 이 장 안에서 한 번만 붙인다
+  return { ...base, paragraphs: defineTerms(personalityParagraphs(chart, name, 'report'), new Set()) };
 }
 
 function elementRatioSection(chart: SajuChart, name: string | null, once: Once): ReadingSection {
@@ -508,7 +506,7 @@ function stagesSection(chart: SajuChart, once: Once): ReadingSection {
 // 대운 8개
 // ---------------------------------------------------------------------------
 
-const range = (p: DaeunPeriod) => `${p.startAge}~${p.endAge}세`;
+export const range = (p: DaeunPeriod) => `${p.startAge}~${p.endAge}세`;
 
 function daeunSections(chart: SajuChart, now: Date, once: Once, name: string | null): ReadingSection[] {
   const year = kstYear(now);
@@ -592,11 +590,11 @@ function daeunSections(chart: SajuChart, now: Date, once: Once, name: string | n
 }
 
 // ---------------------------------------------------------------------------
-// 열두 달 — 사주분석서와 신년운세가 함께 쓴다
+// 열두 달 — 사주분석서의 달 풀이(신년운세는 yearlyReport.ts 가 따로 쓰고, 좋은 달 기준 goodMonths 만 함께 쓴다)
 // ---------------------------------------------------------------------------
 
 /** 등급이 '좋음' 이상인 달(달력 순). 없으면 점수가 가장 높은 두 달 */
-function goodMonths(evals: { grade: string; scores: { total: number } }[]): number[] {
+export function goodMonths(evals: { grade: string; scores: { total: number } }[]): number[] {
   const good = evals.map((e, i) => ({ e, i })).filter(({ e }) => isGoodGrade(e.grade));
   const pickFrom = good.length ? good : evals.map((e, i) => ({ e, i })).sort((a, b) => b.e.scores.total - a.e.scores.total).slice(0, 2);
   return pickFrom.map(({ i }) => i).sort((a, b) => a - b);
@@ -675,17 +673,20 @@ export function buildSajuAnalysis(chart: SajuChart, now = new Date(), profileNam
   const once = reportOnce();
   const current = chart.daeun.periods.find((p) => thisYear >= p.startYear && thisYear <= p.endYear);
   const targetEv = evaluateFortune(chart, yearPillarOf(target), `year-${target}`);
+  const keyPoints = (reading.keyPoints ?? []).map(({ label, text }) => ({ label, text }));
 
   const overview: ReadingSection = {
     key: 'overview',
     title: name ? `한눈에 보는 ${name}님` : '한눈에 보기',
-    summary: STEM_PLAIN[chart.dayMaster.index]!.headline,
+    // 무료 화면과 같은 머리글(일주 기준)
+    summary: reading.headline,
     keywords: get('overview').keywords,
+    // 한눈에 보기의 근거 꼬리표(basis)는 넣지 않는다 — 저장되는 문서의 모양을 { label, text } 로 유지한다
     points: [
-      ...(reading.keyPoints ?? []).filter((k) => k.label !== '행운 포인트'),
+      ...keyPoints.filter((k) => k.label !== '행운 포인트'),
       ...(current ? [{ label: '지금 시기', text: `${range(current)} 대운(10년 단위의 운) · ${tgLabel(current.stemTenGod)}의 시기예요` }] : []),
       { label: `${target}년`, text: `${GRADE_PLAIN_LABEL[targetEv.grade]}: ${yearHeadline(chart, target, targetEv.grade)}` },
-      ...(reading.keyPoints ?? []).filter((k) => k.label === '행운 포인트'),
+      ...keyPoints.filter((k) => k.label === '행운 포인트'),
     ],
     paragraphs: [
       `이 분석서는 ${name ? `${name}님의 ` : ''}사주(태어난 연·월·일·시를 여덟 글자로 나타낸 것)를 바탕으로, 타고난 성향과 10년·1년·한 달 단위로 바뀌는 운의 흐름을 차례로 정리했습니다.`,
@@ -708,7 +709,7 @@ export function buildSajuAnalysis(chart: SajuChart, now = new Date(), profileNam
   };
 
   // 섹션을 화면 순서대로 만든다 — 용어의 뜻은 처음 나오는 곳에 붙는다(once)
-  const personality = personalitySection(get('personality'), chart);
+  const personality = personalitySection(get('personality'), chart, name);
   const chartSec = chartSection(chart, name, once);
   const elements = elementRatioSection(chart, name, once);
   const strength = strengthSection(chart, name);
@@ -745,114 +746,9 @@ export function buildSajuAnalysis(chart: SajuChart, now = new Date(), profileNam
 // 신년운세 리포트
 // ---------------------------------------------------------------------------
 
-/** 영역별 '좋은 달·조심할 달' 한 줄 — 네 영역이 같은 문장 틀을 되풀이하지 않게 */
-const AREA_MONTH_LINE: Record<'wealth' | 'love' | 'career' | 'health', (best: string, low: string) => string> = {
-  wealth: (b, l) => `재물 점수가 가장 높은 달은 ${b}, 가장 낮은 달은 ${l}${ieyo(l)}. 큰 지출이나 투자 결정은 ${l}을 피해 잡는 것이 좋습니다.`,
-  love: (b, l) => `관계의 흐름이 가장 좋은 달은 ${b}이고, ${l}에는 대화의 속도를 늦추는 것이 좋아요.`,
-  career: (b, l) => `일의 성과가 드러나기 쉬운 달은 ${b}, 무리한 확장을 피할 달은 ${l}${ieyo(l)}.`,
-  health: (b, l) => `컨디션이 가장 안정되기 쉬운 달은 ${b}이고, ${l}에는 휴식을 넉넉히 잡아 두세요.`,
-};
-
-export function buildYearlyReport(chart: SajuChart, year: number, profileName: string | null = null): ReadingSection[] {
-  const name = displayName(profileName);
-  const yp = yearPillarOf(year);
-  const ev = evaluateFortune(chart, yp, `year-${year}`);
-  const stg = ev.pillar.stemTenGod;
-  const btg = ev.pillar.branchTenGod;
-  const tg = TEN_GOD_CONTENT[stg];
-  const bt = TEN_GOD_CONTENT[btg];
-  const seed = `${year}-${chart.birthUtc}`;
-  const daeun = chart.daeun.periods.find((p) => year >= p.startYear && year <= p.endYear);
-  const stage = TWELVE_STAGE_CONTENT[ev.pillar.twelveStage];
-  // 유년기(스무 살 전)의 대운은 재물·연애·직장 풀이 대신 학업·친구·집안 분위기로 읽는다
-  const childDaeun = Boolean(daeun && daeun.endAge < 20);
-  const once = reportOnce();
-  const y = chart.yongsin;
-  const months = wolun(chart.dayMaster.index, year);
-  const mev = months.map((m) => evaluateFortune(chart, m, `${seed}-m${m.order}`));
-  const mLabel = (i: number) => monthLabel(year, i);
-  const rankBy = (k: 'total' | 'wealth' | 'love' | 'career' | 'health') => mev.map((e, i) => ({ i, s: e.scores[k] })).sort((a, b) => b.s - a.s);
-  const best = goodMonths(mev);
-  const low = rankBy('total').slice(-2).map((r) => r.i).sort((a, b) => a - b);
-  const AREA_NAME = { wealth: '재물', love: '애정', career: '일', health: '건강' } as const;
-  /** 대운 문구 — 사주분석서와 같은 평가(verdicts.ts)로 등급이 낮으면 주의 쪽 문구 */
-  const daeunText = (d: DaeunPeriod) => daeunLuck(d.stemTenGod, daeunEval(chart, d).grade);
-
-  // 총운 — 세운의 천간·지지 십성, 용신·희신·기신의 뜻(처음 한 번), 운의 오행이 무엇에 해당하는지
-  // '천간 정은 상관(…)에, 지지 미는 정재(…)에 해당하는 해예요' — 세운의 글자가 일간에게 어떤 십성인지
-  const gz = ev.pillar.ganzhi.hangul;
-  const [gs, gb] = [gz.slice(0, 1), gz.slice(1, 2)];
-  const opening =
-    btg !== stg
-      ? `${once.term('세운')}의 천간 ${gs}${particle(gs, '은', '는')} ${nameSubject(name, '의')}일간에게 ${tgp(once, stg, '에', '에')}, 지지 ${gb}${particle(gb, '은', '는')} ${tgp(once, btg, '에', '에')} 해당하는 해예요.`
-      : `${once.term('세운')}의 천간 ${gs}${particle(gs, '과', '와')} 지지 ${gb}${particle(gb, '이', '가')} ${nameSubject(name, '의')}일간에게 모두 ${tgp(once, stg, '에', '에')} 해당하는 해예요.`;
-  const defs = `달달사주 기준으로 ${nameSubject(name, '의')}${once.term('용신')}은 ${elWord(y.yongsin)}, ${once.term('희신')}은 ${elWord(y.heesin)}, ${once.term('기신')}은 ${elWord(y.gisin)}이에요.`;
-  const totalFit = [once.fit(ev.fit.stem, 'stem').text, once.fit(ev.fit.branch, 'branch').text].filter(Boolean).join(' ');
-  const hl = once.highlights(ev.highlights, 3);
-
-  const area = (key: 'wealth' | 'love' | 'career' | 'health', title: string): ReadingSection => {
-    const r = rankBy(key);
-    return {
-      key,
-      title,
-      score: ev.scores[key],
-      summary: YEAR_AREA_SUMMARY[key][band(ev.scores[key])],
-      paragraphs: [
-        `천간의 ${stg}${ro(stg)} 보면, ${tg.inLuck[key]}`,
-        btg !== stg ? `지지의 ${btg}${ro(btg)} 보면, ${bt.inLuck[key]}` : '',
-        daeun && !childDaeun ? `${daeun.ganzhi.hangul} 대운으로 보면, ${daeunText(daeun)[key]}` : '',
-        AREA_MONTH_LINE[key](mLabel(r[0]!.i), mLabel(r[r.length - 1]!.i)),
-      ].filter(Boolean),
-      basis: `천간 ${stg} · 지지 ${btg}${daeun ? ` · ${daeun.ganzhi.hangul} 대운 ${daeun.stemTenGod}` : ''} · ${AREA_NAME[key]} 점수 ${ev.scores[key]}(달달사주 기준)`,
-    };
-  };
-
-  return [
-    {
-      key: 'total',
-      title: `${year}년 한눈에 보기`,
-      score: ev.scores.total,
-      summary: yearHeadline(chart, year, ev.grade),
-      keywords: [`${stg} · ${TEN_GOD_PLAIN_LABEL[stg]}`, GRADE_PLAIN_LABEL[ev.grade], `${ev.scores.total}점`],
-      points: [
-        { label: '올해의 흐름', text: `${GRADE_PLAIN_LABEL[ev.grade]} (${ev.scores.total}점, 달달사주 기준)` },
-        { label: '흐름이 좋은 달', text: best.map(mLabel).join(', ') },
-        { label: '속도를 조절할 달', text: low.map(mLabel).join(', ') },
-        { label: '나에게 필요한 것', text: ELEMENT_PLAIN[y.yongsin].need },
-        { label: '행운 포인트', text: luckyPoint(y.yongsin) },
-      ],
-      paragraphs: [
-        `${year}년은 ${gz}년으로, ${opening}`,
-        // 십성 운 문구 첫머리의 '상관운에는 '은 떼고, 천간·지지 어느 쪽 이야기인지 앞에 밝힌다
-        `천간의 ${stg}${ro(stg)} 보면, ${luckOpening(tg.inLuck.general, '')}`,
-        btg !== stg ? `지지의 ${btg}${ro(btg)} 보면, ${luckOpening(bt.inLuck.general, '')}` : '',
-        `${defs} ${totalFit}`,
-        `${once.term('12운성')}으로 보면 올해의 지지에서 일간은 ${stage.name} 단계로, '${stage.keyword}'${particle(stage.keyword, '을', '를')} 뜻해요. ${stage.meaning}`,
-        ...hl.text,
-      ].filter(Boolean),
-      basis: `${ev.pillar.ganzhi.hangul}(${ev.pillar.ganzhi.hanja})년 · 천간 ${stg} · 지지 ${btg} · 12운성 ${ev.pillar.twelveStage} · ${GRADE_LABEL[ev.grade]} · 천간 ${fitTerm(chart, ev.fit.stem, luckEls(ev.pillar).stem)} · 지지 ${fitTerm(chart, ev.fit.branch, luckEls(ev.pillar).branch)}${hl.terms.length ? ` · ${hl.terms.join(' · ')}` : ''}`,
-    },
-    {
-      key: 'daeunContext',
-      title: '올해가 속한 대운',
-      summary: daeun ? `${range(daeun)} ${daeun.ganzhi.hangul} 대운 안의 한 해예요` : '첫 대운이 시작되기 전의 한 해예요',
-      paragraphs: daeun
-        ? [
-            `${year}년은 ${range(daeun)}(${daeun.startYear}~${daeun.endYear}년) ${daeun.ganzhi.hangul} ${once.term('대운')} 안에 있습니다. 한 해의 운은 대운의 흐름 위에서 함께 해석해요.`,
-            childDaeun
-              ? `이 대운의 천간은 ${once.tg(daeun.stemTenGod)}${ieyo(daeun.stemTenGod)}. 유년기의 대운은 학업 방식과 친구 관계, 집안 분위기로 나타납니다.`
-              : `이 대운의 천간은 ${once.tg(daeun.stemTenGod)}${ieyo(daeun.stemTenGod)}. ${daeun.stemTenGod}${ro(daeun.stemTenGod)} 보면, ${daeunText(daeun).general} 이 대운은 달달사주 기준 '${GRADE_PLAIN_LABEL[daeunEval(chart, daeun).grade]}'에 해당해요.`,
-          ]
-        : [`아직 첫 ${once.term('대운')}이 시작되기 전이에요. 대운이 시작되기 전에는 타고난 원국과 그해의 세운을 중심으로 해석하며, 그만큼 한 해의 흐름이 비교적 직접 드러나요.`],
-      basis: daeun ? `${daeun.ganzhi.hangul}(${daeun.ganzhi.hanja}) 대운 ${daeun.startYear}~${daeun.endYear} · 천간 ${daeun.stemTenGod} · 지지 ${daeun.branchTenGod}` : `대운수 ${chart.daeun.startAge}`,
-    },
-    area('wealth', '재물운'),
-    area('love', '애정운'),
-    area('career', '일·사업운'),
-    area('health', '건강운'),
-    ...monthSections(chart, year, once),
-  ];
-}
+// 본문은 yearlyReport.ts 가 만든다. 기존 import 경로(reports/service.ts, 테스트)를 지키려고 여기서 다시 내보낸다.
+// 두 파일이 서로를 가져오므로 yearlyReport.ts 는 이 파일의 값을 함수 본문 안에서만 쓴다.
+export { buildYearlyReport } from './yearlyReport.js';
 
 // ---------------------------------------------------------------------------
 // 궁합 리포트

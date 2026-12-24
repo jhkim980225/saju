@@ -2,14 +2,19 @@
  * 타로 리딩 생성 (규칙 기반) — 카드 문안(content/) + 펼침 자리 + 주제 + (있으면) 사주 원국.
  *
  * 무료/유료 경계 (docs/research/05-tarot-market.md §7.4, 06 §6):
- * - 무료: 카드 공개, 카드별 전통 뜻·한 줄, 총평 첫 문단, 펼침의 앞쪽 freeCards 장 자리 풀이
- * - 유료: 나머지 자리별 풀이, 카드끼리 이어지는 이야기, 행동 세 가지, 사주로 본 근거
- * 잠긴 섹션은 첫 문단 미리보기만 보낸다(lock).
+ * - 무료: 카드 공개, 카드별 전통 뜻·한 줄, 총평, 펼침의 앞쪽 freeCards 장 자리 풀이
+ * - 유료: 나머지 자리별 풀이, 자리끼리 견주어 읽기(links), 카드끼리 이어지는 이야기, 행동 두 가지와 다시 살펴볼 신호, 사주로 본 근거
+ * 잠긴 섹션은 본문을 잘라 보내지 않는다. 무료로 보이는 값(자리, 카드 종류, 방향, 장 수)으로 만든 사실 한 줄만 담는다(interpretation/lock.ts, lockFacts.ts).
+ *
+ * 유료 펼침의 자리 풀이는 compose.ts 가 조립한다 — 자리 틀 문장 + 카드별 조각(content/facets) + 주제 문장.
+ * 오늘의 카드와 같은 general·advice 문안은 지금·앞날 자리(주제 문안이 없을 때)와 나의 태도 자리에만 쓰고,
+ * 이야기와 행동은 자리 풀이에 쓴 문장을 다시 쓰지 않는다. 켈틱 크로스는 고민 분야(focus)를 받아 주제 문안과 주제 문장을 고른다.
  *
  * 2차 펼침 방식:
  * - 예·아니오: 오늘의 카드처럼 전부 무료. 기울기는 yesno.ts 의 카드·방향별 표
  * - 양자택일: 총평·한 줄·행동을 두 선택지에 같은 무게로 — 어느 한쪽을 정답으로 고르지 않는다(06 §8.4)
  * - 궁합 타로: 나의 자리는 내 일간, 상대 자리는 상대 일간, 둘 사이 자리는 두 사람 모두에 견준다
+ * - 재회 5장: 헤어진 상대에게 연락하거나 다시 만나기를 권하지 않는다 — 연애 문안을 쓰지 않고, 연락을 권하는 조언은 걸러 낸다(compose.ts 의 CONTACT_ADVICE)
  * - 켈틱 크로스: 십자(1~6)와 기둥(7~10)으로 나눠 이야기를 잇는다
  *
  * 사주 결합은 "달달사주 방식" 연결임을 화면에 밝힌다 — 타로의 원소와 오행을 잇는 전통은 없다.
@@ -18,10 +23,13 @@
  * 총평의 슈트 이야기는 전통 원소(완드 불·컵 물·소드 공기·펜타클 흙)로 말한다 — 오행 연결은 사주 섹션에서만.
  */
 import { calculateCompatibility, controls, generates, type Element, type SajuChart } from '@saju/core';
-import { TAROT_SPREADS, type ReadingSection, type TarotCardDto, type TarotPlacedCardDto, type TarotSpread, type TarotTopic, type TarotYesNoLean } from '@saju/shared';
-import { josa, lock, pick } from '../interpretation/reading.js';
-import { DECK, type TarotCardContent, type TarotOrientation, type TarotOrientationContent, type TarotSuit } from './content/index.js';
+import { TAROT_SPREADS, TAROT_TOPICS, type ReadingSection, type TarotCardDto, type TarotFocus, type TarotPlacedCardDto, type TarotSpread, type TarotTopic, type TarotYesNoLean } from '@saju/shared';
+import { lock } from '../interpretation/lock.js';
+import { josa, pick } from '../interpretation/reading.js';
+import { CONTACT_ADVICE, LOVE_CONTACT_ADVICE, TOPIC_FIELD, actionParagraphs, actionPlanOf, cj, fill, firstSentence, frameOf, lensField, linkDefsOf, linkParagraphs, positionParagraphs, type Field, type LinkVerdict } from './compose.js';
+import { CELTIC_STORY_LENS, DECK, facetOf, type PositionRole, type TarotCardContent, type TarotOrientation, type TarotOrientationContent, type TarotSuit } from './content/index.js';
 import type { DrawnCard } from './deck.js';
+import { tarotActionsFact, tarotCompatSajuFact, tarotLinksFact, tarotPositionFact, tarotSajuFact, tarotStoryFact, type LockFactCard } from './lockFacts.js';
 import { YES_NO_LABEL, leanOf } from './yesno.js';
 
 export const TAROT_DISCLAIMER =
@@ -80,13 +88,6 @@ export function cardElement(c: TarotCardContent): Element {
 // ── 카드 DTO ─────────────────────────────────────────────
 
 const REV = (o: TarotOrientation) => (o === 'reversed' ? ' (역방향)' : '');
-const DIGIT_HAS_BATCHIM = [true, true, false, true, false, false, true, true, true, false];
-/** 카드 이름 뒤 조사 — "완드 2는", "컵 10은" */
-function cj(name: string, withBatchim: string, without: string) {
-  const last = name.at(-1)!;
-  if (/\d/.test(last)) return name + (DIGIT_HAS_BATCHIM[Number(last)] ? withBatchim : without);
-  return josa(name, withBatchim, without);
-}
 
 export function cardDto(d: DrawnCard): TarotCardDto {
   const c = DECK[d.index]!;
@@ -111,27 +112,25 @@ export function cardDto(d: DrawnCard): TarotCardDto {
 
 // ── 주제·자리별 문안 선택 ─────────────────────────────────
 
-type Field = 'general' | 'love' | 'feelings' | 'career' | 'money' | 'advice';
-const TOPIC_FIELD: Record<TarotTopic, Field> = {
-  love: 'love',
-  feelings: 'love',
-  reunion: 'love',
-  career: 'career',
-  money: 'money',
-  relation: 'general',
-  self: 'general',
-  yesno: 'general',
-  choice: 'general',
-  compat: 'love',
-  celtic: 'general',
-};
 /** 상대의 마음을 읽는 자리는 '속마음' 문안, 도움·조언 자리는 '조언' 문안 */
 const POSITION_FIELD: Record<string, Field> = { outer: 'feelings', inner: 'feelings', them: 'feelings', help: 'advice', need: 'advice', partner: 'feelings', together: 'advice' };
 
-const firstSentence = (t: string) => t.match(/^.+?[요다]\.(?=\s|$)/)?.[0] ?? t;
-
 function fieldFor(topic: TarotTopic | null, positionKey: string): Field {
   return POSITION_FIELD[positionKey] ?? (topic ? TOPIC_FIELD[topic] : 'general');
+}
+
+/**
+ * 카드의 한 줄 풀이(무료)에 쓰는 문안 칸.
+ * 재회 5장은 헤어진 상대에게 연락하거나 다가가기를 권하지 않으므로 연애 문안('먼저 다가가면 좋은 반응이 돌아오기 쉬워요' 같은 문장)을 쓰지 않고
+ * 전체 흐름 문안으로 읽는다. 나에게 필요한 것 자리도 카드의 조언이 누군가에게 연락하라는 내용이면 전체 흐름 문안을 쓴다.
+ */
+function lineField(spread: TarotSpread, topic: TarotTopic | null, positionKey: string, lens: 'love' | 'career' | 'money' | null, o: TarotOrientationContent): Field {
+  const field = POSITION_FIELD[positionKey] ?? lens ?? fieldFor(topic, positionKey);
+  // 속마음·궁합의 도움·함께 챙길 것 자리 — 조언이 누군가에게 연락하라는 내용이면 연애 문안으로 읽는다(그 자리의 풀이도 연애 문안의 첫 문장으로 시작한다)
+  if (spread !== 'reunion5') return field === 'advice' && (topic === 'feelings' || topic === 'compat') && LOVE_CONTACT_ADVICE.test(firstSentence(o.advice)) ? 'love' : field;
+  if (field === 'love') return 'general';
+  if (field === 'advice' && CONTACT_ADVICE.test(firstSentence(o.advice))) return 'general';
+  return field;
 }
 
 // ── 사주 결합 ────────────────────────────────────────────
@@ -225,9 +224,6 @@ function relationLine(rel: Relation, x: string, w: Who): string {
       return `${x} ${what}이라 다소 부담으로 느껴질 수 있어요. 대신 무엇을 고쳐야 할지 분명하게 짚어 주는 카드로 읽어요.`;
   }
 }
-
-/** 조사만 — "「…것」을" */
-const particle = (word: string, withBatchim: string, without: string) => cj(word, withBatchim, without).slice(word.length);
 
 /** 카드 오행과 용신 — 같음 · 생함 · 극함 · 부딪히지 않음 */
 type YongsinRel = 'same' | 'feed' | 'press' | 'calm';
@@ -427,7 +423,8 @@ function overviewParagraph(placed: TarotPlacedCardDto[], seed: string): string {
     const counts = new Map<TarotSuit, number>();
     for (const p of placed) if (p.suit) counts.set(p.suit, (counts.get(p.suit) ?? 0) + 1);
     const top = [...counts].sort((a, b) => b[1] - a[1])[0];
-    if (top && top[1] >= 2) {
+    // 열 장 펼침에서는 같은 슈트 두 장이 거의 언제나 나오므로 세 장부터 짚는다
+    if (top && top[1] >= (placed.length >= 10 ? 3 : 2)) {
       const s = SUIT_THEME[top[0]];
       parts.push(`${cj(s.name, '이', '가')} ${top[1]}장이에요. ${cj(s.name, '은', '는')} ${s.element}의 원소에 해당하는 슈트(마이너 아르카나를 이루는 네 무리)로 ${josa(s.theme, '을', '를')} 다루기 때문에, 이번 고민에서는 이 부분이 중요한 쟁점입니다.`);
     }
@@ -439,7 +436,8 @@ function overviewParagraph(placed: TarotPlacedCardDto[], seed: string): string {
 function choiceOverview(placed: TarotPlacedCardDto[], options: { a: string; b: string }): string {
   const [now, a, b] = placed as [TarotPlacedCardDto, TarotPlacedCardDto, TarotPlacedCardDto];
   return [
-    `${now.position.label} 자리에는 ${cj(now.nameKo, '이', '가')} 놓였어요. ${now.line}`,
+    // 카드의 한 줄 풀이는 바로 아래 '지금의 나' 자리 풀이(무료)에 나오므로 총평에서 되풀이하지 않는다
+    `${now.position.label} 자리에는 ${cj(now.nameKo, '이', '가')} 놓였어요.`,
     `A(${options.a}) 쪽에는 ${a.nameKo}${REV(a.orientation)}, B(${options.b}) 쪽에는 ${b.nameKo}${REV(b.orientation)} 카드가 나왔어요.`,
     '어느 쪽이 정답이라기보다, 두 길에서 각각 무엇을 기대하고 무엇을 챙기면 좋을지 보여 주는 카드로 읽어요.',
   ].join(' ');
@@ -452,37 +450,71 @@ function headlineOf(placed: TarotPlacedCardDto[], spread?: TarotSpread): string 
   return center.meaning;
 }
 
-/** 규칙 기반 '카드끼리 이어지는 이야기' — 펼침 방식마다 읽는 순서가 다르다 */
-function ruleStory(spread: TarotSpread, placed: TarotPlacedCardDto[], topic: TarotTopic | null, options: { a: string; b: string } | null): string[] {
-  const line = (p: TarotPlacedCardDto) => firstSentence(DECK[p.index]![p.orientation][fieldFor(topic, p.position.key)]);
-  if (spread === 'choice' && options) {
-    const [now, a, b] = placed as [TarotPlacedCardDto, TarotPlacedCardDto, TarotPlacedCardDto];
-    return [
-      `${now.position.label} 자리의 ${cj(now.nameKo, '은', '는')} 지금 고민하는 마음을 보여 줘요. ${line(now)}`,
-      `A(${options.a})를 고르면 ${cj(a.nameKo, '이', '가')} 이렇게 말해요. ${line(a)} B(${options.b})를 고르면 ${cj(b.nameKo, '이', '가')} 이렇게 말해요. ${line(b)}`,
-      '두 카드는 어느 길이 맞다고 정해 주지 않아요. 각 길에서 기대할 수 있는 것과 챙겨야 할 것을 나란히 놓고, 지금의 나에게 더 중요한 기준이 무엇인지부터 정하세요.',
-    ];
+// ── 카드끼리 이어지는 이야기(규칙 기반) ───────────────────
+
+/**
+ * 이야기 틀 문장 — 펼침마다 읽는 순서가 다르다. 토큰은 자리 key(카드 이름)와 자리 key + 'Kw'(그 카드의 첫 키워드)이고,
+ * 조사 토큰 규칙은 content/frameTypes.ts 와 같다. 자리 풀이에 쓰는 문장(카드 문안, 조각의 block·past·wish·bond, 자리 틀)은 다시 쓰지 않는다.
+ * 켈틱 크로스는 시간 흐름 → 마음 안쪽 → 나의 태도와 주변에서 흐름의 방향으로, 세 문단이다.
+ */
+const STORY_FRAMES: Partial<Record<TarotSpread, string[]>> = {
+  celtic: [
+    '시간 순서로 먼저 이으면, 지나가는 것 자리의 {past}, 지금 상황 자리의 {present}, 다가오는 것 자리의 {near} 순서예요. 「{pastKw}」의 카드가 물러나는 자리에 있고 지금은 「{presentKw}」의 카드가 중심에 있으며, 그 뒤로 「{nearKw}」의 카드가 이어지는 구성으로 읽어요. 이 흐름 위에 가로막는 것 자리의 {cross}{cross:이} 놓여, 「{crossKw}」{crossKw:을} 어떻게 다룰지가 과제로 남아 있어요.',
+    '마음 안쪽을 보는 세 자리에는 {root}, {goal}, {hopes}{hopes:이} 놓였어요. 바탕 자리에는 「{rootKw}」의 카드가, 바라는 것 자리에는 「{goalKw}」의 카드가, 바람과 걱정 자리에는 「{hopesKw}」의 카드가 놓인 구성이에요. 세 자리의 내용이 한 방향으로 이어지는지 서로 어긋나는지를 살펴보면, 이 고민에서 무엇을 가장 바라는지 정리하기 쉬워요.',
+    '나의 태도 자리의 {attitude}{attitude:은} 「{attitudeKw}」{attitudeKw:을}, 주변 자리의 {surroundings}{surroundings:은} 「{surroundingsKw}」{surroundingsKw:을} 보여 줘요. 이 두 자리가 지금처럼 이어지면, 일은 흐름의 방향 자리의 {outcome}{outcome:이} 가리키는 「{outcomeKw}」 쪽에 가까워져요. 열 자리 가운데 내가 직접 바꿀 수 있는 것은 나의 태도이므로, 그 자리의 풀이를 먼저 다시 읽어 보세요. 흐름의 방향 자리의 카드는 정해진 결과가 아니라 지금 그대로 갈 때 이어지기 쉬운 방향이에요.',
+  ],
+  three: [
+    '세 장을 순서대로 이으면, 지금 상황 자리의 {situation}{situation:이} 가리키는 「{situationKw}」에서 시작해 흐름 자리의 {flow}{flow:이} 가리키는 「{flowKw}」 쪽으로 이어지는 구성이에요. 조언 자리의 {advice}{advice:은} 그 사이에서 내가 다룰 수 있는 부분으로 「{adviceKw}」{adviceKw:을} 짚어요.',
+    '세 자리 가운데 지금 바로 정할 수 있는 것은 조언 자리의 내용이에요. 흐름 자리의 카드는 정해진 결과가 아니라 지금 기울어 있는 방향이므로, 조언 자리의 내용을 실천한 뒤에 흐름이 달라지는지 지켜보세요.',
+  ],
+  feelings5: [
+    '다섯 장을 이으면, 나의 마음 자리의 {me}{me:은} 「{meKw}」{meKw:을} 가리키고, 상대 쪽의 두 자리에 놓인 {outer}{outer:과} {inner}{inner:은} 각각 「{outerKw}」{outerKw:과} 「{innerKw}」{innerKw:을} 가리켜요. 둘 사이의 흐름 자리의 {between}{between:은} 지금 두 사람 사이에 「{betweenKw}」{betweenKw:이} 있다고 말해요.',
+    '도움이 되는 것 자리의 {help}{help:은} 이 흐름 안에서 내가 살필 것으로 「{helpKw}」{helpKw:을} 짚어요. 상대 쪽 자리의 카드는 상대의 마음을 확정하는 것이 아니라 가능성을 보여 주는 것이므로, 실제로 오가는 말과 행동을 함께 놓고 읽어 주세요.',
+  ],
+  // 재회는 키워드 대신 핵심 조각을 쓴다 — 키워드 가운데 '고백'처럼 이 펼침에서 권유나 예고로 읽힐 낱말이 있다
+  reunion5: [
+    '다섯 장을 이으면, 멀어진 이유 자리의 {why}{why:은} 그 무렵의 내 상태로 「{whyCore}」{whyCore:을}, 지금 나의 마음 자리의 {me}{me:은} 남아 있는 마음으로 「{meCore}」{meCore:을} 가리켜요. 상대 쪽 흐름 자리에는 {them}{them:이}, 앞으로의 흐름 자리에는 {ahead}{ahead:이} 놓여 각각 「{themCore}」{themCore:과} 「{aheadCore}」{aheadCore:을} 보여 줘요.',
+    '나에게 필요한 것 자리의 {need}{need:은} 관계의 방향과 상관없이 내가 돌볼 것으로 「{needCore}」{needCore:을} 짚어요. 카드는 다시 만난다거나 끝났다고 정해 주지 않으므로, 앞으로의 흐름 자리는 지금 상태가 이어질 때의 방향으로만 읽어 주세요.',
+  ],
+  compat: [
+    '다섯 장은 두 사람의 마음에서 시작해 함께 할 일로 이어져요. 나의 마음 자리의 {me}{me:과} 상대의 마음 자리의 {partner}{partner:은} 두 사람이 이 관계에서 각자 마음에 둔 것을 보여 줘요. 서로 끌리는 점 자리의 {bond}{bond:은} 두 사람을 잇는 것으로 「{bondKw}」{bondKw:을}, 조율할 점 자리의 {friction}{friction:은} 맞춰 갈 것으로 「{frictionKw}」{frictionKw:을} 가리켜요.',
+    '함께 챙길 것 자리의 {together}{together:은} 앞의 네 자리를 받아 두 사람이 같이 다룰 것으로 「{togetherKw}」{togetherKw:을} 짚어요. 끌리는 점과 조율할 점은 어느 한 사람의 몫이 아니므로, 이 자리의 풀이는 두 사람이 같이 읽어 보세요.',
+  ],
+};
+/** 양자택일 — 두 선택지를 같은 문장 틀에 나란히 놓고, 어느 쪽도 정답으로 고르지 않는다 */
+const STORY_CHOICE = [
+  '지금의 나 자리의 {now}{now:은} 지금 고민하는 마음에 「{nowKw}」{nowKw:이} 있다고 보여 줘요.',
+  'A({optA}) 쪽에 놓인 {optionA}{optionA:은} 「{optionAKw}」{optionAKw:을}, B({optB}) 쪽에 놓인 {optionB}{optionB:은} 「{optionBKw}」{optionBKw:을} 가리켜요.',
+  '두 카드는 어느 길이 맞다고 정해 주지 않아요. 각 길에서 기대할 수 있는 것과 챙겨야 할 것을 나란히 놓고, 지금의 나에게 더 중요한 기준이 무엇인지부터 정하세요.',
+];
+/** 자리 구성이 틀과 맞지 않을 때(저장된 카드가 모자란 옛 리딩 등) 쓰는 마지막 문단 */
+const STORY_FALLBACK_CLOSING = '카드가 보여 주는 것은 정해진 결과가 아니라 지금 기울어 있는 방향이에요. 마음에 걸리는 자리의 풀이부터 다시 읽어 보세요.';
+
+/** 사용자가 적은 질문 — 해석하지 않고 이야기 첫 문장에 그대로 인용한다(조사를 붙이지 않는 틀) */
+function questionLead(question: string | null | undefined): string {
+  const q = (question ?? '').replace(/\s+/g, ' ').trim();
+  return q ? `적어 주신 질문 「${q}」에 대한 카드로 이어 읽어요. ` : '';
+}
+
+/** 규칙 기반 '카드끼리 이어지는 이야기' — 카드 이름, 첫 키워드, 자리 이름으로 엮는다(자리 구성이 틀과 맞지 않을 때만 핵심 조각을 나열한다) */
+function ruleStory(spread: TarotSpread, placed: TarotPlacedCardDto[], options: { a: string; b: string } | null, question: string | null | undefined, lens: TarotFocus | null = null): string[] {
+  const vars: Record<string, string> = {};
+  for (const p of placed) {
+    vars[p.position.key] = p.nameKo;
+    vars[`${p.position.key}Core`] = facetOf(p.id, p.orientation).core;
+    // 이야기 틀 문장은 카드의 첫 키워드로 엮는다 — 핵심 조각은 자리 풀이와 견주기에 이미 인용되어 같은 인용이 세 번 네 번 되풀이되지 않게
+    vars[`${p.position.key}Kw`] = p.keywords[0] ?? p.nameKo;
   }
-  if (spread === 'celtic' && placed.length === 10) {
-    // 십자(1~6): 중심·가로막는 것 → 바탕·지나가는 것·다가오는 것 / 기둥(7~10): 바라는 것·태도·주변·바람과 걱정 → 흐름의 방향
-    const at = (key: string) => placed.find((p) => p.position.key === key)!;
-    const [present, cross, near, outcome] = [at('present'), at('cross'), at('near'), at('outcome')];
-    return [
-      `${present.position.label} 자리의 ${cj(present.nameKo, '이', '가')} 고민의 중심이고, 그 위를 ${cj(cross.nameKo, '이', '가')} 가로지르고 있어요. ${line(present)} ${line(cross)}`,
-      `바탕에는 ${at('root').nameKo}, 지나가는 자리에는 ${at('past').nameKo}, 다가오는 자리에는 ${cj(near.nameKo, '이', '가')} 놓였어요. 고민의 바탕에서 가까운 앞날로 이어지는 흐름이에요. ${line(near)}`,
-      `바라는 것은 ${at('goal').nameKo}, 나의 태도는 ${at('attitude').nameKo}, 주변은 ${at('surroundings').nameKo}, 바람과 걱정은 ${at('hopes').nameKo} 카드로 읽혀요. ${line(at('attitude'))}`,
-      `${outcome.position.label} 자리의 ${cj(outcome.nameKo, '은', '는')} 이렇게 말해요. ${line(outcome)} 정해진 결과가 아니라 지금 그대로 갈 때 이어지기 쉬운 방향이니, 나의 태도와 주변 자리에서 바꿀 수 있는 것부터 살펴보세요.`,
-    ];
-  }
-  return [
-    placed
-      .map((p, i) => {
-        const lead = i === 0 ? `${p.position.label} 자리의 ${p.nameKo}에서 시작해요.` : i === placed.length - 1 ? `마지막 ${p.position.label} 자리의 ${cj(p.nameKo, '은', '는')} 이렇게 말해요.` : `이어서 ${p.position.label} 자리에는 ${cj(p.nameKo, '이', '가')} 놓였어요.`;
-        return `${lead} ${line(p)}`;
-      })
-      .join(' '),
-    `${placed.length}장을 한 줄로 이어 보면 「${headlineOf(placed, spread)}」라는 메시지가 남아요. 카드가 보여 주는 것은 정해진 결과가 아니라 지금 기울어 있는 방향이니, 마음에 걸리는 자리부터 하나씩 살펴보세요.`,
-  ];
+  const complete = TAROT_SPREADS[spread].positions.every((pos) => Object.hasOwn(vars, pos.key));
+  const frames = spread === 'choice' ? (options ? STORY_CHOICE : undefined) : STORY_FRAMES[spread];
+  const paragraphs =
+    frames && complete
+      ? frames.map((frame) => fill(frame, options ? { ...vars, optA: options.a, optB: options.b } : vars))
+      : [`${placed.length}장을 자리 순서대로 이으면, ${placed.map((p) => `${p.position.label} 자리의 ${p.nameKo}(「${vars[`${p.position.key}Core`]}」)`).join(', ')} 순서예요.`, STORY_FALLBACK_CLOSING];
+  // 켈틱 크로스의 고민 분야 — 마음 안쪽의 세 자리를 그 분야에서 어떻게 읽을지 한 문장을 둘째 문단 끝에 덧붙인다
+  if (spread === 'celtic' && lens && frames && complete && paragraphs.length > 1) paragraphs[1] += ` ${CELTIC_STORY_LENS[lens]}`;
+  paragraphs[0] = `${questionLead(question)}${paragraphs[0]}`;
+  return paragraphs;
 }
 
 // ── 리딩 조립 ─────────────────────────────────────────────
@@ -494,7 +526,20 @@ export interface BuiltReading {
   basis: string | null;
   /** 예·아니오 기울기 (다른 펼침 방식은 null) */
   lean: TarotYesNoLean | null;
+  /** AI 이야기의 입력에 더할 규칙 기반 자료 — 화면 응답에는 싣지 않는다. 오늘의 카드와 예·아니오는 빈 값이다 */
+  aiMaterial: TarotAiMaterial;
 }
+
+export interface TarotAiMaterial {
+  /** 켈틱 크로스의 고민 분야 이름('연애', '일·진로' …). 고르지 않았거나 다른 펼침이면 null */
+  focusLabel: string | null;
+  /** 자리별 카드의 자리 성격과 핵심 조각 */
+  cards: { position: string; role: PositionRole; core: string }[];
+  /** 자리끼리 견준 결과 */
+  links: LinkVerdict[];
+}
+
+const lockFactCard = (p: TarotPlacedCardDto): LockFactCard => ({ positionLabel: p.position.label, nameKo: p.nameKo, orientation: p.orientation, arcana: p.arcana, suit: p.suit, element: p.element });
 
 export function buildTarotReading(input: {
   id: string;
@@ -510,17 +555,32 @@ export function buildTarotReading(input: {
   people?: { me: TarotPerson; partner: TarotPerson } | null;
   /** 사주 주인의 이름 — 사주 문장에서 "서윤님에게"처럼 부른다(없으면 '나') */
   name?: string | null;
+  /** 켈틱 크로스의 고민 분야 — 없으면(옛 리딩 포함) 전체 흐름으로 읽는다. 다른 펼침에서는 쓰지 않는다 */
+  focus?: TarotFocus | null;
+  /** 사용자가 적은 질문 — 규칙 기반 이야기의 첫 문장에 인용만 한다 */
+  question?: string | null;
 }): BuiltReading {
   const def = TAROT_SPREADS[input.spread];
   const productId = def.productId ?? '';
   const options = input.spread === 'choice' ? (input.options ?? null) : null;
-  const placed: TarotPlacedCardDto[] = input.drawn.map((d, i) => {
+  const lens = input.spread === 'celtic' ? (input.focus ?? null) : null;
+  /** 켈틱 크로스에서 연애·일·돈을 골랐으면 카드의 한 줄 풀이도 그 문안에서 가져온다 */
+  const lensLine = lensField(lens);
+  // 저장된 카드가 자리 수보다 많으면(있을 수 없지만) 자리 수만큼만 읽는다
+  const placed: TarotPlacedCardDto[] = input.drawn.slice(0, def.positions.length).map((d, i) => {
     const pos = def.positions[i]!;
     const o: TarotOrientationContent = DECK[d.index]![d.orientation];
     // 양자택일 — 자리 힌트에 사용자가 적은 선택지를 넣는다
     const hint = options && pos.key === 'optionA' ? `${options.a} 쪽의 흐름` : options && pos.key === 'optionB' ? `${options.b} 쪽의 흐름` : pos.hint;
-    return { ...cardDto(d), position: { key: pos.key, label: pos.label, hint }, line: firstSentence(o[fieldFor(input.topic, pos.key)]) };
+    const dto = cardDto(d);
+    // 재회 — 카드의 요약이 누군가에게 연락하거나 마음을 표현하라는 내용이면 전체 흐름 문안의 첫 문장으로 바꾼다(총평의 한 줄에도 쓰인다)
+    // 연애 고민(연애 3장·속마음 5장·켈틱의 연애 분야)도 요약이 누군가에게 먼저 연락하라는 내용이면 같은 방식으로 바꾼다
+    const loveContext = input.topic === 'love' || input.topic === 'feelings' || lens === 'love';
+    const avoidMeaning = input.spread === 'reunion5' ? CONTACT_ADVICE.test(dto.meaning) : loveContext && LOVE_CONTACT_ADVICE.test(dto.meaning);
+    const meaning = avoidMeaning ? firstSentence(o.general).replace(/\.$/, '') : dto.meaning;
+    return { ...dto, meaning, position: { key: pos.key, label: pos.label, hint }, line: firstSentence(o[lineField(input.spread, input.topic, pos.key, lensLine, o)]) };
   });
+  const noAiMaterial: TarotAiMaterial = { focusLabel: null, cards: [], links: [] };
   const saju =
     input.spread === 'compat' && input.people ? compatSajuLines(input.people.me, input.people.partner, placed) : input.chart ? sajuLines(input.chart, placed, input.spread, input.name) : null;
   /** 사주 섹션 — 결론(summary)·본문(용어는 처음 나올 때 뜻을 붙여서), 글자별 근거는 basis('사주로 보면')에 */
@@ -544,7 +604,7 @@ export function buildTarotReading(input: {
       { key: 'card', title: `${p.nameKo}${REV(p.orientation)}`, summary: p.meaning, keywords: p.keywords, paragraphs: [o.general] },
     ];
     if (saju) sections.push(sajuSection('사주로 본 이 카드'));
-    return { cards: placed, headline: p.meaning, sections, basis: saju?.basis ?? null, lean };
+    return { cards: placed, headline: p.meaning, sections, basis: saju?.basis ?? null, lean, aiMaterial: noAiMaterial };
   }
 
   // 오늘의 카드 — 전부 무료
@@ -555,7 +615,7 @@ export function buildTarotReading(input: {
       { key: 'today', title: `${p.nameKo}${REV(p.orientation)}`, summary: p.meaning, keywords: p.keywords, paragraphs: [o.general, o.advice] },
     ];
     if (saju) sections.push(sajuSection('사주로 본 오늘의 카드'));
-    return { cards: placed, headline: p.meaning, sections, basis: saju?.basis ?? null, lean: null };
+    return { cards: placed, headline: p.meaning, sections, basis: saju?.basis ?? null, lean: null, aiMaterial: noAiMaterial };
   }
 
   const seed = input.id;
@@ -568,36 +628,93 @@ export function buildTarotReading(input: {
         : overviewParagraph(placed, seed);
   const sections: ReadingSection[] = [{ key: 'overview', title: '총평', summary: headline, paragraphs: [overview] }];
 
-  // 자리별 풀이 — 앞쪽 freeCards 장은 무료
+  const isLocked = !input.unlocked;
+  const factCards = placed.map(lockFactCard);
+
+  // 자리별 풀이 — 앞쪽 freeCards 장은 무료. 문단은 자리 틀 문장 + 카드 조각 + 주제 문장으로 조립한다(compose.ts)
+  const aiCards: TarotAiMaterial['cards'] = [];
   placed.forEach((p, i) => {
+    const frame = frameOf(input.spread, p.position.key);
+    if (!frame) throw new Error(`자리 틀 문장이 없는 자리: ${input.spread}/${p.position.key}`);
     const c = DECK[p.index]!;
-    const o = c[p.orientation];
-    const field = fieldFor(input.topic, p.position.key);
-    const paragraphs = [o[field]];
-    if (field !== 'general') paragraphs.push(o.general);
-    if (field !== 'advice') paragraphs.push(`${p.position.label} 자리에서 이 카드는 「${p.position.hint}」${particle(p.position.hint, '을', '를')} 보여 줘요. ${o.advice}`);
-    const section: ReadingSection = { key: `pos-${p.position.key}`, title: `${p.position.label} · ${p.nameKo}${REV(p.orientation)}`, summary: p.line, keywords: p.keywords, paragraphs };
-    sections.push(lock(section, !input.unlocked && i >= def.freeCards, productId));
+    const paragraphs = positionParagraphs({ spread: input.spread, topic: input.topic, posKey: p.position.key, card: c, orientation: p.orientation, lens, seed });
+    aiCards.push({ position: p.position.label, role: frame.role, core: facetOf(p.id, p.orientation).core });
+    // 요약은 그 자리가 무엇을 보는지와 카드 이름만 말한다 — 카드의 한 줄 풀이(p.line)는 주제 문안이라 걸림돌·바탕 같은 자리의 뜻과 어긋나고,
+    // 잠긴 응답에도 요약이 그대로 나가므로 카드의 뜻이나 유료 조각을 넣지 않는다. 한 줄 풀이는 카드 목록(cards[].line)에 그대로 있다
+    const section: ReadingSection = { key: `pos-${p.position.key}`, title: `${p.position.label} · ${p.nameKo}${REV(p.orientation)}`, summary: fill(frame.summary, { card: p.nameKo }), keywords: p.keywords, paragraphs };
+    const locked = isLocked && i >= def.freeCards;
+    sections.push(lock(section, locked, productId, locked ? { fact: tarotPositionFact(factCards[i]!, factCards) } : undefined));
   });
 
-  // 카드끼리 이어지는 이야기 (AI 가 있으면 AI 문단)
-  const story = input.aiParagraphs && input.aiParagraphs.length > 0 ? input.aiParagraphs : ruleStory(input.spread, placed, input.topic, options);
-  sections.push(lock({ key: 'story', title: '카드끼리 이어지는 이야기', summary: '자리마다 놓인 카드가 어떻게 이어지는지 읽어요', paragraphs: story }, !input.unlocked, productId));
-
-  // 행동 세 가지 — 뒤쪽(조언·도움) 카드부터. 양자택일은 지금의 나 + 두 선택지에서 하나씩, 같은 무게로
-  const advice = (p: TarotPlacedCardDto) => DECK[p.index]![p.orientation].advice;
-  const actions =
-    options && placed.length === 3
-      ? [advice(placed[0]!), `A를 고른다면 — ${advice(placed[1]!)}`, `B를 고른다면 — ${advice(placed[2]!)}`]
-      : [...new Set([...placed].reverse().map(advice))].slice(0, 3);
-  sections.push(lock({ key: 'actions', title: '지금 해 볼 수 있는 행동', summary: '카드의 뜻에 맞춰 해 볼 수 있는 일', paragraphs: actions }, !input.unlocked, productId));
-
-  if (saju) {
-    // 잠겨 있으면 용어 근거(basis)도 보내지 않는다 — 미리보기 첫 문단만
-    const sec = lock(sajuSection('사주로 본 근거'), !input.unlocked, productId);
-    if (sec.locked) delete sec.basis;
-    sections.push(sec);
+  // 자리끼리 견주어 읽기 — 두 자리의 카드를 나란히 놓고 읽는다(양자택일에는 없다). AI 이야기가 story 를 덮어써도 남도록 따로 둔다
+  const links = linkParagraphs(input.spread, placed, lens);
+  if (links.paragraphs.length > 0) {
+    sections.push(
+      lock(
+        { key: 'links', title: '자리끼리 견주어 읽기', summary: '두 자리에 놓인 카드를 나란히 놓고 읽어요', paragraphs: links.paragraphs },
+        isLocked,
+        productId,
+        isLocked ? { fact: tarotLinksFact(linkDefsOf(input.spread).map((l) => l.title)) } : undefined,
+      ),
+    );
   }
 
-  return { cards: placed, headline, sections, basis: saju?.basis ?? null, lean: null };
+  // 카드끼리 이어지는 이야기 (AI 가 있으면 AI 문단)
+  const story = input.aiParagraphs && input.aiParagraphs.length > 0 ? input.aiParagraphs : ruleStory(input.spread, placed, options, input.question, lens);
+  sections.push(
+    lock({ key: 'story', title: '카드끼리 이어지는 이야기', summary: '자리마다 놓인 카드가 어떻게 이어지는지 읽어요', paragraphs: story }, isLocked, productId, isLocked ? { fact: tarotStoryFact(factCards) } : undefined),
+  );
+
+  // 행동 — 양자택일은 지금의 나 + 두 선택지에서 하나씩 같은 무게로. 그 밖에는 행동 두 줄(자리 풀이에 쓰지 않은 문장)과 다시 살펴볼 신호 한 줄
+  const advice = (p: TarotPlacedCardDto) => DECK[p.index]![p.orientation].advice;
+  const plan = actionPlanOf(input.spread);
+  const labelOf = (key: string) => placed.find((p) => p.position.key === key)?.position.label;
+  if (input.spread === 'choice' && placed.length === 3) {
+    const actions = [advice(placed[0]!), `A를 고른다면 — ${advice(placed[1]!)}`, `B를 고른다면 — ${advice(placed[2]!)}`];
+    const fact = isLocked ? tarotActionsFact(placed.map((p) => p.position.label), null) : undefined;
+    sections.push(lock({ key: 'actions', title: '지금 해 볼 수 있는 행동', summary: '카드의 뜻에 맞춰 해 볼 수 있는 일', paragraphs: actions }, isLocked, productId, isLocked ? { fact } : undefined));
+  } else {
+    const actions = actionParagraphs(input.spread, input.topic, placed, lens);
+    const fact = isLocked
+      ? tarotActionsFact(
+          (plan?.sources ?? []).map((s) => labelOf(s.pos)).filter((l): l is string => !!l),
+          plan ? (labelOf(plan.signalFrom) ?? null) : null,
+        )
+      : undefined;
+    sections.push(lock({ key: 'actions', title: '지금 해 볼 수 있는 행동', summary: '카드의 뜻에 맞춰 해 볼 일과 다시 살펴볼 신호', paragraphs: actions }, isLocked, productId, isLocked ? { fact } : undefined));
+  }
+
+  if (saju) {
+    // 잠겨 있으면 용어 근거(basis)와 본문을 보내지 않는다(lock) — 일간의 오행과 같은 오행 카드의 장 수만 사실 한 줄로
+    const chart = input.chart;
+    const sajuFact = !isLocked
+      ? undefined
+      : input.spread === 'compat' && input.people
+        ? // 두 사람의 일간 오행과 그 오행에 대응하는 카드의 장 수 — 이야기 섹션의 사실 한 줄(정·역방향 장 수)과 같은 문장이 되지 않게 따로 만든다
+          tarotCompatSajuFact({
+            meName: input.people.me.name,
+            partnerName: input.people.partner.name,
+            meElementKo: EL_KO[input.people.me.chart.dayMaster.element],
+            partnerElementKo: EL_KO[input.people.partner.chart.dayMaster.element],
+            meCount: placed.filter((p) => p.element === input.people!.me.chart.dayMaster.element).length,
+            partnerCount: placed.filter((p) => p.element === input.people!.partner.chart.dayMaster.element).length,
+            total: placed.length,
+          })
+        : chart
+          ? tarotSajuFact({
+              name: whoOf(input.name).named ? (input.name ?? '').trim() : null,
+              dayElementKo: EL_KO[chart.dayMaster.element],
+              sameElementCount: placed.filter((p) => p.element === chart.dayMaster.element).length,
+              total: placed.length,
+            })
+          : undefined;
+    // 열린 요약(힘이 되는 카드의 장 수)은 유료 풀이의 결론이므로, 잠긴 응답에는 무엇을 읽는 섹션인지만 적는다
+    const sajuOpen = sajuSection('사주로 본 근거');
+    const sajuLockedSummary = input.spread === 'compat' && input.people ? '뽑은 카드를 두 사람의 사주 오행과 견주어 읽어요' : '뽑은 카드를 내 사주의 오행과 견주어 읽어요';
+    sections.push(lock(isLocked ? { ...sajuOpen, summary: sajuLockedSummary } : sajuOpen, isLocked, productId, isLocked ? { fact: sajuFact } : undefined));
+  }
+
+  // AI 입력 자료는 열린 리딩에서만 채운다 — 잠긴 리딩의 결과물에는 유료 조각(core, 견준 결과)을 어디에도 싣지 않는다
+  const aiMaterial: TarotAiMaterial = isLocked ? noAiMaterial : { focusLabel: lens ? TAROT_TOPICS[lens].label : null, cards: aiCards, links: links.verdicts };
+  return { cards: placed, headline, sections, basis: saju?.basis ?? null, lean: null, aiMaterial };
 }

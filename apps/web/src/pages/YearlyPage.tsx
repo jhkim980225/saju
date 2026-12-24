@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ProductDto } from '@saju/shared';
 import { ArrowLeft, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { Page } from '@/components/AppShell';
 import { KeyPointsCard } from '@/components/KeyPointsCard';
@@ -15,6 +15,7 @@ import { usePurchase } from '@/hooks/usePurchase';
 import { api } from '@/lib/api';
 import { honorOf, t } from '@/lib/copy';
 import { targetFortuneYear, won } from '@/lib/format';
+import { isBuyable } from '@/lib/products';
 import { useSession } from '@/lib/session';
 import { STORAGE_KEYS, storage } from '@/lib/storage';
 import { useGoBack } from '@/hooks/useGoBack';
@@ -49,9 +50,19 @@ export function YearlyPage() {
   // ?year= 로 상품이 없는 해(지난해·먼 미래)를 열었다 — 무료 미리보기만 보여 주고 결제 시트 대신 판매 중인 해로 안내한다
   const currentYear = targetFortuneYear();
   const notForSale = Boolean(products) && !product && !products!.some((p) => p.id === bundleId);
-  const notForSaleText = year === currentYear ? `${year}년 신년운세는 아직 판매를 시작하지 않았어요.` : `${year}년 신년운세는 판매하지 않아요. 지금은 ${currentYear}년 신년운세를 볼 수 있어요.`;
-  const openPaywall = () => (notForSale ? toast(notForSaleText) : setPaywall(true));
+  const notForSaleText = year === currentYear ? t('yearly.notOnSaleYet', { year }) : t('yearly.notForSale', { year, currentYear });
   const d = q.data;
+  // 평생 사주분석서를 가진 프로필이다(서버 판정). 칸이 없는 옛 응답과 false 는 지금까지와 같은 화면이다
+  const ownsLifetime = d?.ownsLifetime === true;
+  // 결제 시트 후보 — 분석서를 가진 사람에게는 분석서가 든 패키지를 빼고 신년운세만 보여 준다.
+  // 시트가 열려 있는 동안 배열이 새로 만들어지지 않게 묶는다(PaywallSheet 가 productIds 로 선택을 맞춘다)
+  const sheetIds = useMemo(() => (ownsLifetime ? [productId] : [productId, bundleId]), [ownsLifetime, productId, bundleId]);
+  // 후보가 있기는 한데 지금 살 수 있는 것이 하나도 없다(결제창 미연결 등) — 빈 결제 시트를 여는 대신 안내한다. 판정은 결제 시트와 같은 isBuyable 이다
+  const noneBuyable = Boolean(products) && !notForSale && !products!.some((p) => sheetIds.includes(p.id) && isBuyable(p));
+  const openPaywall = () => (notForSale ? toast(notForSaleText) : noneBuyable ? toast(t('store.payNone')) : setPaywall(true));
+  // 버튼에 적는 값은 지금 살 수 있는 신년운세 단품의 서버 가격이다
+  const priced = product && isBuyable(product) ? product : undefined;
+  const overlapNotice = ownsLifetime ? t('yearly.overlapNotice', { year }) : undefined;
   // '나'·'본인' 같은 이름은 부르지 않는다(서버 displayName 과 같은 기준)
   const callName = profile && !['나', '본인', ''].includes(profile.name.trim()) ? profile.name.trim() : null;
   const firstLocked = d?.months.find((m) => m.locked);
@@ -67,7 +78,7 @@ export function YearlyPage() {
             <ArrowLeft className="size-6" />
           </IconButton>
         }
-        title={`${year} 신년운세`}
+        title={t('yearly.title', { year })}
         width="wide"
       />
       <Page width="wide" className="pb-12">
@@ -83,39 +94,39 @@ export function YearlyPage() {
               </p>
               <h1 className="mt-2 font-serif text-[26px] font-semibold leading-snug lg:text-[36px] lg:font-bold lg:tracking-tight">{d.headline}</h1>
               <div className="mt-3 flex gap-2">
-                <Badge tone="gold">총운 {d.evaluation.scores.total}점</Badge>
+                <Badge tone="gold">{t('yearly.totalBadge', { score: d.evaluation.scores.total })}</Badge>
                 {d.gradeLabel && <Badge>{d.gradeLabel}</Badge>}
               </div>
-              <p className="mt-2 text-xs text-ink-3">점수와 등급은 그해의 세운(그해의 간지)과 내 사주의 관계를 달달사주 기준으로 환산한 서비스 자체 지표예요.</p>
+              <p className="mt-2 text-xs text-ink-3">{t('yearly.scoreNote')}</p>
             </section>
             <div className="lg:col-span-8">
-              {d.keyPoints && <KeyPointsCard title={`한눈에 보는 ${year}년`} items={d.keyPoints} className="lg:mt-6 lg:p-8 lg:[&_dl]:mt-5 lg:[&_dl]:text-[17px] lg:[&>h2]:text-[22px] lg:[&>h2]:font-bold" />}
+              {d.keyPoints && <KeyPointsCard title={t('yearly.keyPointsTitle', { year })} items={d.keyPoints} className="lg:mt-6 lg:p-8 lg:[&_dl]:mt-5 lg:[&_dl]:text-[17px] lg:[&>h2]:text-[22px] lg:[&>h2]:font-bold" />}
               {d.sections.map((s, i) => (
                 <ReadingSectionCard
                   key={s.key}
                   section={s}
                   onUnlock={openPaywall}
-                  price={product?.purchasable ? won(product.price) : undefined}
+                  price={priced ? won(priced.price) : undefined}
                   compactLock={d.sections.findIndex((x) => x.locked) < i}
                   card
                 />
               ))}
             </div>
-            <aside className="lg:col-span-4 lg:mt-6" aria-label={`${year}년 흐름 요약`}>
+            <aside className="lg:col-span-4 lg:mt-6" aria-label={t('yearly.asideLabel', { year })}>
               <Card className="mt-2 lg:mt-0 lg:p-6">
-                <h2 className="font-semibold lg:text-[17px] lg:font-bold">열두 달의 흐름</h2>
-                <p className="mt-1 text-sm text-ink-3">막대가 길수록 점수가 높은 달이에요. 사주에서 한 달은 입춘·경칩 같은 절기를 기준으로 나누므로 매달 4~8일 무렵에 시작해요.</p>
+                <h2 className="font-semibold lg:text-[17px] lg:font-bold">{t('yearly.monthsTitle')}</h2>
+                <p className="mt-1 text-sm text-ink-3">{t('yearly.monthsNote')}</p>
                 <ol className="mt-4 space-y-3">
                   {d.months.map((m, i) => (
                     <li key={m.order} className="grid grid-cols-[4.5rem_1fr] items-start gap-3">
                       <div>
                         <p className="text-sm font-semibold">{m.label.split(' ')[0]}</p>
-                        {i === d.months.length - 1 && <p className="text-xs text-ink-3">다음 해</p>}
+                        {i === d.months.length - 1 && <p className="text-xs text-ink-3">{t('yearly.nextYear')}</p>}
                       </div>
                       {m.locked ? (
                         // 잠긴 달은 자물쇠만 — 같은 안내문을 열 번 늘어놓지 않고 목록 아래 한 줄로
                         <p className="flex items-center gap-2 pt-0.5 text-sm text-ink-3">
-                          <Lock className="size-3.5 shrink-0" aria-label="잠김" />
+                          <Lock className="size-3.5 shrink-0" aria-label={t('a11y.locked')} />
                           <span className="h-1.5 flex-1 rounded-full bg-subtle" aria-hidden />
                           {m.summary && <span>{m.summary}</span>}
                         </p>
@@ -130,28 +141,37 @@ export function YearlyPage() {
                     </li>
                   ))}
                 </ol>
-                {firstLocked && <p className="mt-4 text-sm text-ink-3">{firstLocked.label.split(' ')[0]}부터는 전체 보기에서 볼 수 있어요.</p>}
+                {firstLocked && <p className="mt-4 text-sm text-ink-3">{t('yearly.monthsLockedNote', { month: firstLocked.label.split(' ')[0] ?? '' })}</p>}
               </Card>
               {d.locked && notForSale && (
                 <p className="mt-6 rounded-xl bg-subtle p-3 text-sm text-ink-2 lg:mt-5 lg:rounded-2xl lg:border lg:border-line lg:bg-surface lg:p-4">
                   {notForSaleText}{' '}
                   {year !== currentYear && (
                     <Link to={`/yearly/${profileId}`} className="font-semibold underline">
-                      {currentYear} 신년운세 보기
+                      {t('yearly.currentYearLink', { year: currentYear })}
                     </Link>
                   )}
                 </p>
               )}
-              {d.locked && !notForSale && (
-                <Button block size="lg" className="mt-6 lg:mt-5 lg:h-15" onClick={() => setPaywall(true)}>
-                  {product ? `${year} 신년운세 전체 보기 · ${won(product.price)}` : '전체 보기'}
-                </Button>
+              {d.locked && !notForSale && noneBuyable && <p className="mt-6 rounded-xl bg-subtle p-3 text-sm text-ink-2 lg:mt-5 lg:rounded-2xl lg:border lg:border-line lg:bg-surface lg:p-4">{t('store.payNone')}</p>}
+              {d.locked && !notForSale && !noneBuyable && (
+                <>
+                  {/* 분석서를 가진 사람에게 결제 전에 겹치는 범위를 알린다 — 결제 시트에도 같은 안내가 나온다 */}
+                  {overlapNotice && (
+                    <p role="note" className="mt-6 text-xs leading-relaxed text-ink-3 lg:mt-5">
+                      {overlapNotice}
+                    </p>
+                  )}
+                  <Button block size="lg" className={cx(overlapNotice ? 'mt-3' : 'mt-6 lg:mt-5', 'lg:h-15')} onClick={() => setPaywall(true)}>
+                    {priced ? t('yearly.cta', { year, price: won(priced.price) }) : t('yearly.ctaNoPrice')}
+                  </Button>
+                </>
               )}
               {!d.locked && profileId && (
                 <OpenReportCard
                   dto={{ type: 'yearly', profileId, year }}
-                  title={`${year} 신년운세 리포트`}
-                  body="총운과 재물·애정·직장·건강, 열두 달의 영역별 흐름과 달마다 실천할 한 가지를 담은 A4 10쪽 분량의 리포트예요."
+                  title={t('yearly.reportTitle', { year })}
+                  body={t('yearly.openReportBody')}
                   className="mt-6 lg:mt-5"
                 />
               )}
@@ -160,7 +180,7 @@ export function YearlyPage() {
           </div>
         )}
       </Page>
-      <PaywallSheet open={paywall} onClose={() => setPaywall(false)} productIds={[productId, bundleId]} name={profile?.name} subtitle="총운 · 재물 · 애정 · 직장 · 건강 · 열두 달 흐름" onPurchase={onPurchase} />
+      <PaywallSheet open={paywall} onClose={() => setPaywall(false)} productIds={sheetIds} name={profile?.name} subtitle={t('yearly.paywallSubtitle')} notice={overlapNotice} onPurchase={onPurchase} />
     </div>
   );
 }

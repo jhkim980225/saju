@@ -6,6 +6,7 @@ import { qk } from '@/hooks/queries';
 import { api, friendlyMessage } from '@/lib/api';
 import { t } from '@/lib/copy';
 import { won } from '@/lib/format';
+import { isBuyable } from '@/lib/products';
 import { toast } from './Toast';
 import { Button, Card, cx } from './ui';
 
@@ -64,7 +65,7 @@ export function ReportCtaCard({ product, onClick, labelId }: { product: ProductD
         onClick={onClick}
         className="mt-2 inline-flex h-14 items-center justify-center gap-2 rounded-full bg-on-action px-6 text-base font-bold text-action transition-transform active:scale-[0.98]"
       >
-        {product.purchasable ? t('paywall.cta', { price: won(product.price) }) : t('paywall.ctaNoPrice')}
+        {isBuyable(product) ? t('paywall.cta', { price: won(product.price) }) : t('paywall.ctaNoPrice')}
         <ArrowRight className="size-5" aria-hidden />
       </button>
     </section>

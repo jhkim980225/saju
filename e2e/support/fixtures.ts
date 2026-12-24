@@ -163,6 +163,12 @@ export async function fullReadingButton(page: Page): Promise<Locator> {
 /** 잠금(유료) 섹션 카드 */
 export const lockedSections = (page: Page): Locator => page.locator('[aria-label="잠긴 내용이에요. 전체 풀이를 열면 읽을 수 있어요."]');
 
+/**
+ * 잠긴 섹션의 사실 상자 라벨('내 사주에서 확인한 사실') — 사주 결과 화면에서 잠긴 섹션마다 하나씩 나온다.
+ * 궁합 화면('두 사람의 사주에서 확인한 사실')과 타로 화면('이번에 뽑은 카드에서 확인한 사실')은 라벨이 달라 잡히지 않는다.
+ */
+export const lockFacts = (page: Page): Locator => page.getByText('내 사주에서 확인한 사실');
+
 /** 사주표 타일 (aria-label: "일 천간 갑, 한자 甲, 목(木) 양") */
 export const pillarTile = (page: Page, position: '년' | '월' | '일' | '시', kind: '천간' | '지지', hangul: string, hanja: string): Locator =>
   page.locator(`[aria-label^="${position} ${kind} ${hangul}, 한자 ${hanja},"]`);

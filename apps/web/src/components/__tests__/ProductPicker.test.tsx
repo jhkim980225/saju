@@ -101,4 +101,32 @@ describe('ProductPicker', () => {
     rerender(h(Harness, { products: [{ ...A, purchasable: false }, { ...B, comingSoon: true }] }));
     expect(screen.getByTestId('value')).toHaveTextContent('없음');
   });
+
+  it('웹 결제창이 연결되지 않은 상품(webCheckout false)은 그리지 않고 기본 선택·키보드 이동에서도 뺀다', async () => {
+    const UNLINKED = product('unlinked', '상품 마', 500, { webCheckout: false });
+    const LINKED = product('linked', '상품 바', 700, { webCheckout: true });
+    expect(defaultSelection([UNLINKED, LINKED, A])).toBe('linked');
+    expect(defaultSelection([UNLINKED])).toBeNull();
+
+    const user = userEvent.setup();
+    render(h(Harness, { products: [UNLINKED, LINKED, A] }));
+    expect(screen.queryByRole('radio', { name: /상품 마/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getByRole('radio', { name: /상품 바/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('value')).toHaveTextContent('linked');
+    // 끝에서 처음으로 돌 때도 숨긴 상품을 거치지 않는다
+    await user.tab();
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByTestId('value')).toHaveTextContent('a');
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByTestId('value')).toHaveTextContent('linked');
+  });
+
+  it('고른 상품의 결제창 연결이 끊기면 고를 수 있는 첫 상품으로 돌아간다', () => {
+    const { rerender } = render(h(Harness, { products: [A, B] }));
+    expect(screen.getByTestId('value')).toHaveTextContent('a');
+    rerender(h(Harness, { products: [{ ...A, webCheckout: false }, B] }));
+    expect(screen.getByTestId('value')).toHaveTextContent('b');
+    expect(screen.queryByRole('radio', { name: /상품 가/ })).not.toBeInTheDocument();
+  });
 });

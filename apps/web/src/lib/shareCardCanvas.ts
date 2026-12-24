@@ -7,7 +7,7 @@
  * - 글이 길면 lib/shareCard.ts 의 balancedLines·fitLine 으로 줄을 고르게 나누고 넘치는 끝은 '…'로 줄인다.
  */
 import type { CompatCardData, Measure, SajuCardData, ShareCardData } from './shareCard';
-import { balancedLines, fitLine } from './shareCard';
+import { balancedLines, fitLine, wrapLines } from './shareCard';
 
 export const CARD_W = 1080;
 export const CARD_H = 1920;
@@ -338,11 +338,15 @@ function centerGlyphBaseline(ctx: Ctx, text: string, cy: number): number {
 
 function drawSaju(ctx: Ctx, card: SajuCardData) {
   const eyebrow = eyebrowBlock(ctx, card.eyebrow, 48);
+  // 머리글은 일주 기준 문장이라 40자까지 온다. 58px 두 줄에 들어가지 않으면 '…'로 잘리므로 48px 세 줄로 그린다
+  font(ctx, 600, 58, SERIF);
+  const titleFits = wrapLines(card.title, TEXT_W, measurer(ctx)).length <= 2;
+  const titleSize = titleFits ? { size: 58, lh: 80, maxLines: 2 } : { size: 48, lh: 68, maxLines: 3 };
   const rest = [
     textBlock(ctx, { text: card.typeLabel, weight: 700, size: 76, family: SERIF, color: C.ink1, lh: 92, maxLines: 1, gap: 18 }),
     textBlock(ctx, { text: card.termNote, weight: 400, size: 30, family: SANS, color: C.ink3, lh: 42, maxLines: 2, gap: 48 }),
     divider(48, ctx),
-    textBlock(ctx, { text: card.title, weight: 600, size: 58, family: SERIF, color: C.ink1, lh: 80, maxLines: 2, gap: 26 }),
+    textBlock(ctx, { text: card.title, weight: 600, family: SERIF, color: C.ink1, gap: 26, ...titleSize }),
     textBlock(ctx, { text: card.summary, weight: 400, size: 40, family: SANS, color: C.ink2, lh: 58, maxLines: 2, gap: 48 }),
     pillBlock(ctx, card.ilju, false),
   ].filter((b): b is Block => b !== null);

@@ -47,6 +47,8 @@ export function AskPage() {
   // 관리자가 숨긴 상담사는 목록에서 뺀다(받지 못하면 넷 모두)
   const visible = useVisibleCounselors();
   const aiEnabled = config.data?.ai.enabled ?? false;
+  // 가입하면 바로 주는 질문권 수(공개 설정, 코드 기본 0) — 1 이상일 때만 게스트 안내에 함께 적는다
+  const signupBonus = config.data?.signupBonusCredits ?? 0;
 
   return (
     <div className="min-h-page">
@@ -67,14 +69,14 @@ export function AskPage() {
           </Card>
         )}
 
-        {/* 이용 현황 — 질문권 알약과 매일 저녁 질문권 안내(회원: 저녁 8시에 1회·무상 2회까지, 게스트: 가입 안내). 잔액을 받지 못하면 알약을 숨긴다 */}
+        {/* 이용 현황 — 질문권 알약과 매일 저녁 질문권 안내(회원: 저녁 8시에 1회·무상 2회까지, 게스트: 가입 안내 — 가입 보너스가 켜져 있으면 그 수도 함께). 잔액을 받지 못하면 알약을 숨긴다 */}
         {aiEnabled && (
           <div role="group" aria-label={t('ask.room.status')}>
             {wallet.data && <CreditPill credits={wallet.data.credits} onClick={() => setPaywall(true)} />}
             {member && <p className="mt-2 text-xs leading-relaxed text-ink-3">{t('ask.dailyTicket.member', { credits: DAILY_TICKET_CREDITS, cap: DAILY_TICKET_FREE_CAP })}</p>}
             {user && !member && (
               <Link to="/signup?next=/ask" className="mt-2 inline-block text-xs leading-relaxed text-info underline">
-                {t('ask.dailyTicket.guest', { credits: DAILY_TICKET_CREDITS })}
+                {signupBonus >= 1 ? t('ask.dailyTicket.guestBonus', { bonus: signupBonus, credits: DAILY_TICKET_CREDITS }) : t('ask.dailyTicket.guest', { credits: DAILY_TICKET_CREDITS })}
               </Link>
             )}
           </div>

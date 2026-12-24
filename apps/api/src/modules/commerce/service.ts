@@ -18,6 +18,7 @@ import type { OpsService } from '../ops/service.js';
 import { entitlements, orders, products, profiles, users, type Order, type Product } from '../../db/schema.js';
 import { AppError, badRequest, conflict, notConfigured, notFound } from '../../lib/errors.js';
 import { newOrderId } from '../../lib/ids.js';
+import { pp } from '../interpretation/topicReportKit.js';
 import { CATALOG } from './catalog.js';
 import { createCommerceCore } from './core.js';
 import type { Gateways } from './providers/index.js';
@@ -100,6 +101,9 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
   const productDto = async (p: Product, userId?: string): Promise<ProductDto> => {
     const price = currentPrice(p);
     const purchasable = !p.comingSoon && (p.perUserLimit === null || !userId || (await paidCount(userId, p.id)) < p.perUserLimit);
+    // 링크형 결제사(그로블)가 설정돼 있는데 이 상품의 결제창만 연결되지 않았으면 웹에서 살 수 없다. 목업 결제나 결제사 미설정 환경에서는 true 다
+    const gateway = gateways.active;
+    const webCheckout = !(gateway.isConfigured() && Boolean(gateway.checkoutUrl) && !gateway.productRef?.(p.id));
     return {
       id: p.id,
       name: p.name,
@@ -114,6 +118,7 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       periodDays: p.periodDays,
       perUserLimit: p.perUserLimit,
       purchasable,
+      webCheckout,
       badge: p.badge,
       comingSoon: p.comingSoon,
       iosProductId: p.iosProductId,
@@ -210,7 +215,13 @@ export function createCommerceService(config: AppConfig, db: Db, gateways: Gatew
       const gateway = gateways.active;
       if (!gateway.isConfigured()) throw notConfigured('결제', gateway.envKeys);
       // 링크형 결제사(그로블)는 상품마다 결제창이 따로 있어야 한다 — 연결 안 된 상품은 주문을 만들기 전에 막는다
-      if (gateway.checkoutUrl && !gateway.productRef?.(product.id)) throw notConfigured(`${product.name} 결제창`, gateway.envKeys);
+      // 손님에게 보이는 문구라 설정 이름을 넣지 않는다. 응답의 details.reason 으로 이 경우를 알 수 있다(웹은 진열 단계에서 먼저 거른다)
+      if (gateway.checkoutUrl && !gateway.productRef?.(product.id)) {
+        throw new AppError(501, ERROR_CODES.NOT_CONFIGURED, `${pp(product.name, '은', '는')} 지금 결제할 수 없어요. 다른 상품을 고르거나 잠시 뒤에 다시 시도해 주세요.`, {
+          envKeys: gateway.envKeys,
+          reason: 'CHECKOUT_NOT_LINKED',
+        });
+      }
 
       // 상품에 필요한 대상만 저장한다 — 쓰지 않는 값까지 받아 두면 주문 행이 임의 값의 저장소가 된다(보안 점검 2026-11-30)
       const metadata = {

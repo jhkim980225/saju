@@ -203,7 +203,7 @@ VITE_FIREBASE_VAPID_KEY=        # 클라우드 메시징 → 웹 푸시 인증�
 2. 게스트 상태에서도 프로필, 리포트, 상담·타로 기록 같은 데이터가 이 계정에 쌓입니다. 결제는 회원만 할 수 있어서(게스트는 `POST /orders` 403) 구매 데이터는 쌓이지 않습니다.
 3. 소셜 로그인 callback(또는 `POST /auth/signup`)을 호출할 때 **게스트 access token을 `Authorization: Bearer`로 붙이면** 됩니다(`optionalAuth`).
    - `upsertSocialUser`가 게스트 행을 **그대로 소셜 회원으로 바꿉니다**. id가 유지되므로 데이터도 그대로 남습니다.
-   - 이때 `SIGNUP_BONUS_CREDITS`(기본 0)가 0보다 크면 가입 보너스 크레딧이 지급됩니다. 기본값이면 지급하지 않습니다.
+   - 이때 `SIGNUP_BONUS_CREDITS` 가 0보다 크면 그 수만큼 가입 보너스 질문권이 지급됩니다(원장 메모 `가입 축하 크레딧`). 코드 기본값은 0이라 값을 넣지 않으면 지급하지 않습니다. 2026-12-24 에 1로 켜기로 결정해 `apps/api/wrangler.jsonc` 의 vars 에 1을 넣었고, 운영 반영은 배포 뒤 확인이 필요합니다.
 4. 응답으로 받은 새 access/refresh 토큰으로 교체하고, 이전 게스트 refresh 토큰은 버립니다.
 5. 예외 동작
    - **이미 같은 소셜 계정으로 가입된 회원**이 있으면 그 계정으로 로그인하고, 게스트 데이터(프로필·리포트·상담·타로 기록·무상 질문권)를 그 계정으로 옮깁니다(`mergeGuestInto`). 이메일·토스 로그인도 같습니다. 자세한 규칙은 [features/auth.md](./features/auth.md) 「게스트 병합」을 보세요.

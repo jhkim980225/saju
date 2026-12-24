@@ -5,12 +5,14 @@
 - 요청 스키마·응답 타입: `packages/shared/src/` 의 도메인별 파일(zod / TS 타입). `index.ts` 는 다시 내보내기만 합니다
 - 인증 열: `-` 불필요, `opt` 선택(있으면 개인화), `✓` 필수, `admin` 관리자
 - 관리자 계정(`role=admin`)은 운영 점검을 위해 모든 유료 콘텐츠(사주 풀이·리포트·타로 깊은 풀이·택일 상세)를 권한 없이 열고, AI 상담·꿈풀이에서 질문권을 쓰지 않는다(`commerce.isPremium`·`isAdmin`, 2026-12-13). 아래 표의 '권한' 은 이 경우를 따로 적지 않는다
+- **잠긴 섹션의 모양**: 사주 풀이·신년운세·궁합·타로의 `sections` 는 같은 `ReadingSection` 이고, 잠긴 섹션(`locked: true`)은 `apps/api/src/modules/interpretation/lock.ts` 의 `lock()` 이 허용 목록으로 다시 만든다. 남는 칸은 `key`, `title`, `summary`, `paragraphs`, `toc`, `lockFact`, `locked`, `unlockProductId` 이고, 신년운세 화면의 분야 섹션만 `score` 가 더 남는다. `lockFact` 는 무료 원국이나 무료 화면에서 다시 셀 수 있는 값으로 만든 사실 한 줄이다. `paragraphs` 는 같은 문장 하나(`[lockFact]`)이고, 사실 한 줄이 없으면 빈 배열이며 `lockFact` 칸도 없다(옛 웹·앱 번들이 `paragraphs` 만 그리기 때문에 같은 문장을 넣는다). `toc` 는 잠금 카드에 보여 주는 목차이고 타로 섹션에는 없다. `basis`·`tips`·`keywords`·`points` 와 본문의 첫 문단 미리보기는 잠긴 응답에 실리지 않는다
+- `NOT_CONFIGURED`(501)의 `message` 는 손님에게 보이는 문구라 환경 변수 이름을 넣지 않는다(`<기능>은/는 지금 이용할 수 없어요. 잠시 뒤에 다시 시도해 주세요.`). 필요한 키 이름은 `details.envKeys` 에만 실린다(`apps/api/src/lib/errors.ts` 의 `notConfigured`)
 
 ## 공통
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/health` (prefix 없음) | - | 헬스 체크 |
-| GET | `/config` | - | 서버 주도 설정: 결제사·공개 키·소셜 로그인/AI/광고 활성 여부·기능 플래그. `ai.creditCost` 는 AI 상담·꿈풀이 한 번에 쓰는 질문권 수(`AI_CHAT_CREDIT_COST`). `auth.emailVerification` 은 이메일 가입에 인증번호 확인이 필요한지(메일이 켜져 있을 때만 true). `supportEmail` 은 문의처(`SUPPORT_EMAIL`), `notices` 는 서비스 공지 `[{ id, title, body }]`(`SERVICE_NOTICES`, 없으면 빈 배열) |
+| GET | `/config` | - | 서버 주도 설정: 결제사·공개 키·소셜 로그인/AI/광고 활성 여부·기능 플래그. `ai.creditCost` 는 AI 상담·꿈풀이 한 번에 쓰는 질문권 수(`AI_CHAT_CREDIT_COST`). `auth.emailVerification` 은 이메일 가입에 인증번호 확인이 필요한지(메일이 켜져 있을 때만 true). `supportEmail` 은 문의처(`SUPPORT_EMAIL`), `notices` 는 서비스 공지 `[{ id, title, body }]`(`SERVICE_NOTICES`, 없으면 빈 배열). `signupBonusCredits` 는 가입하면 바로 주는 무상 질문권 수(`SIGNUP_BONUS_CREDITS`, 코드 기본값 0, `apps/api/wrangler.jsonc` 의 vars 는 1)이고, 웹의 물어보기 화면이 게스트 안내 문구를 이 값에 맞춘다(0 이거나 없으면 안내하지 않는다) |
 
 ## 인증 · 회원
 | 메서드 | 경로 | 인증 | 설명 |
@@ -44,14 +46,14 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | POST | `/saju/chart` | opt | `{ birth }` 또는 `{ profileId }` → `SajuChart`(원국·오행·십신·신살·대운 등) |
-| POST | `/saju/reading` | opt | 기본 풀이. 권한에 따라 유료 섹션 `locked` (미니: 재물·연애·직업 / 평생: 전체, 관리자는 전체) |
+| POST | `/saju/reading` | opt | 기본 풀이(`ReadingDto`). 권한에 따라 유료 섹션이 `locked` 다. 권한이 없으면 `wealth`·`love`·`career`(`unlockProductId: report_saju_mini`)와 `health`·`tenGods`·`daeun`·`year<연도>`(`report_saju_lifetime`)가 잠기고, 미니 리포트는 앞의 세 섹션을 열며, 평생 사주분석서와 관리자는 전체를 연다. 잠긴 섹션은 맨 위 「잠긴 섹션의 모양」대로 사실 한 줄(`lockFact`)과 목차(`toc`)만 실린다. `keyPoints[{ label, text, basis? }]` 의 `basis` 는 그 줄이 나온 사주 사실(일간, 월지 십성, 용신 등)이다 |
 | POST | `/saju/years?from&to` | opt | 연도별 세운 점수. 기본 범위는 올해(KST) −2 ~ +7, 최대 30년 |
 | GET | `/saju/manse?date=YYYY-MM-DD` | - | 만세력: 년·월·일 간지, 음력, 그 해 24절기 |
 | GET | `/fortune/daily?profileId&date` | ✓ | 오늘의 운세(대표 프로필 기본) |
 | POST | `/fortune/daily` | - | 비회원 오늘의 운세 `{ birth, date?, name? }` — `name` 이 있으면 "서윤님," 하고 부른다. 응답(`DailyFortuneDto`)에는 GET 과 같이 덧붙임 칸 `energy { headline, groups: [{ key, label, element, base, today }] }`(비겁·식상·재성·관성·인성 순서, `base` 원국 글자 수·`today` 일진에서 더해지는 0~2), `tips [{ label, text }]`('1분 실천'·'오늘의 마음가짐'), `meals [{ label, menu, reason }]`(점심·저녁), `spot { place, reason }`, `helper { who, reason }`, `closing` 이 들어 있다. 규칙은 [features/fortune.md](features/fortune.md) |
 | POST | `/fortune/month` | opt | 이달의 흐름 `{ profileId|birth, year, month }` → `{ year, month, profileId, days: [{ date, score, grade, gradeLabel, headline }] }`. 날마다 `/fortune/daily` 와 같은 값(총운 점수·등급·한 줄), 전부 무료. `profileId` 는 로그인 필요(없으면 401, 남의 프로필 404). 볼 수 있는 달은 KST 이번 달 앞뒤 1달(지난달~다음 달), 그 밖은 400 |
-| GET | `/fortune/yearly?profileId&year` | ✓ | 신년운세(미구매 시 총운·첫 두 달만) |
-| POST | `/compatibility` | opt | `{ profileIdA|birthA, profileIdB|birthB, lens? }` → 점수·근거·섹션(`CompatibilityDto`, 상세는 구매 시). `lens` 는 관계 유형 `romance·family·friend·work·boss·fan` 가운데 하나이고, 보내지 않으면 상대 사주의 관계에서 정한다(본인이 B 쪽이면 A 의 관계, 정할 수 없으면 `romance`). 응답의 `lens` 가 실제로 쓴 값이다. `sections` 순서는 `summary`(무료), `lens`(궁합 핵심, `unlockProductId: report_compat_mini`), `strengths`·`cautions`·`advice`(`unlockProductId: report_compat`)이고, `locked` 는 상세 궁합(뒤 세 섹션)이 잠겼는지를 말한다. 같은 프로필 ID 두 번은 400 |
+| GET | `/fortune/yearly?profileId&year` | ✓ | 신년운세(`YearlyFortuneDto`). `sections` 는 `total`·`wealth`·`love`·`career`·`health` 다섯 개다. 미구매 시 `total` 만 열리고 분야 네 섹션(`unlockProductId: report_newyear_<연도>`)은 맨 위 「잠긴 섹션의 모양」에 `score` 만 더 남으며, `months` 는 첫 두 달만 열린다. `ownsLifetime` 은 요청한 프로필의 평생 사주분석서 권한(`report:lifetime:<profileId>`, 신년 패키지로 받은 것 포함)을 가지고 있는지이고 항상 내려간다. 권한 행만 보므로 관리자·기간 이용권이라는 이유만으로는 true 가 아니다. 웹은 결제 전 겹침 안내에 쓴다 |
+| POST | `/compatibility` | opt | `{ profileIdA|birthA, profileIdB|birthB, lens? }` → 점수·근거·섹션(`CompatibilityDto`, 상세는 구매 시). `lens` 는 관계 유형 `romance·family·friend·work·boss·fan` 가운데 하나이고, 보내지 않으면 상대 사주의 관계에서 정한다(본인이 B 쪽이면 A 의 관계, 정할 수 없으면 `romance`). 응답의 `lens` 가 실제로 쓴 값이다. `sections` 는 궁합 핵심과 상세 궁합을 따로 잠근다. 둘 다 잠겨 있으면 다섯 섹션 `summary`(무료)·`lens`·`strengths`·`cautions`·`advice` 이고, 궁합 핵심이 열리면(관계별 미니 궁합이나 같은 두 사람의 사주 궁합 리포트 권한) `lens` 뒤에 세 섹션이 더해져 여덟 섹션 `summary`·`lens`·`lensTalk`·`lensPace`·`lensClash`·`strengths`·`cautions`·`advice` 가 된다. 잠긴 `lens` 는 `unlockProductId: report_compat_mini`, 잠긴 `strengths`·`cautions`·`advice` 는 `report_compat` 이고, 모두 맨 위 「잠긴 섹션의 모양」대로 사실 한 줄(`lockFact`)과 목차(`toc`)만 실린다(`lensTalk`·`lensPace`·`lensClash` 는 잠긴 응답에 없다). 최상위 `locked` 는 상세 궁합(뒤 세 섹션)이 잠겼는지를 말하고, 잠겨 있으면 `result.factors` 는 긍정 요인 앞 2개만 내려간다. 같은 프로필 ID 두 번은 400 |
 
 ## 유료 리포트 · AI 상담
 | 메서드 | 경로 | 인증 | 설명 |
@@ -68,12 +70,15 @@
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | GET | `/tarot/daily?profileId?` | ✓ | 오늘의 카드 — 같은 사람·같은 날(KST)은 같은 카드. 저장한 사주가 있으면 사주 결합 근거 포함, 전부 무료. `profileId` 를 주면 이미 저장된 오늘의 카드도 그 프로필로 사주 결합을 바꾼다(카드는 그대로) |
-| POST | `/tarot/shuffle` | ✓ | `{ spread: three|feelings5|reunion5|yesno|choice|compat|celtic, topic, question?, optionA?, optionB?, partnerProfileId? }` → `{ deckToken(30분), deckSize: 78, existingReadingId }`. 카드 순서는 보내지 않음. 오늘 같은 질문으로 뽑은 리딩이 있으면 `existingReadingId` |
-| POST | `/tarot/readings` | ✓ | `{ deckToken, picks: number[](0~77, 펼침 순서), spread, topic, question?, profileId?, optionA?, optionB?, partnerProfileId? }` → 리딩. 같은 날 같은 질문·이미 쓴 토큰은 **409 (details.readingId)**, 오늘 뽑고 지운 질문은 409 `details.reason='DELETED_TODAY'`, 장수·주제 불일치·만료 토큰·예·아니오 빈 질문은 400 |
-| GET | `/tarot/readings`, `/tarot/readings/:id` | ✓ | 기록(최근 100개 + 그보다 오래된 구매 리딩) / 리딩 — 권한(`tarot:reading:<id>`, 또는 관리자·기간 이용권 `users.premiumUntil`. 기간 이용권은 지금 파는 상품이 없다)이 없으면 자리별 풀이·이야기·행동·사주 근거는 첫 문단 미리보기(`locked`)이고 최상위 `basis` 는 `null`. 사주 근거는 뽑을 때 저장한 프로필로만 만든다 |
+| POST | `/tarot/shuffle` | ✓ | `{ spread: three|feelings5|reunion5|yesno|choice|compat|celtic, topic, question?, optionA?, optionB?, partnerProfileId?, focus? }` → `{ deckToken(30분), deckSize: 78, existingReadingId }`. 카드 순서는 보내지 않음. 오늘 같은 질문으로 뽑은 리딩이 있으면 `existingReadingId` |
+| POST | `/tarot/readings` | ✓ | `{ deckToken, picks: number[](0~77, 펼침 순서), spread, topic, question?, profileId?, optionA?, optionB?, partnerProfileId?, focus? }` → 리딩. 같은 날 같은 질문·이미 쓴 토큰은 **409 (details.readingId)**, 오늘 뽑고 지운 질문은 409 `details.reason='DELETED_TODAY'`, 장수·주제 불일치·만료 토큰·예·아니오 빈 질문은 400 |
+| GET | `/tarot/readings`, `/tarot/readings/:id` | ✓ | 기록(최근 100개 + 그보다 오래된 구매 리딩) / 리딩 — 권한(`tarot:reading:<id>`, 또는 관리자·기간 이용권 `users.premiumUntil`. 기간 이용권은 지금 파는 상품이 없다)이 없으면 무료 자리를 뺀 자리별 풀이·자리끼리 견주어 읽기·이야기·행동·사주 근거가 잠긴 섹션(`locked`, 본문 없이 사실 한 줄)이고 최상위 `basis` 는 `null`. 사주 근거는 뽑을 때 저장한 프로필로만 만든다 |
 | DELETE | `/tarot/readings/:id` | ✓ | 기록 지우기. 오늘 뽑은 리딩(오늘의 카드 제외)은 내용만 비운 표지로 남겨 예·아니오 하루 횟수와 같은 질문 판정에 계속 들어간다 |
 
 - 결제: `POST /orders { productId: tarot_question_3 | tarot_love_5 | tarot_choice_3 | tarot_compat_5 | tarot_celtic_10, readingId }` (IAP 는 `/payments/iap/verify` 에 `readingId`). 리딩과 상품의 펼침 방식이 맞아야 하며, 지급 권한은 `tarot:reading:<readingId>` + 질문권(켈틱 크로스 3회, 나머지 1회).
+- 요청의 `focus`(선택, `love|career|money|relation|self`, `packages/shared/src/tarot.ts` 의 `TAROT_FOCUS_KEYS`)는 켈틱 크로스의 고민 분야다. `/tarot/shuffle` 과 `/tarot/readings` 에 같은 값을 보낸다. 서버는 켈틱 크로스에서만 저장하고 같은 질문 판정 키에도 넣으며(분야가 다르면 다른 질문), 다른 펼침에서 보내면 무시한다. 목록에 없는 값은 400 이다. 응답(`TarotReadingDto`)의 `focus` 는 항상 실리고, 고르지 않았거나 다른 펼침이면 `null` 이다.
+- 응답의 `aiStory { status, retryAt }` 는 AI 이야기의 상태이고 항상 실린다. `status` 는 다섯 가지다: `none`(무료 펼침이거나 잠긴 리딩), `ready`(AI 이야기가 있음), `off`(AI 기능이 꺼져 있음), `retry`(아직 만들지 못했고 `retryAt` 뒤에 `GET /tarot/readings/:id` 로 다시 열면 한 번 더 만든다. 다른 요청이 만드는 중일 때도 이 상태다), `failed`(리딩당 3번(`AI_STORY_MAX_ATTEMPTS`)을 모두 써서 더 만들지 않는다). `retryAt`(ISO 시각)은 `retry` 일 때만 값이 있고 나머지는 `null` 이다. 시도 사이의 간격은 10분(`AI_STORY_RETRY_MS`)이다. AI 이야기가 없으면 `story` 섹션에는 규칙 기반 이야기가 실리고(`generator: 'rule'`), 실패해도 결제와 질문권은 바뀌지 않는다.
+- 유료 펼침의 `sections` 순서는 `overview`(총평, 무료), 자리별 `pos-<자리 키>`, `links`(자리끼리 견주어 읽기), `story`(카드끼리 이어지는 이야기), `actions`(지금 해 볼 수 있는 행동), 사주가 있으면 `saju`(사주로 본 근거)다. `links` 가 견주는 쌍의 수는 `TAROT_LINK_PAIRS` 가 정한다(3장 1쌍, 속마음·재회·궁합 타로 2쌍, 켈틱 크로스 5쌍. 양자택일에는 이 섹션이 없다). 잠긴 섹션은 맨 위 「잠긴 섹션의 모양」대로이고 `toc` 는 없다. 잠긴 `saju` 섹션의 `summary` 는 무엇을 읽는 섹션인지만 말하는 안내 문장이고, 열린 응답의 요약(힘이 되는 카드의 장 수)은 잠긴 응답에 싣지 않는다.
 
 ### 2차 펼침 방식 (예·아니오 · 양자택일 · 궁합 타로 · 켈틱 크로스)
 `/tarot/shuffle`·`/tarot/readings` 를 그대로 쓰고, `spread` 와 `topic` 을 같은 이름으로 보낸다(펼침 방식이 곧 주제).
@@ -126,8 +131,8 @@
 ## 커머스
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
-| GET | `/products` | opt | 상품 카탈로그(판매가·계정당 구매 가능 여부. 가격은 고정이고 정가·할인 마감 칸은 없다). `requiresPartner` 는 상대 사주를 함께 받는 상품(`report_compat`·`report_compat_mini`)에서 참이다. 2026-12-23 부터 `perUserLimit`·`badge` 가 있는 상품이 없다 |
-| POST | `/orders` | ✓(회원) | `{ productId, profileId?, partnerProfileId?, readingId?, resumeOrderId? }` → 결제창 파라미터(`CheckoutDto`). `report_compat_mini` 는 `profileId`·`partnerProfileId` 가 모두 있어야 하고 없거나 같으면 400 이다. 409 `details.reason`: `PAYMENT_IN_PROGRESS`(같은 상품·대상의 결제를 30분 안에 시작함, `orderId` 를 `resumeOrderId` 로 보내면 같은 주문의 결제창), `ALREADY_OWNED`(이미 가진 리포트·풀이), `ALREADY_PAID`(이어서 결제하려던 주문이 결제 확인됨), `PENDING_TARGET`(사주 없이 먼저 결제한 같은 상품이 있음). 결제창 링크형 결제사(그로블)만 진행 중 확인을 한다. 사주에 묶이는 리포트는 `profileId` 가 필요하지만, 저장한 사주가 하나도 없는 회원은 `profileId` 없이 주문할 수 있다(사주 없이 먼저 결제하기, 2026-12-15): 리포트 권한을 맡아 두었다가 사주를 처음 저장하면(`POST /profiles`) 그 사주로 연다 |
+| GET | `/products` | opt | 상품 카탈로그(판매가·계정당 구매 가능 여부. 가격은 고정이고 정가·할인 마감 칸은 없다). `requiresPartner` 는 상대 사주를 함께 받는 상품(`report_compat`·`report_compat_mini`)에서 참이다. `webCheckout` 은 웹 결제창으로 살 수 있는지이고, 링크형 결제사(그로블)가 설정돼 있는데 그 상품의 결제창만 연결되지 않았을 때 `false` 다(목업 결제나 결제사 미설정 환경에서는 `true`). 웹은 `false` 인 상품을 상점과 결제 시트에 진열하지 않고, 앱과 토스 빌드는 이 값을 보지 않는다([features/payments.md](features/payments.md)). 2026-12-23 부터 `perUserLimit`·`badge` 가 있는 상품이 없다 |
+| POST | `/orders` | ✓(회원) | `{ productId, profileId?, partnerProfileId?, readingId?, resumeOrderId? }` → 결제창 파라미터(`CheckoutDto`). `report_compat_mini` 는 `profileId`·`partnerProfileId` 가 모두 있어야 하고 없거나 같으면 400 이다. 결제사가 설정되지 않았으면 501 `NOT_CONFIGURED` 이고, 그로블은 설정돼 있는데 그 상품의 결제창만 연결되지 않았으면 주문을 만들기 전에 501 `NOT_CONFIGURED` 와 `details: { envKeys, reason: 'CHECKOUT_NOT_LINKED' }` 를 돌려준다(문구는 '<상품 이름>은/는 지금 결제할 수 없어요. 다른 상품을 고르거나 잠시 뒤에 다시 시도해 주세요.'). 409 `details.reason`: `PAYMENT_IN_PROGRESS`(같은 상품·대상의 결제를 30분 안에 시작함, `orderId` 를 `resumeOrderId` 로 보내면 같은 주문의 결제창), `ALREADY_OWNED`(이미 가진 리포트·풀이), `ALREADY_PAID`(이어서 결제하려던 주문이 결제 확인됨), `PENDING_TARGET`(사주 없이 먼저 결제한 같은 상품이 있음). 결제창 링크형 결제사(그로블)만 진행 중 확인을 한다. 사주에 묶이는 리포트는 `profileId` 가 필요하지만, 저장한 사주가 하나도 없는 회원은 `profileId` 없이 주문할 수 있다(사주 없이 먼저 결제하기, 2026-12-15): 리포트 권한을 맡아 두었다가 사주를 처음 저장하면(`POST /profiles`) 그 사주로 연다 |
 | POST | `/orders/pending-targets/assign { profileId }` | ✓ | 사주 없이 먼저 결제한 주문(`needsProfile`)의 대상을 이 사주로 정한다 → `{ assigned }`(정한 주문 수). 사주가 둘 이상이라 자동으로 정해지지 않은 경우에 쓴다. 내 사주가 아니면 400, 그 사주로 같은 리포트를 이미 가졌으면 409 `ALREADY_OWNED` |
 | POST | `/orders/:id/refund-request { reason }` | ✓ | 고객 환불 요청. `reason` 은 `not_opened`(구매 7일 안·열지 않음·함께 받은 유상 질문권 안 씀, 질문권 팩은 기간 없음) 또는 `duplicate`(같은 대상으로 같은 상품을 먼저 결제한 주문이 있음). 주문 `metadata` 에 `refundRequestedAt`·`refundReason` 을 남기고 운영 알림을 한 번 보낸다(다시 요청하면 알림 없이 같은 응답). 실제 환불은 하지 않는다. 남의 주문 404, 결제 완료가 아니거나 조건에 맞지 않는 사유 409, 인앱결제 400 |
 | GET | `/orders`, `/orders/:id` | ✓ | 주문 내역(`refundRequestedAt`, 지금 요청할 수 있는 사유 `refundReasons`, 사주 없이 먼저 결제해 대상이 정해지지 않았는지 `needsProfile` 포함. `refundReasons` 는 목록에서만 채우고 단건은 빈 배열). 그로블 미결 주문을 `/orders/:id` 로 조회하면 첫 조회 시각을 남기고, 20초 넘게 지나 다시 조회하면 결제 확인 대기 표시(`awaitingAt`)를 남긴다(결제 확인 지연 알림 대상) |

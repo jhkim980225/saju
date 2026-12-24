@@ -13,7 +13,7 @@ import { track } from '@/lib/analytics';
 import { t } from '@/lib/copy';
 import { useSession } from '@/lib/session';
 import { storage } from '@/lib/storage';
-import { TAROT_DRAFT_KEY, draftExtras, type TarotDraft } from '@/lib/tarot';
+import { TAROT_DRAFT_KEY, draftExtras, draftFocus, type TarotDraft } from '@/lib/tarot';
 import { useGoBack } from '@/hooks/useGoBack';
 
 type Step = 'shuffle' | 'pick' | 'reveal';
@@ -89,6 +89,9 @@ export function TarotDrawPage() {
   }, [token, shuffle]);
 
   if (!draft || !spread || !spreadKey) return <Navigate to="/tarot" replace />;
+  // 켈틱 크로스에서 고른 고민 분야 — 섞기·뽑기 요청(draftExtras)과 같은 값을 화면에도 보여 준다
+  const focus = draftFocus(draft);
+  const focusNote = focus ? t('tarot.result.focusLabel', { label: t(`tarot.topics.${focus}.label`) }) : null;
   const need = spread.cards;
   const nextSlot = picks.length;
 
@@ -214,6 +217,7 @@ export function TarotDrawPage() {
                 {/\d장/.test(spread.name) ? spread.name : `${spread.name} · ${t('tarot.spreads.cardCount', { count: need })}`}
               </p>
               {draft.question && <p className="mt-3 font-serif text-lg leading-snug">“{draft.question}”</p>}
+              {focusNote && <p className="mt-2 text-sm text-ink-3">{focusNote}</p>}
             </div>
             {actions}
           </aside>
@@ -242,6 +246,7 @@ export function TarotDrawPage() {
                 <h2 className="font-serif text-[22px] font-semibold">{shuffling ? t('tarot.shuffle.title') : t('tarot.shuffle.done')}</h2>
                 <p className="mt-2 text-[15px] text-ink-2">{t('tarot.shuffle.hint')}</p>
                 {draft.question && <p className="mt-4 font-serif text-lg lg:hidden">“{draft.question}”</p>}
+                {focusNote && <p className="mt-2 text-sm text-ink-3 lg:hidden">{focusNote}</p>}
                 <div className="relative mx-auto mt-10 aspect-[11/19] w-36 lg:mt-12 lg:w-44" aria-label={shuffling ? t('tarot.a11y.shuffling') : t('tarot.a11y.shuffled')} role="img">
                   {[0, 1, 2, 3, 4].map((i) => (
                     <div

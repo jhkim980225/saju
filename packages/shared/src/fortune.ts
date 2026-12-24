@@ -104,4 +104,6 @@ export interface YearlyFortuneDto {
   gradeLabel?: string;
   /** 맨 위 '한눈에 보는 ○○년' */
   keyPoints?: { label: string; text: string }[];
+  /** 이 프로필의 평생 사주분석서 권한을 가지고 있는가. 결제 전 겹침 안내에 쓴다 */
+  ownsLifetime?: boolean;
 }

@@ -16,6 +16,7 @@ import { Button, IconButton, PageHeader, Spinner, cx } from '@/components/ui';
 import { useProducts, useProfiles } from '@/hooks/queries';
 import { usePurchase } from '@/hooks/usePurchase';
 import { t } from '@/lib/copy';
+import { isListed } from '@/lib/products';
 import { IS_TOSS, nativePlatform } from '@/lib/platform';
 import { isMember, useSession } from '@/lib/session';
 import { won } from '@/lib/format';
@@ -78,8 +79,9 @@ export function StorePage() {
   // /store#credits — 상품 목록을 받은 뒤 질문권 묶음으로 옮긴다
   const { hash } = useLocation();
   const [params] = useSearchParams();
-  // 진열하는 상품 — 타로 깊은 풀이처럼 결과 하나를 여는 상품(requiresReading)은 그 결과 화면에서만 판다
-  const items = (data ?? []).filter((p) => !p.requiresReading);
+  // 진열하는 상품 — 타로 깊은 풀이처럼 결과 하나를 여는 상품(requiresReading)은 그 결과 화면에서만 판다.
+  // 웹에서 결제창이 연결되지 않은 상품(서버의 webCheckout 이 false)은 진열하지 않는다 — 골라도 주문이 만들어지지 않는다
+  const items = (data ?? []).filter((p) => !p.requiresReading && isListed(p));
   const toCredits = hash === `#${CREDITS_ANCHOR}`;
   const initial = params.get('product') ?? (toCredits ? (items.find((p) => p.type === 'credit_pack' && isSelectable(p))?.id ?? null) : null);
   useEffect(() => {
@@ -91,7 +93,7 @@ export function StorePage() {
   /** 프로필을 고르는 중인 상품이 주제별 리포트면 — 이미 산 프로필은 다시 사지 않고 바로 연다 */
   const topic = target ? TOPIC_REPORTS.find((r) => r.productId === target.id) : undefined;
   // PC 에서만 보이는 타로·택일 안내 — 이 상품들은 결과 화면에서 결과 하나를 열 때 판다(여기서는 가격만 안내)
-  const reading = (data ?? []).filter((p) => p.requiresReading);
+  const reading = (data ?? []).filter((p) => p.requiresReading && isListed(p));
   const readingGroups = [
     { to: '/tarot', label: t('tarot.meta.navLabel'), items: reading.filter((p) => p.grants.some((g) => g.startsWith('tarot:'))) },
     { to: '/taekil', label: t('taekil.meta.menuLabel'), items: reading.filter((p) => p.grants.some((g) => g.startsWith('taekil:'))) },

@@ -10,6 +10,8 @@ import { ELEMENT_META, ELEMENT_ORDER, POSITION_LABEL, dotDate, pad2 } from './fo
 export interface SummaryRow {
   label: string;
   text: string;
+  /** '한눈에 보는 나'의 줄이 나온 사주의 근거(서버 값). 텍스트 복사에만 쓰고 화면에는 그리지 않는다 */
+  basis?: string;
 }
 
 export interface SummaryDaeun {
@@ -138,7 +140,8 @@ export function summaryToText(s: SajuSummary): string {
 
   if (s.keyPoints.length) {
     lines.push('', '■ 한눈에 보는 나');
-    for (const r of s.keyPoints) lines.push(`${r.label}: ${r.text}`);
+    // 근거가 있으면 괄호로 붙인다 — 다른 AI 가 어느 글자에서 나온 풀이인지 알 수 있게
+    for (const r of s.keyPoints) lines.push(r.basis ? `${r.label}: ${r.text} (${r.basis})` : `${r.label}: ${r.text}`);
   }
   if (s.topics.length) {
     lines.push('', '■ 분야별 한 줄 요약');

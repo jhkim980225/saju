@@ -436,6 +436,8 @@ export const tarotReadings = sqliteTable(
      * 프로필을 지우면 비운다(지운 사람의 출생 정보를 남기지 않는다). 없으면(이전 리딩) 지금 프로필로 계산한다
      */
     sajuSnapshot: text('saju_snapshot', { mode: 'json' }).$type<TarotSajuSnapshot>(),
+    /** 켈틱 크로스의 고민 분야 love|career|money|relation|self. 없으면 전체 흐름으로 읽는다 */
+    focus: text('focus'),
   },
   (t) => [
     index('tarot_readings_user_idx').on(t.userId, t.createdAt),

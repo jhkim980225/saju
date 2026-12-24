@@ -15,7 +15,7 @@
    - 저장한 프로필이 있어야 질문할 수 있다. 대화는 프로필마다, 상담사마다 따로 쌓인다(2026-12-16 전의 대화는 모두 진의 방이다). 목록과 대화방에서 고른 상담 대상은 `activeProfile` 에 적으므로 오늘의 운세 화면의 대상도 같이 바뀐다. 처음 고르는 프로필은 마지막으로 쓴 프로필(`activeProfile`) → 대표 프로필 → 첫 프로필 순서다.
 3. **대화방**(`/ask/:counselor`)은 메신저 대화방 형식이다(2026-12-13, 상담사별 방은 2026-12-16). 운영자가 참고로 본 다른 서비스 상담 화면의 **구조만** 따랐고 그림·문구·말투는 쓰지 않는다. 말투는 상담사마다 다르고(아래 '상담사'), 경력 같은 꾸민 설정을 두지 않으며 AI 상담이라는 점을 밝힌다.
    - **머리말**: 뒤로 가기(늘 `/ask` 목록으로), 상담사 동그란 사진(`components/Counselor.tsx` 의 `CounselorAvatar`, 그림이 없으면 달 아이콘), 이름, 부제 'AI 상담사 · 말투 유형'(예: 'AI 상담사 · 감성형', `ask.room.subtitle`), 질문권 알약, 오른쪽 ⋮ 상담 메뉴(맞춤 정보 바꾸기·이 대화 지우기). 화면 머리말의 ?·☰(`HeaderActions`)는 그대로다.
-   - **이용 현황**(AI 가 켜져 있을 때만): '질문권 n' 알약(누르면 질문권 결제 시트, 게스트에게도 보인다)은 목록과 대화방 머리말에 있고, 매일 저녁 질문권 안내 한 줄은 목록에만 있다. 회원에게는 "매일 저녁 8시에 질문권 1회를 드려요. 무료로 받은 질문권은 2회까지 모여요."(`ask.dailyTicket.member`, 숫자는 `DAILY_TICKET_CREDITS`·`DAILY_TICKET_FREE_CAP`), 게스트에게는 "가입하면 매일 저녁 8시에 질문권 1회를 받아요."(`ask.dailyTicket.guest`, 가입 화면 `/signup?next=/ask` 로 가는 링크)를 보인다. 지갑을 받지 못하면 알약만 숨긴다. AI 가 꺼져 있으면 이 영역 대신 "질문권은 차감되지 않아요" 안내를 보인다. 예전의 '오늘 무료 n/1' 알약과 '로그인하면 매일 1회 무료' 알약은 2026-12-15 에 없앴다.
+   - **이용 현황**(AI 가 켜져 있을 때만): '질문권 n' 알약(누르면 질문권 결제 시트, 게스트에게도 보인다)은 목록과 대화방 머리말에 있고, 매일 저녁 질문권 안내 한 줄은 목록에만 있다. 회원에게는 "매일 저녁 8시에 질문권 1회를 드려요. 무료로 받은 질문권은 2회까지 모여요."(`ask.dailyTicket.member`, 숫자는 `DAILY_TICKET_CREDITS`·`DAILY_TICKET_FREE_CAP`), 게스트에게는 "가입하면 매일 저녁 8시에 질문권 1회를 받아요."(`ask.dailyTicket.guest`, 가입 화면 `/signup?next=/ask` 로 가는 링크)를 보인다. 공개 설정(`GET /config`)의 `signupBonusCredits` 가 1 이상이면 게스트 문구가 "가입하면 바로 질문권 1회를 받고, 매일 저녁 8시에도 1회를 받아요."(`ask.dailyTicket.guestBonus`, 앞의 숫자는 설정값)로 바뀐다(2026-12-24). 값을 받지 못했거나 0이면 앞의 문구 그대로다. 지갑을 받지 못하면 알약만 숨긴다. AI 가 꺼져 있으면 이 영역 대신 "질문권은 차감되지 않아요" 안내를 보인다. 예전의 '오늘 무료 n/1' 알약과 '로그인하면 매일 1회 무료' 알약은 2026-12-15 에 없앴다.
    - **말풍선**: KST 날짜 구분선(예: 12월 13일 일요일), 상담사 말풍선은 왼쪽에 작은 사진과 이름, 내 말풍선은 오른쪽. 말풍선 아래에 시각(오전 3:35)이 있고, 상담사 답에는 '복사' 버튼(클립보드에 복사한 뒤 짧게 알림)이 있다.
 4. **먼저 건네는 인사**: 오늘 날짜 구분선 바로 아래에 상담사 말풍선으로 그 상담사의 말투로 인사한다. 그 프로필의 오늘의 운세(`GET /fortune/daily`, 오늘의 운세 화면과 같은 쿼리 키라 캐시를 함께 씀)에서 총운을 뺀 분야 가운데 점수가 가장 높은 분야(재물운·애정운·직장·사업운·건강운·학업운, 같으면 앞 분야)에 맞춘 문장이다(`ask.greeting.<상담사>.<분야>`, 어느 방이든 같은 분야로 인사한다). 상담사 넷 모두 다섯 분야의 인사가 있고, 인사는 그 분야를 짚은 뒤 어떤 고민이든 받는다는 말을 상담사 말투로 잇는다(2026-12-16 전에는 재가 애정운 날에도 '일이나 돈 고민'으로 끌어가는 식으로 자기 분야로 이었다). 운세를 받지 못하면 상담사별 일반 인사(`ask.greeting.<상담사>.fallback`)를 보인다. 화면에서만 그리고 서버에 저장하지 않으며 질문권을 쓰지 않는다.
 5. **맞춤 질문 카드(처음 한 번)**: 인사 아래 상담사 카드가 세 가지를 차례로 묻는다(진행 막대 1/3~3/3). 요즘 곁에 있는 사람(`love`), 지금 하는 일(`work`), 요즘 가장 궁금한 것(`focus`)이고, 선택지는 `CHAT_CONTEXT_OPTIONS`·`CHAT_CONTEXT_LABEL` 이며 '말하고 싶지 않아요'(`private`)가 있다. 카드 아래에 '질문권을 쓰지 않아요 · 오른쪽 위 메뉴에서 언제든 바꿀 수 있어요'를 둔다.
@@ -35,6 +35,7 @@
 | 라우트·서비스 | `apps/api/src/modules/chat/routes.ts`, `apps/api/src/modules/chat/service.ts`(`chartSummary`, `ruleBasedAnswer`, `createChatService`) |
 | AI 호출 | `apps/api/src/modules/ai/prompts.ts`(지시문 `CHAT_COMMON`·`chatPersonaText`·`chatSystemBlocks`·`buildChatRequest`, `chatContextText`), `apps/api/src/modules/ai/service.ts`(`chat`, `AiFailure`, `isRefundableAiFailure`) |
 | 매일 저녁 질문권 | `apps/api/src/modules/dailyTicket/service.ts`(`createDailyTicketService`, `grant`, `DAILY_TICKET_MEMO`, `DAILY_TICKET_REF`, `DAILY_TICKET_CHUNK`), `apps/api/src/jobs/dailyTicket.ts`(`runDailyTicket`), `apps/api/src/worker.ts`(`EVENING_TICKET_CRON`), `apps/api/wrangler.jsonc`(`triggers.crons` 의 `0 11 * * *`), `packages/shared/src/chat.ts`(`DAILY_TICKET_CREDITS`, `DAILY_TICKET_FREE_CAP`) |
+| 가입 보너스 | `apps/api/src/config/env.ts`(`SIGNUP_BONUS_CREDITS`, 기본 0), `apps/api/src/modules/users/service.ts`(`grantSignupBonus`), `apps/api/src/modules/config/routes.ts`(`GET /config` 의 `signupBonusCredits`), `packages/shared/src/config.ts`(`PublicConfigDto`), `apps/web/src/pages/AskPage.tsx`(게스트 안내 문구) |
 | 쓰지 않는 표 | `daily_free_chats`(`apps/api/drizzle/0015_daily_free_chat.sql`, `apps/api/src/db/schema.ts` 의 `dailyFreeChats`) — 예전 '오늘의 무료 질문' 기록. 새 행을 쓰지 않고 표만 남겼다(아래 「매일 저녁 질문권」) |
 | AI 출력 문체 검사 | `apps/api/src/modules/ai/plainOutput.ts`(`cleanAiText`, `cleanAiParagraphs`) |
 | 위기 표현 | `packages/shared/src/crisis.ts`(`CRISIS_PATTERN`, `CRISIS_LINE`) |
@@ -44,7 +45,7 @@
 | 요청 스키마 | `packages/shared/src/chat.ts`(`chatSendSchema`, `chatContextSchema`, `CHAT_CONTEXT_OPTIONS`, `CHAT_CONTEXT_LABEL`, `requestIdSchema`) |
 | 화면 | `apps/web/src/pages/AskPage.tsx`(목록·대화방 진입), `apps/web/src/pages/ask/`(대화방 `AskRoom.tsx`, `ChatMessage.tsx`, `PopularSheet.tsx`, `shared.tsx`, `suggestions.ts`, `useDockHeight.ts`), `apps/web/src/components/AskChat.tsx`(상담사 사진·날짜 구분선·맞춤 질문 카드), `apps/web/src/lib/askChat.ts`(날짜·시각 표시, 맞춤 정보 저장, 가장 좋은 분야), `apps/web/src/components/AskSegment.tsx`, `apps/web/src/components/PaywallSheet.tsx`, `apps/web/src/lib/api.ts`(`chatSend`, `chatClear`) |
 | 관리자 상담·페르소나 | `apps/api/src/modules/adminCounseling/`(`GET /admin/counseling`), `apps/api/src/modules/adminPersonas/`(`createCounselorSettingsService`·`createAdminPersonasService`·`personaPromptPreview`, `ALWAYS_VISIBLE_COUNSELOR`, `PERSONA_EVAL_LOCK_MS`), 계약 `packages/shared/src/adminCounseling.ts`, 화면 `apps/web/src/pages/admin/CounselingPage.tsx`·`PersonasPage.tsx`, 공개 목록 `apps/web/src/lib/counselorVisibility.ts`(`useVisibleCounselors`) |
-| 테스트 | `apps/api/test/admin-counseling.test.ts`(관리자 상담·페르소나·숨긴 상담사 거절·말투 점검), `apps/web/src/pages/admin/__tests__/CounselingPage.test.tsx`·`PersonasPage.test.tsx`, `apps/web/src/components/__tests__/CounselorVisibility.test.tsx`(숨긴 상담사·들어온 경로), `apps/api/test/daily-ticket.test.ts`(매일 저녁 질문권 지급), `apps/api/test/ask-chat.test.ts`(질문권 없으면 402·맞춤 정보·관리자), `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/idempotency.test.ts`, `apps/api/test/rewards.test.ts`, `apps/web/src/pages/__tests__/AskPage.test.tsx`, `apps/web/src/components/__tests__/Counselor.test.tsx`(상담사 넷의 그림·얼굴 자리), `e2e/ask.spec.ts` |
+| 테스트 | `apps/api/test/admin-counseling.test.ts`(관리자 상담·페르소나·숨긴 상담사 거절·말투 점검), `apps/web/src/pages/admin/__tests__/CounselingPage.test.tsx`·`PersonasPage.test.tsx`, `apps/web/src/components/__tests__/CounselorVisibility.test.tsx`(숨긴 상담사·들어온 경로), `apps/api/test/daily-ticket.test.ts`(매일 저녁 질문권 지급), `apps/api/test/ask-chat.test.ts`(질문권 없으면 402·맞춤 정보·관리자), `apps/api/test/chat-summary.test.ts`(상담 사주 요약에 더한 줄, 공개 설정의 `signupBonusCredits`, 가입 보너스 지급), `apps/api/test/ai-failure.test.ts`, `apps/api/test/ai-chat-dream-fixes.test.ts`, `apps/api/test/idempotency.test.ts`, `apps/api/test/rewards.test.ts`, `apps/web/src/pages/__tests__/AskPage.test.tsx`, `apps/web/src/components/__tests__/Counselor.test.tsx`(상담사 넷의 그림·얼굴 자리), `e2e/ask.spec.ts` |
 
 ## API / 데이터 모델
 
@@ -71,12 +72,21 @@
 - **묶음 처리**: 대상 회원을 ID 순서로 `DAILY_TICKET_CHUNK`(500)명씩 읽고, 묶음마다 `atomic()` 한 번으로 지급한다(전제 확인 1 + 잔액 갱신 1 + 원장 넣기 1). 전제는 "이 묶음의 회원이 실행 시점에도 모두 대상(무상 잔액 2회 미만·오늘 지급 줄 없음)"이고, 그사이 누가 질문권을 받았거나 다른 실행이 먼저 지급했으면 묶음을 취소하고 그 묶음을 다시 읽는다. 잔액 갱신과 원장 줄이 늘 같은 사람들에게 함께 들어간다. D1 은 한 문장의 인자가 100개까지라 회원 ID 를 JSON 배열 인자 하나로 넘겨 `json_each` 로 푼다. 묶음마다 D1 문장 4개를 쓰므로 대상 회원이 약 12만 명을 넘기 전에 묶음 크기를 키운다.
 - **쓰는 법**: 받은 질문권은 다른 무상 질문권과 같다. AI 상담과 AI 꿈풀이에서 쓰고, 유효기간이 없으며, 차감은 무상분부터, 서비스 쪽 장애·문체 검사 탈락이면 아래 환급 규칙대로 돌려받는다. 게스트 병합·탈퇴·환불 규칙도 다른 무상 질문권과 같다.
 - **질문권 없이 묻는 길은 없다**: 회원도 게스트도 질문권이 모자라면 402 `INSUFFICIENT_CREDITS` 다. 서버의 `dailyFreeChat`·`useDailyFreeChat`·`restoreDailyFreeChat` 과 응답의 `usedFree`·`freeChatLeft`·`dailyFreeChat` 은 없앴다.
-- **새로 가입한 회원**: 가입한 뒤 처음 오는 20:00 KST 에 첫 질문권을 받는다(19:50 에 가입하면 10분 뒤, 20:10 에 가입하면 다음 날 20:00). 가입 보너스(`SIGNUP_BONUS_CREDITS`)는 0 그대로다.
+- **새로 가입한 회원**: 가입한 뒤 처음 오는 20:00 KST 에 첫 질문권을 받는다(19:50 에 가입하면 10분 뒤, 20:10 에 가입하면 다음 날 20:00). 이와 별도로 가입 보너스(`SIGNUP_BONUS_CREDITS`)가 1 이상이면 가입하는 즉시 그 수만큼 무상 질문권을 받는다(아래 「가입 보너스」). 이 지급을 처음 정할 때는 가입 보너스를 0으로 두었고, 2026-12-24 에 1로 켜기로 결정했다([../decisions/2026-12-paid-value-rebuild.md](../decisions/2026-12-paid-value-rebuild.md)).
 - **실행이 빠진 날**: 20:00 실행이 통째로 실패하면 그날 몫은 건너뛴다(다음 날 두 번 주지 않는다). 같은 날 안에 다시 실행하면 받지 못한 회원만 받는다. 일부 묶음만 실패하면 운영 알림이 간다([ops.md](./ops.md)).
 - **기록**: 로그와 운영 집계에는 회원 수만 남긴다. 다음 날 어제 요약에 "매일 저녁 질문권 · n명에게 1회씩 지급"으로 나온다. 지급 전에 대상 회원·건너뛸 회원(무상 잔액 상한 이상)·그날 이미 받은 회원 수를 세어 지급 수와 함께 예약 실행 기록(`cron_runs.result`, 마이그레이션 0019)에 남기고, 관리자 질문권 화면의 '저녁 8시 지급 기록'이 그 값을 보인다([payments.md](./payments.md) 「관리자 질문권 집계」).
 - **쓰지 않는 표 `daily_free_chats`**: 예전 무료 질문 기록 표다. 새 행을 쓰지 않는다. 표를 지우는 마이그레이션은 만들지 않았다 — 배포와 운영 DB 적용 순서를 따로 맞춰야 하는 일을 만들지 않고, 운영에 남아 있는 행은 정리 작업(7일 지난 행)과 탈퇴 처리가 계속 지우게 하려는 것이다. 그래서 스키마 정의(`dailyFreeChats`)와 `ops.cleanup`·`users.deleteAccount` 의 삭제 문장은 남아 있다. 배포 뒤 7일이 지나면 표는 비게 된다.
 - 비용: 회원 1명당 하루 최대 약 2원으로 예전과 같다([../COSTS.md §2](../COSTS.md)).
 - 테스트: `apps/api/test/daily-ticket.test.ts`.
+
+### 가입 보너스
+
+- **결정**: 2026-12-24 에 가입 보너스를 1회로 켜기로 결정했다([../decisions/2026-12-paid-value-rebuild.md](../decisions/2026-12-paid-value-rebuild.md)). 처음 가입한 사람이 저녁 8시까지 기다리지 않고 상담을 한 번 써 볼 수 있게 하려는 것이다. 실제로 몇 회를 주는지는 운영 설정 `SIGNUP_BONUS_CREDITS` 를 따른다.
+- **지금 설정**: 2026-12-24 기준 저장소의 `apps/api/wrangler.jsonc` `vars` 에는 `SIGNUP_BONUS_CREDITS` 가 없어 코드 기본값 0(`config/env.ts`)이 적용된다. 값은 마무리 배포 때 `vars` 에 `"1"` 로 넣는다. 운영에 실제로 반영되었는지는 확인 필요다.
+- **언제 주나**: 설정값이 1 이상이면 가입이 끝난 직후 그 수만큼 준다(`users/service.ts` 의 `grantSignupBonus`). 이메일 가입과 소셜 로그인으로 처음 만들어지는 계정, 게스트에서 회원으로 전환되는 계정이 대상이다. 이미 있는 소셜 계정으로 다시 로그인할 때는 주지 않고, 게스트 전환은 한 번만 일어나므로([auth.md](./auth.md)) 한 계정에 한 번이다. 설정값이 0 이하이면 아무것도 하지 않는다.
+- **기록**: 잔액(`users.credits`)만 늘리고 유상 잔액은 늘리지 않으므로 무상 질문권이다. 원장에는 `reason='bonus'`, 메모 '가입 축하 크레딧' 한 줄이 남는다. 매일 저녁 질문권은 무상 잔액이 2회보다 적을 때만 주므로, 가입 보너스 1회를 받은 회원도 그날 20:00 에 1회를 더 받는다.
+- **공개 설정**: `GET /config` 가 설정값을 `signupBonusCredits` 로 내려 주고, 물어보기 목록의 게스트 안내 문구가 이 값에 맞춰 바뀐다(위 「사용자 흐름」의 이용 현황).
+- 테스트: `apps/api/test/chat-summary.test.ts`(값이 1이면 가입 직후 잔액 1과 원장 한 줄, 0이면 잔액 0과 원장 없음), `apps/web/src/pages/__tests__/AskPage.test.tsx`(게스트 문구 두 가지).
 
 ### 상담 맞춤 정보
 
@@ -91,13 +101,20 @@
 - **AI 를 부르기 전에 먼저 차감한다.** 동시 요청을 여러 개 보내 잔액보다 많은 AI 호출을 만드는 것을 막기 위해서다.
 - **무상분부터 차감한다.** 유상분은 환불 대상이므로 최대한 남긴다. 무상분과 유상분이 한 질문에 섞여 쓰이면 원장에 두 줄로 남는다. 동시 차감으로 몫이 바뀌면 묶음 실행이 취소되고 다시 계산한다(모자라면 402).
 - 질문권은 상품으로 산다: `chat_pack_10` 3,900원(10회), `chat_pack_30` 9,900원(30회). 평생 사주분석서(3회)·신년 패키지(10회)·유료 타로(1회 또는 3회)에도 딸려 온다. 가격과 지급은 [payments.md](./payments.md).
-- 기준일 설정에서는 가입 보너스(`SIGNUP_BONUS_CREDITS`)가 0이라 게스트와 새 회원 모두 질문권 0으로 시작한다.
+- 게스트는 질문권 0으로 시작한다. 새 회원이 가입 직후 갖는 질문권은 가입 보너스(`SIGNUP_BONUS_CREDITS`) 값과 같다. 2026-12-24 에 1로 켜기로 결정했고 실제 값은 운영 설정을 따른다(위 「가입 보너스」). 저장소의 `wrangler.jsonc` 에는 아직 값이 없어 기본값 0이며, 배포 때 바꾼다.
 
 ### AI 호출과 실패 처리
 
 - 모델은 `ANTHROPIC_MODEL`(기본 `claude-haiku-5-5`)이다. 호출 하나의 제한 시간은 60초이고, SDK 가 실패한 호출을 최대 2번 다시 보낸다.
-- 보내는 내용은 공통 지시문(`CHAT_COMMON`) + 상담사 문단(`chatPersonaText`) + `[상담 대상: 이름]` 과 사주 요약(원국·십신·오행 개수·강약·용신·희신·신살·현재 대운·오늘 날짜) + 같은 방(사용자·프로필·상담사)의 직전 대화 12개 + 새 질문이다. 세 system 블록에 모두 캐시 표시(`cache_control`)를 건다.
-- 사주 요약의 오늘 날짜와 현재 대운은 KST 날짜(`todayInSeoul`)로 정한다.
+- 보내는 내용은 공통 지시문(`CHAT_COMMON`) + 상담사 문단(`chatPersonaText`) + `[상담 대상: 이름]` 과 사주 요약(아래 「상담 사주 요약」) + 같은 방(사용자·프로필·상담사)의 직전 대화 12개 + 새 질문이다. 세 system 블록에 모두 캐시 표시(`cache_control`)를 건다.
+- **상담 사주 요약**(`chat/service.ts` 의 `chartSummary`): 한 줄에 한 항목씩 적은 글이다. 성별과 양력 생일, 네 기둥의 간지와 천간·지지의 십성, 일간, 일주, 오행 개수, 강약(단계와 점수)·용신·희신, 신살, 대운 시작 나이와 현재 대운, 오늘 날짜가 들어간다. 2026-12-24 에 다음 줄을 더했다.
+  - 태어난 시각을 모르는 사주에는 "태어난 시각 모름: 시주 없이 여섯 글자로 계산" 한 줄.
+  - 십성 무리의 세력(달달사주 기준) 1위와 2위, 각각의 비율(`rankTenGodGroups`, `groupShare`).
+  - 십성 무리 다섯의 글자 수(일간 제외, 지지는 지장간 본기 기준, `groupCount`).
+  - 대운 줄 끝에 다음 대운의 간지와 시작 연도(대운이 아직 시작되지 않았으면 첫 대운, 마지막 대운이면 없음).
+  - 올해 세운의 간지와 천간·지지의 십성. 세운은 달력 연도(KST)의 연주다.
+- 더한 줄에는 엔진이 계산한 값만 넣고 운의 등급 낱말과 점수는 넣지 않는다. AI 가 등급을 단정적인 예측으로 옮기지 않게 하려는 것이다. 간지는 기존 줄처럼 한자로 적는다(말투 점검의 `ganzhiInSummary` 가 이 요약의 한자 간지를 말해도 되는 간지로 읽는다). 같은 요약을 AI 꿈풀이([dream.md](./dream.md))와 관리자 페르소나 말투 점검도 쓴다.
+- 사주 요약의 오늘 날짜, 현재 대운, 다음 대운, 올해 세운은 KST 날짜(`todayInSeoul`)로 정한다.
 - 답이 오면 문체 검사(`cleanAiText`)를 거친다. 괄호 속 한자 표기('경금(庚金)')는 괄호째 지우고, 그 밖의 한자·'당신'·비유·유아적인 표현(`modules/interpretation/plainGuard.ts` 의 목록)이 든 문장은 뺀다. 사용자가 직접 쓴 질문·이전 질문에 있는 표현은 허용한다. 명리학 용어는 처음 나올 때 뜻을 붙여 쓸 수 있으므로 막지 않는다. 빼야 할 문장이 3분의 1을 넘으면 답 전체를 쓰지 않는다(`filtered`).
 - 시스템 지시문은 결론을 첫 문장에, 3~6문장, 마지막에 오늘 할 수 있는 한 가지를 쓰게 한다. 질병·법률·투자·도박은 일반적인 성향만 말하고 전문가 상담을 권하게 한다. 자해·자살 암시가 있으면 사주 이야기를 멈추고 109·1577-0199 를 안내하게 한다. 문체 규칙은 [../PLAIN_KOREAN.md](../PLAIN_KOREAN.md)와 같다.
 - AI 결과는 세 가지로 나뉜다. 질문권 처리가 다르다.

@@ -24,8 +24,10 @@ export interface ReadingSection {
   keywords?: string[];
   /** 0~100 점수(있으면 게이지 표시) */
   score?: number;
-  /** 유료 잠금 여부 — true 면 paragraphs 는 미리보기 1문단만 제공 */
+  /** 유료 잠금 여부. true 이면 paragraphs 는 lockFact 와 같은 문장 하나이거나 빈 배열이다 */
   locked?: boolean;
+  /** 잠긴 섹션에서만: 이 사주(리딩)에서 계산한 사실 한 줄. 무료 원국이나 무료 화면에서 다시 셀 수 있는 값만 담는다 */
+  lockFact?: string;
   /** 잠금 해제에 필요한 상품 */
   unlockProductId?: string;
   /** 바로 해 볼 수 있는 일 — 본문 뒤 목록으로 보여 준다 */
@@ -69,8 +71,11 @@ export interface ReadingDto {
   headline: string;
   /** 일주 별칭(예: '바위 위의 소나무') */
   dayPillarTitle: string;
-  /** 결과 맨 위 '한눈에 보는 나' — 사주를 몰라도 10초 안에 알 수 있게 한 줄씩 */
-  keyPoints?: { label: string; text: string }[];
+  /**
+   * 결과 맨 위 '한눈에 보는 나' — 사주를 몰라도 10초 안에 알 수 있게 한 줄씩.
+   * basis 는 이 줄이 나온 사주 사실이고, 화면에 작은 글씨로 보여 준다.
+   */
+  keyPoints?: { label: string; text: string; basis?: string }[];
   /**
    * 일간과 천간합(甲己·乙庚·丙辛·丁壬·戊癸)을 이루는 천간 — 결과 화면 '서로 끌리는 상대' 그림 카드용.
    * gender 는 그림 속 인물의 성별(사용자와 반대)이다. 달달사주 자체 표현이며 배우자성 판단과는 다르다.

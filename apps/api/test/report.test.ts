@@ -44,7 +44,7 @@ describe('사주분석서', () => {
   });
 
   // 쉬운 말로 다시 쓰며 용어 풀이와 되풀이 문장을 걷어 내 1만 9천 자 → 1만 7천 자 안팎이 됐다
-  it('A4 20쪽 안팎 — 공백 뺀 1만 6천 자 이상', () => {
+  it('분량 — 공백 뺀 1만 6천 자 이상', () => {
     expect(chars(secs)).toBeGreaterThan(16_000);
   });
 
@@ -72,13 +72,21 @@ describe('사주분석서', () => {
 
 describe('신년운세 리포트', () => {
   const secs = buildYearlyReport(a, 2027);
-  it('총운·10년 흐름·네 영역·열두 달', () => {
+  it('한눈에 보기·원국과의 관계·대운·분기·시기·다섯 분야·열두 달을 순서대로 담는다', () => {
     const keys = secs.map((s) => s.key);
-    expect(keys.slice(0, 6)).toEqual(['total', 'daeunContext', 'wealth', 'love', 'career', 'health']);
-    expect(keys.filter((k) => /^month-\d+$/.test(k))).toHaveLength(12);
+    expect(keys.slice(0, 11)).toEqual(['total', 'yearNatal', 'daeunContext', 'quarters', 'timing', 'wealth', 'love', 'career', 'health', 'study', 'months']);
+    expect(keys.slice(11)).toEqual(Array.from({ length: 12 }, (_, i) => `month-${i + 1}`));
+    expect(new Set(keys).size).toBe(keys.length);
   });
-  it('A4 10쪽 안팎 — 공백 뺀 6천 자 이상', () => {
-    expect(chars(secs)).toBeGreaterThan(6_000);
+  // 2026-12 에 사주분석서의 열두 달을 다시 싣던 구성(6천 자 안팎)을 그해의 시기 판단 문서로 바꿨다. 자세한 기준은 yearly-overlap.test.ts
+  it('분량 — 공백 뺀 9천 자 이상', () => {
+    expect(chars(secs)).toBeGreaterThan(9_000);
+  });
+  it('연도를 인자로 받는다 — 다음 해(2028년)로 만들어도 같은 구성이다', () => {
+    const next = buildYearlyReport(a, 2028);
+    expect(next.map((s) => s.key)).toEqual(secs.map((s) => s.key));
+    expect(next[0]!.title).toBe('2028년 한눈에 보기');
+    expect(chars(next)).toBeGreaterThan(9_000);
   });
 });
 
