@@ -128,8 +128,8 @@ Cloudflare Email Service(Workers 유료 요금제, 월 3,000통 포함)로 보�
 
 미니 궁합·유료 타로·신년운세 리포트·무료 성격 풀이·잠금 카드를 고친 작업이다([decisions/2026-12-paid-value-rebuild.md](./decisions/2026-12-paid-value-rebuild.md)). 그로블 쪽 할 일은 3절, 결정할 것은 9절에 있다.
 
-- [ ] **마이그레이션 0021**: `apps/api/drizzle/0021_friendly_wasp.sql`(`tarot_readings.focus` 열 추가, `ALTER TABLE` 한 문장)을 배포 전에 운영 D1 에 적용한다. 배포 때 조정관이 적용한다. 적용 전에 코드를 배포하면 타로 리딩의 조회와 뽑기가 실패한다. 운영 적용 여부는 확인 필요다(`npx wrangler d1 migrations list DB --remote` 로 볼 수 있다).
-- [ ] **가입 보너스 켜기**: `apps/api/wrangler.jsonc` 의 vars 에 `SIGNUP_BONUS_CREDITS` 1이 들어 있고, 배포하면 가입 즉시 무상 질문권 1회가 켜진다. 배포 때 조정관이 적용한다. 운영 적용 여부는 확인 필요다(배포 뒤 `/api/v1/config` 의 `signupBonusCredits` 가 1인지, 관리자 질문권 화면의 '가입 보너스' 줄에 지급 건수가 잡히는지 본다).
+- [x] **마이그레이션 0021**(2026-12-24 운영 D1 적용 완료): `apps/api/drizzle/0021_friendly_wasp.sql`(`tarot_readings.focus` 열 추가, `ALTER TABLE` 한 문장)을 배포 전에 운영 D1 에 적용한다. 배포 때 조정관이 적용한다. 적용 전에 코드를 배포하면 타로 리딩의 조회와 뽑기가 실패한다. 운영 적용 여부는 확인 필요다(`npx wrangler d1 migrations list DB --remote` 로 볼 수 있다).
+- [x] **가입 보너스 켜기**(2026-12-24 배포 완료, 운영 /config 응답에서 signupBonusCredits 1 확인): `apps/api/wrangler.jsonc` 의 vars 에 `SIGNUP_BONUS_CREDITS` 1이 들어 있고, 배포하면 가입 즉시 무상 질문권 1회가 켜진다. 배포 때 조정관이 적용한다. 운영 적용 여부는 확인 필요다(배포 뒤 `/api/v1/config` 의 `signupBonusCredits` 가 1인지, 관리자 질문권 화면의 '가입 보너스' 줄에 지급 건수가 잡히는지 본다).
 - [ ] **새 문안 표본 읽기**(배포 전 권장): 타로는 메이저 22장과 켈틱 크로스 리딩 열 건(고민 분야 다섯 가지 포함), 미니 궁합은 관계 유형 여섯 가지를 이름이 있는 경우와 없는 경우로, 신년운세는 리포트 다섯 건을 끝까지(미성년 사주 포함), 무료 풀이는 시간 모름 사주와 머리글이 가장 긴 일주를 포함해 읽는다. 문안은 문체 검사와 형식 검사만 통과했고 뜻이 맞는지는 표본으로만 읽었다.
 - [ ] **가입 보너스의 첫 답 확인**: 보강한 상담 사주 요약으로 첫 질문 답을 두세 건 직접 받아 본다. 구현 단계에서는 외부 AI 를 부르지 않아 실제 답을 확인하지 못했다.
 - [ ] **E2E 실행**: 이번 작업은 E2E 단정만 맞추고 실행하지 않았다. 배포 전 릴리스 절차에서 `npm run test:e2e` 를 한 번 돌린다. 먼저 볼 곳은 [QA.md](./QA.md) 1절 '2026-12-24 에 단정만 맞춘 E2E'에 있다.

@@ -2,7 +2,7 @@
 
 - 날짜: 2026-12-24
 - 상태: 채택 ([2026-12-daily-evening-ticket.md](./2026-12-daily-evening-ticket.md) 의 '가입 보너스 0'을 '가입 즉시 무상 질문권 1회'로 바꾼다. 매일 저녁 질문권과 그 밖의 무상 지급 규칙은 그대로다)
-- 관련 커밋: 커밋 뒤에 채운다
+- 관련 커밋: `0eb685e`(구현·테스트·문서, 2026-12-24 배포와 마이그레이션 0021 적용 완료)
 - 관련 문서: [features/saju.md](../features/saju.md) 잠금 방식·무료 성격 풀이, [features/compatibility.md](../features/compatibility.md) 궁합 핵심, [features/tarot.md](../features/tarot.md), [features/reports.md](../features/reports.md) 신년운세 리포트, [features/fortune.md](../features/fortune.md), [features/ask.md](../features/ask.md) 가입 보너스, [features/payments.md](../features/payments.md) 상품 설명·결제창 연결, [QA.md](../QA.md), [COSTS.md](../COSTS.md), [LAUNCH_TODO.md](../LAUNCH_TODO.md), [2026-12-mini-per-person-and-relation-compat.md](./2026-12-mini-per-person-and-relation-compat.md), [2026-11-fixed-prices-no-discount.md](./2026-11-fixed-prices-no-discount.md), [2026-10-rule-based-with-ai-polish.md](./2026-10-rule-based-with-ai-polish.md)
 
 ## 맥락
